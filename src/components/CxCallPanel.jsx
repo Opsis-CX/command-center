@@ -110,7 +110,9 @@ export default function CxCallPanel() {
     return () => { dead = true; if (ch) supabase.removeChannel(ch) }
   }, [iid, load])
   // 11/28: caller ID fills the Phone row (already confirmed), then load what's been captured so far
-  useEffect(() => { if (!iid) return; supabase.rpc('cx_details_seed', { p_interaction: iid }).then(({ data }) => { if (data) setDetails(d => ({ ...data, ...(d || {}) })) }) }, [iid])
+  // (runs again once the call record has the caller's number, and logs a failure instead of hiding it)
+  const callerNum = live?.interaction?.customer_phone || null
+  useEffect(() => { if (!iid) return; supabase.rpc('cx_details_seed', { p_interaction: iid }).then(({ data, error }) => { if (error) console.warn('caller details seed', error.message); if (data) setDetails(d => ({ ...(d || {}), ...data, fields: { ...(data.fields || {}), ...((d && d.fields) || {}), ...(data.fields?.phone ? { phone: data.fields.phone } : {}) } })) }) }, [iid, callerNum])
   useEffect(() => { if (!iid) return; supabase.rpc('csr_cx_customer', { p_interaction: iid }).then(({ data }) => setCust(data || null)) }, [iid])
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t) }, [])
   useEffect(() => { const b = trBox.current; if (b && tab === 'transcript') b.scrollTop = b.scrollHeight }, [lines, tab])
