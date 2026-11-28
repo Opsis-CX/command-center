@@ -45,7 +45,7 @@ export default function FieldService({ clientId }) {
 
   if (err) return <div style={C.card}>{err}</div>
   if (!brands) return <div style={C.soft}>Loading…</div>
-  if (!brands.length && !canSetup) return <div style={C.card}><b>Field service isn't set up for your brands yet.</b><div style={C.soft}>Your account admin can turn it on under Field Service → Setup.</div></div>
+  if (!brands.length && !canSetup) return <div style={C.card}><b>Dispatch Hub isn't set up for your brands yet.</b><div style={C.soft}>Your account admin can turn it on under Dispatch Hub → Setup.</div></div>
   const tabs = (brands.length ? [['book', 'Book a visit'], ['board', 'Dispatch board'], ['funnel', 'Repair → new door'], ['team', 'Team links']] : []).concat(canSetup ? [['setup', 'Setup']] : [])
   const cur = brands.length ? tab : 'setup'
 
@@ -369,15 +369,15 @@ function Setup({ clientId, initial, onChanged }) {
         <select value={brand} onChange={(e) => setBrand(e.target.value)} style={{ ...C.input, width: 'auto' }}>
           {list.map((b) => <option key={b.brand} value={b.brand}>{b.brand}{b.on ? '' : ' (not set up)'}</option>)}
         </select>
-        <span style={C.soft}>{on ? 'Field Service is on for this brand.' : 'Field Service is off for this brand.'}</span>
+        <span style={C.soft}>{on ? 'Dispatch Hub is on for this brand.' : 'Dispatch Hub is off for this brand.'}</span>
         <div style={{ flex: 1 }} />
         {msg && <span style={{ fontSize: 13, color: /✓|saved|on for/i.test(msg) ? '#2F7D5B' : '#A8441A' }}>{msg}</span>}
       </div>
       {!on ? (
         <div style={C.card}>
-          <b>Turn on Field Service for {brand}</b>
+          <b>Turn on Dispatch Hub for {brand}</b>
           <div style={{ ...C.soft, margin: '6px 0 12px' }}>Starts with two booking windows (9am–12pm, 12pm–6pm), first bookable day one business day out, 30 minutes of travel between visits, and four job types you can change. Then add the brand's techs and sales reps below.</div>
-          <button style={C.btn} disabled={busy || !brand} onClick={() => run(() => rpc('fsm_admin_save_settings', { p_client: clientId, p_brand: brand, p_cadence: 1, p_windows: [{ label: '9am – 12pm', start: '09:00', end: '12:00' }, { label: '12pm – 6pm', start: '12:00', end: '18:00' }], p_travel: 30, p_sms_mode: 'preview', p_tz: null }), 'Field Service is on for ' + brand + ' ✓')}>Turn it on</button>
+          <button style={C.btn} disabled={busy || !brand} onClick={() => run(() => rpc('fsm_admin_save_settings', { p_client: clientId, p_brand: brand, p_cadence: 1, p_windows: [{ label: '9am – 12pm', start: '09:00', end: '12:00' }, { label: '12pm – 6pm', start: '12:00', end: '18:00' }], p_travel: 30, p_sms_mode: 'preview', p_tz: null }), 'Dispatch Hub is on for ' + brand + ' ✓')}>Turn it on</button>
         </div>
       ) : (<>
         <Rules key={'r' + brand} s={on} busy={busy} save={(v) => run(() => rpc('fsm_admin_save_settings', { p_client: clientId, p_brand: brand, ...v }), 'Booking rules saved ✓')} />
