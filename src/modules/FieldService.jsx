@@ -358,7 +358,8 @@ function Setup({ clientId, initial, onChanged }) {
   const load = (b) => rpc('fsm_admin_get', { p_client: clientId, p_brand: b || null }).then((r) => { setList(r.brands); setD(r) }).catch((e) => setMsg(e.message))
   useEffect(() => { load(brand) }, [brand]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!brand && list && list.length) setBrand((list.find((x) => x.on) || list[0]).brand) }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
-  const run = async (fn, ok) => { setBusy(true); setMsg(''); try { await fn(); await load(brand); if (ok) setMsg(ok); onChanged(brand) } catch (e) { setMsg(e.message) } finally { setBusy(false) } }
+  // 11/28: returns the error text (or '') so a card can show it right where the person clicked Save
+  const run = async (fn, ok) => { setBusy(true); setMsg(''); try { await fn(); await load(brand); if (ok) setMsg(ok); onChanged(brand); return '' } catch (e) { setMsg(e.message); return e.message || 'Could not save.' } finally { setBusy(false) } }
 
   if (!list) return <div style={C.soft}>{msg || 'Loading…'}</div>
   const on = d?.settings
@@ -454,8 +455,18 @@ function Jobs({ rows, busy, save, del }) {
 function People({ rows, busy, save, newLink, clearDemo }) {
   const [list, setList] = useState(rows)
   const [copied, setCopied] = useState('')
-  useEffect(() => setList(rows), [rows])
-  const set = (i, k, v) => setList(list.map((x, n) => (n === i ? { ...x, [k]: v, dirty: true } : x)))
+  // 11/28 (Becky: "I clicked save on everything"): a reload (e.g. saving the booking rules) keeps people that
+  // haven't saved yet instead of wiping them, and a failed save shows its reason on that person's card
+  useEffect(() => setList((cur) => [...rows, ...(cur || []).filter((x) => !x.id && x.dirty)]), [rows])
+  const onSave = async (i) => {
+    const r = list[i]
+    const why = !String(r.name || '').trim() ? 'Add a name.' : !/^\d{5}$/.test(r.home_zip || '') ? 'Add the home base zip (5 digits) — where their day starts.' : !(r.work_days || []).length ? 'Pick at least one work day.' : ''
+    if (why) { setList((l) => l.map((x, n) => (n === i ? { ...x, err: why } : x))); return }
+    const e = await save(r)
+    if (e) setList((l) => l.map((x, n) => (n === i ? { ...x, err: e } : x)))
+    else if (!r.id) setList((l) => l.filter((x, n) => n !== i || x.id))   // the saved row comes back from the reload
+  }
+  const set = (i, k, v) => setList(list.map((x, n) => (n === i ? { ...x, [k]: v, dirty: true, err: '' } : x)))
   const toggleDay = (i, dn) => { const r = list[i]; const has = (r.work_days || []).includes(dn); set(i, 'work_days', has ? r.work_days.filter((x) => x !== dn) : [...(r.work_days || []), dn].sort()) }
   const link = (t) => `${window.location.origin}/tech/${t}`
   const hasDemo = list.some((r) => r.demo)
@@ -488,8 +499,10 @@ function People({ rows, busy, save, newLink, clearDemo }) {
               <div style={{ flex: 1 }} />
               {r.id && <button style={C.ghost} onClick={() => { navigator.clipboard?.writeText(link(r.link_token)); setCopied(r.id); setTimeout(() => setCopied(''), 1500) }}>{copied === r.id ? 'Copied' : 'Copy phone link'}</button>}
               {r.id && <button style={C.ghost} disabled={busy} onClick={() => newLink(r)} title="Makes a new private link; the old one stops working">New link</button>}
-              <button style={C.btn} disabled={busy || !r.dirty} onClick={() => save(r)}>Save</button>
+              <button style={C.btn} disabled={busy || !r.dirty} onClick={() => onSave(i)}>Save</button>
             </div>
+            {r.err && <div role="alert" style={{ fontSize: 13, fontWeight: 600, color: '#A8441A' }}>Not saved: {r.err}</div>}
+            {!r.id && r.dirty && !r.err && <div style={{ fontSize: 12, color: 'var(--ink-soft,#6B726E)' }}>Not saved yet — click Save.</div>}
             {r.home_zip && r.home_known === false && !r.dirty && <div style={{ fontSize: 12, color: '#A8441A' }}>We don't have a map point for zip {r.home_zip}, so drive time for this person can't be ranked.</div>}
           </div>
         ))}
