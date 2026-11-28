@@ -94,6 +94,12 @@ export default function CallScreen({
   const [zip, setZip] = useState('')
   const [openObj, setOpenObj] = useState(-1)
   const [checks, setChecks] = useState({})
+  // 11/28 one script (Becky): live assist works INSIDE the script — answers pop into the step you're on,
+  // checklist items tick themselves, and the voicemail script stays folded during a live call
+  const [liveObj, setLiveObj] = useState(null)      // { q, a, at } the caller's question, answered in the current step
+  const [covered, setCovered] = useState(null)      // { checklist, fields, doors } from the live call panel
+  const [docked, setDocked] = useState(false)       // a live call is on (call panel docked)
+  const [vmOpen, setVmOpen] = useState(false)
   const mctx = useMemo(() => ({ ...ctx, ...fields }), [ctx, fields])
 
   const zips = useMemo(() => new Set((sc.zips || []).map(z => String(z).trim()).filter(Boolean)), [sc.zips])
@@ -109,10 +115,31 @@ export default function CallScreen({
 
   const cur = steps[Math.min(step, steps.length - 1)]
   useEffect(() => {
-    const on = e => { const q = String(e.detail?.q || '').toLowerCase(); const k = (sc.objections || []).findIndex(o => String(o.q || '').toLowerCase() === q); if (k >= 0) setOpenObj(k) }
+    const on = e => { const q = String(e.detail?.q || '').toLowerCase(); const k = (sc.objections || []).findIndex(o => String(o.q || '').toLowerCase() === q); if (k >= 0) setOpenObj(k); if (e.detail?.a) setLiveObj({ q: e.detail.q, a: e.detail.a, at: Date.now() }) }
     window.addEventListener('cx-rebuttal', on)
     return () => window.removeEventListener('cx-rebuttal', on)
   }, [sc.objections])
+  useEffect(() => { if (!liveObj) return; const t = setTimeout(() => setLiveObj(o => (o && o.at === liveObj.at ? null : o)), 90000); return () => clearTimeout(t) }, [liveObj])
+  useEffect(() => {
+    const on = e => setCovered(e.detail || null)
+    window.addEventListener('cx-covered', on)
+    const sync = () => setDocked(document.body.classList.contains('cx-docked'))
+    sync()
+    const mo = new MutationObserver(sync); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    return () => { window.removeEventListener('cx-covered', on); mo.disconnect() }
+  }, [])
+  // a checklist item ticks itself when the call covered it: caller details confirmed, or live assist marked the matching step done
+  const autoTick = text => {
+    if (!covered) return false
+    const t = String(text || '').toLowerCase()
+    const f = covered.fields || {}
+    const ok = k => ['confirmed', 'edited'].includes(f[k]?.status)
+    const need = [['address', /address/], ['phone', /phone|number/], ['email', /email/], ['name', /\bname\b/]].filter(([, re]) => re.test(t))
+    if (need.length && need.every(([k]) => ok(k))) return true
+    const words = s => new Set(String(s || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !['with', 'that', 'this', 'your', 'their', 'then', 'them'].includes(w)))
+    const tw = words(t)
+    return (covered.checklist || []).some(c => { if (!c.done) return false; let hit = 0; words(c.label).forEach(w => { if (tw.has(w)) hit++ }); return hit >= 2 })
+  }
   // 11/25: live assist knows which step the call is on — move forward with it (never backward; the CSR can still click)
   useEffect(() => {
     const on = e => { const n = Number(e.detail?.step_no) - 1; if (Number.isFinite(n) && n >= 0 && n < steps.length) setStep(s => (n > s ? n : s)) }
@@ -187,6 +214,12 @@ export default function CallScreen({
                   <span style={{ fontWeight: 800, fontSize: 17 }}>{st.title}</span>
                 </div>
                 <div style={{ marginLeft: 34 }}>
+                  {liveObj && (
+                    <div role="status" style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: 'light-dark(#fff6ec, #33240f)', border: '1px solid light-dark(#f3d7b6, #6b4a1f)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                      <span style={{ flex: 1 }}><b style={{ color: 'light-dark(#7a3f0b, #f0b46b)' }}>They asked: {liveObj.q}</b><span style={{ display: 'block', fontSize: 16, marginTop: 3 }}>“<Merged text={liveObj.a} ctx={mctx} />”</span></span>
+                      <button onClick={() => setLiveObj(null)} aria-label="Close" style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16 }}>×</button>
+                    </div>
+                  )}
                   {(st.blocks || []).map((b, i) => (
                     <div key={i} style={{ marginTop: 10 }}>
                       {b.type === 'say' && <blockquote style={S.say}>"<Merged text={b.text} ctx={mctx} />"</blockquote>}
@@ -197,10 +230,11 @@ export default function CallScreen({
                       {b.type === 'check' && (
                         <div>{(b.items || []).map((q, j) => {
                           const k = `${si}.${i}.${j}`
+                          const on = checks[k] ?? autoTick(mergeText(q, mctx))
                           return (
                             <label key={j} style={S.check}>
-                              <input type="checkbox" checked={!!checks[k]} onChange={e => setChecks(c => ({ ...c, [k]: e.target.checked }))} />
-                              <span style={{ textDecoration: checks[k] ? 'line-through' : 'none', opacity: checks[k] ? 0.6 : 1 }}><Merged text={q} ctx={mctx} /></span>
+                              <input type="checkbox" checked={!!on} onChange={e => setChecks(c => ({ ...c, [k]: e.target.checked }))} />
+                              <span style={{ textDecoration: on ? 'line-through' : 'none', opacity: on ? 0.6 : 1 }}><Merged text={q} ctx={mctx} /></span>
                             </label>
                           )
                         })}</div>
@@ -277,7 +311,10 @@ export default function CallScreen({
           )}
 
           {/* voicemail */}
-          {showVoicemail && sc.voicemail?.text && (
+          {showVoicemail && sc.voicemail?.text && docked && !vmOpen && (
+            <button onClick={() => setVmOpen(true)} style={{ ...S.btn, justifySelf: 'start' }}>No answer? Show the voicemail script</button>
+          )}
+          {showVoicemail && sc.voicemail?.text && (!docked || vmOpen) && (
             <div style={{ ...S.card, borderColor: 'rgba(202,138,4,0.45)', background: 'rgba(234,179,8,0.05)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <div style={S.cardTitle}><span style={S.vmBadge}>VM</span> No answer — leave this voicemail</div>
