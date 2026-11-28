@@ -18,7 +18,7 @@
 //  {{agent_first}} {{brand}} {{callback_number}} {{reason}} {{lead_source}}
 //  {{menu_option}} {{company}} … and {{any_key}} from the contact's data or qualifiers.
 // ============================================================
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import BestTimes, { slotText } from './BestTimes'
 import { supabase } from '../lib/supabase'
 
@@ -40,6 +40,7 @@ export function mergeParts(text, ctx) {
   if (last < s.length) out.push({ t: s.slice(last) })
   return out
 }
+const mmssAcw = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 export function mergeText(text, ctx) { return mergeParts(text, ctx).map(p => p.t).join('') }
 
 function Merged({ text, ctx }) {
@@ -49,6 +50,20 @@ function Merged({ text, ctx }) {
       : <span key={i}>{p.t}</span>)
 }
 
+// 11/28 (Becky): after-call reminder chime (Web Audio, no file to load)
+function chime() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return
+    const ac = new AC()
+    ;[[880, 0], [660, 0.22], [880, 0.44]].forEach(([f, t]) => {
+      const o = ac.createOscillator(), g = ac.createGain()
+      o.type = 'sine'; o.frequency.value = f
+      g.gain.setValueAtTime(0.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(0.35, ac.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.2)
+      o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.22)
+    })
+    setTimeout(() => ac.close(), 1200)
+  } catch { /* sound blocked */ }
+}
 function copy(t) { try { navigator.clipboard?.writeText(t) } catch { /* ignore */ } }
 export function prettyPhone(p) {
   const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
@@ -101,6 +116,34 @@ export default function CallScreen({
   const [covered, setCovered] = useState(null)      // { checklist, fields, doors } from the live call panel
   const [docked, setDocked] = useState(false)       // a live call is on (call panel docked)
   const [vmOpen, setVmOpen] = useState(false)
+  // 11/28 (Becky): after-call work — 30 seconds after the call ends with no disposition saved, chime + pop-up, every 30s until saved
+  const wasSave = useRef(canSave)
+  const dispoRef = useRef(null)
+  const [acwSince, setAcwSince] = useState(null)
+  const [nag, setNag] = useState(false)
+  const lastNag = useRef(0)
+  const [, acwTick] = useState(0)
+  useEffect(() => {
+    if (canSave && wasSave.current === false && !preview) { setAcwSince(Date.now()); lastNag.current = 0 }
+    if (!canSave) { setAcwSince(null); setNag(false) }
+    wasSave.current = canSave
+  }, [canSave, preview])
+  useEffect(() => {
+    if (!acwSince) return
+    const t = setInterval(() => {
+      acwTick(x => x + 1)
+      const secs = Math.floor((Date.now() - acwSince) / 1000)
+      const bucket = Math.floor(secs / 30)
+      if (bucket >= 1 && bucket !== lastNag.current) { lastNag.current = bucket; setNag(true); chime() }
+    }, 1000)
+    return () => clearInterval(t)
+  }, [acwSince])
+  useEffect(() => {
+    if (!nag) return
+    const old = document.title; let on = false
+    const t = setInterval(() => { on = !on; document.title = on ? '⚠ Disposition your call' : old }, 1000)
+    return () => { clearInterval(t); document.title = old }
+  }, [nag])
   // 11/28: the script fills itself — the CSR's own name, what the caller confirmed, and the openings from Dispatch Hub
   const [me, setMe] = useState(null)
   const [slots, setSlots] = useState([])
@@ -290,8 +333,17 @@ export default function CallScreen({
           </div>
 
           {/* disposition */}
+          {nag && acwSince && canSave && (
+            <div role="alertdialog" aria-modal="true" aria-labelledby="acw-title" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(15,23,42,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+              <div style={{ width: 420, maxWidth: '100%', background: 'var(--card, #fff)', color: 'inherit', borderRadius: 16, padding: 22, boxShadow: '0 20px 60px rgba(0,0,0,0.3)', display: 'grid', gap: 10 }}>
+                <div id="acw-title" style={{ fontWeight: 800, fontSize: 18 }}>Your last call isn’t dispositioned yet</div>
+                <div style={{ fontSize: 14, opacity: 0.85 }}>It ended {mmssAcw(Math.floor((Date.now() - acwSince) / 1000))} ago. Pick what happened and save it so you can take the next call.</div>
+                <button autoFocus onClick={() => { setNag(false); dispoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} style={{ ...S.saveBtn, marginTop: 4 }}>Disposition now</button>
+              </div>
+            </div>
+          )}
           {!preview && canSave && dispositions.length > 0 && (
-            <div ref={el => { if (el && !el.dataset.seen) { el.dataset.seen = '1'; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) } }} style={{ ...S.card, order: -1, scrollMarginTop: 80, borderColor: canSave ? 'rgba(14,116,144,0.5)' : undefined }}>
+            <div ref={el => { dispoRef.current = el; if (el && !el.dataset.seen) { el.dataset.seen = '1'; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) } }} style={{ ...S.card, order: -1, scrollMarginTop: 80, borderColor: canSave ? 'rgba(14,116,144,0.5)' : undefined }}>
               <div style={S.cardTitle}>Disposition {!canSave && <span style={S.cardHint}>{saveHint || 'pick now, save after the call'}</span>}</div>
               {/* Grouped (2026-11-10): GarageCo dispositions carry a group — sales / service / none —
                   so one tap records both what the caller wanted and how it ended (intent → booking rates). */}
