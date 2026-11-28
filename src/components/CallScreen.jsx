@@ -19,9 +19,10 @@
 //  {{menu_option}} {{company}} … and {{any_key}} from the contact's data or qualifiers.
 // ============================================================
 import { useEffect, useMemo, useState } from 'react'
-import BestTimes from './BestTimes'
+import BestTimes, { slotText } from './BestTimes'
+import { supabase } from '../lib/supabase'
 
-export const MERGE_TAGS = ['first_name', 'last_name', 'customer_name', 'agent_name', 'agent_first', 'brand', 'callback_number', 'reason', 'lead_source', 'menu_option', 'company']
+export const MERGE_TAGS = ['first_name', 'last_name', 'customer_name', 'agent_name', 'agent_first', 'brand', 'callback_number', 'reason', 'lead_source', 'menu_option', 'company', 'address', 'email', 'phone', 'slot_1', 'slot_2', 'appointment']
 
 // Splits text into plain + merged parts so merged values can be highlighted.
 export function mergeParts(text, ctx) {
@@ -100,7 +101,31 @@ export default function CallScreen({
   const [covered, setCovered] = useState(null)      // { checklist, fields, doors } from the live call panel
   const [docked, setDocked] = useState(false)       // a live call is on (call panel docked)
   const [vmOpen, setVmOpen] = useState(false)
-  const mctx = useMemo(() => ({ ...ctx, ...fields }), [ctx, fields])
+  // 11/28: the script fills itself — the CSR's own name, what the caller confirmed, and the openings from Dispatch Hub
+  const [me, setMe] = useState(null)
+  const [slots, setSlots] = useState([])
+  const [booked, setBooked] = useState(null)
+  useEffect(() => {
+    if (preview || ctx.agent_first) return
+    supabase.auth.getUser().then(async ({ data }) => {
+      const uid = data?.user?.id; if (!uid) return
+      const { data: p } = await supabase.from('profiles').select('full_name').eq('id', uid).maybeSingle()
+      const n = String(p?.full_name || '').replace(/\s*\(.*\)\s*$/, '').trim()
+      if (n) setMe({ agent_name: n, agent_first: n.split(' ')[0] })
+    })
+  }, [preview, ctx.agent_first])
+  const cd = covered?.fields || {}
+  const cdv = k => (cd[k]?.value || '')
+  const mctx = useMemo(() => {
+    const nm = cdv('name')
+    return {
+      ...(me || {}), ...ctx, ...fields,
+      ...(nm && !ctx.first_name ? { first_name: nm.split(' ')[0], customer_name: nm } : {}),
+      ...(cdv('address') ? { address: cdv('address') } : {}), ...(cdv('email') ? { email: cdv('email') } : {}), ...(cdv('phone') ? { phone: cdv('phone') } : {}),
+      ...(slots[0] ? { slot_1: slotText(slots[0]) } : {}), ...(slots[1] ? { slot_2: slotText(slots[1]) } : {}),
+      ...(booked ? { appointment: slotText(booked) } : slots[0] ? {} : {}),
+    }
+  }, [ctx, fields, me, covered, slots, booked]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const zips = useMemo(() => new Set((sc.zips || []).map(z => String(z).trim()).filter(Boolean)), [sc.zips])
   const dispo = dispositions.find(d => d.code === code)
@@ -142,7 +167,8 @@ export default function CallScreen({
   }
   // 11/25: live assist knows which step the call is on — move forward with it (never backward; the CSR can still click)
   useEffect(() => {
-    const on = e => { const n = Number(e.detail?.step_no) - 1; if (Number.isFinite(n) && n >= 0 && n < steps.length) setStep(s => (n > s ? n : s)) }
+    // 11/28: one step at a time — the script never skips steps on its own
+    const on = e => { const n = Number(e.detail?.step_no) - 1; if (Number.isFinite(n) && n >= 0 && n < steps.length) setStep(s => (n > s ? s + 1 : s)) }
     window.addEventListener('cx-step', on)
     return () => window.removeEventListener('cx-step', on)
   }, [steps.length])
@@ -176,7 +202,9 @@ export default function CallScreen({
   const zipStep = zips.size > 0 ? Math.max(0, stepAlerts.find(x => /zip|service area/i.test(`${x.a.label || ''} ${x.a.text || ''}`))?.at ?? 0) : -1
   // 11/27 (Becky): best times from Field Service on the booking step (after the info is collected)
   const bookStep = (() => { const k = steps.findIndex(s => /offer|schedul|appointment|book/.test(`${s.title || ''}`.toLowerCase())); return k >= 0 ? k : Math.max(zipStep, steps.length - 2) })()
-  const bestTimes = !preview && ctx.brand ? <BestTimes brand={ctx.brand} zip={zip} setZip={setZip} name={ctx.customer_name || [ctx.first_name, ctx.last_name].filter(Boolean).join(' ')} phone={ctx.phone || ctx.callback_number || ''} /> : null
+  // the zip comes from the confirmed address when the caller gave one
+  useEffect(() => { const z = (cdv('address').match(/\b(\d{5})(?:-\d{4})?\b(?!.*\b\d{5}\b)/) || [])[1]; if (z && !zip) setZip(z) }, [covered]) // eslint-disable-line react-hooks/exhaustive-deps
+  const bestTimes = !preview && ctx.brand ? <BestTimes brand={ctx.brand} zip={zip} setZip={setZip} name={cdv('name') || ctx.customer_name || [ctx.first_name, ctx.last_name].filter(Boolean).join(' ')} phone={cdv('phone') || ctx.phone || ctx.callback_number || ''} address={cdv('address')} problem={cdv('issue')} onSlots={setSlots} onBooked={setBooked} /> : null
   const firstLine = st => { const b = (st.blocks || []).find(x => x.type === 'say') || (st.blocks || [])[0]; return b ? (b.text || (b.items || [])[0] || '') : '' }
 
   return (

@@ -7,8 +7,10 @@ import { supabase } from '../lib/supabase'
 const TZ = 'America/Chicago'
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
 const fmtDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+// 11/28: how an opening reads in the script ("Tuesday, Dec 1 at 8:00 AM (8-10)")
+export const slotText = (s) => s ? `${new Date(s.day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} at ${fmtTime(s.starts_at)}${s.window ? ` (${s.window})` : ''}` : ''
 
-export default function BestTimes({ brand, zip, setZip, name = '', phone = '' }) {
+export default function BestTimes({ brand, zip, setZip, name = '', phone = '', address = '', problem: problemIn = '', onSlots, onBooked }) {
   const [setup, setSetup] = useState(undefined)
   const [job, setJob] = useState('')
   const [slots, setSlots] = useState(null)
@@ -30,6 +32,9 @@ export default function BestTimes({ brand, zip, setZip, name = '', phone = '' })
   }, [brand])
   useEffect(() => { if (name && !who) setWho(name) }, [name])
   useEffect(() => { if (phone && !tel) setTel(phone) }, [phone])
+  useEffect(() => { if (address && !addr) setAddr(address) }, [address])
+  useEffect(() => { if (problemIn && !problem) setProblem(problemIn) }, [problemIn])
+  useEffect(() => { onSlots?.(slots || []) }, [slots]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = () => {
     if (!setup || !job || !/^\d{5}$/.test(zip || '')) { setSlots(null); return }
@@ -46,7 +51,7 @@ export default function BestTimes({ brand, zip, setZip, name = '', phone = '' })
       p_customer: who, p_phone: tel, p_address: addr, p_zip: zip, p_brief: brief })
     setBusy(false)
     if (error) { setErr(error.message); load(); return }
-    setDone(s)
+    setDone(s); onBooked?.(s)
   }
 
   if (!setup) return null
