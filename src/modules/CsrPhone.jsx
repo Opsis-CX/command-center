@@ -53,6 +53,18 @@ export default function CsrPhone({ accent = '#14302A' }) {
     if (error) setErr(error.message); else { setD(data); setErr('') }
   }, [])
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t) }, [load])
+  // 11/28 (Becky): a call that ended without a disposition (page refreshed, box closed) — offer to finish it
+  const [resume, setResume] = useState(null)
+  useEffect(() => {
+    if (call || voice?.busy) { setResume(null); return }
+    supabase.rpc('csr_resume_dispo').then(({ data }) => setResume(data || null))
+  }, [d, call, voice?.busy])
+  async function openDispo(attemptId) {
+    const { data, error } = await supabase.rpc('csr_resume_dispo', attemptId ? { p_attempt: attemptId } : {})
+    if (error) { setErr(error.message); return }
+    if (!data) { setErr('That call already has a disposition.'); return }
+    started.current = false; setCall(data); setPhase('dispo'); setResume(null); window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   // 11/27 (Becky): this page has the call controls — the floating Phone popup stays closed here
   useEffect(() => { if (voice?.open) voice.setOpen(false) }, [voice?.open]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
@@ -155,6 +167,12 @@ export default function CsrPhone({ accent = '#14302A' }) {
     <div className="csr-wrap" style={S.wrap}>
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
+      {resume && (
+        <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>
+          <span style={{ flex: 1, minWidth: 220 }}><b>Your {resume.at ? tme(resume.at) : 'last'} call{resume.name ? ` with ${resume.name}` : ''} (…{resume.last4}) still needs a disposition.</b></span>
+          <button onClick={() => openDispo(resume.attempt_id)} style={{ ...S.btn, background: '#b45309', color: '#fff', borderColor: '#b45309', fontWeight: 700 }}>Disposition it</button>
+        </div>
+      )}
 
       {!loggedIn ? (
         <div style={{ ...S.card, marginTop: 12, textAlign: 'center', padding: '36px 16px' }}>
@@ -211,14 +229,16 @@ export default function CsrPhone({ accent = '#14302A' }) {
               </div>
             </div>
             <div style={S.card}>
-              <div style={S.h}>My recent calls</div>
+              <div style={S.h}>Call history <span style={{ fontWeight: 500, fontSize: 12, opacity: 0.6, textTransform: 'none', letterSpacing: 0 }}>· click a call to open its details</span></div>
               {(d.recent || []).length === 0 ? <p style={S.mut}>No calls yet.</p> : (
                 <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}><tbody>
                   {(d.recent || []).slice(0, 12).map((r, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid light-dark(#eef2f6, #2a3439)' }}>
+                    <tr key={i} onClick={r.iid ? () => window.dispatchEvent(new CustomEvent('cx-open-call', { detail: { iid: r.iid } })) : undefined} title={r.iid ? 'Open this call' : undefined} style={{ borderTop: '1px solid light-dark(#eef2f6, #2a3439)', cursor: r.iid ? 'pointer' : 'default' }}>
                       <td style={{ padding: '6px 4px', whiteSpace: 'nowrap' }}>{r.kind === 'in' ? '↘ In' : '↗ Out'}</td>
                       <td style={{ padding: '6px 4px' }}>{r.name || 'Customer'} <span style={{ opacity: 0.55 }}>…{r.last4}</span></td>
-                      <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', color: 'light-dark(#475569, #b3c1c7)' }}>{r.disposition || r.status || ''}</td>
+                      <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', color: 'light-dark(#475569, #b3c1c7)' }}>{r.kind === 'out' && !r.disposition && r.attempt_id && !/no-answer|busy|failed|canceled/.test(r.status || '')
+                        ? <button onClick={e => { e.stopPropagation(); openDispo(r.attempt_id) }} style={{ ...S.btn, padding: '3px 9px', fontSize: 12, borderColor: '#b45309', color: 'light-dark(#b45309, #e07524)' }}>Disposition</button>
+                        : (r.disposition || r.status || '')}</td>
                       <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', textAlign: 'right', color: 'light-dark(#64748b, #9fb4bb)' }}>{mmss(r.secs)} · {tme(r.at)}</td>
                     </tr>
                   ))}

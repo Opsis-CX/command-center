@@ -65,6 +65,12 @@ export default function CxCallPanel() {
     return () => { alive = false; clearInterval(t) }
   }, [voice, active, iid])
 
+  // 11/28 (Becky): reopen a past call from Call history (CSR phone page)
+  useEffect(() => {
+    const on = e => { const id = e.detail?.iid; if (!id) return; setIid(id); setLines([]); lastId.current = 0; setLive(null); setCust(null); setEnded(id); setOpen(true); setTab('wrap'); setDetails(null); setPushed(null); setStreaming(null); setPartial(null); setRisk(null); setRebuttal(null) }
+    window.addEventListener('cx-open-call', on)
+    return () => window.removeEventListener('cx-open-call', on)
+  }, [])
   // 2) live feed for the call (and for a few minutes after, for the wrap-up)
   const load = useCallback(async () => {
     if (!iid) return
@@ -342,7 +348,7 @@ export default function CxCallPanel() {
           </div>
         )}
 
-        {(!liveNow && ['wrap', 'assist', 'check', 'facts', 'details'].includes(tab)) && <CallerDetails iid={iid} details={details} setDetails={setDetails} onErr={setErr} ended wrap={wrap} />}
+        {(!liveNow && ['wrap', 'assist', 'check', 'facts', 'details'].includes(tab)) && <CallerDetails iid={iid} details={details} setDetails={setDetails} onErr={setErr} ended wrap={wrap} onSaved={() => { setIid(null); setEnded(null); setLive(null) }} />}
         {(!liveNow && ['wrap', 'assist', 'check', 'facts', 'details'].includes(tab)) && (
           wrap ? (
             <div style={{ display: 'grid', gap: 10 }}>
@@ -396,7 +402,8 @@ function detCount(d, confirmedOnly) {
   if (confirmedOnly) return DETAIL_ROWS.filter(([k]) => ['confirmed', 'edited'].includes(f[k]?.status)).length + (doors.length && doors.every(x => ['confirmed', 'edited'].includes(x.status)) ? 1 : 0)
   return DETAIL_ROWS.length + 1
 }
-function CallerDetails({ iid, details, setDetails, onErr, ended, wrap }) {
+function CallerDetails({ iid, details, setDetails, onErr, ended, wrap, onSaved }) {
+  const [reopen, setReopen] = useState(false)   // a saved call opened from Call history, being changed
   const [edit, setEdit] = useState(null)        // field key being edited, or 'doors'
   const [val, setVal] = useState('')
   const [doorsDraft, setDoorsDraft] = useState([])
@@ -424,10 +431,11 @@ function CallerDetails({ iid, details, setDetails, onErr, ended, wrap }) {
     const { data, error } = await supabase.rpc('cx_details_finalize', { p_interaction: iid, p_outcome: pick, p_notes: noteText })
     setBusy(false)
     if (error) { onErr(error.message); return }
-    setDetails(d => ({ ...(d || {}), ...data }))
+    setDetails(d => ({ ...(d || {}), ...data })); setReopen(false)
+    onSaved?.()   // 11/28 (Becky): saved → the box goes away; Call history brings it back
   }
   const dot = st => st === 'confirmed' || st === 'edited' ? <span style={{ color: '#15803d', fontWeight: 800 }} aria-label="Confirmed">✓</span> : st === 'heard' ? <span style={{ color: '#b45309', fontWeight: 800 }} aria-label="Heard, read it back">●</span> : <span style={{ color: '#94a3b8' }} aria-label="Not heard yet">○</span>
-  const done = !!details?.finalized_at
+  const done = !!details?.finalized_at && !reopen
   return (
     <div style={{ display: 'grid', gap: 8, marginBottom: ended ? 14 : 0 }}>
       {ended && <div style={{ ...S.cap, marginBottom: 0 }}>{done ? 'Caller details · saved for Acumatica' : 'Check the caller details'}</div>}
@@ -502,7 +510,7 @@ function CallerDetails({ iid, details, setDetails, onErr, ended, wrap }) {
           <div style={{ fontSize: 11.5, opacity: 0.7 }}>Every call goes in the Acumatica file, booked or not.</div>
         </div>
       )}
-      {ended && done && <div style={{ fontSize: 12.5, color: '#15803d', fontWeight: 700 }}>✓ Saved · outcome {details.outcome}</div>}
+      {ended && done && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span style={{ fontSize: 12.5, color: '#15803d', fontWeight: 700 }}>✓ Saved · outcome {details.outcome}</span><button style={S.small} onClick={() => { setReopen(true); setOutcome(details.outcome || null); setNotes(details.notes ?? null) }}>Change details</button></div>}
     </div>
   )
 }

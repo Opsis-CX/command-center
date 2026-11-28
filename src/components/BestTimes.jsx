@@ -54,7 +54,9 @@ export default function BestTimes({ brand, zip, setZip, name = '', phone = '', a
     setDone(s); onBooked?.(s)
   }
 
-  if (!setup) return null
+  if (setup === undefined) return null
+  // 11/28: say why there are no openings instead of showing nothing (the script's [slot 1] / [slot 2] stay empty)
+  if (!setup) return <div style={{ marginTop: 12, border: '1px dashed rgba(100,116,139,.45)', borderRadius: 10, padding: 10, fontSize: 13.5 }}>Dispatch Hub isn’t set up for <b>{brand}</b> yet, so there are no openings to fill in. Check the booking calendar and offer the first two openings.</div>
   const box = { marginTop: 12, border: '1px solid rgba(47,125,91,.35)', background: 'rgba(47,125,91,.05)', borderRadius: 10, padding: 12 }
   const inp = { border: '1px solid #d6d3cc', borderRadius: 8, padding: '7px 9px', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', width: '100%' }
 
