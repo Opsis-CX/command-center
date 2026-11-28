@@ -67,7 +67,9 @@ export default function CxCallPanel() {
 
   // 11/28 (Becky): reopen a past call from Call history (CSR phone page)
   useEffect(() => {
-    const on = e => { const id = e.detail?.iid; if (!id) return; setIid(id); setLines([]); lastId.current = 0; setLive(null); setCust(null); setEnded(id); setOpen(true); setTab('wrap'); setDetails(null); setPushed(null); setStreaming(null); setPartial(null); setRisk(null); setRebuttal(null) }
+    const on = e => { const id = e.detail?.iid; if (!id) return; setIid(id); setLines([]); lastId.current = 0; setLive(null); setCust(null); setEnded(id); setOpen(true); setTab('wrap'); setDetails(null); setPushed(null); setStreaming(null); setPartial(null); setRisk(null); setRebuttal(null)
+      // load the saved details right away (the same call opened twice wouldn't re-run the loader)
+      supabase.from('cx_call_details').select('fields, doors, outcome, notes, finalized_at').eq('interaction_id', id).maybeSingle().then(({ data, error }) => { if (error) console.warn('caller details', error.message); if (data) setDetails(data) }) }
     window.addEventListener('cx-open-call', on)
     return () => window.removeEventListener('cx-open-call', on)
   }, [])
