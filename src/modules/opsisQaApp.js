@@ -201,7 +201,7 @@ export function mountOpsisQA(ROOT, cfg) {
     .concat(!OPSIS && CFG.tasks ? [['tasks', 'Tasks']] : [])
     .concat([['reporting', 'Reporting']])
     .concat(CFG.mountExt ? [['aistl', 'AI Speed to Lead']] : [])
-    .concat(CFG.mountExt && CFG.supervisor ? [['supervisor', 'Supervisor'], ['wallboard', 'Wallboard'], ['myphone', 'Phone'], ['field', 'Field Service']] : [])
+    .concat(CFG.mountExt && CFG.supervisor ? [['supervisor', 'Supervisor'], ['wallboard', 'Wallboard'], ['myphone', 'Phone'], ['field', 'Dispatch Hub']] : [])
     .concat(CFG.mountExt ? [['wfm', 'Workforce']] : []).concat(CFG.mountExt && CFG.supervisor ? [['intraday', 'Intraday']] : [])],
     ['YOUR SETUP', [['qasettings', 'QA settings'], ['kb', 'Knowledge base']].concat(CFG.callSources && (IS_ADMIN || CFG.staff) ? [['connect', 'Connect your calls']] : []).concat(CFG.mountExt && CFG.supervisor ? [['phonesetup', 'Phone setup'], ['callflow', 'Call flow']] : []).concat(IS_ADMIN ? [['team', 'Team & access'], ['brandset', 'Portal settings']] : [])]];
   // Help (2026-11-15): the portal user manual, searchable, for self-serve. GarageCo portal only (not CSR logins, not the Opsis CX portal).
@@ -3775,7 +3775,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var EXT = null;
   // Workforce (Erlang C) + AI Speed to Lead (2026-11-09): Command Center pages mounted inside this shell (CFG.mountExt).
   function vExt(kind) {
-    setMain(crumb([[({ wfm: 'Workforce', supervisor: 'Supervisor', wallboard: 'Wallboard', myphone: 'Phone', field: 'Field Service', phonesetup: 'Phone setup', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
+    setMain(crumb([[({ wfm: 'Workforce', supervisor: 'Supervisor', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', phonesetup: 'Phone setup', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
     // the top bar's brand / location picks go along (Becky 11/20: Apple picked, wallboard still showed every brand)
     if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice() });
   }
