@@ -109,7 +109,8 @@ export default function CxCallPanel() {
     })()
     return () => { dead = true; if (ch) supabase.removeChannel(ch) }
   }, [iid, load])
-  useEffect(() => { if (!iid) return; supabase.from('cx_call_details').select('fields, doors, outcome, notes, finalized_at').eq('interaction_id', iid).maybeSingle().then(({ data }) => { if (data) setDetails(d => ({ ...data, ...(d || {}) })) }) }, [iid])
+  // 11/28: caller ID fills the Phone row (already confirmed), then load what's been captured so far
+  useEffect(() => { if (!iid) return; supabase.rpc('cx_details_seed', { p_interaction: iid }).then(({ data }) => { if (data) setDetails(d => ({ ...data, ...(d || {}) })) }) }, [iid])
   useEffect(() => { if (!iid) return; supabase.rpc('csr_cx_customer', { p_interaction: iid }).then(({ data }) => setCust(data || null)) }, [iid])
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t) }, [])
   useEffect(() => { const b = trBox.current; if (b && tab === 'transcript') b.scrollTop = b.scrollHeight }, [lines, tab])
@@ -123,6 +124,8 @@ export default function CxCallPanel() {
     if (pushed && (!polled || pushed.id >= polled.id)) return pushed.payload
     return polled?.payload || null
   }, [live, pushed])
+  // 11/28 one script: the call screen ticks its checklist from what's been covered and captured
+  useEffect(() => { window.dispatchEvent(new CustomEvent('cx-covered', { detail: { checklist: assist?.checklist || [], fields: details?.fields || {}, doors: details?.doors || [] } })) }, [assist?.checklist, details])
   // 2: the script follows the call — tell the call screen which step we're on
   useEffect(() => { if (assist?.step_no) window.dispatchEvent(new CustomEvent('cx-step', { detail: { step_no: assist.step_no } })) }, [assist?.step_no])
   async function ask(e) {
@@ -134,6 +137,9 @@ export default function CxCallPanel() {
   const alerts = useMemo(() => (live?.assist || []).filter(a => a.kind === 'alert').slice(-3).reverse(), [live])
   const wrap = useMemo(() => [...(live?.assist || [])].reverse().find(a => a.kind === 'wrap')?.payload || i?.ai_wrap || null, [live, i])
   const liveNow = i && ['connected', 'held'].includes(i.status)
+  // 11/28 (Becky: "we need one script"): when the guided script is on screen, it is the only script —
+  // this panel drops its Next card, checklist, facts and rebuttal box and keeps controls, caller details and transcript
+  const hasScript = typeof document !== 'undefined' && !!document.querySelector('.cs-root')
 
   // 11/25: while the panel is open it is docked as the right column; the call screen makes room (body.cx-docked)
   const showing = !!(voice && iid && i && open && (liveNow || ended))
@@ -233,11 +239,10 @@ export default function CxCallPanel() {
       {xfer && liveNow && <TransferBox iid={iid} onDone={() => { setXfer(false); load() }} onErr={setErr} inbound={i.direction === 'in'} />}
       {err && <div style={{ ...S.note, color: /notified|blocked/.test(err) ? 'light-dark(#166534, #29bc61)' : 'light-dark(#b91c1c, #e86464)' }}>{err}</div>}
 
-      {alerts.length > 0 && liveNow && (
-        <div style={S.alert}>⚠ {alerts[0].payload?.text}</div>
-      )}
+      {/* only alerts that need action now: recording paused for card details (coaching notes no longer interrupt) */}
+      {liveNow && alerts.filter(a => a.payload?.pci || !hasScript).slice(0, 1).map(a => <div key={a.id || 'a'} style={S.alert}>⚠ {a.payload?.text}</div>)}
 
-      {liveNow && rebuttal && (
+      {liveNow && rebuttal && !hasScript && (
         <div style={{ margin: '0 14px 10px', padding: '10px 12px', borderRadius: 12, background: 'light-dark(#fef9c3, #393613)', border: '1px solid light-dark(#fde047, #6b5f1a)' }}>
           <div style={{ ...S.cap, display: 'flex', justifyContent: 'space-between', color: 'light-dark(#854d0e, #e0c35a)' }}>
             <span>They asked: {rebuttal.q}</span>
@@ -247,13 +252,13 @@ export default function CxCallPanel() {
         </div>
       )}
 
-      {liveNow && risk && (
+      {liveNow && risk && (risk.kind === 'upset' || talk >= 150) && (
         <div style={{ ...S.alert, background: 'light-dark(#fef2f2, #391313)', color: 'light-dark(#991b1b, #e46767)', borderColor: 'light-dark(#fecaca, #643030)' }}>
           {risk.kind === 'no_booking_ask' ? '📅 Ask for the booking before they go' : '❤️ Caller is upset — slow down, acknowledge, then solve'}{risk.reason ? <div style={{ fontWeight: 500, fontSize: 12.5, marginTop: 2 }}>{risk.reason}</div> : null}
         </div>
       )}
 
-      {liveNow && (
+      {liveNow && !hasScript && (
         <div style={{ margin: '0 14px 10px', display: 'grid', gap: 8 }}>
           {(streaming?.next || assist) ? (
             <div style={S.next}>
@@ -269,7 +274,7 @@ export default function CxCallPanel() {
       )}
 
       <div style={S.tabs}>
-        {(liveNow ? [['details', `Caller${detCount(details) ? ` · ${detCount(details, true)} of ${detCount(details)}` : ''}`], ['check', `Checklist${(assist?.checklist || []).length ? ` · ${assist.checklist.filter(c => c.done).length} of ${assist.checklist.length}` : ''}`], ['transcript', 'Transcript'], ['facts', 'Facts'], ['customer', 'History']] : [['wrap', 'Wrap-up'], ['transcript', 'Transcript'], ['customer', 'History']]).map(([k, l]) => (
+        {(liveNow ? [['details', `Caller${detCount(details) ? ` · ${detCount(details, true)} of ${detCount(details)}` : ''}`], ...(hasScript ? [['transcript', 'Transcript'], ['customer', 'History']] : [['check', `Checklist${(assist?.checklist || []).length ? ` · ${assist.checklist.filter(c => c.done).length} of ${assist.checklist.length}` : ''}`], ['transcript', 'Transcript'], ['facts', 'Facts'], ['customer', 'History']])] : [['wrap', 'Wrap-up'], ['transcript', 'Transcript'], ['customer', 'History']]).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} style={{ ...S.tabBtn, ...((tab === k || (!liveNow && ['assist', 'check', 'facts', 'details'].includes(tab) && k === 'wrap')) ? S.tabOn : {}) }}>{l}</button>
         ))}
       </div>
