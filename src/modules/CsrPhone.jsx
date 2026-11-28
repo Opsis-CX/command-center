@@ -211,11 +211,11 @@ export default function CsrPhone({ accent = '#14302A' }) {
               </div>
             </div>
             <div style={S.card}>
-              <div style={S.h}>My recent calls</div>
+              <div style={S.h}>Call history <span style={{ fontWeight: 500, fontSize: 12, opacity: 0.6, textTransform: 'none', letterSpacing: 0 }}>· click a call to open its details</span></div>
               {(d.recent || []).length === 0 ? <p style={S.mut}>No calls yet.</p> : (
                 <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}><tbody>
                   {(d.recent || []).slice(0, 12).map((r, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid light-dark(#eef2f6, #2a3439)' }}>
+                    <tr key={i} onClick={r.iid ? () => window.dispatchEvent(new CustomEvent('cx-open-call', { detail: { iid: r.iid } })) : undefined} title={r.iid ? 'Open this call' : undefined} style={{ borderTop: '1px solid light-dark(#eef2f6, #2a3439)', cursor: r.iid ? 'pointer' : 'default' }}>
                       <td style={{ padding: '6px 4px', whiteSpace: 'nowrap' }}>{r.kind === 'in' ? '↘ In' : '↗ Out'}</td>
                       <td style={{ padding: '6px 4px' }}>{r.name || 'Customer'} <span style={{ opacity: 0.55 }}>…{r.last4}</span></td>
                       <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', color: 'light-dark(#475569, #b3c1c7)' }}>{r.disposition || r.status || ''}</td>
