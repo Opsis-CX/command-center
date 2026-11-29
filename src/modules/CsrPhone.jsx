@@ -34,6 +34,42 @@ const STATE_LOOK = {
   offline: { label: 'Logged out', color: 'light-dark(#64748b, #9fb4bb)', bg: 'light-dark(#f1f5f9, #1b2327)' },
 }
 
+// 11/28 (Becky): cards held for the Acumatica import. Opsis admins only (the RPC returns null for everyone else).
+// Downloading erases the card numbers from our system in the same step. Import the file, then delete it.
+const GARAGECO = 'c7c50cda-92a6-4665-baa3-3e207f853326'
+function CardExport() {
+  const [n, setN] = useState(null)
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const load = useCallback(() => { supabase.rpc('cx_card_pending', { p_client: GARAGECO }).then(({ data }) => setN(data ?? null)) }, [])
+  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t) }, [load])
+  if (n == null || (n === 0 && !msg)) return null
+  const go = async () => {
+    setBusy(true); setSure(false)
+    const { data, error } = await supabase.rpc('cx_card_export', { p_client: GARAGECO })
+    setBusy(false)
+    if (error) { setMsg(error.message); return }
+    const rows = data || []
+    const cols = ['call_at', 'brand', 'location', 'customer', 'phone', 'email', 'address', 'outcome', 'card_type', 'card_number', 'card_exp', 'name_on_card']
+    const q = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }
+    const csv = [cols.join(','), ...rows.map(r => cols.map(c => q(r[c])).join(','))].join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    const a = document.createElement('a'); a.href = url; a.download = `acumatica-cards-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+    setMsg(`${rows.length} card${rows.length === 1 ? '' : 's'} downloaded and erased from our system. Import the file into Acumatica, then delete it.`)
+    load()
+  }
+  return (
+    <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <span style={{ flex: 1, minWidth: 220 }}>{msg || <><b>{n} card{n === 1 ? '' : 's'} waiting for the Acumatica import.</b> Downloading erases them here. Cards not downloaded within 4 days are erased automatically.</>}</span>
+      {n > 0 && !sure && <button disabled={busy} onClick={() => setSure(true)} style={S.btn}>Download cards</button>}
+      {n > 0 && sure && <><button disabled={busy} onClick={go} style={{ ...S.btn, background: '#b45309', borderColor: '#b45309', color: '#fff' }}>Download and erase</button><button onClick={() => setSure(false)} style={S.btn}>Cancel</button></>}
+      {msg && n === 0 && <button onClick={() => setMsg('')} style={S.btn}>OK</button>}
+    </div>
+  )
+}
+
 export default function CsrPhone({ accent = '#14302A' }) {
   const voice = useVoice()
   const [d, setD] = useState(null)
@@ -167,6 +203,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     <div className="csr-wrap" style={S.wrap}>
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
+      <CardExport />
       {resume && (
         <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>
           <span style={{ flex: 1, minWidth: 220 }}><b>Your {resume.at ? tme(resume.at) : 'last'} call{resume.name ? ` with ${resume.name}` : ''} (…{resume.last4}) still needs a disposition.</b></span>

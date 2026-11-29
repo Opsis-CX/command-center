@@ -393,6 +393,62 @@ export default function CxCallPanel() {
 }
 
 // ---------- 11/28: caller details (fill themselves; CSR confirms or edits) ----------
+// 11/28 (Becky): card on file. The CSR types it once; after saving, only the last 4 show (even to the CSR).
+// The number is held encrypted on the server until the Acumatica export, which erases it. No CVV is ever kept.
+function CardOnFile({ iid, done, onErr }) {
+  const [card, setCard] = useState(null)
+  const [open, setOpen] = useState(false)
+  const [num, setNum] = useState('')
+  const [exp, setExp] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (!iid) return; supabase.rpc('csr_card_get', { p_interaction: iid }).then(({ data }) => setCard(data || null)) }, [iid])
+  const clear = () => { setNum(''); setExp(''); setName('') }
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true)
+    const { data, error } = await supabase.rpc('csr_card_set', { p_interaction: iid, p_number: num, p_exp: exp, p_name: name || null })
+    setBusy(false)
+    if (error) { onErr?.(error.message); return }
+    clear(); setOpen(false); setCard(data)
+  }
+  const remove = async () => {
+    setBusy(true); const { error } = await supabase.rpc('csr_card_clear', { p_interaction: iid }); setBusy(false)
+    if (error) onErr?.(error.message); else setCard(null)
+  }
+  const fmt = v => v.replace(/\D/g, '').slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ')
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <div style={{ ...S.cap, marginTop: 6, marginBottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span>Card on file</span>
+        {!done && !open && <button style={S.small} disabled={busy} onClick={() => { clear(); setOpen(true) }}>{card ? 'Replace' : 'Add'}</button>}
+      </div>
+      {card && !open && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+          <span style={{ color: '#15803d', fontWeight: 800 }}>✓</span>
+          <b>{card.kind} •••• {card.last4}</b>
+          <span style={{ fontSize: 11.5, color: 'light-dark(#64748b, #9fb4bb)', flex: 1 }}>Held for the Acumatica import, then erased</span>
+          {!done && <button style={S.small} disabled={busy} onClick={remove}>Remove</button>}
+        </div>
+      )}
+      {!card && !open && <div style={{ fontSize: 12.5, color: 'light-dark(#94a3b8, #6b7c83)' }}>No card yet. The recording pauses while the caller reads it.</div>}
+      {open && (
+        <form onSubmit={save} autoComplete="off" style={{ display: 'grid', gap: 6 }}>
+          <input aria-label="Card number" placeholder="Card number" inputMode="numeric" autoComplete="off" value={num} onChange={e => setNum(fmt(e.target.value))} style={S.input} />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input aria-label="Expiration (MM/YY)" placeholder="MM/YY" inputMode="numeric" autoComplete="off" value={exp} onChange={e => setExp(e.target.value.replace(/[^\d/]/g, '').slice(0, 7))} style={{ ...S.input, width: 90 }} />
+            <input aria-label="Name on card (optional)" placeholder="Name on card (optional)" autoComplete="off" value={name} onChange={e => setName(e.target.value.slice(0, 80))} style={{ ...S.input, flex: 1 }} />
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="submit" disabled={busy || num.replace(/\D/g, '').length < 13 || !exp} style={{ ...S.small, background: '#15803d', color: '#fff', borderColor: '#15803d' }}>Save card</button>
+            <button type="button" onClick={() => { clear(); setOpen(false) }} style={S.small}>Cancel</button>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'light-dark(#64748b, #9fb4bb)' }}>Don’t read the full number back. After saving, only the last 4 show.</div>
+        </form>
+      )}
+    </div>
+  )
+}
+
 const DETAIL_ROWS = [['name', 'Name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Service address'], ['home_business', 'Home or business'], ['approver', 'Who approves'], ['heard_about', 'Heard about us'], ['issue', 'What’s going on']]
 const OUTCOMES = ['Booked', 'Not booked', 'Transferred', 'No opportunity']
 function detCount(d, confirmedOnly) {
@@ -464,6 +520,7 @@ function CallerDetails({ iid, details, setDetails, onErr, ended, wrap, onSaved }
           </div>
         )
       })}
+      <CardOnFile iid={iid} done={done} onErr={onErr} />
       <div style={{ ...S.cap, marginTop: 6, marginBottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span>Doors{doors.length ? ` · ${doors.length}` : ''}</span>
         {!done && edit !== 'doors' && <button style={S.small} onClick={() => { setEdit('doors'); setDoorsDraft(doors.length ? doors.map(x => ({ ...x })) : [{ kind: '', size: '', age: '', issue: '' }]) }}>{doors.length ? 'Edit' : 'Add'}</button>}
