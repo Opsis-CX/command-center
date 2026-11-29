@@ -338,7 +338,7 @@ export default function CxCallPanel() {
                 {(cust.history || []).length === 0 && <div style={S.empty}>First time we’ve talked to this number.</div>}
                 {(cust.history || []).slice(0, 12).map((h, n) => (
                   <div key={n} style={S.box}>
-                    <div style={{ fontSize: 12.5 }}><b>{h.kind}</b> · {h.at ? ago(h.at) : ''}{h.who ? ` · ${h.who}` : ''}</div>
+                    <div style={{ fontSize: 12.5 }}><b style={h.source === 'acumatica' ? { color: '#0e7490' } : undefined}>{h.kind}</b> · {h.at ? ago(h.at) : ''}{h.who ? ` · ${h.who}` : ''}</div>
                     <div style={{ fontSize: 12, opacity: 0.8 }}>{[h.status, h.brand, h.secs ? `${Math.round(h.secs / 60)} min` : null].filter(Boolean).join(' · ')}</div>
                     {h.summary && <div style={{ fontSize: 12.5, marginTop: 3 }}>{h.summary}</div>}
                   </div>
@@ -454,7 +454,7 @@ function CallerDetails({ iid, details, setDetails, onErr, ended, wrap, onSaved }
               </form>
             ) : (
               <>
-                <span style={{ fontSize: 13, fontWeight: r?.value ? 600 : 400, color: r?.value ? 'inherit' : 'light-dark(#94a3b8, #6b7c83)', overflowWrap: 'anywhere' }}>{r?.value || 'Not heard yet'}</span>
+                <span style={{ fontSize: 13, fontWeight: r?.value ? 600 : 400, color: r?.value ? 'inherit' : 'light-dark(#94a3b8, #6b7c83)', overflowWrap: 'anywhere' }}>{r?.value || 'Not heard yet'}{r?.source === 'acumatica' && r?.status === 'heard' && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: '#0e7490', background: 'light-dark(#e8f4f6, #12303a)', borderRadius: 10, padding: '2px 7px', whiteSpace: 'nowrap' }} title="Filled from Acumatica. Read it back and confirm.">From Acumatica</span>}</span>
                 <span style={{ display: 'flex', gap: 4 }}>
                   {r?.status === 'heard' && !done && <button disabled={busy} onClick={() => save(k, null)} style={{ ...S.small, background: '#15803d', color: '#fff', borderColor: '#15803d' }} aria-label={`Confirm ${label}`}>✓</button>}
                   {!done && <button disabled={busy} onClick={() => { setEdit(k); setVal(r?.value || '') }} style={S.small}>{r?.value ? 'Edit' : 'Add'}</button>}
