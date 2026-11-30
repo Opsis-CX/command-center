@@ -80,7 +80,7 @@ export default function Overview() {
         <div className="ov-tools">
           {d?.opsis && (d.cc_options || []).length > 0 && (
             <select className="ov-btn" value={cc} onChange={e => setCc(e.target.value)} aria-label="Client">
-              <option value="">All our clients</option>
+              <option value="">All client projects</option>
               {[...d.cc_options].sort((a, b) => (a === 'Not assigned yet') - (b === 'Not assigned yet') || a.localeCompare(b)).map(o => <option key={o} value={o}>{o}</option>)}
             </select>
           )}
@@ -107,13 +107,13 @@ export default function Overview() {
       {d?.opsis && !cc && (
         <section className="ov-card" aria-label="By client">
           <div className="ov-cardhead">
-            <h2>By client<Info text="Calls our agents took, split by the contact-center client they took them for. Each call's brand (Five9 skill) is assigned to a client in Admin settings → Contact center clients." /></h2>
+            <h2>By client project<Info text="Calls our agents took, split by the contact-center client project they took them for (for example GarageCo · Web Leads). Each call's brand (Five9 skill) is assigned to a client in Admin settings → Contact center clients." /></h2>
             <button className="ov-link" onClick={() => navigate('/cc-clients')}>Assign brands to clients →</button>
           </div>
           {(d.by_client || []).length === 0 ? <p className="ov-empty">No calls in this range.</p> : (
             <div style={{ overflowX: 'auto' }}>
               <table className="ov-tbl">
-                <thead><tr><th>Client</th><th>Calls</th><th>QA score</th><th>Booking rate</th><th>Agents</th><th>vs previous</th></tr></thead>
+                <thead><tr><th>Client project</th><th>Calls</th><th>QA score</th><th>Booking rate</th><th>Agents</th><th>vs previous</th></tr></thead>
                 <tbody>
                   {d.by_client.map(r => {
                     const un = r.client === 'Not assigned yet'
