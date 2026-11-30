@@ -287,7 +287,7 @@ function OutboundWork({ me }) {
         setContact(row); setInfo(null); callStarted.current = false
         // Progressive with a 0-second countdown = auto-dial: the call goes out the moment the
         // lead is handed over — no Call, Pause or Skip for the agent.
-        setPhase('countdown'); setCountdown(isAutoDial(c) ? (Date.now() - lastSave.current < 20000 ? 5 : 0) : popSecs(c))
+        setPhase('countdown'); setCountdown(Date.now() - lastSave.current < 30000 ? Math.max(10, isAutoDial(c) ? 0 : popSecs(c)) : (isAutoDial(c) ? 0 : popSecs(c)))  // 11/30 Becky: at least 10s between outbound calls
         return
       }
       setContact(null); setPhase('idle'); setMsg('No one to call right now. Checking again every few seconds…')
