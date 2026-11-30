@@ -29,23 +29,24 @@ function Delta({ cur, prev, unit = '', better = 'up', digits = 1, fmt }) {
 
 export default function Overview() {
   const navigate = useNavigate()
-  const { id, current, list } = useWorkspace()
+  const { id, current } = useWorkspace()
   const client = id || OPSIS_CX
   const name = current ? current.name : 'Opsis CX'
   const [days, setDays] = useState(7)
+  const [cc, setCc] = useState('')   // Opsis CX only: one contact-center client, '' = all of our work
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
 
   useEffect(() => {
     let on = true
     setD(null); setErr('')
-    supabase.rpc('cc_overview', { p_client: client, p_days: days }).then(({ data, error }) => {
+    supabase.rpc('cc_overview', { p_client: client, p_days: days, p_cc: id ? null : (cc || null) }).then(({ data, error }) => {
       if (!on) return
       if (error) setErr(error.message || 'Could not load the overview.')
       else setD(data)
     })
     return () => { on = false }
-  }, [client, days])
+  }, [client, days, cc, id])
 
   const c = d?.cur || {}, p = d?.prev || null
   const has = (c.n || 0) > 0
@@ -74,9 +75,15 @@ export default function Overview() {
       <header className="ov-head">
         <div>
           <h1>Overview</h1>
-          <p>How {name}'s customer contact is doing across phone, AI and quality</p>
+          <p>{d?.opsis ? <>How <b>our team</b> is doing across every client we take calls for{cc ? <> · showing <b>{cc}</b></> : null}</> : <>How {name}'s customer contact is doing across phone, AI and quality</>}</p>
         </div>
         <div className="ov-tools">
+          {d?.opsis && (d.cc_options || []).length > 0 && (
+            <select className="ov-btn" value={cc} onChange={e => setCc(e.target.value)} aria-label="Client">
+              <option value="">All our clients</option>
+              {[...d.cc_options].sort((a, b) => (a === 'Not assigned yet') - (b === 'Not assigned yet') || a.localeCompare(b)).map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
+          )}
           <select className="ov-btn" value={days} onChange={e => setDays(+e.target.value)} aria-label="Date range">
             {RANGES.map(r => <option key={r[0]} value={r[0]}>{r[1]}</option>)}
           </select>
@@ -84,9 +91,7 @@ export default function Overview() {
         </div>
       </header>
 
-      {!id && list && list.length > 0 && (
-        <div className="ov-banner">Showing <b>Opsis CX</b>. Click your picture (top right) → <b>Workspace</b> and pick a client to see their numbers and open their portal pages here.</div>
-      )}
+
       {err && <div className="ov-banner ov-err">{err}</div>}
 
       <section aria-label="Key numbers" className="ov-kpis">
@@ -98,6 +103,41 @@ export default function Overview() {
           </div>
         ))}
       </section>
+
+      {d?.opsis && !cc && (
+        <section className="ov-card" aria-label="By client">
+          <div className="ov-cardhead">
+            <h2>By client<Info text="Calls our agents took, split by the contact-center client they took them for. Each call's brand (Five9 skill) is assigned to a client in Admin settings → Contact center clients." /></h2>
+            <button className="ov-link" onClick={() => navigate('/cc-clients')}>Assign brands to clients →</button>
+          </div>
+          {(d.by_client || []).length === 0 ? <p className="ov-empty">No calls in this range.</p> : (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="ov-tbl">
+                <thead><tr><th>Client</th><th>Calls</th><th>QA score</th><th>Booking rate</th><th>Agents</th><th>vs previous</th></tr></thead>
+                <tbody>
+                  {d.by_client.map(r => {
+                    const un = r.client === 'Not assigned yet'
+                    const dq = r.qa != null && r.prev_qa != null ? r.qa - r.prev_qa : null
+                    const tone = r.qa == null ? 'ov-flat' : r.qa < 75 ? 'ov-down' : r.qa < 85 ? 'ov-flat' : 'ov-up'
+                    return (
+                      <tr key={r.client}>
+                        <td>{un ? <button className="ov-link" onClick={() => navigate('/cc-clients')} title="Some brands aren't assigned to a client yet">Not assigned yet →</button>
+                          : <button className="ov-link" style={{ color: 'var(--ink)' }} onClick={() => setCc(r.client)} title={`Show only ${r.client}`}><b>{r.client}</b></button>}</td>
+                        <td>{Number(r.calls).toLocaleString()}</td>
+                        <td><span className={'ov-pill ' + tone}>{r.qa ?? '—'}</span></td>
+                        <td>{r.conv == null ? '—' : r.conv + '%'}</td>
+                        <td>{r.agents}</td>
+                        <td className="ov-wrap">{r.prev_calls ? <span className={'ov-pill ' + (r.calls >= r.prev_calls ? 'ov-up' : 'ov-down')}>{r.calls >= r.prev_calls ? '▲' : '▼'} {Math.abs(r.calls - r.prev_calls)} calls</span> : null}
+                          {dq != null && Math.abs(dq) >= 0.1 ? <span className={'ov-pill ' + (dq > 0 ? 'ov-up' : 'ov-down')} style={{ marginLeft: 6 }}>{dq > 0 ? '▲' : '▼'} {Math.abs(dq).toFixed(1)} QA</span> : null}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="ov-row">
         <div className="ov-card ov-wide">
@@ -154,7 +194,7 @@ export default function Overview() {
             : (
               <div style={{ overflowX: 'auto' }}>
                 <table className="ov-tbl">
-                  <thead><tr><th>Agent</th><th>Calls</th><th>QA score</th><th>30-day avg</th><th>Booking rate</th><th>Most common miss</th>{id && <th><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Action</span></th>}</tr></thead>
+                  <thead><tr><th>Agent</th><th>Calls</th><th>QA score</th><th>30-day avg</th><th>Booking rate</th><th>Most common miss</th>{d?.opsis && !cc && <th>Clients</th>}{id && <th><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Action</span></th>}</tr></thead>
                   <tbody>
                     {d.coach.map(a => {
                       const tone = a.qa == null ? 'ov-flat' : a.qa < 75 ? 'ov-down' : a.qa < 85 ? 'ov-flat' : 'ov-up'
@@ -167,6 +207,7 @@ export default function Overview() {
                           <td>{a.qa30 ?? '—'}</td>
                           <td>{a.conv == null ? '—' : a.conv + '%'}</td>
                           <td className="ov-wrap">{a.miss ? `${a.miss} (${a.miss_n})` : '—'}</td>
+                          {d?.opsis && !cc && <td className="ov-wrap">{a.clients || '—'}</td>}
                           {id && <td><button className="ov-btn ov-sm" onClick={() => goClient('hub')}>Coach</button></td>}
                         </tr>
                       )

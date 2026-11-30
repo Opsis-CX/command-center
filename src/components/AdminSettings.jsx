@@ -44,6 +44,7 @@ export const ADMIN_NAV = [
   ] },
   { group: 'Opsis admin', items: [
     { to: '/clients', label: 'Clients', perm: 'clients.view_only' },
+    { to: '/cc-clients', label: 'Contact center clients', perm: 'clients.view_only' },
     { to: '/service-account', label: 'Service account', perm: '__admin' },
     { to: '/updates', label: 'Updates', perm: '__updates_post' },
     { to: '/backend/quotes', label: 'Daily quotes', perm: '__admin' },
