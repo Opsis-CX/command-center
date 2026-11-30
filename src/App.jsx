@@ -83,6 +83,7 @@ import AppHeader from './components/AppHeader'
 import { RefreshProvider, RefreshBoundary } from './lib/refresh'
 import PushEnrollmentBanner from './components/PushEnrollmentBanner'
 import Seasonal from './components/Seasonal'
+import PortalThanksgiving from './components/PortalThanksgiving'
 import MeetingReminder from './components/MeetingReminder'
 import LsaReminderPopup from './components/LsaReminderPopup'
 import PhotoNudge from './components/PhotoNudge'
@@ -166,6 +167,7 @@ function MaybeVoice({ enabled, canCallPeople, canDialNumbers, children }) {
 // A tiny wrapper so the assessment route can read :appId from the URL and
 // pass it into the form as a prop.
 import { useParams } from 'react-router-dom'
+import TechDay from './modules/TechDay'
 // /profile = your own page; /profile/:id = anyone's page (Admins and Owners only; the database enforces it)
 function ProfileRoute() {
   const { id } = useParams()
@@ -214,7 +216,7 @@ export default function App() {
   // signed in can reach the application and assessment forms.
   // /sms-consent is the agent SMS opt-in page — public on purpose (carrier/Twilio
   // review). Note it's an exact match: the admin report at /sms-consents is NOT public.
-  const publicPaths = ['/apply', '/assessment', '/sms-consent']
+  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech'] // /tech/:token = FSM tech/rep phone page (secret link)
   const isPublic = publicPaths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
   // /mock-call is public ONLY for someone with no session at all (the legacy
   // emailed link). Anyone signed in — client portal, trainee, staff — must fall
@@ -233,6 +235,7 @@ export default function App() {
         <Route path="/assessment/:appId" element={<AssessmentRoute />} />
         <Route path="/assessment" element={<AssessmentForm />} />
         <Route path="/sms-consent" element={<SmsConsentForm />} />
+        <Route path="/tech/:token" element={<TechDay />} />
         <Route path="/mock-call/:appId" element={<MockCallRoute />} />
         <Route path="/mock-call" element={<Login />} />
       </Routes>
@@ -249,7 +252,8 @@ export default function App() {
 const isQaStaff = isAdmin || ['owner', 'admin', 'asc', 'certification', 'quality', 'marketing', 'support'].includes(String(appRole || '').toLowerCase())
   if (location.pathname === '/opsis-qa' && isQaStaff && !inTraining) {
     // ?client=<id> picks the portal (Portals ▾ menu); no param = GarageCo, as before.
-    return <StaffPortal OpsisQAPortal={OpsisQAPortal} defaultLogo={OPSIS_CX_PORTAL_LOGO} hasCsrs={canAny(appRole, 'quality_audit.call_reviews')} onSignOut={() => signOut()} />
+    // the Thanksgiving banner shows here too, so staff can see exactly what the client portal shows
+    return <><StaffPortal OpsisQAPortal={OpsisQAPortal} defaultLogo={OPSIS_CX_PORTAL_LOGO} hasCsrs={canAny(appRole, 'quality_audit.call_reviews')} onSignOut={() => signOut()} /><PortalThanksgiving /></>
   }
   // External client-portal login: a branded, single-purpose shell that shows ONLY
   // Call QA (their own data, RLS-enforced — CallRail/LightSpeed only, never Five9)
@@ -268,6 +272,10 @@ function CsrPortal({ session }) {
   const [mustChange, setMustChange] = useState(null) // null = still checking
   // Phone tab (2026-11-10): CSRs set up to take or make calls get the phone first.
   const [hasPhone, setHasPhone] = useState(false)
+  const [phoneChecked, setPhoneChecked] = useState(false)
+  // New CSR view (Becky 11/30): one left menu (Phone if on, Coaching Hub, Practice). RPC csr_view_get says
+  // whether this login gets it (test logins now, a company switch later) and whether the phone is allowed.
+  const [view, setView] = useState(null) // { new_view, phone_allowed }
   const [tab, setTab] = useState(() => { try { return localStorage.getItem('csr-tab') || 'phone' } catch { return 'phone' } })
   const pickTab = (t) => { setTab(t); try { localStorage.setItem('csr-tab', t) } catch { /* private mode */ } }
 
@@ -277,8 +285,11 @@ function CsrPortal({ session }) {
       .then(({ data }) => { if (active) setMustChange(!!data?.must_change_password) })
       .catch(() => { if (active) setMustChange(false) })
     supabase.rpc('csr_phone_get')
-      .then(({ data }) => { if (active) setHasPhone(!!(data && (data.manual || (data.lines || []).length))) })
-      .catch(() => {})
+      .then(({ data }) => { if (active) { setHasPhone(!!(data && (data.manual || (data.lines || []).length))); setPhoneChecked(true) } })
+      .catch(() => { if (active) setPhoneChecked(true) })
+    supabase.rpc('csr_view_get')
+      .then(({ data }) => { if (active) setView(data || {}) })
+      .catch(() => { if (active) setView({}) })
     return () => { active = false }
   }, [session.user.id])
 
@@ -291,8 +302,9 @@ function CsrPortal({ session }) {
     return () => { active = false }
   }, [session.user.id])
 
-  if (mustChange === null || brand === null) return <div className="loading-screen">Loading…</div>
+  if (mustChange === null || brand === null || view === null || !phoneChecked) return <div className="loading-screen">Loading…</div>
   if (mustChange) return <ChangePassword forced onDone={() => setMustChange(false)} />
+  if (view.new_view) return <OpsisQAPortal csrSelf csrPhone={hasPhone && !!view.phone_allowed} csrHub={view.hub !== false} logo={brand.portal_logo_url || undefined} onSignOut={() => signOut()} />
 
   const accent = brand.portal_accent || '#0f766e'
   const name = brand.portal_name || 'GarageCo'
@@ -377,8 +389,8 @@ function ClientPortal({ session, clientId }) {
 
   const newView = myV2 ?? !!brand.portal_v2
   if (newView && !classic) {
-    return <OpsisQAPortal logo={brand.portal_logo_url || undefined} hasCsrs={hasCsrs} csrMode="manager"
-      onClassic={() => setClassicView(true)} onSignOut={() => signOut()} />
+    return <><OpsisQAPortal logo={brand.portal_logo_url || undefined} hasCsrs={hasCsrs} csrMode="manager"
+      onClassic={() => setClassicView(true)} onSignOut={() => signOut()} /><PortalThanksgiving /></>
   }
   const accent = brand.portal_accent || '#0f766e'
   const name = brand.portal_name || brand.name || 'Call QA'
@@ -387,6 +399,7 @@ function ClientPortal({ session, clientId }) {
   )
   return (
     <div style={{ minHeight: '100vh', background: 'light-dark(#f1f5f9, #1b2327)' }}>
+      <PortalThanksgiving />
       <header style={{ background: accent, color: '#fff', padding: '0 20px', height: 58, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {brand.portal_logo_url

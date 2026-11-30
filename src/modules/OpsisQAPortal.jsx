@@ -36,6 +36,7 @@ import CxTrends from '../components/CxTrends'
 import { CoachingDesk, CoachingInbox } from '../components/Coaching'
 import WfmIntraday from '../components/WfmIntraday'
 import CallFlowBuilder from '../components/CallFlowBuilder'
+import FieldService from './FieldService'
 import Softphone from '../components/Softphone'
 import { VoiceProvider, RingBounce } from '../lib/voice'
 import { loadAccounts, switchAccount } from '../components/AccountSwitcher'
@@ -48,12 +49,13 @@ const PORTAL_THEME = {
   '--line': '#E8E4DC', '--line-soft': '#F1EEE8', '--surface': '#FFFFFF', '--canvas': '#F5F3EE', '--bg-soft': '#F7F5F0',
   '--passed': '#2F7D5B', '--passed-bg': '#E6F0EA', '--failed': '#A8441A', '--failed-bg': '#FCEBDD',
   fontFamily: 'Montserrat, Arial, sans-serif', color: 'light-dark(#1C2421, #e8eef0)',
+  colorScheme: 'light', // 11/25: the portal is light-only; the phone/call panel live outside #oqa and were following the computer's dark mode
 }
 
 // exported (11/25) so merged one-platform pages can read a client's data the same way the portal does
 export async function invoke(body) {
   // Reporting (call export + scorecard reports) is served by its own read-only function.
-  const fn = (body?.action === 'pwfm' || body?.action === 'ps2l') ? 'opsis-portal-ops' : body?.action === 'qaextras' ? 'opsis-qa-insights' : String(body?.action || '').startsWith('calib') ? 'opsis-qa-calibration' : body?.action === 'hubparts' ? 'hub-call-parts' : String(body?.action || '').startsWith('hub') ? 'opsis-coaching-hub' : ['export', 'scorecards', 'money', 'excused', 'billing', 'jobvalues', 'invoices', 'bucketcalls', 'callchat', 'scorereq', 'xfercalls', 'factcalls', 'rubric', 'teaminvite', 'calledit', 'callmetrics'].includes(body?.action) ? 'opsis-qa-reports' : 'opsis-qa-portal'
+  const fn = (body?.action === 'pwfm' || body?.action === 'ps2l') ? 'opsis-portal-ops' : body?.action === 'qaextras' ? 'opsis-qa-insights' : String(body?.action || '').startsWith('calib') ? 'opsis-qa-calibration' : body?.action === 'hubparts' ? 'hub-call-parts' : body?.action === 'coachplan' ? 'opsis-coaching-plan' : String(body?.action || '').startsWith('hub') ? 'opsis-coaching-hub' : ['export', 'scorecards', 'money', 'excused', 'billing', 'jobvalues', 'invoices', 'bucketcalls', 'callchat', 'scorereq', 'xfercalls', 'factcalls', 'rubric', 'teaminvite', 'calledit', 'callmetrics'].includes(body?.action) ? 'opsis-qa-reports' : 'opsis-qa-portal'
   const { data, error } = await supabase.functions.invoke(fn, { body })
   if (error) {
     let msg = 'Something went wrong loading that.'
@@ -66,7 +68,7 @@ export async function invoke(body) {
 
 // embedded (11/24, one-platform Command Center): rendered inside Command Center's shell at /w/<view>. No portal sidebar,
 // no second phone (Command Center already has one), `view` picks the page and onView reports page changes back.
-export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, csrMode = 'manager', onSignOut, onClassic, staff = false, csrSelf = false, embedded = false, view = null, onView = null }) {
+export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, csrMode = 'manager', onSignOut, onClassic, staff = false, csrSelf = false, csrPhone = false, csrHub = true, embedded = false, view = null, onView = null }) {
   const ref = useRef(null)
   const onViewRef = useRef(onView)
   onViewRef.current = onView
@@ -100,7 +102,17 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
 
   useEffect(() => {
     let active = true
-    invoke(csrSelf ? { action: 'hubme' } : clientId ? { action: 'me', client_id: clientId } : { action: 'me' })
+    // CSRs whose Coaching Hub isn't open yet (gradual rollout, Becky 11/30): who-am-I comes from their own profile.
+    const meCall = csrSelf && !csrHub
+      ? Promise.all([
+          supabase.auth.getUser().then(({ data }) => supabase.from('profiles').select('full_name, email, portal_brand').eq('id', data?.user?.id).maybeSingle()),
+          supabase.rpc('csr_portal_branding'),
+        ]).then(([{ data: p }, { data: b }]) => {
+          const name = p?.full_name || p?.email || 'there'
+          return { kind: 'csr', name, first: String(name).split(' ')[0], brand: p?.portal_brand || null, client_name: b?.portal_name || 'GarageCo', logo: b?.portal_logo_url || null }
+        })
+      : invoke(csrSelf ? { action: 'hubme' } : clientId ? { action: 'me', client_id: clientId } : { action: 'me' })
+    meCall
       .then((m) => { if (active) setMe(m) })
       .catch((e) => { if (active) setErr(e.message || 'Could not load your account.') })
     return () => { active = false }
@@ -124,7 +136,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   const phoneRef = useRef(null)
   useEffect(() => {
     // No phone on the setup interview (Becky 11/23): it mounts once setup is done.
-    if (!sup || csrSelf || setup === null || needsSetup || embedded) return
+    // CSR logins get it only when the phone is on for them (CSR view, Becky 11/30).
+    if (embedded) return   // one-platform: Command Center's own phone is used
+    if (csrSelf ? !csrPhone : (!sup || setup === null || needsSetup)) return
     const phoneEl = document.createElement('div')
     Object.entries(PORTAL_THEME).forEach(([k, v]) => { if (k.startsWith('--')) phoneEl.style.setProperty(k, v); else phoneEl.style[k] = v })
     const parking = document.createElement('div'); parking.style.display = 'none'; parking.appendChild(phoneEl)
@@ -149,7 +163,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     )
     phoneRef.current = { show: (el) => el.appendChild(phoneEl), park: () => parking.appendChild(phoneEl) }
     return () => { phoneRef.current = null; setTimeout(() => { root.unmount(); parking.remove(); host.remove() }, 0) }
-  }, [sup, csrSelf, setup === null, needsSetup]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sup, csrSelf, csrPhone, setup === null, needsSetup]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup) return
@@ -170,6 +184,8 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       brandLock: csrSelf ? me.brand : me.brand_lock,
       clientName: me.client_name,
       csrSelf,
+      csrPhone: csrSelf && !!csrPhone,
+      csrHub: !csrSelf || csrHub !== false,
       userFirst: me.first || (me.name || '').split(' ')[0],
       staff: staff || me.staff,
       userName: me.name,
@@ -208,6 +224,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
           settings: () => rpc('cx_task_settings', { p_client: cid }, 'Could not load task settings.'),
           ruleSet: ({ brand, location, kind, assignee }) => rpc('cx_task_rule_set', { p_client: cid, p_brand: brand, p_location: location || null, p_kind: kind || null, p_assignee: assignee || null }, 'Could not save.'),
           dueSet: ({ kind, minutes, business_hours }) => rpc('cx_task_due_set', { p_client: cid, p_kind: kind, p_minutes: minutes, p_business_hours: business_hours }, 'Could not save.'),
+          // Speed to Lead tasks (Becky 11/25): the AI's calls on this lead, and send it back to the AI.
+          s2lTimeline: (id) => rpc('csr_s2l_task_timeline', { p_task: id }, 'Could not load the AI calls.'),
+          s2lToAi: ({ id, when }) => rpc('csr_s2l_task_send_to_ai', { p_task: id, p_when: when || 'now' }, 'Could not send it back to the AI.'),
         }
       })(),
       // Team & access (Becky 11/20): real roles admin / rm / gm / coach / viewer, read and set with the user's own session.
@@ -396,6 +415,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'mycoach' ? <CoachingInbox />
               : kind === 'intraday' ? <WfmIntraday clientId={clientId} />
               : kind === 'callflow' ? <CallFlowBuilder clientId={clientId} />
+              : kind === 'field' ? <FieldService clientId={clientId || me.client} />
               : kind === 'myphone' ? (
                 <MemoryRouter>
                   <VoiceProvider canCallPeople={false} canDialNumbers={false}><CsrPhone accent="#14302A" /><Softphone /></VoiceProvider>

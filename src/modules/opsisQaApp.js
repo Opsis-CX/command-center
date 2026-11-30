@@ -14,7 +14,7 @@ import { printReport } from '../lib/printReport';
 // mountOpsisQA(rootEl, cfg) renders the app and returns a destroy() function.
 // cfg: { invoke(body) -> Promise<json>, role, brandLock, clientName, clientId, staff, userName, email,
 //        logo, hasCsrs, phone, mountCsr(el) -> cleanup, mountExt(kind 'wfm'|'aistl', el) -> cleanup, onSignOut(), onClassic() }
-var CSS = "#oqa{--bg:#F5F3EE;--card:#FFFFFF;--line:#E8E4DC;--line2:#F1EEE8;--ink:#1C2421;--mut:#5F6763;--g:#2F7D5B;--gd:#1F5A41;--gl:#E6F0EA;--o:#E0662A;--od:#A8441A;--ol:#FCEBDD;--side:#14302A;--blue:#3A4380}\n#oqa *{box-sizing:border-box}\n#oqa{margin:0;background:var(--bg);color:var(--ink);font-family:Montserrat,Arial,sans-serif;font-size:14px}\n#oqa a{color:var(--g)}\n#oqa button{font-family:inherit;font-size:inherit}\n#oqa .oq-app{display:flex;flex-wrap:wrap;min-height:100vh}\n#oqa aside{flex:1 1 236px;max-width:100%;background:var(--side);color:#fff;padding:22px 14px 18px;display:flex;flex-direction:column;gap:22px}\n#oqa main{flex:999 1 640px;min-width:0;padding:16px 24px 32px;display:flex;flex-direction:column;gap:16px}\n#oqa .logo{background:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:center;min-height:64px}\n#oqa .logo img{max-width:100%;max-height:48px;display:block}\n#oqa .nav{display:flex;flex-direction:column;gap:2px}\n@media (min-width:900px){#oqa aside{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto}}\n@media (max-width:899px){#oqa aside{flex-basis:100%;padding:10px 12px;gap:8px}#oqa aside .nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px;scrollbar-width:thin}#oqa aside .nav button{width:auto;flex:none;padding:8px 12px;min-height:40px;font-size:13px;gap:8px;white-space:nowrap}#oqa aside .navsec{display:none}#oqa aside > :first-child{padding:8px!important;min-height:0!important;height:auto!important}#oqa aside > :first-child img{max-height:34px}#oqa aside > :last-child:not(#nav){display:none}}@media (max-width:899px){#oqa .tbl td:first-child{position:sticky;left:0;background:#fff;z-index:1;box-shadow:2px 0 4px -2px rgba(0,0,0,.12)}#oqa .tbl thead th:first-child{position:sticky;left:0;z-index:2}#oqa .swipe{display:block!important}}#oqa .hubpick>[data-hubslot]:has(audio){flex:1 1 100%;order:2}#oqa .hubpick>[data-hubslot] audio{width:100%!important}#oqa .tbl thead th{background:#F3F1EC;padding-top:9px;padding-bottom:9px}#oqa .tbl thead th:first-child{border-radius:8px 0 0 8px}#oqa .tbl thead th:last-child{border-radius:0 8px 8px 0}\n#oqa .nav button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:10px;color:rgba(255,255,255,.85);font-size:14px;cursor:pointer;min-height:44px}\n#oqa .nav button:hover{background:rgba(255,255,255,.08);color:#fff}\n#oqa .nav button.on{background:var(--hl,#2A4A42);color:#fff;font-weight:600}\n#oqa .nav button:focus-visible,#oqa .click:focus-visible,#oqa button:focus-visible{outline:2px solid #7CC4A4;outline-offset:2px}\n#oqa .navsec{font-size:10px;letter-spacing:.18em;color:#9DBBAE;padding:14px 14px 4px;font-weight:600}\n#oqa .powered{margin-top:auto;border-top:1px solid #234840;padding:14px 8px 0;font-size:11.5px;color:#BFD1C8;display:flex;align-items:center;gap:8px}\n#oqa .oq-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}\n#oqa .oq-card.click{position:relative;transition:border-color .15s,box-shadow .15s}\n#oqa .oq-card.click:hover{border-color:#9DC7B3;box-shadow:0 2px 10px rgba(20,48,42,.06)}\n#oqa .oq-card.click .go{position:absolute;top:14px;right:14px;color:#9AA39F;font-size:14px;line-height:1;opacity:0;transition:opacity .15s}\n#oqa .oq-card.click:hover .go{opacity:1}\n#oqa .navsec2{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.45);margin:14px 12px 4px;font-weight:700}\n#oqa .ttl{margin:0;font-size:17px;font-weight:700;letter-spacing:-0.02em;color:#14302A}\n#oqa .sub{margin:4px 0 0;font-size:12.5px;color:var(--mut);line-height:1.45}\n#oqa .cap{font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#56605B}\n#oqa .mut{color:var(--mut)}\n#oqa .num{font-variant-numeric:tabular-nums}\n#oqa .more{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:#2F5E4E;min-height:32px;display:inline-flex;align-items:center;gap:4px}\n#oqa .more:hover{color:var(--ink)}\n#oqa .sel{border:1px solid #E1DCD2;background:#fff;font-size:13px;color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;min-height:42px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;white-space:nowrap}\n#oqa .sel:hover{border-color:#B9B2A6}\n#oqa .btnd{background:var(--side);border-color:var(--side);color:#fff}\n#oqa .btnd:hover{border-color:var(--side)}\n#oqa .pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 9px;border-radius:8px;white-space:nowrap}\n#oqa .tbl{width:100%;border-collapse:collapse;font-size:13px}\n#oqa .tbl th{text-align:left;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#56605B;padding:0 8px 10px;white-space:nowrap;cursor:default}\n#oqa .tbl th.sortable{cursor:pointer}\n#oqa .av{width:32px;height:32px;border-radius:999px;background:#E6F0EA;color:#1F5A41;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}\n#oqa .tbl th.sortable:hover{color:var(--ink)}\n#oqa .tbl td{padding:10px 8px;white-space:nowrap;border-top:1px solid var(--line2)}\n#oqa .tbl th,#oqa .tbl td{text-align:center!important}\n#oqa .tbl th:first-child,#oqa .tbl td:first-child{text-align:left!important}#oqa .tbl.lbtbl th:nth-child(2),#oqa .tbl.lbtbl td:nth-child(2){text-align:left!important}#oqa .tbl.rctbl th,#oqa .tbl.rctbl td{text-align:left!important;vertical-align:top}#oqa .tbl.rctbl .r{text-align:right!important}#oqa .tbl.rctbl td.req{white-space:normal;min-width:360px;line-height:1.4}\n#oqa .tbl.efftbl th,#oqa .tbl.efftbl td{padding-left:6px;padding-right:6px}\n#oqa .tbl tr.click{cursor:pointer}\n#oqa .tbl tr.click:hover td{background:#FAF8F3}\n#oqa .track{height:6px;border-radius:999px;background:#EEEBE4;overflow:hidden}\n#oqa .track>div{height:100%;border-radius:999px}\n#oqa .row{display:flex;flex-wrap:wrap;gap:12px}\n#oqa .grid{display:grid;gap:12px}\n#oqa .banner{background:#FFF8E8;border:1px solid #F0DDB0;color:#6B4E12;border-radius:12px;padding:9px 14px;font-size:12.5px}\n#oqa input,#oqa textarea,#oqa select{font-family:inherit;font-size:13.5px;color:var(--ink)}\n#oqa .oq-field{border:1px solid #E1DCD2;border-radius:10px;padding:10px 12px;width:100%;background:#fff}\n#oqa label.l{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:#3B4541}\n#oqa .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--side);color:#fff;padding:12px 18px;border-radius:12px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:80;display:none}\n#oqa .overlay{position:fixed;inset:0;background:rgba(20,48,42,.35);display:flex;justify-content:flex-end;z-index:60}\n#oqa .drawer{width:640px;max-width:100%;height:100%;overflow-y:auto;background:#F7F5F0;padding:22px;display:flex;flex-direction:column;gap:14px}\n#oqa .click{cursor:pointer}\n#oqa .chip{border:1px solid #E1DCD2;background:#fff;font-size:12.5px;padding:7px 12px;border-radius:999px;cursor:pointer;min-height:34px;color:var(--ink);text-align:left}\n#oqa .chip:hover{border-color:var(--g);color:var(--gd)}\n#oqa .chip.on{background:var(--side);color:#fff;border-color:var(--side)}\n#oqa .seg{display:inline-flex;background:#fff;border:1px solid #E1DCD2;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}\n#oqa .seg button{border:none;background:transparent;padding:7px 11px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--ink);min-height:34px}\n#oqa .seg button.on{background:var(--side);color:#fff}\n#oqa .skel{background:linear-gradient(90deg,#EEEBE4 25%,#F6F4EF 50%,#EEEBE4 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:8px}\n\n@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}#oqa .ai{background:linear-gradient(0deg,#fff,#fff);border:1px solid #CFE3D8;border-radius:14px;padding:18px}\n#oqa .ai .md{line-height:1.6;font-size:13.5px}\n#oqa .ai .md ul{margin:8px 0;padding-left:20px}\n#oqa .ai .md li{margin:3px 0}\n#oqa .ai .md .mdh2{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#2F7D5B;margin:18px 0 6px;padding-top:12px;border-top:1px solid #E3EEE8}\n#oqa .ai .md .mdh3{font-size:14.5px;font-weight:700;color:#14302A;margin:12px 0 4px}\n#oqa .ai .md > p:first-child{font-size:14.5px;font-weight:500;color:#14302A}\n#oqa .ai .md ul.sub{margin:3px 0 6px;padding-left:18px;list-style:circle}\n#oqa .ai .md ul.sub li{margin:2px 0;color:#3B4541;font-size:13px}\n#oqa .ai .md > ul > li{margin-top:7px}\n#oqa .lnk{color:var(--gd);font-weight:600;cursor:pointer;border-bottom:1px dashed #9CC6B2}\n#oqa .lnk:hover{color:var(--ink)}#oqa button.lnk{background:none;border:none;border-bottom:1px dashed #9CC6B2;border-radius:0;padding:0;margin:0;font:inherit;font-weight:600;color:var(--gd);min-height:0}\n#oqa .dots span{display:inline-block;width:7px;height:7px;border-radius:999px;background:var(--g);margin-right:4px;animation:bl 1s infinite}\n#oqa .dots span:nth-child(2){animation-delay:.15s}\n#oqa .dots span:nth-child(3){animation-delay:.3s}\n\n@keyframes bl{0%,100%{opacity:.25}50%{opacity:1}}#oqa .pop{position:absolute;z-index:50;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.12);padding:12px;min-width:260px;max-height:420px;overflow:auto}\n#oqa .oq-crumb{font-size:12.5px;color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}\n#oqa .oq-crumb button{all:unset;cursor:pointer;color:var(--gd);font-weight:600}\n#oqa .step{padding:12px;border-top:1px solid var(--line2)}\n#oqa .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}\n#oqa .obp{position:fixed;right:18px;bottom:18px;z-index:70;width:330px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #CFE3D8;border-radius:14px;box-shadow:0 12px 36px rgba(20,48,42,.18);padding:14px}#oqa .obp.min{width:auto;padding:0;border:none;background:none;box-shadow:none}#oqa .obpill{all:unset;cursor:pointer;background:var(--side);color:#fff;border-radius:999px;padding:11px 16px;font-size:13px;box-shadow:0 8px 24px rgba(20,48,42,.25)}#oqa .obx{all:unset;cursor:pointer;font-size:18px;line-height:1;padding:2px 8px;color:#55615C}#oqa .obrow{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 6px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--ink)}#oqa .obrow:hover{background:#F5F7F6}#oqa .obrow.cur{background:#EEF4EF}#oqa .obck{flex:none;width:22px;height:22px;border-radius:999px;border:1.5px solid #B9C4BF;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#55615C}#oqa .obck.ok{background:var(--g);border-color:var(--g);color:#fff}#oqa .nav button.obnext{box-shadow:0 0 0 2px #7CC4A4;animation:obpulse 1.6s infinite}@keyframes obpulse{0%,100%{box-shadow:0 0 0 2px rgba(124,196,164,.9)}50%{box-shadow:0 0 0 6px rgba(124,196,164,.25)}}#oqa .obtip{position:fixed;z-index:65;background:#14302A;color:#fff;font-size:12.5px;padding:8px 10px 8px 12px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;gap:8px;align-items:center;white-space:nowrap}#oqa .obtip:before{content:'';position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:0;border-right-color:#14302A}#oqa .obtipgo{all:unset;cursor:pointer;background:#7CC4A4;color:#14302A;font-weight:700;border-radius:7px;padding:3px 8px}\n#oqa .foot{text-align:center;font-size:12px;color:var(--mut);padding:8px 0 0}\n@media (max-width:760px){#oqa main{padding:12px 14px 28px}\n#oqa .hero h1{font-size:26px!important}\n#oqa .drawer{padding:16px}\n}\n\n#oqa{min-height:100vh;font-family:Montserrat,Arial,sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}\n#oqa .who{border-top:1px solid #234840;padding:12px 8px 0;font-size:12px;color:#BFD1C8;display:flex;flex-direction:column;gap:6px}\n#oqa .who b{color:#fff;font-weight:600;font-size:12.5px}\n#oqa .who button{all:unset;cursor:pointer;color:#D6E2DC;text-decoration:underline;text-underline-offset:2px;font-size:12px}\n#oqa .who button:hover{color:#fff}\n";
+var CSS = "#oqa{--bg:#F5F3EE;--card:#FFFFFF;--line:#E8E4DC;--line2:#F1EEE8;--ink:#1C2421;--mut:#5F6763;--g:#2F7D5B;--gd:#1F5A41;--gl:#E6F0EA;--o:#E0662A;--od:#A8441A;--ol:#FCEBDD;--side:#14302A;--blue:#3A4380}\n#oqa *{box-sizing:border-box}\n#oqa{margin:0;background:var(--bg);color:var(--ink);font-family:Montserrat,Arial,sans-serif;font-size:14px}\n#oqa a{color:var(--g)}\n#oqa button{font-family:inherit;font-size:inherit}\n#oqa .oq-app{display:flex;flex-wrap:wrap;min-height:100vh}\n#oqa aside{flex:1 1 236px;max-width:100%;background:var(--side);color:#fff;padding:22px 14px 18px;display:flex;flex-direction:column;gap:22px}\n#oqa main{flex:999 1 640px;min-width:0;padding:16px 24px 32px;display:flex;flex-direction:column;gap:16px}\n#oqa .logo{background:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:center;min-height:64px}\n#oqa .logo img{max-width:100%;max-height:48px;display:block}\n#oqa .nav{display:flex;flex-direction:column;gap:2px}\n@media (min-width:900px){#oqa aside{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto}}\n@media (max-width:899px){#oqa aside{flex-basis:100%;padding:10px 12px;gap:8px}#oqa aside .nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px;scrollbar-width:thin}#oqa aside .nav button{width:auto;flex:none;padding:8px 12px;min-height:40px;font-size:13px;gap:8px;white-space:nowrap}#oqa aside .navsec{display:none}#oqa aside > :first-child{padding:8px!important;min-height:0!important;height:auto!important}#oqa aside > :first-child img{max-height:34px}#oqa aside > :last-child:not(#nav){display:none}}@media (max-width:899px){#oqa .tbl td:first-child{position:sticky;left:0;background:#fff;z-index:1;box-shadow:2px 0 4px -2px rgba(0,0,0,.12)}#oqa .tbl thead th:first-child{position:sticky;left:0;z-index:2}#oqa .swipe{display:block!important}}#oqa .hubpick>[data-hubslot]:has(audio){flex:1 1 100%;order:2}#oqa .hubpick>[data-hubslot] audio{width:100%!important}#oqa .tbl thead th{background:#F3F1EC;padding-top:9px;padding-bottom:9px}#oqa .tbl thead th:first-child{border-radius:8px 0 0 8px}#oqa .tbl thead th:last-child{border-radius:0 8px 8px 0}\n#oqa .nav button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:10px;color:rgba(255,255,255,.85);font-size:14px;cursor:pointer;min-height:44px}\n#oqa .nav button:hover{background:rgba(255,255,255,.08);color:#fff}\n#oqa .nav button.on{background:var(--hl,#2A4A42);color:#fff;font-weight:600}\n#oqa .nav button:focus-visible,#oqa .click:focus-visible,#oqa button:focus-visible{outline:2px solid #7CC4A4;outline-offset:2px}\n#oqa .navsec{font-size:10px;letter-spacing:.18em;color:#9DBBAE;padding:14px 14px 4px;font-weight:600}\n#oqa .powered{margin-top:auto;border-top:1px solid #234840;padding:14px 8px 0;font-size:11.5px;color:#BFD1C8;display:flex;align-items:center;gap:8px}\n#oqa .oq-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}\n#oqa .oq-card.click{position:relative;transition:border-color .15s,box-shadow .15s}\n#oqa .oq-card.click:hover{border-color:#9DC7B3;box-shadow:0 2px 10px rgba(20,48,42,.06)}\n#oqa .oq-card.click .go{position:absolute;top:14px;right:14px;color:#9AA39F;font-size:14px;line-height:1;opacity:0;transition:opacity .15s}\n#oqa .oq-card.click:hover .go{opacity:1}\n#oqa .navsec2{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.45);margin:14px 12px 4px;font-weight:700}\n#oqa .ttl{margin:0;font-size:17px;font-weight:700;letter-spacing:-0.02em;color:#14302A}\n#oqa .sub{margin:4px 0 0;font-size:12.5px;color:var(--mut);line-height:1.45}\n#oqa .cap{font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#56605B}\n#oqa .mut{color:var(--mut)}\n#oqa .num{font-variant-numeric:tabular-nums}\n#oqa .more{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:#2F5E4E;min-height:32px;display:inline-flex;align-items:center;gap:4px}\n#oqa .more:hover{color:var(--ink)}\n#oqa .sel{border:1px solid #E1DCD2;background:#fff;font-size:13px;color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;min-height:42px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;white-space:nowrap}\n#oqa .sel:hover{border-color:#B9B2A6}\n#oqa .btnd{background:var(--side);border-color:var(--side);color:#fff}\n#oqa .btnd:hover{border-color:var(--side)}\n#oqa .pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 9px;border-radius:8px;white-space:nowrap}\n#oqa .tbl{width:100%;border-collapse:collapse;font-size:13px}\n#oqa .tbl th{text-align:left;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#56605B;padding:0 8px 10px;white-space:nowrap;cursor:default}\n#oqa .tbl th.sortable{cursor:pointer}\n#oqa .av{width:32px;height:32px;border-radius:999px;background:#E6F0EA;color:#1F5A41;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}\n#oqa .tbl th.sortable:hover{color:var(--ink)}\n#oqa .tbl td{padding:10px 8px;white-space:nowrap;border-top:1px solid var(--line2)}\n#oqa .tbl th,#oqa .tbl td{text-align:center!important}\n#oqa .tbl th:first-child,#oqa .tbl td:first-child{text-align:left!important}#oqa .tbl.lbtbl th:nth-child(2),#oqa .tbl.lbtbl td:nth-child(2){text-align:left!important}#oqa .tbl.rctbl th,#oqa .tbl.rctbl td{text-align:left!important;vertical-align:top}#oqa .tbl.rctbl .r{text-align:right!important}#oqa .tbl.rctbl td.req{white-space:normal;min-width:360px;line-height:1.4}\n#oqa .tbl.efftbl th,#oqa .tbl.efftbl td{padding-left:6px;padding-right:6px}\n#oqa .tbl tr.click{cursor:pointer}\n#oqa .tbl tr.click:hover td{background:#FAF8F3}\n#oqa .oq-sx table>*>tr>:first-child{position:sticky;left:0;z-index:1;background-color:var(--card);box-shadow:inset -1px 0 0 var(--line)}#oqa .oq-sx table>thead>tr>:first-child{z-index:2}#oqa .oq-sx .tbl>thead>tr>th:first-child{background-color:#F3F1EC}#oqa .oq-sx table>*>tr[style*=\"background\"]>:first-child{background:inherit}#oqa .oq-sx .tbl tr.click:hover td:first-child{background:#FAF8F3}\n#oqa .track{height:6px;border-radius:999px;background:#EEEBE4;overflow:hidden}\n#oqa .track>div{height:100%;border-radius:999px}\n#oqa .row{display:flex;flex-wrap:wrap;gap:12px}\n#oqa .grid{display:grid;gap:12px}\n#oqa .banner{background:#FFF8E8;border:1px solid #F0DDB0;color:#6B4E12;border-radius:12px;padding:9px 14px;font-size:12.5px}\n#oqa input,#oqa textarea,#oqa select{font-family:inherit;font-size:13.5px;color:var(--ink)}\n#oqa .oq-field{border:1px solid #E1DCD2;border-radius:10px;padding:10px 12px;width:100%;background:#fff}\n#oqa label.l{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:#3B4541}\n#oqa .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--side);color:#fff;padding:12px 18px;border-radius:12px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:80;display:none}\n#oqa .overlay{position:fixed;inset:0;background:rgba(20,48,42,.35);display:flex;justify-content:flex-end;z-index:60}\n#oqa .drawer{width:640px;max-width:100%;height:100%;overflow-y:auto;background:#F7F5F0;padding:22px;display:flex;flex-direction:column;gap:14px}\n#oqa .click{cursor:pointer}\n#oqa .chip{border:1px solid #E1DCD2;background:#fff;font-size:12.5px;padding:7px 12px;border-radius:999px;cursor:pointer;min-height:34px;color:var(--ink);text-align:left}\n#oqa .chip:hover{border-color:var(--g);color:var(--gd)}\n#oqa .chip.on{background:var(--side);color:#fff;border-color:var(--side)}\n#oqa .seg{display:inline-flex;background:#fff;border:1px solid #E1DCD2;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}\n#oqa .seg button{border:none;background:transparent;padding:7px 11px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--ink);min-height:34px}\n#oqa .seg button.on{background:var(--side);color:#fff}\n#oqa .skel{background:linear-gradient(90deg,#EEEBE4 25%,#F6F4EF 50%,#EEEBE4 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:8px}\n\n@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}#oqa .ai{background:linear-gradient(0deg,#fff,#fff);border:1px solid #CFE3D8;border-radius:14px;padding:18px}\n#oqa .ai .md{line-height:1.6;font-size:13.5px}\n#oqa .ai .md ul{margin:8px 0;padding-left:20px}\n#oqa .ai .md li{margin:3px 0}\n#oqa .ai .md .mdh2{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#2F7D5B;margin:18px 0 6px;padding-top:12px;border-top:1px solid #E3EEE8}\n#oqa .ai .md .mdh3{font-size:14.5px;font-weight:700;color:#14302A;margin:12px 0 4px}\n#oqa .ai .md > p:first-child{font-size:14.5px;font-weight:500;color:#14302A}\n#oqa .ai .md ul.sub{margin:3px 0 6px;padding-left:18px;list-style:circle}\n#oqa .ai .md ul.sub li{margin:2px 0;color:#3B4541;font-size:13px}\n#oqa .ai .md > ul > li{margin-top:7px}\n#oqa .lnk{color:var(--gd);font-weight:600;cursor:pointer;border-bottom:1px dashed #9CC6B2}\n#oqa .lnk:hover{color:var(--ink)}#oqa button.lnk{background:none;border:none;border-bottom:1px dashed #9CC6B2;border-radius:0;padding:0;margin:0;font:inherit;font-weight:600;color:var(--gd);min-height:0}\n#oqa .dots span{display:inline-block;width:7px;height:7px;border-radius:999px;background:var(--g);margin-right:4px;animation:bl 1s infinite}\n#oqa .dots span:nth-child(2){animation-delay:.15s}\n#oqa .dots span:nth-child(3){animation-delay:.3s}\n\n@keyframes bl{0%,100%{opacity:.25}50%{opacity:1}}#oqa .pop{position:absolute;z-index:50;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.12);padding:12px;min-width:260px;max-height:420px;overflow:auto}\n#oqa .oq-crumb{font-size:12.5px;color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}\n#oqa .oq-crumb button{all:unset;cursor:pointer;color:var(--gd);font-weight:600}\n#oqa .step{padding:12px;border-top:1px solid var(--line2)}\n#oqa .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}\n#oqa .obp{position:fixed;right:18px;bottom:18px;z-index:70;width:330px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #CFE3D8;border-radius:14px;box-shadow:0 12px 36px rgba(20,48,42,.18);padding:14px}#oqa .obp.min{width:auto;padding:0;border:none;background:none;box-shadow:none}#oqa .obpill{all:unset;cursor:pointer;background:var(--side);color:#fff;border-radius:999px;padding:11px 16px;font-size:13px;box-shadow:0 8px 24px rgba(20,48,42,.25)}#oqa .obx{all:unset;cursor:pointer;font-size:18px;line-height:1;padding:2px 8px;color:#55615C}#oqa .obrow{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 6px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--ink)}#oqa .obrow:hover{background:#F5F7F6}#oqa .obrow.cur{background:#EEF4EF}#oqa .obck{flex:none;width:22px;height:22px;border-radius:999px;border:1.5px solid #B9C4BF;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#55615C}#oqa .obck.ok{background:var(--g);border-color:var(--g);color:#fff}#oqa .nav button.obnext{box-shadow:0 0 0 2px #7CC4A4;animation:obpulse 1.6s infinite}@keyframes obpulse{0%,100%{box-shadow:0 0 0 2px rgba(124,196,164,.9)}50%{box-shadow:0 0 0 6px rgba(124,196,164,.25)}}#oqa .obtip{position:fixed;z-index:65;background:#14302A;color:#fff;font-size:12.5px;padding:8px 10px 8px 12px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;gap:8px;align-items:center;white-space:nowrap}#oqa .obtip:before{content:'';position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:0;border-right-color:#14302A}#oqa .obtipgo{all:unset;cursor:pointer;background:#7CC4A4;color:#14302A;font-weight:700;border-radius:7px;padding:3px 8px}\n#oqa .foot{text-align:center;font-size:12px;color:var(--mut);padding:8px 0 0}\n@media (max-width:760px){#oqa main{padding:12px 14px 28px}\n#oqa .hero h1{font-size:26px!important}\n#oqa .drawer{padding:16px}\n}\n\n#oqa{min-height:100vh;font-family:Montserrat,Arial,sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}\n#oqa .who{border-top:1px solid #234840;padding:12px 8px 0;font-size:12px;color:#BFD1C8;display:flex;flex-direction:column;gap:6px}\n#oqa .who b{color:#fff;font-weight:600;font-size:12.5px}\n#oqa .who button{all:unset;cursor:pointer;color:#D6E2DC;text-decoration:underline;text-underline-offset:2px;font-size:12px}\n#oqa .who button:hover{color:#fff}\n";
 var MARKUP = "<div class=\"oq-app\">\n  <aside>\n    <div class=\"logo\"><img id=\"oqlogo\" alt=\"\"></div>\n    <nav class=\"nav\" id=\"nav\" aria-label=\"Main\"></nav>\n    <div class=\"who\" id=\"oqwho\"></div><div class=\"powered\" style=\"margin-top:0\"><svg width=\"22\" height=\"18\" viewBox=\"0 0 34 30\" fill=\"none\" stroke=\"#BFD1C8\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M1 15h7l3-9 4 18 4-14 3 5h11\"/></svg><span>Powered by <b style=\"color:#fff;font-weight:600\">Opsis CX</b></span></div>\n  </aside>\n  <main id=\"main\"></main>\n</div>\n<div id=\"layer\"></div>\n<div class=\"toast\" id=\"toast\" role=\"status\"></div>";
 
 // Hide / show the left menu (Rob 11/19). Remembered per browser; the floating "Menu" button brings it back.
@@ -53,6 +53,8 @@ function oqSideToggle(ROOT) {
   hideBtn.addEventListener('click', function () { set(true, true); });
   showBtn.addEventListener('click', function () { set(false, true); });
 }
+
+import { PORTAL_MANUAL } from './portalManual';
 
 export function mountOpsisQA(ROOT, cfg) {
   var st = document.getElementById('oqa-style');
@@ -156,6 +158,8 @@ export function mountOpsisQA(ROOT, cfg) {
   function loadFocus(brand, agent) { return api({ action: 'focus', start: S.start, end: S.end, brand: brand || null, agent: agent || null }); }
 
   var KNOWN = { brands: [], agents: [] };
+  // brands shown as checked in the picker: [] while the user has cleared everything (picker open), else the filter (empty filter = every brand)
+  function pickedBrands() { if (S.brandsNone && S.pop === 'brands' && !S.brands.length) return []; if (S.brands.length) return S.brands.slice(); if (S.view === 'brand' && S.brand) return [S.brand]; return KNOWN.brands.slice(); }
 
   // ---------------- tiny helpers ----------------
   function toast(m) { var t = $('toast'); if (!t) return; t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 2600); }
@@ -186,8 +190,8 @@ export function mountOpsisQA(ROOT, cfg) {
   function iconPath(k) {
     if (k === 'brandset') k = 'settings';
     return {
-      overview: 'M4 5h16v14H4zM4 9h16M9 9v10', reviews: 'M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3M12 17v-6M16 17v-4', coach: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21v-1a6 6 0 0 1 9-5.2M16 15l2 2 4-4', leadtime: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3', dash: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', wallboard: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12V9M11 12V7M15 12v-2', trends: 'M3 17l5-5 4 4 8-8M15 8h5v5', coachclips: 'M4 5h16v11H8l-4 4zM10 8.5v4l3.5-2z', phonesetup: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', myphone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', aistl: 'M13 2L4 14h7l-1 8 9-12h-7z', wfm: 'M4 20V10M10 20V4M16 20v-7M22 20H2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', brands: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6', csrs: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6',
-      cardcap: 'M2 6h20v12H2zM2 10h20M6 15h4', supervisor: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', receptionist: 'M12 2a4 4 0 0 1 4 4v1a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zM4 21v-1a8 8 0 0 1 16 0v1M19 9h2M3 9h2', practice: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2', pricetalk: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01', calib: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01', calls: 'M12 21a9 9 0 1 0-9-9c0 1.6.4 3 1.1 4.3L3 21l4.7-1.1A9 9 0 0 0 12 21zM10 9v6l5-3z', insights: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+      overview: 'M4 5h16v14H4zM4 9h16M9 9v10', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01', reviews: 'M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3M12 17v-6M16 17v-4', coach: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21v-1a6 6 0 0 1 9-5.2M16 15l2 2 4-4', leadtime: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3', dash: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', wallboard: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12V9M11 12V7M15 12v-2', trends: 'M3 17l5-5 4 4 8-8M15 8h5v5', coachclips: 'M4 5h16v11H8l-4 4zM10 8.5v4l3.5-2z', phonesetup: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', myphone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', aistl: 'M13 2L4 14h7l-1 8 9-12h-7z', field: 'M3 7h18v11H3zM3 11h18M8 7V4h8v3M7 18v2M17 18v2', wfm: 'M4 20V10M10 20V4M16 20v-7M22 20H2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', brands: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6', csrs: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6',
+      cardcap: 'M2 6h20v12H2zM2 10h20M6 15h4', supervisor: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', receptionist: 'M12 2a4 4 0 0 1 4 4v1a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zM4 21v-1a8 8 0 0 1 16 0v1M19 9h2M3 9h2', redo: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', practice: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2', pricetalk: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01', calib: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01', calls: 'M12 21a9 9 0 1 0-9-9c0 1.6.4 3 1.1 4.3L3 21l4.7-1.1A9 9 0 0 0 12 21zM10 9v6l5-3z', insights: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
       connect: 'M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-12 0V8z', kb: 'M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 1 2 2z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
       hub: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z', hubask: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z', hubwins: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',
       scorecards: 'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8 11h8M8 15h8M8 19h5', reporting: 'M12 3v12M7 10l5 5 5-5M4 17v3h16v-3', money: 'M12 2v20M17 6.5c0-1.9-2.2-3.5-5-3.5s-5 1.6-5 3.5 2.2 3.2 5 3.5 5 1.6 5 3.5-2.2 3.5-5 3.5-5-1.6-5-3.5', team: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20v-1a5 5 0 0 1 10 0v1M17 11a3 3 0 1 0 0-6M22 20v-1a5 5 0 0 0-4-4.9', qasettings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h12M20 18h0M15 4v4M9 10v4M18 16v4'
@@ -199,7 +203,8 @@ export function mountOpsisQA(ROOT, cfg) {
   // Revenue, Calibration, Coaching Hub, Practice, Reporting, AI CSR, AI Speed to Lead, [Wallboard, Phone for supervisors], Workforce.
   // Wallboard + Phone sit under AI Speed to Lead until the CCaaS phone system is finished and ready for use.
   // Practice + AI CSR are added after the pilot check (see vPractice access below).
-  var NAV = CFG.csrSelf ? [['', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]] : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
+  // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
+  var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
     .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK ? [] : [['brands', W_BRANDS]])
     .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
@@ -208,9 +213,11 @@ export function mountOpsisQA(ROOT, cfg) {
     .concat(!OPSIS && CFG.tasks ? [['tasks', 'Tasks']] : [])
     .concat([['reporting', 'Reporting']])
     .concat(CFG.mountExt ? [['aistl', 'AI Speed to Lead']] : [])
-    .concat(CFG.mountExt && CFG.supervisor ? [['supervisor', 'Supervisor'], ['wallboard', 'Wallboard'], ['myphone', 'Phone']] : [])
+    .concat(CFG.mountExt && CFG.supervisor ? [['supervisor', 'Supervisor'], ['wallboard', 'Wallboard'], ['myphone', 'Phone'], ['field', 'Dispatch Hub']] : [])
     .concat(CFG.mountExt ? [['wfm', 'Workforce']] : []).concat(CFG.mountExt && CFG.supervisor ? [['intraday', 'Intraday']] : [])],
     ['YOUR SETUP', [['qasettings', 'QA settings'], ['kb', 'Knowledge base']].concat(CFG.callSources && (IS_ADMIN || CFG.staff) ? [['connect', 'Connect your calls']] : []).concat(CFG.mountExt && CFG.supervisor ? [['phonesetup', 'Phone setup'], ['callflow', 'Call flow']] : []).concat(IS_ADMIN ? [['team', 'Team & access'], ['brandset', 'Portal settings']] : [])]];
+  // Help (2026-11-15): the portal user manual, searchable, for self-serve. GarageCo portal only (not CSR logins, not the Opsis CX portal).
+  if (!CFG.csrSelf && !OPSIS) NAV.push(['HELP', [['help', 'User manual']]]);
   // Tile navigation (Becky 11/17): these pages also open from Overview / brand tiles.
   // They stay in the sidebar too (Becky 11/17 pm: removing them caused confusion).
   var TILE_VIEWS = ['phone', 'csrs', 'calls', 'cardcap', 'pricetalk', 'money', 'leadtime'];
@@ -222,10 +229,12 @@ export function mountOpsisQA(ROOT, cfg) {
   if (COACH_ROLE && CFG.myBrands) CFG.myBrands().then(function (b) { if (b && b.length > 1) { MYBR = b; try { render(); } catch (e) {} } }).catch(function () {});
   // Becky 11/18 (S2L-12): RMs/GMs also see AI Speed to Lead — read-only for their brand (opsis-portal-ops: can_edit is admin only,
   // dialer campaigns hidden for non-staff).
-  var MGR_NAV = ['overview', 'trends', 'callbacks', 'coach', 'hub', 'coachclips', 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'wfm', 'intraday'];
+  var MGR_NAV = ['overview', 'trends', 'callbacks', 'coach', 'hub', 'coachclips', 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'];
   // reachable by drilling down from the dashboard, but not in the sidebar
+  // Becky 11/24 (go-live RT-16): RMs get Phone setup for their brand (the server already scopes it); GMs don't.
+  if (MGR && CFG.portalRole === 'rm') MGR_NAV.push('phonesetup');
   var MGR_OK = MGR_NAV.concat(['brand', 'csr', 'calls', 'hubqs', 'repeat', 'kpi']).concat(TILE_VIEWS);
-  function mgrNav() { if (!MGR) return; NAV = [['', NAV[0][1].filter(function (n) { return MGR_NAV.indexOf(n[0]) >= 0; })]]; }
+  function mgrNav() { if (!MGR) return; NAV = [['', [].concat.apply([], NAV.map(function (sec) { return sec[1]; })).filter(function (n) { return MGR_NAV.indexOf(n[0]) >= 0; })]]; }
   mgrNav();
   function renderWho() {
     var w = $('oqwho'); if (!w) return;
@@ -253,10 +262,10 @@ export function mountOpsisQA(ROOT, cfg) {
   var COACHMODE = (function () { if (COACH_ROLE) return true; if (!COACH_OK()) return false; try { var v = localStorage.getItem('oq_coachmode'); if (v === '1' || v === '0') return v === '1'; } catch (e) {} return !!CFG.coachDefault; })();
   function setCoachMode(on) { if (COACH_ROLE && !on) return; COACHMODE = !!on; try { localStorage.setItem('oq_coachmode', on ? '1' : '0'); } catch (e) {} if (on) go('coach'); else { renderNav(); renderWho(); } toast(on ? 'Coach mode on: just the coaching pages.' : 'Coach mode off: full menu.'); }
   function renderNav() {
-    var cur = S.view === 'brand' ? 'brands' : (S.view === 'csr' ? 'csrs' : (S.view === 'repeat' ? 'insights' : (S.view === 'hubqs' ? 'hub' : S.view)));
+    var cur = S.view === 'brand' ? 'brands' : (S.view === 'csr' ? 'csrs' : (S.view === 'repeat' ? 'insights' : (S.view === 'hubqs' || (S.view === 'redo' && !CFG.csrSelf) ? 'hub' : S.view)));
     var GRP = { phone: 'Performance', brands: 'Performance', csrs: 'Performance', calls: 'Performance', cardcap: 'Performance', pricetalk: 'Performance', money: 'Performance', leadtime: 'Performance',
-      reviews: 'Performance', calib: 'Coaching', coach: 'Coaching', hub: 'Coaching', practice: 'Coaching', coachclips: 'Coaching',
-      reporting: 'Tools', tasks: 'Tools', supervisor: 'Tools', receptionist: 'Tools', aistl: 'Tools', wallboard: 'Tools', myphone: 'Tools', wfm: 'Tools', intraday: 'Tools' };
+      reviews: 'Performance', calib: 'Coaching', coach: 'Coaching', hub: 'Coaching', practice: 'Coaching', redo: 'Coaching', coachclips: 'Coaching',
+      reporting: 'Tools', tasks: 'Tools', supervisor: 'Tools', receptionist: 'Tools', aistl: 'Tools', wallboard: 'Tools', myphone: 'Tools', field: 'Tools', wfm: 'Tools', intraday: 'Tools' };
     var ORD = { '': 0, Performance: 1, Coaching: 2, Tools: 3 };
     var NAV0 = NAV; if (COACHMODE) NAV = [['', NAV0[0][1].filter(function (n) { return COACH_NAV.indexOf(n[0]) >= 0; })]];
     $('nav').innerHTML = NAV.map(function (sec, si) {
@@ -292,7 +301,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<label for="askq" class="sr">Ask anything about your calls</label><input id="askq" autocomplete="off" placeholder="Ask anything — “' + esc(askEx()) + '”" style="flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:14px">' +
       '<button class="sel btnd" type="submit" style="min-height:36px;padding:6px 14px">Ask</button></form>' +
       '<div style="flex:1 1 0"></div>' +
-      (/^hub/.test(S.view) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
+      (/^hub|^help$/.test(S.view) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
       (LOCK && MYBR.length > 1 ? '<label class="sr" for="mybr">Brand</label><select id="mybr" class="sel" data-mybr="1" title="Switch between your brands" style="cursor:pointer">' + MYBR.map(function (b) { return '<option value="' + esc(b) + '"' + (b === LOCK ? ' selected' : '') + '>' + esc(short(b)) + '</option>'; }).join('') + '</select>'
         : LOCK ? '<span class="sel" style="cursor:default">' + esc(short(LOCK)) + '</span>' : '<button class="sel" data-pop="brands" aria-haspopup="true">' + esc(bl) + ' ▾</button>') +
       (/^hub/.test(S.view) ? (SELF ? '<span class="sel" style="cursor:default" title="The Coaching Hub runs week by week, Monday to Sunday">' + esc((HUB.roster && HUB.roster.week_label) || 'This week') + '</span>' : '<label class="sr" for="hubwk">Week</label><select id="hubwk" class="sel" data-hubweek="1" title="The Coaching Hub runs week by week, Monday to Sunday. Pick a past week to look back." style="cursor:pointer">' + hubWeeks().map(function (w) { return '<option value="' + w[0] + '"' + (HUB.week === w[0] ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>') : '<button class="sel" data-pop="range" aria-haspopup="true">' + esc(rangeLabel()) + ' ▾</button>') +
@@ -300,7 +309,7 @@ export function mountOpsisQA(ROOT, cfg) {
       (CFG.staff ? '<div class="banner"><b>Opsis view</b> · You’re seeing ' + esc(CLIENT) + '’s portal as an account admin. Changes you make here are real and are logged.</div>' : '');
   }
   function popHtml() {
-    if (S.pop === 'export') return '<div class="pop" style="right:150px;top:52px;min-width:250px"><div class="cap" style="margin-bottom:6px">Export this page</div><div class="mut" style="font-size:12.5px;margin-bottom:10px">Everything this page shows for the dates and brands at the top.</div>' +
+    if (S.pop === 'export') return '<div class="pop" style="right:150px;top:52px;min-width:250px"><div class="cap" style="margin-bottom:6px">Export this page</div><div class="mut" style="font-size:12.5px;margin-bottom:10px">Exactly what’s on this page, for the dates, brands and filters you have set.</div>' +
       [['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV'], ['pdf', 'PDF']].map(function (f) { return '<button class="sel" data-act="pgexp" data-fmt="' + f[0] + '" style="width:100%;justify-content:flex-start;margin-bottom:6px">' + f[1] + '</button>'; }).join('') + '</div>';
     if (S.pop === 'range') {
       return '<div class="pop" style="right:0;top:52px"><div class="cap" style="margin-bottom:8px">Date range</div><div style="display:flex;flex-direction:column;gap:4px">' +
@@ -310,8 +319,11 @@ export function mountOpsisQA(ROOT, cfg) {
     if (S.pop === 'brands') {
       var list = KNOWN.brands.length ? KNOWN.brands : [];
       return '<div class="pop" style="right:150px;top:52px"><div class="cap" style="margin-bottom:8px">Brands</div>' +
-        '<label style="display:flex;gap:10px;align-items:center;padding:6px 4px;font-weight:600"><input type="checkbox" data-allbrands ' + (S.brands.length || (S.view === 'brand' && S.brand) ? '' : 'checked') + '> All brands</label>' +
-        list.map(function (b) { return '<label style="display:flex;gap:10px;align-items:center;padding:6px 4px"><input type="checkbox" data-brandcb="' + esc(b) + '" ' + (S.brands.indexOf(b) >= 0 || (S.view === 'brand' && !S.brands.length && b === S.brand) ? 'checked' : '') + '> ' + esc(b) + '</label>'; }).join('') +
+        // Excel-style picker (Rob 11/25): "All brands" checks every brand; uncheck one to drop it, or uncheck All to clear and pick
+        (function () { var sel = pickedBrands(), allOn = list.length && sel.length === list.length;
+          return '<label style="display:flex;gap:10px;align-items:center;padding:6px 4px;font-weight:600"><input type="checkbox" data-allbrands ' + (allOn ? 'checked' : '') + '> All brands</label>' +
+            list.map(function (b) { return '<label style="display:flex;gap:10px;align-items:center;padding:6px 4px"><input type="checkbox" data-brandcb="' + esc(b) + '" ' + (sel.indexOf(b) >= 0 ? 'checked' : '') + '> ' + esc(b) + '</label>'; }).join('') +
+            (list.length && !sel.length ? '<div class="mut" style="font-size:12px;padding:4px">Pick at least one brand. Showing all brands until you do.</div>' : ''); })() +
         (list.length ? '' : '<div class="mut">Loading…</div>') + '<button class="sel btnd" data-act="closepop" style="margin-top:8px;width:100%;justify-content:center">Done</button></div>';
     }
     return '';
@@ -413,7 +425,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // ---------- Booking lead time (Rob 11/17) ----------
   // Business days (Mon–Fri) from the day a service order was booked in Acumatica to its first scheduled appointment.
   // Booked Friday for Monday = 1 day. Data: RPC qa_lead_time_report via CFG.leadTime (daily copy from Switchboard).
-  var LT_TIP = 'Business days from booking to the first scheduled appointment, residential service orders (repairs, springs, openers, tune-ups). Weekends are not counted: booked Friday for Monday = 1 day. From Acumatica, through Switchboard. Lower is better; same or next business day is the goal.';
+  var LT_TIP = 'Business days from the customer’s call to the first scheduled appointment, residential service orders (repairs, springs, openers, tune-ups). Weekends are not counted: a Friday call for a Monday appointment = 1 day. Only orders with a matching customer call in LightSpeed count. From Acumatica, through Switchboard. Lower is better; same or next business day is the goal.';
   var LTC = {};
   function loadLead(brands) {
     brands = brands || S.brands;
@@ -436,26 +448,42 @@ export function mountOpsisQA(ROOT, cfg) {
     loadLead().then(function (r) { if (tok !== T) return; drawLead(r || {}); })
       .catch(function (e) { if (tok === T && $('ltwrap')) $('ltwrap').innerHTML = errBox(e); });
   }
+  // Install / replace (Becky 11/25): business days from the customer's call to the first free-estimate appointment, from the
+  // estimate scheduled on the install opportunity in Acumatica. Brands that don't schedule estimates there show
+  // "Not tracked", never a stand-in number; under 5 estimates shows the count only.
+  var LT_EST_MIN = 5;
+  function ltEstCell(x) {
+    var n = (x || {}).orders || 0;
+    if (!n) return '<td class="mut" style="font-size:12px">Not tracked</td>';
+    if (n < LT_EST_MIN) return '<td class="mut" style="font-size:12px">Too few (' + fmt(n) + ')</td>';
+    return '<td class="num" style="color:' + ltColor(x.avg) + ';font-weight:600">' + ltDays(x.avg) + ' <span class="mut" style="font-weight:400;font-size:11.5px">(' + fmt(n) + ')</span></td>';
+  }
+  function ltEstTip(rows) {
+    var ok = rows.filter(function (b) { return ((b.install || {}).orders || 0) >= LT_EST_MIN; }).map(function (b) { return b.brand; });
+    var no = rows.filter(function (b) { return !((b.install || {}).orders || 0); }).map(function (b) { return b.brand; });
+    return 'Average business days from the customer’s call to the first free-estimate appointment on a new door, replacement or install opportunity (number of estimates in brackets). Counted only when the estimate is scheduled on the opportunity in Acumatica and the call is in LightSpeed. ' +
+      (ok.length ? 'Tracked in this range: ' + ok.join(', ') + '. ' : '') + (no.length ? 'Not tracked (estimates aren’t scheduled in Acumatica): ' + no.join(', ') + '.' : '');
+  }
   function drawLead(r) {
     var el = $('ltwrap'); if (!el) return;
     var o = r.overall || {}, rows = r.by_brand || [], locs = r.by_location || [];
     var cell = function (v, pct) { return '<td class="num" style="' + (pct ? '' : 'color:' + ltColor(v) + ';font-weight:600') + '">' + (pct ? dPct(v) : ltDays(v)) + '</td>'; };
-    var h = '<div class="oq-card"><h2 class="ttl">Booking Lead Time: Days From Booking to Appointment</h2><p class="sub">' + fdate(S.start) + ' – ' + fdate(S.end) + ' · business days from the day a job was booked in Acumatica to its first scheduled appointment. Weekends don’t count, so booked Friday for Monday is 1 day. Lower is better.' + (r.thru ? ' Acumatica data through ' + fdate(r.thru) + '.' : '') + '</p>' +
+    var h = '<div class="oq-card"><h2 class="ttl">Booking Lead Time: Days From Booking to Appointment</h2><p class="sub">' + fdate(S.start) + ' – ' + fdate(S.end) + ' · business days from the customer’s call to the first scheduled appointment. Weekends don’t count, so a Friday call for a Monday appointment is 1 day. Only orders with a matching customer call in LightSpeed are counted. Lower is better.' + (r.thru ? ' Acumatica data through ' + fdate(r.thru) + '.' : '') + '</p>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:12px">' +
       dTile('Residential service', '<span style="color:' + ltColor(o.avg) + '">' + ltDays(o.avg) + '</span>', 'Average business days to the appointment', '', LT_TIP) +
       dTile('Same or next business day', dPct(o.le1), 'Share of residential service orders', '', 'Residential service orders whose first appointment is the same business day or the next one.') +
       dTile('Orders', fmt(o.orders), 'Residential service orders booked', '', 'Residential service orders created in Acumatica in this date range that have a scheduled appointment.') + '</div></div>';
-    h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Service = repairs, springs, openers, gates and entry-door service. Install = new doors, replacements and new builds, which naturally book further out.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
+    h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Service = repairs, springs, openers, gates and entry-door service. Install / replace = call to the free estimate appointment, only where the estimate is scheduled in Acumatica.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
       '<th>Resi service' + itip('Average business days from booking to the first appointment, residential service orders.') + '</th>' +
       '<th>Same / next day' + itip('Residential service orders scheduled the same or the next business day.') + '</th>' +
       '<th>2–3 days' + itip('Residential service orders scheduled 2 or 3 business days out.') + '</th>' +
       '<th>Orders' + itip('Residential service orders with a scheduled appointment.') + '</th>' +
       '<th>Commercial service' + itip('Average business days, commercial service orders.') + '</th>' +
-      '<th>Install / replace' + itip('Average business days, new doors, replacements and new builds (residential and commercial).') + '</th>' +
+      '<th>Install / replace: call to free estimate' + itip(ltEstTip(rows)) + '</th>' +
       '<th>Maintenance' + itip('Average business days, maintenance agreement visits.') + '</th></tr></thead><tbody>';
     if (!rows.length) h += '<tr><td colspan="8" class="mut">No Acumatica service orders for these ' + W_BRANDS.toLowerCase() + ' in this range. PDQ and Dan’s Doors aren’t in Acumatica.</td></tr>';
     rows.forEach(function (b) { var rs = b.resi_service || {};
-      h += '<tr><td style="font-weight:600">' + esc(b.brand) + '</td>' + cell(rs.avg) + cell(rs.le1, 1) + cell(rs.d2_3, 1) + '<td class="num">' + fmt(rs.orders || 0) + '</td>' + cell((b.comm_service || {}).avg) + cell((b.install || {}).avg) + cell((b.maint || {}).avg) + '</tr>'; });
+      h += '<tr><td style="font-weight:600">' + esc(b.brand) + '</td>' + cell(rs.avg) + cell(rs.le1, 1) + cell(rs.d2_3, 1) + '<td class="num">' + fmt(rs.orders || 0) + '</td>' + cell((b.comm_service || {}).avg) + ltEstCell(b.install) + cell((b.maint || {}).avg) + '</tr>'; });
     h += '</tbody></table></div></div>';
     h += '<div class="oq-card"><h2 class="ttl">Residential Service by Location</h2><p class="sub">Same measure, by the Acumatica branch that took the order.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th><th>Avg days' + itip('Average business days from booking to the first appointment.') + '</th><th>Same / next day' + itip('Share scheduled the same or the next business day.') + '</th><th>Orders</th></tr></thead><tbody>' +
       (locs.length ? locs.map(function (l) { return '<tr><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td>' + cell(l.avg) + cell(l.le1, 1) + '<td class="num">' + fmt(l.orders) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="mut">No orders in this range.</td></tr>') + '</tbody></table></div></div>';
@@ -706,7 +734,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var daily = d.filter(function (x) { return x.calls >= 100; });
     var defs = [
       ['Inbound calls handled', fmt((rep.funnel || {}).conversations || 0), (function (c0, p0) { return p0 ? delta(100 * (c0 - p0) / p0, 0, '%') : delta(null, null); })((rep.funnel || {}).conversations || 0, (rep.prev || {}).scored || 0), G, 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', daily.map(function (x) { return x.calls; }), '<b>Inbound calls handled</b><br>Customer conversations on INBOUND calls answered by the front-line CSRs on the scorecard list (plus the AI CSRs), all of them scored.<br><br>Not counted: outbound calls, CSRs who aren’t on the list, voicemail, internal staff calls, phone-menu hang-ups, wrong numbers and spam.<br><br>Change = % vs the previous period of the same length. Click to see the calls.', 'allcalls'],
-      ['Avg QA score', k.avg != null ? k.avg.toFixed(1) + '%' : '—', delta(k.avg, p.avg, ''), G, 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z', daily.map(function (x) { return x.avg; }), '<b>Avg QA score</b><br>Average call-flow score (0–100) of the inbound calls handled. Each step the CSR did earns its points; a step that didn’t apply to the call counts as done.<br><br>Change = points vs the previous period. Click to see the lowest-scoring calls.', 'lowscore'],
+      ['Avg QA score', k.avg != null ? k.avg.toFixed(1) + '%' : '—', delta(k.avg, p.avg, ''), G, 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z', daily.map(function (x) { return x.avg; }), '<b>Avg QA score</b><br>Average call-flow score on sales and service opportunity calls: the share of call-flow points the CSR earned (a step that doesn’t apply counts as done). Billing, job follow-ups and status checks aren’t scored, but still count toward customer sentiment.<br><br>Change = points vs the previous period. Click to see the lowest-scoring calls.', 'lowscore'],
       ['Booking rate', p1(k.booking_rate), delta(k.booking_rate, p.booking_rate, ' pts'), G, 'M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 14l2 2 4-4', daily.map(function (x) { return x.decided ? x.booked / x.decided * 100 : null; }), '<b>Booking rate</b><br>Booked calls ÷ booking opportunities that ended booked or not booked. Opportunities transferred to another team are left out, and so are calls with no booking opportunity. The Insights cohort bar shows the same counts.<br><br>Change = points vs the previous period. Click to see calls that didn’t book.', 'notbooked'],
       ['Ask rate · not booked', '<span id="kpiasknb">…</span>', '', O, 'M21 12a9 9 0 1 1-4.2-7.6M21 4v5h-5', [], '<b>Ask rate · not booked</b><br>Of the booking opportunities that did NOT book, the share where the CSR still directly asked to put the customer on the schedule. Low = customers leaving without being asked.<br><br>Click to hear the ones where the CSR didn’t ask.', 'asknb'],
       ['Card asked', '<span id="kpicard">…</span>', '', O, 'M3 6h18v12H3zM3 10h18M7 15h3', [], CARD_DEF, 'nocard'],
@@ -791,13 +819,41 @@ export function mountOpsisQA(ROOT, cfg) {
   // Same playbook as the credit-card push: low QA and/or low booking rate = a 15–20 minute coaching session, plus a few
   // specific kudos. Thresholds are placeholders until Becky and Rob set the targets (COACH_T).
   var COACH_T = { qa: 80, book: 60, minOpps: 5 };
+  // Coaching session (Becky 11/25): one plan per CSR per week, shared by everyone. The first "Build the session" saves it
+  // (opsis-coaching-plan, table qa_coaching_plans); every later click, by anyone, reopens that same plan until next Monday.
+  // The plan coaches exactly the 2 "Work on" steps and 2 kudos shown on this card (same rule on the server: steps that
+  // applied to 5+ calls; work on = under 70%, most misses first; kudos = 70%+, highest rate first).
+  function sessQ(agent) { return 'Give me a 15–20 minute coaching plan for ' + agent + ': the 2 things to work on with call examples, and 2 specific kudos.'; }
+  var SESS = {}, SESS_MIN = 5;
+  function sessMsg(pl) {
+    var made = pl.created_at ? new Date(pl.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+    return { role: 'assistant', content: pl.answer, downloads: [],
+      note: 'This week’s coaching plan (' + fdate(pl.range_start) + ' – ' + fdate(pl.range_end) + ')' + (pl.created_by_name ? ', built by ' + pl.created_by_name : '') + (made ? ' on ' + made : '') + '. Everyone who opens it sees this same plan until Monday.',
+      ctx: { q: sessQ(pl.agent), start: pl.range_start, end: pl.range_end, brands: [], kind: 'csr', name: pl.agent, title: pl.agent, whyKey: 'why7|csr|' + pl.agent + '|' + pl.range_start + '|' + pl.range_end } };
+  }
+  function sessLabel(agent) {
+    var b = document.querySelector('[data-act="sessbuild"]'); if (!b || b.getAttribute('data-sa') !== agent) return;
+    var m = SESS[agent]; b.textContent = m ? 'Open this week’s session' : 'Build the session';
+    var n = $('sessnote'); if (n) n.textContent = m ? m.note : '';
+  }
+  function sessCheck(agent) {
+    api({ action: 'coachplan', op: 'get', agent: agent }).then(function (r) { if (r && r.plan) SESS[agent] = sessMsg(r.plan); else delete SESS[agent]; sessLabel(agent); }).catch(function () { /* the button still works */ });
+  }
+  function sessOpen(agent) {
+    var A = S.ask; A.open = true; S.callId = null;
+    A.msgs = [{ role: 'user', content: sessQ(agent) }]; A.busy = true; askPanel();
+    api({ action: 'coachplan', op: 'build', agent: agent, start: S.start, end: S.end, brand: S.view === 'csr' ? (S.brand || null) : null }).then(function (r) {
+      var pl = r && r.plan; if (!pl || !pl.answer) throw new Error('Couldn’t build the session. Try again.');
+      var am = sessMsg(pl); SESS[agent] = am; A.msgs.push(am); A.busy = false; if (A.open) askPanel(); sessLabel(agent);
+    }).catch(function (e) { A.msgs.push({ role: 'assistant', content: e.message || 'Couldn’t build the session. Try again.', error: true }); A.busy = false; if (A.open) askPanel(); });
+  }
   function coachFlag(f, agent) {
     var el = $('fcoach'); if (!el) return;
     var c = (f.kpis || {}).cur || {}, qa = c.avg != null ? Number(c.avg) : null, br = pct(c.booked, c.decided);
     var lowQa = qa != null && qa < COACH_T.qa, lowBk = br != null && (c.decided || 0) >= COACH_T.minOpps && br < COACH_T.book;
-    var steps = (f.steps || []).filter(function (s) { return s.applies >= 3; });
-    var best = steps.slice().sort(function (a, b) { return b.rate - a.rate; }).filter(function (s) { return s.rate >= 70; }).slice(0, 2);
-    var worst = steps.slice().sort(function (a, b) { return a.rate - b.rate; }).filter(function (s) { return s.rate < 70; }).slice(0, 2);
+    var steps = (f.steps || []).filter(function (s) { return s.applies >= SESS_MIN && s.rate != null; });
+    var best = steps.filter(function (s) { return s.rate >= 70; }).sort(function (a, b) { return (b.rate - a.rate) || (b.applies - a.applies); }).slice(0, 2);
+    var worst = steps.filter(function (s) { return s.rate < 70; }).sort(function (a, b) { return (b.missed - a.missed) || ((b.points || 0) - (a.points || 0)) || (a.rate - b.rate); }).slice(0, 2);
     var nm = function (s) { return STEPNAMES[s.key] || s.label || s.key; };
     var kudos = best.map(function (s) { return '<li><b>' + esc(nm(s)) + '</b> on ' + Math.round(s.rate) + '% of calls</li>'; }).join('');
     if (!lowQa && !lowBk) {
@@ -806,10 +862,12 @@ export function mountOpsisQA(ROOT, cfg) {
     }
     var why = [lowQa ? 'QA ' + Math.round(qa) + ' (target ' + COACH_T.qa + ')' : null, lowBk ? 'booking ' + Math.round(br) + '% (target ' + COACH_T.book + '%)' : null].filter(Boolean).join(' · ');
     el.innerHTML = '<div class="oq-card" style="border-color:#F1C9A8;background:#FFF7EF"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div><h2 class="ttl" style="margin:0">Coaching session: 15–20 minutes</h2><p class="sub">' + esc(agent) + ' · ' + esc(why) + ' · ' + esc(rangeLabel()) + '</p></div>' +
-      '<button class="sel btnd" data-ask="' + esc('Give me a 15–20 minute coaching plan for ' + agent + ': the 2 things to work on with call examples, and 2 specific kudos.') + '">Build the session</button></div>' +
+      '<div class="row" style="gap:8px"><button class="sel" data-act="sessexp" data-sa="' + esc(agent) + '" title="The “Why … is trending” summary and the coaching plan, as a PDF to share">Export session</button><button class="sel btnd" data-act="sessbuild" data-sa="' + esc(agent) + '" title="One plan per CSR per week: the first build is kept and everyone reopens the same plan">' + (SESS[agent] ? 'Open this week’s session' : 'Build the session') + '</button></div></div>' +
+      '<p class="mut" id="sessnote" style="font-size:12px;margin:6px 0 0">' + (SESS[agent] ? esc(SESS[agent].note) : '') + '</p>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px">' +
       '<div><div class="cap">Work on</div><ul style="margin:6px 0 0 18px;font-size:13.5px;line-height:1.6">' + (worst.length ? worst.map(function (s) { return '<li><button class="lnk" data-step="' + s.key + '" data-sagent="' + esc(agent) + '">' + esc(nm(s)) + '</button>: done on ' + Math.round(s.rate) + '% of calls · ' + fmt(s.missed) + ' missed</li>'; }).join('') : '<li>Review the low-scoring calls below</li>') + '</ul></div>' +
       '<div><div class="cap">Kudos to give</div><ul style="margin:6px 0 0 18px;font-size:13.5px;line-height:1.6">' + (kudos || '<li>Find one recent call they handled well</li>') + '</ul></div></div></div>';
+    sessCheck(agent);
   }
   function stepCard(f, el, brand, agent) {
     var steps = (f.steps || []).filter(function (s) { return s.applies > 0; });
@@ -949,9 +1007,11 @@ export function mountOpsisQA(ROOT, cfg) {
       '<div id="fk" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))' + (kind === 'brand' && DASHON() ? ';display:none' : '') + '">' + skel(90, 1).repeat(4) + '</div>' +
       (kind === 'brand' && DASHON() ? '<div class="oq-card" id="fweek">' + skel(200, 1) + '</div>' : '<div class="row" style="align-items:flex-start"><div style="flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:12px"><div class="oq-card" id="fweek">' + skel(200, 1) + '</div><div class="oq-card" id="feff">' + skel(30, 5) + '</div></div><div class="oq-card" style="flex:1 1 360px" id="fsteps">' + skel(18, 9) + '</div></div>') +
       // 11/20 Becky: Call Center Efficiency sits under the week-by-week chart (left column) so it isn't pushed below Call Flow Performance
-      (kind === 'brand' ? '<div class="oq-card" id="fmovers">' + skel(30, 8) + '</div>' + (DASHON() ? '<div class="oq-card" id="feff">' + skel(30, 5) + '</div>' : '') : (CFG.csrNotes ? '<div class="oq-card" id="fnotes">' + skel(30, 3) + '</div>' : '') + '<div class="oq-card" id="fcalls">' + skel(50, 5) + '</div>') +
+      (kind === 'brand' ? '<div class="oq-card" id="fmovers">' + skel(30, 8) + '</div>' + (DASHON() ? '<div class="oq-card" id="feff">' + skel(30, 5) + '</div>' : '') : (CFG.csrNotes ? '<div class="oq-card" id="fnotes">' + skel(30, 3) + '</div>' : '')) +
       '<div class="row" style="align-items:flex-start" id="fmix">' + skel(20, 10) + '</div>' +
-      (kind === 'brand' && DASHON() ? '' : '<div class="oq-card" id="fmood">' + skel(30, 4) + '</div>'));
+      (kind === 'brand' && DASHON() ? '' : '<div class="oq-card" id="fmood">' + skel(30, 4) + '</div>') +
+      // Becky 11/24: recent calls go at the bottom of the CSR page (and so at the bottom of its export).
+      (kind === 'csr' ? '<div class="oq-card" id="fcalls">' + skel(50, 5) + '</div>' : ''));
     var brand = kind === 'brand' ? name : null, agent = kind === 'csr' ? name : null;
     focusEff(tok, kind, brand, agent); focusMood(tok, kind, brand, agent);
     if (kind === 'brand' && DASHON()) { DASH.open = null; loadDash([brand]).then(function (d) { if (tok !== T) return; DASH.d = d || {}; drawDash(); })
@@ -972,13 +1032,13 @@ export function mountOpsisQA(ROOT, cfg) {
       // Management summary layout (Becky 11/2): intro, numbered drivers, one priority coaching opportunity, key takeaway.
       var rules = ' ' + 'Write a short management summary in EXACTLY this markdown layout (fill in the brackets, keep the headings):' + '\n' + '' + '\n' + '[Two sentences: how ' + (kind === 'brand' ? 'the brand' : 'this CSR') + ' is trending on QA score and booking, and the main behaviors behind it.]' + '\n' + '[One sentence on the result, e.g. bookings vs call volume.]' + '\n' + '' + '\n' + '## What\'s Driving the Change' + '\n' + '### 1. [Short title] ([key change, e.g. +8 percentage points])' + '\n' + '- [Fact with the before and after numbers]' + '\n' + '- [What it means or why it matters]' + '\n' + '- Individual improvements include:' + '\n' + '  - [CSR name]: [+x.x points in average QA score]' + '\n' + '### 2. [Short title]' + '\n' + '[Optional one-sentence description]' + '\n' + '- [Metric]: Increased from [x]% to [y]%.' + '\n' + '### 3. [Short title]' + '\n' + '[One or two short sentences]' + '\n' + '' + '\n' + '## Priority Coaching Opportunity' + '\n' + '### [CSR name] – [Skill to work on]' + '\n' + '[One sentence: why this is the clearest opportunity.]' + '\n' + '- Booking rate: [x]% across [n] decided opportunities.' + '\n' + '- Booking requests: Asked for the appointment on [a] of [b] opportunities.' + '\n' + '- Primary coaching focus: [Step and name]' + '\n' + '[One or two sentences describing a real example call from this period, with its [call:<id>] link if you have it.]' + '\n' + '**Recommended action this week:** [One or two sentences.]' + '\n' + '' + '\n' + '## Key Takeaway' + '\n' + '[Two sentences: what is working, and the next opportunity.]' + '\n' + '' + '\n' + 'RULES: Use 2 or 3 drivers, only changes big enough to matter (about 5 points or more on a rate, or 10 or more calls on a reason); if ' + (kind === 'brand' ? 'the brand' : 'this CSR') + ' declined, use the same layout but title the section "What\'s Behind the Change". Leave out "Individual improvements" if no CSR clearly drove it. In Priority Coaching Opportunity pick ONE CSR with enough calls to matter; if no single CSR stands out, use a team-wide skill as the title instead. Every number must come from the data; never invent one. Say "call dropped or cut off" instead of "call ended before booking". No intro line like "Here is", no arrows, emoji or symbols.' + '\n' + 'TONE: managers read this and CSRs may see it. Professional, supportive and specific. Describe behaviors and opportunities, never label a person. Never call anyone a drag, weak link, weakest, worst, poor, bad, struggling, failing, a problem, an underperformer or a liability.';
       var q = (kind === 'brand' ? 'Explain why ' + name + ' is trending the way it is this period compared with the one before.' : 'Explain why CSR ' + name + ' is trending the way they are this period compared with the one before, and how to coach them.') + ' ' + facts + rules;
-      (whyCache[ckey] || (whyCache[ckey] = api({ action: 'ask', mode: 'summary', question: q, start: S.start, end: S.end, brands: brand ? [brand] : null }))).then(function (r) {
+      (CURWHY = whyCache[ckey] || (whyCache[ckey] = api({ action: 'ask', mode: 'summary', question: q, start: S.start, end: S.end, brands: brand ? [brand] : null }))).then(function (r) {
         if (tok !== T) return; var el = document.querySelector('#why .md'); if (el) el.innerHTML = md(whyTidy(r.answer));
       }).catch(function (e) { delete whyCache[ckey]; if (tok !== T) return; var el = document.querySelector('#why .md'); if (el) el.innerHTML = '<span class="mut">' + esc(e.message) + '</span>'; });
     };
     FOCUSWHY = runWhy;
   }
-  var whyCache = {}, FOCUSWHY = null;
+  var whyCache = {}, FOCUSWHY = null, CURWHY = null;
   function whyTidy(t) {
     var lines = String(t || '').replace(/\r/g, '').split('\n'), out = [], started = false;
     lines.forEach(function (l) { var tr = l.trim();
@@ -1034,10 +1094,10 @@ export function mountOpsisQA(ROOT, cfg) {
   function itip(t) { return '<span aria-hidden="true" data-tip="' + esc(t) + '" style="margin-left:6px;vertical-align:middle;cursor:help;width:18px;height:18px;border-radius:99px;border:1px solid #CFCAC0;color:#8A918D;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;text-transform:none;letter-spacing:0">i</span>'; }
   function ctip(t) { return '<span aria-hidden="true" data-tip="' + esc(t) + '" style="margin-left:auto;cursor:help;width:18px;height:18px;border-radius:99px;border:1px solid #CFCAC0;color:#8A918D;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;text-transform:none;letter-spacing:0">i</span>'; }
   function capRow(cap, tip) { return '<div style="display:flex;align-items:center;gap:8px"><span class="cap">' + cap + '</span>' + (tip ? ctip(tip) : '') + '</div>'; }
-  var KDEF = { 'Avg QA score': 'Average call-flow score (0-100) on sales and service opportunity calls. Calls that aren\u2019t a sales opportunity (billing, job follow-ups, status checks) aren\u2019t scored, but still count toward customer sentiment.', 'Booking rate': 'Booked calls divided by revenue opportunities that ended booked or not booked. Follow-ups on existing work (warranty, status, billing, reschedules) are not counted.', 'Booking ask rate': 'Share of revenue opportunities where the CSR directly asked to book the appointment.', 'Card ask rate': 'Share of booked residential service calls where the CSR asked for a card to hold the appointment. Commercial, PDQ and Dan\u2019s Doors are left out.', 'Customer conversations': 'Answered calls with a real customer conversation. Voicemail, internal/staff calls, wrong numbers and calls with no conversation are left out.' };
+  var KDEF = { 'Avg QA score': 'Average call-flow score on sales and service opportunity calls: the share of call-flow points the CSR earned (a step that doesn\u2019t apply counts as done). Billing, job follow-ups and status checks aren\u2019t scored, but still count toward customer sentiment.', 'Booking rate': 'Booked calls divided by revenue opportunities that ended booked or not booked. Follow-ups on existing work (warranty, status, billing, reschedules) are not counted.', 'Booking ask rate': 'Share of revenue opportunities where the CSR directly asked to book the appointment.', 'Card ask rate': 'Share of booked residential service calls where the CSR asked for a card to hold the appointment. Commercial, PDQ and Dan\u2019s Doors are left out.', 'Customer conversations': 'Answered calls with a real customer conversation. Voicemail, internal/staff calls, wrong numbers and calls with no conversation are left out.' };
   function focusKpis(f, brand, agent) {
     var c = (f.kpis || {}).cur || {}, p = (f.kpis || {}).prev || {};
-    var defs = [['Avg QA score', c.avg, p.avg, function (v) { return v != null ? v.toFixed(1) : '—'; }, ''], ['Booking rate', pct(c.booked, c.decided), pct(p.booked, p.decided), p1, ' pts'], ['Booking ask rate', pct(c.asked, c.opps), pct(p.asked, p.opps), p1, ' pts']].concat(OPSIS ? [] : [['Card ask rate', null, null, p1, 'card']]);
+    var defs = [['Avg QA score', c.avg, p.avg, function (v) { return v != null ? v.toFixed(1) + '%' : '—'; }, ''], ['Booking rate', pct(c.booked, c.decided), pct(p.booked, p.decided), p1, ' pts'], ['Booking ask rate', pct(c.asked, c.opps), pct(p.asked, p.opps), p1, ' pts']].concat(OPSIS ? [] : [['Card ask rate', null, null, p1, 'card']]);
     var tk = T;
     if (!OPSIS) api(Object.assign({ action: 'cardcap' }, win())).then(function (cc) { if (tk !== T) return; var e = $('fkcard'); if (!e) return; var b = 0, a = 0, bp = 0;
       (cc && cc.by_agent || []).forEach(function (x) { if (CARD_SKIP.indexOf(x.brand) >= 0) return; if (brand && x.brand !== brand) return; if (agent && String(x.agent || '').toLowerCase() !== String(agent).toLowerCase()) return; b += +x.booked || 0; a += +x.asked_cc || 0; });
@@ -1409,8 +1469,15 @@ export function mountOpsisQA(ROOT, cfg) {
         book: { l: 'Booking rate', t: 'Booked ÷ booking opportunities', ok: function (a) { return a.rate != null && a.calls >= 10; }, v: function (a) { return a.rate; } }
       };
       var draw = function () {
-        var m = M[COACH.m], list = rows.filter(m.ok).sort(function (a, b) { return m.v(a) - m.v(b); }).slice(0, 15);
-        var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Who needs coaching</h2><p class="sub">Lowest ' + esc(m.l.toLowerCase()) + ' · ' + esc(rangeLabel()) + ' · pick the CSRs for this week’s 1:1s (15–20 minutes). Check the calls before the session.</p></div>' +
+        // Becky 11/30: bottom third of each brand (rounded up, so every brand gets at least 1), instead of the lowest 15 overall. Aim ~30 sessions/week on Last 30 days.
+        // Becky 11/30: skip anyone who had a 1:1 (attended) in the last 7 days and fill their spot with the next-lowest CSR at that brand
+        var m = M[COACH.m], byB = {}, list = [], skipped = 0;
+        var cut = new Date(Date.now() - 7 * 864e5), cutS = cut.getFullYear() + '-' + ('0' + (cut.getMonth() + 1)).slice(-2) + '-' + ('0' + cut.getDate()).slice(-2);
+        var recent = function (a) { return !!(a.h && a.h.last && String(a.h.last).slice(0, 10) > cutS); };
+        rows.filter(m.ok).forEach(function (a) { var k = a.brand || '—'; (byB[k] = byB[k] || []).push(a); });
+        Object.keys(byB).sort().forEach(function (k) { var g = byB[k].sort(function (a, b) { return m.v(a) - m.v(b); }), n = Math.ceil(g.length / 3);
+          skipped += g.slice(0, n).filter(recent).length; list = list.concat(g.filter(function (a) { return !recent(a); }).slice(0, n)); });
+        var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Who needs coaching</h2><p class="sub">Bottom third of each brand by ' + esc(m.l.toLowerCase()) + ' (' + list.length + ' CSRs) · ' + esc(rangeLabel()) + ' · pick the CSRs for this week’s 1:1s (15–20 minutes). Check the calls before the session.' + (skipped ? ' <span title="Had a coaching session in the last 7 days, so the next-lowest CSR at their brand is shown instead">' + skipped + ' coached in the last 7 days ' + (skipped === 1 ? 'is' : 'are') + ' left off ⓘ</span>' : '') + '</p></div>' +
           '<div class="row" style="gap:6px">' + Object.keys(M).map(function (k) { return '<button class="chip' + (COACH.m === k ? ' on' : '') + '" data-coachm="' + k + '" title="' + esc(M[k].t) + '">' + M[k].l + '</button>'; }).join('') + '</div></div>';
         if (!list.length) h += '<p class="mut" style="margin-top:10px">Not enough calls in this date range. Try Last 30 days.</p>';
         else h += '<div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="font-size:13.5px"><thead><tr><th>CSR</th><th class="num" title="' + esc(M.card.t) + '">Card ask</th><th class="num" title="' + esc(M.qa.t) + '">QA score</th><th class="num" title="' + esc(M.book.t) + '">Booking rate</th><th class="num">Calls</th><th>Coaching so far</th><th></th></tr></thead><tbody>' +
@@ -2397,9 +2464,11 @@ export function mountOpsisQA(ROOT, cfg) {
   var PR = { d: null, brand: '', live: null, result: null, busy: false, err: null, view: null, okChecked: false };
   var PR_BRANDS = ['Apple Door', 'Cedar Park Overhead Door', 'Cheney Door', 'Cunningham Door', 'Dan’s Doors', 'Genson Overhead Door', 'Omaha Door', 'PDQ', 'Quality Overhead Door', 'TVG'];
   function prCheckAccess() {
-    if (PR.okChecked || OPSIS || CFG.csrSelf) return; PR.okChecked = true;
+    if (PR.okChecked || OPSIS) return; PR.okChecked = true;
+    // CSR logins (Becky 11/25): Practice tab next to their Coaching Hub, served by practice-redo.
+    if (CFG.csrSelf) { redoApi({ op: 'access' }).then(function (r) { if (!r || !r.allowed) return; PR.allowed = true; var hubSec = NAV.filter(function (x) { return x[0] === 'Coaching Hub'; })[0]; if (!NAV.some(function (x) { return x[0] === 'Practice'; })) { if (hubSec) hubSec[1].push(['redo', 'Redo calls']); NAV.push(['Practice', hubSec ? [['practice', 'Practice calls']] : [['practice', 'Practice calls'], ['redo', 'Redo calls']]]); } renderNav(); if (S.view === 'csrnone') go('practice'); else if (S.view === 'hub' && typeof paintRedoNudge === 'function') paintRedoNudge(); }).catch(function () { }); return; }
     api({ action: 'practice', op: 'access' }).then(function (r) {
-      if (!r || !r.allowed) return;
+      if (!r || !r.allowed) return; PR.allowed = true;
       var sec = NAV[0][1]; if (!sec.some(function (n) { return n[0] === 'practice'; })) { var keys = function () { return sec.map(function (n) { return n[0]; }); }; var i = keys().indexOf('hub'); sec.splice(i >= 0 ? i + 1 : sec.length, 0, ['practice', 'Practice']); var j = keys().indexOf('reporting'); sec.splice(j >= 0 ? j + 1 : sec.length, 0, ['receptionist', 'AI CSR']); mgrNav(); }
       renderNav();
     }).catch(function () { });
@@ -2408,20 +2477,50 @@ export function mountOpsisQA(ROOT, cfg) {
   function vPractice(tok) {
     if (!PR.live) PR.result = null;
     setMain(crumb([['Practice']]) + '<div id="prwrap"><div class="oq-card">' + skel(30, 6) + '</div></div>');
-    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) PR.brand = r.lock || 'Quality Overhead Door'; drawPractice(); })
+    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) { var lastB = null; try { lastB = localStorage.getItem('oqa_pr_brand'); } catch (x) { } PR.brand = r.lock || (lastB && PR_BRANDS.indexOf(lastB) >= 0 ? lastB : null) || ((r.redos || [])[0] || {}).source_brand || 'Quality Overhead Door'; } drawPractice(); })
       .catch(function (e) { if (tok === T && $('prwrap')) $('prwrap').innerHTML = errBox(e); });
+  }
+  // Redo calls (Rob + Becky 11/30): its own page under Coaching Hub so Practice is just the practice scenarios.
+  // Same data and live-call screens as Practice (prwrap / drawPractice), plus a phone-number search for the real call.
+  function vCsrNone() {
+    setMain('<div class="oq-card" style="max-width:560px;margin:40px auto;text-align:center;padding:32px"><h1 style="margin:0 0 8px;font-size:22px;font-weight:600">Welcome' + (CFG.userFirst ? ', ' + esc(CFG.userFirst) : '') + '</h1><p class="sub" style="line-height:1.55">Your Coaching Hub isn’t open yet. Your coach will let you know when it is.</p></div>');
+  }
+  function vRedo(tok) {
+    if (!PR.live) PR.result = null;
+    setMain((CFG.csrSelf ? crumb([['Redo calls']]) : crumb([['Coaching Hub', 'hub'], ['Redo calls']])) + '<div id="prwrap"><div class="oq-card">' + skel(30, 6) + '</div></div>');
+    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) PR.brand = r.lock || ((r.redos || [])[0] || {}).source_brand || 'Quality Overhead Door'; drawPractice(); })
+      .catch(function (e) { if (tok === T && $('prwrap')) $('prwrap').innerHTML = errBox(e); });
+  }
+  function prRedoSearchHtml() {
+    if (CFG.csrSelf) return '';
+    var R = PR.rq || {}, body = '';
+    if (R.busy) body = skel(54, 3);
+    else if (R.err) body = '<p style="color:#A8441A;margin-top:10px">' + esc(R.err) + '</p>';
+    else if (R.rows) body = R.rows.length ? '<p class="mut" style="font-size:12.5px;margin:10px 0 0">' + fmt(R.total) + ' call' + (R.total === 1 ? '' : 's') + ' from this number · all dates · newest first. Calls scored under 80% can be redone.</p>' + R.rows.map(function (c) { return '<div style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0">' + callRow(c) + '</div><div style="flex:none">' + (redoCell(c) || '<span class="mut" style="font-size:12px" title="' + (c.score == null ? 'Not scored, so it can’t be redone' : 'Scored 80% or higher') + '">' + (c.score == null ? 'not scored' : '80%+') + '</span>') + '</div></div>'; }).join('') : '<p class="mut" style="margin-top:10px">No calls from that number.</p>';
+    return '<div class="oq-card"><h2 class="ttl" style="margin:0">Find a call by phone number</h2><p class="sub" style="margin:2px 0 10px">Look up the customer’s number to find the real call and build a redo from it.</p>' +
+      '<form id="rdq" class="row" style="gap:8px"><label class="sr" for="rdqi">Phone number</label><input id="rdqi" class="oq-field" style="width:230px" inputmode="tel" placeholder="(555) 555-1234" value="' + esc(R.q || '') + '"><button class="sel btnd" type="submit">Search</button>' + (R.q ? '<button class="more" type="button" id="rdqx">Clear</button>' : '') + '</form>' + body + '</div>';
+  }
+  function prRedoSearch(q) {
+    var d = phoneQ(q); PR.rq = { q: q };
+    if (!d) { PR.rq.err = 'Enter a phone number (at least 7 digits).'; drawPractice(); return; }
+    PR.rq.busy = true; drawPractice();
+    Promise.all([api({ action: 'calls', q: d, start: '2025-01-01', end: todayET(), limit: 25, offset: 0 }), RMAP ? null : redoMapLoad().catch(function () { return null; })]).then(function (rr) {
+      if (!PR.rq || PR.rq.q !== q) return; PR.rq = { q: q, rows: rr[0].rows || [], total: rr[0].total || 0 }; if (S.view === 'redo') drawPractice();
+    }).catch(function (e) { if (PR.rq && PR.rq.q === q) { PR.rq = { q: q, err: e.message || 'Search failed.' }; if (S.view === 'redo') drawPractice(); } });
   }
   // go-live PRAC-06 (11/20): tries / best and the history follow the "Practice as" brand.
   function prBrandNow() { return LOCK || PR.brand || 'Quality Overhead Door'; }
   function prMine(sid) { var me = PR.d && PR.d.me, b = prBrandNow(); return ((PR.d && PR.d.sessions) || []).filter(function (s) { return s.scenario_id === sid && s.user_id === me && s.status === 'scored' && (!s.brand || s.brand === b); }); }
+  // Redo (11/25): scenarios built from one real call live in d.redos; look them up together with the library.
+  function prAllSc() { var d = PR.d || {}; return (d.scenarios || []).concat(d.redos || []); }
+  function prRedoOf(id) { return ((PR.d && PR.d.redos) || []).filter(function (x) { return x.id === id; })[0] || null; }
   function prScoreChip(v) { return v == null ? '<span class="mut">—</span>' : '<span class="pill num" style="' + chipScore(Math.round(v)) + '">' + Math.round(v) + '%' + '</span>'; }
   function drawPractice() {
     var w = $('prwrap'); if (!w || !PR.d) return; var d = PR.d;
     if (PR.live) { w.innerHTML = prLiveHtml(); return; }
     if (PR.result) { w.innerHTML = prResultHtml(PR.result); return; }
-    var intro = '<div class="oq-card" style="background:#FAF8F4"><h2 class="ttl" style="margin:0 0 4px">Practice calls</h2><p class="sub" style="line-height:1.55;margin:0">Take a 1–3 minute call from an AI customer, then get an instant debrief on the 5-step call flow. Use your computer’s mic and speakers (a headset works best). Practice calls are saved here so you can see progress over time; they never count toward real QA scores. <b>Pilot</b> — only a few people can see this tab.</p>' +
+    var intro = '<div class="oq-card" style="background:#FAF8F4"><h2 class="ttl" style="margin:0 0 4px">Practice calls</h2><p class="sub" style="line-height:1.55;margin:0">Take a 1–3 minute call from an AI customer, then get an instant debrief on the 5-step call flow. A live checklist sits beside every call and nudges you if a step gets missed. Use your computer’s mic and speakers (a headset works best). Practice calls are saved here so you can see progress over time; they never count toward real QA scores.' + (CFG.csrSelf ? '' : ' <b>Pilot</b> — only a few people can see this tab.') + '</p>' +
       (!d.ready ? '<div class="banner" style="margin-top:10px"><b>Not set up yet.</b> ' + (CFG.staff ? 'Add the ElevenLabs key, then <button class="lnk" data-act="prsetup">set up the practice caller</button>.' : 'Opsis is finishing setup.') + '</div>' : '') +
-      (LOCK ? '' : '<label style="display:inline-flex;flex-direction:column;gap:4px;font-size:12px;margin-top:12px" class="mut">Practice as<select id="prbrand" class="oq-field" style="min-width:230px">' + PR_BRANDS.map(function (b) { return '<option' + (PR.brand === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>') +
       (PR.err ? '<div class="banner" style="margin-top:10px;background:#FDECEC;border-color:#F3C7C7;color:#A61B1B">' + esc(PR.err) + '</div>' : '') + '</div>';
     if (CFG.staff && d.ready) {
       var pvc = (VX.practice || {});
@@ -2438,24 +2537,89 @@ export function mountOpsisQA(ROOT, cfg) {
         '<div style="font-size:12.5px;line-height:1.5;color:#3B4541;flex:1">' + esc(s.goal.length > 190 ? s.goal.slice(0, 187) + '…' : s.goal) + '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="mut" style="font-size:12px">' + (mine.length ? mine.length + ' tr' + (mine.length === 1 ? 'y' : 'ies') + ' · best ' + Math.round(best || 0) : 'Not tried yet') + '</span><button class="sel btnd" data-act="prstart" data-id="' + esc(s.id) + '"' + (d.ready && !PR.busy ? '' : ' disabled') + '>☎ Start call</button></div></div>';
     }).join('') + '</div>';
-    var hist = (d.sessions || []).filter(function (x) { return (x.status === 'scored' || x.status === 'failed') && (LOCK || !x.brand || x.brand === prBrandNow()); });
-    var names = {}; (d.scenarios || []).forEach(function (s) { names[s.id] = s.title; });
+    var redoIds = {}; (d.redos || []).forEach(function (r) { redoIds[r.id] = 1; });
+    var ONREDO = S.view === 'redo';
+    var hist = (d.sessions || []).filter(function (x) { return (x.status === 'scored' || x.status === 'failed') && (ONREDO ? redoIds[x.scenario_id] : !redoIds[x.scenario_id] && (LOCK || !x.brand || x.brand === prBrandNow())); });
+    var names = {}; prAllSc().forEach(function (s) { names[s.id] = s.title; });
     var showWho = hist.some(function (x) { return x.user_id !== d.me; });
-    var htbl = '<div class="oq-card"><h2 class="ttl">Practice history</h2><p class="sub">' + esc(d.teamLabel || (showWho ? 'Everyone in the pilot' : 'Your practice calls')) + ' · click one to see the debrief.</p>' + (hist.length ? '<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="font-size:13px"><thead><tr><th>When</th>' + (showWho ? '<th>Who</th>' : '') + '<th>Scenario</th>' + (LOCK ? '' : '<th>Brand</th>') + '<th style="text-align:right">Length</th><th style="text-align:right">Booked</th><th style="text-align:right">Score</th></tr></thead><tbody>' +
-      hist.map(function (x) { return '<tr style="cursor:pointer" data-act="prview" data-id="' + esc(x.id) + '"><td>' + fdate(String(x.started_at).slice(0, 10)) + '</td>' + (showWho ? '<td>' + esc(x.user_name || '') + '</td>' : '') + '<td>' + esc(names[x.scenario_id] || '') + '</td>' + (LOCK ? '' : '<td class="mut">' + esc(short(x.brand || '')) + '</td>') + '<td class="num" style="text-align:right">' + (x.duration_secs ? fsecs(x.duration_secs) : '—') + '</td><td style="text-align:right">' + (x.status === 'failed' ? '<span class="mut">too short</span>' : x.booked ? 'Yes' : 'No') + '</td><td style="text-align:right">' + prScoreChip(x.score_pct) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="mut" style="margin-top:8px">No practice calls yet.</p>') + '</div>';
-    w.innerHTML = intro + cards + htbl;
-    var bs = $('prbrand'); if (bs) bs.addEventListener('change', function () { PR.brand = bs.value; drawPractice(); });
+    var htbl = '<div class="oq-card"><h2 class="ttl">' + (ONREDO ? 'Redo history' : 'Practice history') + '</h2><p class="sub">' + esc(d.teamLabel || (showWho ? 'Everyone in the pilot' : 'Your practice calls')) + ' · click one to see the debrief.</p>' + (hist.length ? '<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="font-size:13px"><thead><tr><th>When</th>' + (showWho ? '<th>Who</th>' : '') + '<th>Scenario</th>' + (LOCK ? '' : '<th>Brand</th>') + '<th style="text-align:right">Length</th><th style="text-align:right">Booked</th><th style="text-align:right" title="How many checklist steps the live assist had to nudge during the call">Nudges</th><th style="text-align:right">Score</th></tr></thead><tbody>' +
+      hist.map(function (x) { return '<tr style="cursor:pointer" data-act="prview" data-id="' + esc(x.id) + '"><td>' + fdate(String(x.started_at).slice(0, 10)) + '</td>' + (showWho ? '<td>' + esc(x.user_name || '') + '</td>' : '') + '<td>' + esc(names[x.scenario_id] || '') + '</td>' + (LOCK ? '' : '<td class="mut">' + esc(short(x.brand || '')) + '</td>') + '<td class="num" style="text-align:right">' + (x.duration_secs ? fsecs(x.duration_secs) : '—') + '</td><td style="text-align:right">' + (x.status === 'failed' ? '<span class="mut">too short</span>' : x.booked ? 'Yes' : 'No') + '</td><td class="num" style="text-align:right">' + (x.assist_nudges == null ? '<span class="mut">—</span>' : x.assist_nudges) + '</td><td style="text-align:right">' + prScoreChip(x.score_pct) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="mut" style="margin-top:8px">No practice calls yet.</p>') + '</div>';
+    var pick = LOCK || CFG.csrSelf ? '' : '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px" class="mut" title="The brand the AI caller asks for on the practice scenarios below. Redo calls always use the real call’s brand.">Practice scenarios as<select id="prbrand" class="oq-field" style="min-width:210px">' + PR_BRANDS.map(function (b) { return '<option' + (PR.brand === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>';
+    var libHead = pick ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px"><h2 class="ttl" style="margin:0">Practice scenarios</h2>' + pick + '</div>' : '';
+    if (ONREDO) {
+      w.innerHTML = (PR.err ? '<div class="banner" style="background:#FDECEC;border-color:#F3C7C7;color:#A61B1B">' + esc(PR.err) + '</div>' : '') + prRedoSearchHtml() + (prRedoHtml(d) || '<div class="oq-card"><h2 class="ttl" style="margin:0">Redo calls</h2><p class="sub" style="margin:4px 0 0">' + (CFG.csrSelf ? 'None yet. Your coach picks these from your real calls.' : 'None yet. Any real call scored under 80% can be redone: find it by phone number above, or press <b>↻ Redo</b> on the call.') + '</p></div>') + htbl;
+      var fq = $('rdq'); if (fq) fq.addEventListener('submit', function (e) { e.preventDefault(); prRedoSearch($('rdqi').value); });
+      var fx = $('rdqx'); if (fx) fx.addEventListener('click', function () { PR.rq = null; drawPractice(); });
+      if (PR.pendingView) { var pv0 = PR.pendingView; PR.pendingView = null; prView(pv0); }
+      return;
+    }
+    w.innerHTML = intro + libHead + cards + htbl;
+    var bs = $('prbrand'); if (bs) bs.addEventListener('change', function () { PR.brand = bs.value; try { localStorage.setItem('oqa_pr_brand', bs.value); } catch (x) { } drawPractice(); });
+    if (PR.pendingView) { var pv = PR.pendingView; PR.pendingView = null; prView(pv); }
+  }
+  // Redo (OttoQA-style, 11/25): one real call rebuilt as an AI caller — same customer, same pushback, made-up contact details.
+  function prRedoHtml(d) {
+    var R = d.redos || []; if (!R.length) return '';
+    var me = d.me, mineFirst = R.slice().sort(function (a, b) { return (b.for_user_id === me) - (a.for_user_id === me); });
+    return '<div class="oq-card"><h2 class="ttl" style="margin:0">Redo calls</h2><p class="sub" style="margin:2px 0 10px">Real calls rebuilt as practice. The AI plays the same customer with the same questions and pushback, so you can take the call again and get the steps right.' + (CFG.csrSelf ? ' Your coach picks these from your real calls.' : ' Made from a call with <b>↻ Redo this call</b>.') + '</p>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">' + mineFirst.map(function (s) {
+        var mine = ((d.sessions || []).filter(function (x) { return x.scenario_id === s.id && x.status === 'scored'; }));
+        var ownTries = s.for_user_id ? mine.filter(function (x) { return x.user_id === s.for_user_id; }) : [];
+        var bs0 = (ownTries.length ? ownTries : mine).reduce(function (m, x) { return x.score_pct != null && (!m || x.score_pct > m.score_pct) ? x : m; }, null), best = bs0 ? bs0.score_pct : null;
+        var up = best != null && s.original_score != null ? Math.round(best - s.original_score) : null;
+        return '<div class="oq-card" style="display:flex;flex-direction:column;gap:8px;margin:0;border-color:#D5DDF3"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="font-weight:600;font-size:15px">' + esc(s.title) + '</div>' + prDots(s.difficulty) + '</div>' +
+          '<div class="mut" style="font-size:12px">' + esc(s.for_agent || 'CSR') + ' · ' + esc(short(s.source_brand || '')) + ' · made ' + fdate(String(s.created_at || '').slice(0, 10)) + (s.created_by_name ? ' by ' + esc(s.created_by_name) : '') + '</div>' +
+          '<div style="font-size:12.5px;line-height:1.5;color:#3B4541;flex:1">' + esc(String(s.goal || '').length > 190 ? s.goal.slice(0, 187) + '…' : (s.goal || '')) + '</div>' +
+          '<div style="display:flex;gap:10px;align-items:center;font-size:12.5px;flex-wrap:wrap"><span title="QA score on the real call">Real call ' + prScoreChip(s.original_score) + '</span><span title="Best score on a redo of this call">Best redo ' + (bs0 ? '<button data-act="prview" data-id="' + esc(bs0.id) + '" title="Open this redo’s call review" style="all:unset;cursor:pointer">' + prScoreChip(best) + '</button>' : prScoreChip(best)) + '</span>' + (up != null ? '<b style="color:' + (up >= 0 ? '#1F5A41' : '#A8441A') + '">' + (up >= 0 ? '▲' : '▼') + Math.abs(up) + ' pts</b>' : '') + '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + (CFG.csrSelf ? '<span></span>' : '<button class="lnk" data-call="' + esc(s.source_review_id) + '">Hear the real call</button>') + '<button class="sel btnd" data-act="prstart" data-id="' + esc(s.id) + '"' + (d.ready && !PR.busy ? '' : ' disabled') + '>☎ ' + (mine.length ? 'Redo again' : 'Start redo') + '</button></div></div>';
+      }).join('') + '</div></div>';
   }
   function prLiveHtml() {
     var L = PR.live, sc = L.sc;
     var lines = L.lines.slice(-14).map(function (m) { return '<div style="display:flex;' + (m.me ? 'justify-content:flex-end' : '') + '"><span style="max-width:78%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.45;' + (m.me ? 'background:#E6F0EA;color:#14302A' : 'background:#F3F1EC;color:#1C2421') + '"><b style="font-size:11px;display:block;opacity:.7">' + (m.me ? 'You' : 'Customer') + '</b>' + esc(m.text) + '</span></div>'; }).join('');
     if (L.state === 'ringing') return '<div class="oq-card" style="text-align:center;padding:40px 20px"><div class="mut" style="font-size:12px">Incoming call · ' + esc(short(L.brand)) + ' line</div><div style="font-size:42px;margin:14px 0;display:inline-block;animation:prring 1s ease-in-out infinite">☎</div><h2 class="ttl" style="margin:0">' + esc(sc.title) + '</h2><p class="mut" style="margin:8px 0 18px">Answer like a live call — greet the caller first.</p><div style="display:flex;gap:10px;justify-content:center"><button class="sel" data-act="pranswer" style="background:#2F7D5B;border-color:#2F7D5B;color:#fff;padding:10px 26px;font-size:15px"' + (L.ready ? '' : ' disabled') + '>' + (L.ready ? 'Answer' : 'Getting ready…') + '</button><button class="sel" data-act="prcancel">Cancel</button></div><style>@keyframes prring{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}</style></div>';
     var st = L.state === 'connecting' ? 'Connecting…' : L.state === 'ending' ? 'Scoring your call…' : (L.mode === 'speaking' ? 'Customer is talking…' : 'Listening — go ahead');
-    return '<div class="oq-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="mut" style="font-size:12px">Practice call · ' + esc(short(L.brand)) + '</div><h2 class="ttl" style="margin:2px 0 0">' + esc(sc.title) + '</h2></div><div style="display:flex;align-items:center;gap:12px"><span class="num" id="prclock" style="font-size:20px;font-weight:600">' + fsecs(L.secs || 0) + '</span>' +
+    return '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 440px;min-width:0">' + '<div class="oq-card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="mut" style="font-size:12px">Practice call · ' + esc(short(L.brand)) + '</div><h2 class="ttl" style="margin:2px 0 0">' + esc(sc.title) + '</h2></div><div style="display:flex;align-items:center;gap:12px"><span class="num" id="prclock" style="font-size:20px;font-weight:600">' + fsecs(L.secs || 0) + '</span>' +
       (L.state === 'ending' ? '' : '<button class="sel" data-act="prend" style="background:#A61B1B;border-color:#A61B1B;color:#fff">End call</button>') + '</div></div>' +
       '<div style="margin-top:12px;display:flex;align-items:center;gap:10px"><span style="width:12px;height:12px;border-radius:999px;background:' + (L.mode === 'speaking' ? '#E0662A' : '#2F7D5B') + ';box-shadow:0 0 0 6px ' + (L.mode === 'speaking' ? '#FCEBDD' : '#E6F0EA') + '"></span><b>' + st + '</b></div>' +
       '<div class="banner" style="margin-top:12px;background:#FAF8F4;border-color:#E8E4DC;color:#3B4541;font-size:12.5px"><b>Your goal:</b> ' + esc(sc.goal) + '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;min-height:120px">' + (lines || '<div class="mut">You\u2019re connected \u2014 greet the caller.</div>') + '</div></div>';
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;min-height:120px">' + (lines || '<div class="mut">You\u2019re connected \u2014 greet the caller.</div>') + '</div></div></div>' + prAssistHtml(L) + '</div>';
+  }
+  // ---------- Live agent assist on practice calls (Becky 11/24) ----------
+  // Always on. After each line of the call, practice-audio (op assist) checks what the CSR has covered so far;
+  // items the call has reached but the CSR hasn't covered turn amber with a "say it like this" line.
+  // Scored the same as any practice call; what it nudged is saved on the session (op assist_save).
+  var PR_ASSIST = [['greet', 'Greeting: thank them, brand, your name'], ['name', 'Caller’s name'], ['address', 'Service address + zip'], ['phone', 'Best phone number'], ['email', 'Email address'], ['home', 'Home or business'], ['approver', 'Who approves the work'], ['expert', 'Technician is the expert'], ['offer', 'Offer a specific time'], ['ask', 'Ask to book'], ['card', 'Card to hold the appointment'], ['recap', 'Recap + thank them']];
+  var PR_ASSIST_LBL = {}; PR_ASSIST.forEach(function (x) { PR_ASSIST_LBL[x[0]] = x[1]; });
+  function prAssistKick(L) { if (!L || !L.sid || L.state !== 'live') return; clearTimeout(L.aT); L.aT = setTimeout(function () { prAssistRun(L); }, 900); }
+  function prAssistRun(L) {
+    var A = L.assist; if (!A || PR.live !== L || L.state !== 'live') return;
+    if (A.busy) { A.again = true; return; }
+    A.busy = true;
+    var lines = L.lines.map(function (m) { return { role: m.me ? 'CSR' : 'Customer', text: m.text }; });
+    prTeam({ op: 'assist', session_id: L.sid, lines: lines }).then(function (j) {
+      if (!j || !j.items) return; A.items = j.items; A.checks++;
+      Object.keys(j.items).forEach(function (k) { if (j.items[k].due && !(k in A.nudged)) A.nudged[k] = L.secs || 0; });
+      if (PR.live === L && L.state === 'live') drawPractice();
+    }).catch(function () { }).then(function () { A.busy = false; if (A.again && PR.live === L && L.state === 'live') { A.again = false; prAssistRun(L); } });
+  }
+  function prAssistSave(L) {
+    var A = L && L.assist; if (!A || !L.sid || !A.checks) return;
+    var fin = {}; if (A.items) Object.keys(A.items).forEach(function (k) { fin[k] = A.items[k].s; });
+    prTeam({ op: 'assist_save', session_id: L.sid, assist: { checks: A.checks, nudged: A.nudged, final: fin } }).catch(function () { });
+  }
+  function prAssistHtml(L) {
+    var A = L.assist || {}, it = A.items;
+    var rows = PR_ASSIST.map(function (x) {
+      var k = x[0], v = it && it[k]; if (v && v.s === 'na') return '';
+      var done = v && v.s === 'done', due = v && v.due;
+      var ic = done ? '<span style="color:#2F7D5B;font-weight:700">✓</span>' : due ? '<span style="color:#C2410C;font-weight:700">!</span>' : '<span style="color:#B8B2A7">○</span>';
+      return '<div style="padding:6px 8px;border-radius:8px;margin:2px 0;' + (due ? 'background:#FFF4E5;border:1px solid #F5C98B' : '') + '"><div style="display:flex;gap:8px;align-items:baseline;font-size:13px;' + (done ? 'color:#56605B' : due ? 'color:#8A3B0E;font-weight:600' : '') + '"><span style="width:14px;text-align:center;flex-shrink:0">' + ic + '</span><span>' + esc(x[1]) + '</span></div>' +
+        (due && v.say ? '<div style="margin:4px 0 0 22px;font-size:12.5px;line-height:1.4;color:#2B3A67;background:#EEF2FB;border-radius:6px;padding:5px 8px">“' + esc(v.say) + '”</div>' : '') + '</div>';
+    }).join('');
+    var left = it ? PR_ASSIST.filter(function (x) { var v = it[x[0]]; return v && v.s === 'todo'; }).length : null;
+    return '<div class="oq-card" style="margin:0;flex:0 1 310px;min-width:260px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 class="ttl" style="margin:0;font-size:15px">Call checklist</h2><span class="mut" style="font-size:11.5px">' + (A.busy ? 'Listening…' : it ? (left ? left + ' to go' : 'All covered') : 'Live assist') + '</span></div>' +
+      '<p class="mut" style="font-size:11.5px;margin:2px 0 8px;line-height:1.4">Ticks off as you cover each step. Amber means the call is past where it should have happened.</p>' + rows + '</div>';
   }
   function prResultHtml(r) {
     if (r.status === 'failed') return '<div class="oq-card"><h2 class="ttl">Practice call</h2><p>' + esc(r.error || 'That call couldn’t be scored.') + '</p><div style="display:flex;gap:8px;margin-top:10px"><button class="sel btnd" data-act="prback">Back to practice</button></div></div>';
@@ -2468,7 +2632,10 @@ export function mountOpsisQA(ROOT, cfg) {
     return '<div class="oq-card"><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="position:relative;width:96px;height:96px;flex-shrink:0"><svg width="96" height="96" viewBox="0 0 120 120" aria-label="Score ' + sc + '"><circle cx="60" cy="60" r="50" fill="none" stroke="#EEEBE4" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="' + col + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + ((sc || 0) / 100 * 314).toFixed(0) + ' 314" transform="rotate(-90 60 60)"/></svg><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span class="num" style="font-size:24px;font-weight:600">' + (sc == null ? '—' : Math.round(sc)) + '</span></div></div>' +
       '<div style="flex:1;min-width:220px"><div class="mut" style="font-size:12px">' + esc(r.title || 'Practice call') + ' · ' + esc(short(r.brand || '')) + (r.duration_secs ? ' · ' + fsecs(r.duration_secs) : '') + ' · ' + (r.booked ? 'Booked' : 'Not booked') + '</div><div style="font-size:16px;font-weight:600;margin-top:4px;line-height:1.4">' + esc(D.headline || '') + '</div></div></div>' +
       '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px"><div style="flex:1 1 260px"><div class="cap" style="color:#1F5A41">What went well</div><ul style="margin:6px 0 0;padding-left:18px;font-size:13.5px">' + li(D.went_well) + '</ul></div><div style="flex:1 1 260px"><div class="cap" style="color:#A8441A">Try this next time</div><ul style="margin:6px 0 0;padding-left:18px;font-size:13.5px">' + li(D.try_next) + '</ul></div></div>' +
+      (function () { var n = r.assist && r.assist.nudged ? Object.keys(r.assist.nudged) : []; return n.length ? '<div class="banner" style="margin-top:14px;background:#FFF4E5;border-color:#F5C98B;color:#8A3B0E"><b>Live checklist nudged you on:</b> ' + n.map(function (k) { return esc(PR_ASSIST_LBL[k] || k); }).join(' · ') + '</div>' : (r.assist && r.assist.checks ? '<div class="banner" style="margin-top:14px"><b>Live checklist:</b> no nudges needed on this call.</div>' : ''); })() +
       (r.checking ? '<div class="banner" style="margin-top:14px"><b>Double-checking what you said…</b> We’re listening to the recording again so names and the brand are heard right. Your score may update in a few seconds.</div>' : '') +
+      (function () { var rd = r.scenario_id && prRedoOf(r.scenario_id); if (!rd || rd.original_score == null || sc == null) return ''; var dd = Math.round(sc - rd.original_score);
+        return '<div class="banner" style="margin-top:14px;background:' + (dd >= 0 ? '#E6F0EA;border-color:#BFDCCB;color:#1F5A41' : '#FFF4E5;border-color:#F5C98B;color:#8A3B0E') + '"><b>Redo of a real call:</b> the real call scored ' + Math.round(rd.original_score) + '%, this redo scored ' + Math.round(sc) + '% (' + (dd >= 0 ? '▲' : '▼') + Math.abs(dd) + ' pts).' + (CFG.csrSelf ? '' : ' <button class="lnk" data-call="' + esc(rd.source_review_id) + '">Hear the real call</button>') + '</div>'; })() +
       (D.say_this ? '<div class="banner" style="margin-top:14px;background:#EEF2FB;border-color:#D5DDF3;color:#2B3A67"><b>Say it like this:</b> “' + esc(D.say_this) + '”</div>' : '') +
       '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' + (r.scenario_id ? '<button class="sel btnd" data-act="prstart" data-id="' + esc(r.scenario_id) + '">↻ Try it again</button>' : '') + '<button class="sel" data-act="prback">Pick another scenario</button></div></div>' +
       (r.session_id ? '<div class="oq-card"><h2 class="ttl" style="margin:0 0 8px">Recording</h2>' + prAudioHtml(r.session_id) + '</div>' : '') +
@@ -2480,6 +2647,37 @@ export function mountOpsisQA(ROOT, cfg) {
   function prTeam(body) {
     return fetch('https://dqvuviyqrcrgapmxkoyx.supabase.co/functions/v1/practice-audio', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (vxTok() || '') }, body: JSON.stringify(Object.assign(CFG.clientId ? { client_id: CFG.clientId } : {}, body)) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'Couldn’t reach practice review.'); return j; }); });
+  }
+  // Redo (11/25): its own edge function (practice-redo) — list / create from a real call / start.
+  function redoApi(body) {
+    return fetch('https://dqvuviyqrcrgapmxkoyx.supabase.co/functions/v1/practice-redo', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (vxTok() || '') }, body: JSON.stringify(Object.assign(CFG.clientId ? { client_id: CFG.clientId } : {}, body)) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'Couldn’t reach Redo.'); return j; }); });
+  }
+  // Redo status by real call (11/25): { review_id: { id, orig, best, tries } } for the Coaching Hub and the call review.
+  var RMAP = null, RMAP_AT = 0;
+  function redoMapLoad() {
+    if (RMAP && Date.now() - RMAP_AT < 60000) return Promise.resolve(RMAP);
+    return Promise.all([redoApi({ op: 'list' }), prTeam({ op: 'list' }).catch(function () { return null; })]).then(function (rr) {
+      var m = {}, ss = (rr[1] && rr[1].sessions) || [];
+      ((rr[0] && rr[0].redos) || []).forEach(function (r) {
+        var mine = ss.filter(function (x) { return x.scenario_id === r.id && x.status === 'scored' && x.score_pct != null; });
+        var own = r.for_user_id ? mine.filter(function (x) { return x.user_id === r.for_user_id; }) : [];
+        var use = own.length ? own : mine;
+        var bx = use.reduce(function (b, x) { return !b || x.score_pct > b.score_pct ? x : b; }, null);
+        m[r.source_review_id] = { id: r.id, orig: r.original_score, tries: use.length, best: bx ? bx.score_pct : null, bestSid: bx ? bx.id : null, csrTried: own.length > 0 };
+      });
+      RMAP = m; RMAP_AT = Date.now(); return m;
+    }).catch(function () { RMAP = RMAP || {}; RMAP_AT = Date.now(); return RMAP; });
+  }
+  function redoCell(c) {
+    var r = RMAP && RMAP[c.id];
+    if (r) {
+      if (r.best == null) return '<button class="pill" data-act="hubredo" style="border:none;cursor:pointer;background:#EEF2FB;color:#2B3A67;white-space:nowrap" title="A practice redo of this call is ready but hasn’t been taken yet">↻ Redo ready</button>';
+      var dd = r.orig != null ? Math.round(r.best - r.orig) : null;
+      return '<button class="pill" data-act="hubredo" data-sid="' + esc(r.bestSid || '') + '" style="border:none;cursor:pointer;white-space:nowrap;' + (dd == null || dd >= 0 ? 'background:#E6F0EA;color:#1F5A41' : 'background:#FFF4E5;color:#8A3B0E') + '" title="Open the best redo’s call review (' + r.tries + ' tr' + (r.tries === 1 ? 'y' : 'ies') + (r.csrTried ? '' : ', not by the CSR yet') + ')">↻ Redo ' + Math.round(r.best) + '%' + (dd == null ? '' : ' ' + (dd >= 0 ? '▲' : '▼') + Math.abs(dd)) + '</button>';
+    }
+    if (PR.allowed && CAN_EDIT && !CFG.csrSelf && c.score != null && c.score < 80) return '<button class="sel" data-act="redocall" data-id="' + esc(c.id) + '" style="padding:3px 10px;font-size:12px;min-height:0;white-space:nowrap" title="Rebuild this call as a practice call: the AI plays this same customer so the CSR can take it again">↻ Redo</button>';
+    return '';
   }
   // Scenarios come from the portal function; history comes from practice-audio so RMs see their brand, GMs their location, admins everyone.
   // Second listen (Becky 11/18): re-transcribe the recording with a more accurate model primed with brand and
@@ -2494,8 +2692,9 @@ export function mountOpsisQA(ROOT, cfg) {
     }).catch(function () { var R = PR.result; if (R && R.session_id === sid) { R.checking = false; drawPractice(); } });
   }
   function prList() {
-    return Promise.all([api({ action: 'practice', op: 'list' }), prTeam({ op: 'list' }).catch(function () { return null; })]).then(function (rr) {
-      var d = rr[0], t = rr[1]; if (t && t.sessions) { d.sessions = t.sessions; d.teamLabel = t.scope === 'own' ? null : t.label; } return d;
+    if (CFG.csrSelf) return redoApi({ op: 'library' });
+    return Promise.all([api({ action: 'practice', op: 'list' }), prTeam({ op: 'list' }).catch(function () { return null; }), redoApi({ op: 'list' }).catch(function () { return null; })]).then(function (rr) {
+      var d = rr[0], t = rr[1]; if (t && t.sessions) { d.sessions = t.sessions; d.teamLabel = t.scope === 'own' ? null : t.label; } d.redos = (rr[2] && rr[2].redos) || []; return d;
     });
   }
   function prAudioHtml(sid) {
@@ -2523,12 +2722,12 @@ export function mountOpsisQA(ROOT, cfg) {
     } catch (e) { }
   }
   function prStart(id) {
-    var sc = ((PR.d && PR.d.scenarios) || []).filter(function (s) { return s.id === id; })[0]; if (!sc || PR.busy) return;
+    var sc = prAllSc().filter(function (s) { return s.id === id; })[0]; if (!sc || PR.busy) return;
     PR.busy = true; PR.err = null; PR.result = null;
-    var brand = LOCK || PR.brand || 'Quality Overhead Door';
-    var L = PR.live = { sc: sc, brand: brand, lines: [], state: 'ringing', mode: 'listening', secs: 0, conv: null, sid: null, ready: false };
+    var brand = (sc.source_brand) || LOCK || PR.brand || 'Quality Overhead Door';
+    var L = PR.live = { sc: sc, brand: brand, lines: [], state: 'ringing', mode: 'listening', secs: 0, conv: null, sid: null, ready: false, assist: { items: null, checks: 0, nudged: {}, busy: false, again: false } };
     drawPractice(); prRing(true);
-    L.prep = Promise.resolve().then(function () { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser can\u2019t use the microphone here. Try Chrome or Edge.'); return navigator.mediaDevices.getUserMedia({ audio: true }); }).then(function (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); return Promise.all([api({ action: 'practice', op: 'start', scenario_id: id, brand: brand }), prSdk()]); })
+    L.prep = Promise.resolve().then(function () { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser can\u2019t use the microphone here. Try Chrome or Edge.'); return navigator.mediaDevices.getUserMedia({ audio: true }); }).then(function (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); return Promise.all([CFG.csrSelf ? redoApi({ op: 'start_any', scenario_id: id, brand: brand }) : sc.source_review_id ? redoApi({ op: 'start', scenario_id: id }) : api({ action: 'practice', op: 'start', scenario_id: id, brand: brand }), prSdk()]); })
       .then(function (rr) { L.st = rr[0]; L.SDK = rr[1]; L.sid = rr[0].session_id; L.ready = true; if (PR.live === L && L.state === 'ringing') drawPractice(); })
       .catch(function (e) { prFail(L, e); });
     L.giveUp = setTimeout(function () { if (PR.live === L && L.state === 'ringing') { prRing(false); PR.live = null; PR.busy = false; PR.err = 'Missed call \u2014 click Start call to try again.'; drawPractice(); } }, 45000);
@@ -2540,7 +2739,7 @@ export function mountOpsisQA(ROOT, cfg) {
     prRing(false); clearTimeout(L.giveUp); L.state = 'connecting'; drawPractice();
     L.SDK.Conversation.startSession({ signedUrl: L.st.signed_url, connectionType: 'websocket', dynamicVariables: L.st.dynamic_variables,
       onConnect: function () { L.state = 'live'; L.t0 = Date.now(); L.timer = setInterval(function () { L.secs = Math.round((Date.now() - L.t0) / 1000); var c = $('prclock'); if (c) c.textContent = fsecs(L.secs); if (L.secs >= 300) prEnd(); }, 1000); drawPractice(); },
-      onMessage: function (m) { var txt = (m && (m.message || m.text)) || ''; if (!txt) return; L.lines.push({ me: (m.source || m.role) === 'user', text: txt }); if (PR.live === L) drawPractice(); },
+      onMessage: function (m) { var txt = (m && (m.message || m.text)) || ''; if (!txt) return; L.lines.push({ me: (m.source || m.role) === 'user', text: txt }); if (PR.live === L) { drawPractice(); prAssistKick(L); } },
       onModeChange: function (m) { L.mode = (m && m.mode) || m; if (PR.live === L) drawPractice(); },
       onError: function (e) { console.warn('practice', e); },
       onDisconnect: function () { if (PR.live === L) prFinish(); }
@@ -2548,13 +2747,14 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   function prEnd() { var L = PR.live; if (!L || L.state === 'ending') return; if (L.conv && L.conv.endSession) { L.conv.endSession(); } else prFinish(); }
   function prFinish() {
-    var L = PR.live; if (!L || L.state === 'ending') return; L.state = 'ending'; if (L.timer) clearInterval(L.timer); drawPractice();
+    var L = PR.live; if (!L || L.state === 'ending') return; L.state = 'ending'; if (L.timer) clearInterval(L.timer); clearTimeout(L.aT); drawPractice();
+    prAssistSave(L);
     var cid = null; try { cid = L.conv && L.conv.getId ? L.conv.getId() : null; } catch (e) { }
     if (!L.sid || !cid) { PR.live = null; PR.busy = false; PR.err = 'The call ended before it connected. Check your mic and try again.'; drawPractice(); return; }
     var tries = 0, go = function (op) {
-      api(op === 'finish' ? { action: 'practice', op: 'finish', session_id: L.sid, conversation_id: cid } : { action: 'practice', op: 'session', session_id: L.sid }).then(function (r) {
+      (CFG.csrSelf ? redoApi({ op: 'finish', session_id: L.sid, conversation_id: cid }) : api(op === 'finish' ? { action: 'practice', op: 'finish', session_id: L.sid, conversation_id: cid } : { action: 'practice', op: 'session', session_id: L.sid })).then(function (r) {
         if (r.status === 'processing' && tries++ < 12) { setTimeout(function () { go('finish'); }, 4000); return; }
-        r.title = L.sc.title; r.scenario_id = L.sc.id; PR.live = null; PR.busy = false; PR.result = r; drawPractice(); // keep the old list (Back is instant); refresh it below (Becky 11/18)
+        r.title = L.sc.title; r.scenario_id = L.sc.id; r.assist = { nudged: (L.assist && L.assist.nudged) || {} }; PR.live = null; PR.busy = false; PR.result = r; drawPractice(); // keep the old list (Back is instant); refresh it below (Becky 11/18)
         if (r.status === 'scored') { r.checking = true; prRecheck(r.session_id, 0); }
         prList().then(function (d) { PR.d = d; drawPractice(); }).catch(function () { });
       }).catch(function (e) { PR.live = null; PR.busy = false; PR.err = e.message; drawPractice(); });
@@ -2562,7 +2762,7 @@ export function mountOpsisQA(ROOT, cfg) {
     go('finish');
   }
   function prView(id) {
-    prTeam({ op: 'session', session_id: id }).then(function (r) { var s = ((PR.d && PR.d.sessions) || []).filter(function (x) { return x.id === id; })[0]; var sc = s && ((PR.d.scenarios || []).filter(function (y) { return y.id === s.scenario_id; })[0]); r.title = sc ? sc.title : ''; r.scenario_id = sc ? sc.id : null; PR.result = r; drawPractice(); window.scrollTo(0, 0); }).catch(function (e) { toast(e.message); });
+    prTeam({ op: 'session', session_id: id }).then(function (r) { var s = ((PR.d && PR.d.sessions) || []).filter(function (x) { return x.id === id; })[0]; var sc = s && (prAllSc().filter(function (y) { return y.id === s.scenario_id; })[0]); r.title = sc ? sc.title : ''; r.scenario_id = sc ? sc.id : null; PR.result = r; drawPractice(); window.scrollTo(0, 0); }).catch(function (e) { toast(e.message); });
   }
   // ---------- AI CSR (Broccoli replacement, phase 1, pilot) ----------
   var RC = { d: null, brand: '', live: null, res: null, err: null, tab: CFG.recepDash ? 'dash' : 'calls', s: null, sBrand: '', dirty: false, saving: false, open: { id: true }, rp: null };
@@ -2841,7 +3041,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function rcIn(path, opt) {
     opt = opt || {}; var v = rcGet(path); var dis = RC.s.can_edit ? '' : ' disabled';
     if (opt.type === 'textarea') return '<textarea class="oq-field" data-k="' + path + '" rows="' + (opt.rows || 2) + '" style="width:100%;resize:vertical"' + dis + '>' + esc(v == null ? '' : v) + '</textarea>';
-    if (opt.type === 'select') return '<select class="oq-field" data-k="' + path + '"' + (opt.num ? ' data-num="1"' : '') + ' style="width:auto;max-width:100%;' + (opt.style || '') + '"' + dis + '>' + opt.options.map(function (o) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(val) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }).join('') + '</select>';
+    if (opt.type === 'select') return '<select class="oq-field" data-k="' + path + '"' + (opt.num ? ' data-num="1"' : '') + (opt.bool ? ' data-bool="1"' : '') + ' style="width:auto;max-width:100%;' + (opt.style || '') + '"' + dis + '>' + opt.options.map(function (o) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(val) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }).join('') + '</select>';
     if (opt.type === 'check') return '<input type="checkbox" data-k="' + path + '"' + (v ? ' checked' : '') + dis + '>';
     if (opt.type === 'time') return '<input type="time" class="oq-field" data-k="' + path + '" value="' + esc(v || '') + '" style="width:120px"' + dis + '>';
     if (opt.type === 'number') return '<input type="number" class="oq-field" data-k="' + path + '" data-num="1" min="' + (opt.min != null ? opt.min : 0) + '" max="' + (opt.max != null ? opt.max : 999) + '" value="' + esc(v == null ? '' : v) + '" style="width:' + (opt.w || 80) + 'px"' + dis + '>';
@@ -2940,7 +3140,7 @@ export function mountOpsisQA(ROOT, cfg) {
       rcSec('qs', 'Required questions', 'asked on every call, e.g. how did you hear about us', qs) +
       rcSec('tr', 'Transfers', 'emergency, sales, commercial… who and when', trs) +
       rcSec('sched', 'Scheduling', 'earliest day, job types, arrival windows', sc) +
-      rcSec('cal', 'Live booking calendar', 'real open times from the GarageCo booking page', rcRow('Offer real open times', '<label style="display:inline-flex;gap:6px;align-items:center;font-size:13.5px">' + rcIn('live_calendar', { type: 'check' }) + ' Check the GarageCo booking calendar for open days and windows</label>', 'She looks up the same open times your team sees on the booking page, applies the earliest-day rules under Scheduling, and only offers what’s open.') + rcBookHtml(R, s)) +
+      rcSec('cal', 'Booking', 'where she finds open times and books the visit', rcRow('Where she books', rcIn('dispatch_hub', { type: 'select', bool: true, options: [['true', 'Dispatch Hub (the same schedule your CSRs book on)'], ['false', 'GarageCo booking calendar (HighLevel / GHL form)']] }), s.dispatch_hub ? 'She finds the best open times near the caller’s zip on Dispatch Hub and books the one they pick, marked “Booked by AI CSR”. The booking calendar settings below aren’t used while this is on.' : 'She uses the GarageCo booking calendar settings below. Switch to Dispatch Hub to book on the same schedule your CSRs use.') + rcRow('Offer real open times', '<label style="display:inline-flex;gap:6px;align-items:center;font-size:13.5px">' + rcIn('live_calendar', { type: 'check' }) + ' Check the GarageCo booking calendar for open days and windows</label>', 'She looks up the same open times your team sees on the booking page, applies the earliest-day rules under Scheduling, and only offers what’s open.') + rcBookHtml(R, s)) +
       rcSec('loc', 'Locations and service area', 'towns and zip codes each location covers', lc) +
       rcSec('web', 'Website', 'pages she can look up to answer questions', wb) +
       rcSec('beh', 'Call behavior', 'interruptions, silence, speed, call length', bh) +
@@ -2949,8 +3149,9 @@ export function mountOpsisQA(ROOT, cfg) {
     var sb = $('rcsbrand'); if (sb) sb.addEventListener('change', function () { if (RC.dirty && !confirm('Discard unsaved changes?')) { sb.value = brand; return; } RC.brand = sb.value; rcLoadSettings(sb.value); });
     [].forEach.call(el.querySelectorAll('[data-k]'), function (inp) {
       inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', function () {
-        var v = inp.type === 'checkbox' ? inp.checked : inp.getAttribute('data-num') ? (inp.value === '' ? null : Number(inp.value)) : inp.value;
+        var v = inp.type === 'checkbox' ? inp.checked : inp.getAttribute('data-bool') ? inp.value === 'true' : inp.getAttribute('data-num') ? (inp.value === '' ? null : Number(inp.value)) : inp.value;
         rcSet(inp.getAttribute('data-k'), v);
+        if (inp.getAttribute('data-bool')) drawRcSettings(); // 11/29: the Booking help text follows the choice
         if (/greeting$/.test(inp.getAttribute('data-k')) || /^(agent_name|company_name)$/.test(inp.getAttribute('data-k'))) { clearTimeout(drawRcSettings.t); drawRcSettings.t = setTimeout(function () { var a = document.activeElement, k = a && a.getAttribute && a.getAttribute('data-k'), pos = a && a.selectionStart; drawRcSettings(); if (k) { var n = el.querySelector('[data-k="' + k + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } } }, 600); }
       });
     });
@@ -3487,7 +3688,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // ---------- Tasks (Becky 11/20, scope doc "Product catalog + Task dashboard") ----------
   // Every customer follow-up the platform creates (AI CSR messages and requests, queue callbacks, callers who hung up
   // waiting, CSR callbacks), each assigned to a person, closed with a one-line outcome. RPCs: cx_task_* (CFG.tasks).
-  var TK = { view: 'open', d: null, busy: false, close: null, set: null, showSet: false };
+  var TK = { view: 'open', d: null, busy: false, close: null, set: null, showSet: false, hist: {}, histOpen: {}, ai: null };
   var TK_KIND = { ai_csr: 'AI CSR message', billing: 'Billing / collections', phone_callback: 'Queue callback', abandoned: 'Hung up waiting', csr_callback: 'CSR callback', s2l: 'Speed to lead', manual: 'Added by hand' };
   var TK_KINDS = ['phone_callback', 'abandoned', 'ai_csr', 'billing', 'csr_callback', 's2l'];
   function tkDue(t) {
@@ -3500,6 +3701,20 @@ export function mountOpsisQA(ROOT, cfg) {
   // Becky 11/20: a rule or task for Apple only offers Apple's people (and that location's, when one is picked)
   function tkBrandOk(p, brand) { return !brand || (p.brand && String(p.brand).toLowerCase().split(' ')[0] === String(brand).toLowerCase().split(' ')[0]); }
   function tkPeople(brand, loc) { return ((TK.d && TK.d.people) || []).filter(function (p) { return p.brand && tkBrandOk(p, brand) && (!loc || !p.location || String(p.location).toLowerCase() === String(loc).toLowerCase()); }); }
+  // Speed to Lead tasks (Becky 11/25): what the AI already did with this lead, and "Send back to the AI".
+  var TK_OUT = { booked: 'Booked', transferred: 'Live transfer', callback: 'Asked for a callback', question_answered: 'Question answered', voicemail: 'Voicemail left', no_answer: 'No answer', busy: 'Busy', not_interested: 'Not interested', wrong_number: 'Wrong number', do_not_call: 'Opted out', already_handled: 'Already handled', failed: 'Call didn’t go through', callback_to_csr: 'Callback handed to a CSR' };
+  var TK_CK = { first: 'First AI call', retry: 'AI re-dial', callback: 'AI callback they asked for' };
+  function tkWhen(x) { return x ? new Date(x).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+  function tkHistHtml(h) {
+    if (h === 'loading') return '<div class="mut" style="font-size:12.5px;margin-top:6px">Loading the AI’s calls…</div>';
+    if (!h || h.error) return '<div class="mut" style="font-size:12.5px;margin-top:6px">' + esc((h && h.error) || 'No AI history for this task.') + '</div>';
+    var ev = (h.calls || []).map(function (c) {
+      var d = c.data || {}, extra = [d.callback_time ? 'wants a call ' + d.callback_time : '', d.urgency && d.urgency !== 'unknown' ? d.urgency : '', d.property_type && d.property_type !== 'unknown' ? d.property_type : ''].filter(Boolean).join(' · ');
+      return '<div style="padding:6px 0;border-top:1px solid #EEF1F2"><b style="font-weight:600">' + esc(TK_CK[c.kind] || ('AI call ' + c.attempt)) + '</b> · ' + esc(tkWhen(c.placed_at || c.scheduled_at)) + ' · ' + esc(c.status === 'scheduled' ? 'scheduled' : (TK_OUT[c.outcome] || c.outcome || c.status || '')) + (c.duration_secs ? ' · ' + Math.round(c.duration_secs / 60 * 10) / 10 + ' min' : '') +
+        (extra ? '<div class="mut" style="font-size:12px">' + esc(extra) + '</div>' : '') + (c.summary ? '<div style="font-size:12.5px;margin-top:2px">' + esc(c.summary) + '</div>' : '') + '</div>';
+    }).concat((h.dials || []).map(function (a) { return '<div style="padding:6px 0;border-top:1px solid #EEF1F2"><b style="font-weight:600">' + esc(a.by || 'CSR') + '</b> called · ' + esc(tkWhen(a.at)) + ' · ' + esc(a.result || '') + (a.notes ? '<div class="mut" style="font-size:12px">' + esc(a.notes) + '</div>' : '') + '</div>'; })).join('');
+    return '<div style="margin-top:8px;max-width:520px;font-size:12.5px">' + '<div class="mut" style="font-size:12px">Request: ' + esc(h.service || '') + (h.message ? ' — ' + esc(h.message) : '') + '</div>' + (ev || '<div class="mut">No calls yet.</div>') + '</div>';
+  }
   function tkPhone(p) { p = String(p || ''); return p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p; }
   function vTasks(tok) {
     setMain(crumb([['Tasks']]) + '<div id="tkwrap"><div class="oq-card">' + skel(40, 6) + '</div></div>');
@@ -3525,13 +3740,19 @@ export function mountOpsisQA(ROOT, cfg) {
         : esc(t.assignee || 'Unassigned');
       var open = t.status === 'open' || t.status === 'in_progress';
       var act = !open ? '<div style="font-size:12.5px"><b>' + (t.status === 'done' ? 'Done' : 'Couldn’t reach') + '</b> · ' + esc(t.outcome || '') + (t.closed_by ? '<div class="mut">' + esc(t.closed_by) + '</div>' : '') + '</div>'
+        // Viewers see the task's status only, no Start / Done / Can't reach (TASK-05, Becky 11/24).
+        : (!CAN_EDIT || CFG.portalRole === 'viewer') ? (t.status === 'in_progress' ? '<span class="pill" style="background:#E8F0FC;color:#1E4E9C">In progress</span>' : '<span class="pill">Open</span>')
         : TK.close && TK.close.i === i ? '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label class="sr" for="tkout">Outcome</label><input id="tkout" class="oq-field" style="padding:6px 8px;font-size:12.5px;min-width:200px" placeholder="' + (TK.close.st === 'done' ? 'What happened? e.g. booked Tue 9–12' : 'Tried how many times?') + '"><button class="sel btnd" data-tkdo="1"' + dis + '>Save</button><button class="sel" data-tkcancel="1">Cancel</button></div>'
         : '<div style="display:flex;gap:6px;flex-wrap:wrap">' + (t.status === 'open' ? '<button class="sel" data-tkst="in_progress" data-i="' + i + '" style="padding:5px 10px;font-size:12px"' + dis + '>Start</button>' : '<span class="pill" style="background:#E8F0FC;color:#1E4E9C">In progress</span>') +
           '<button class="sel btnd" data-tkclose="done" data-i="' + i + '" style="padding:5px 10px;font-size:12px">Done</button><button class="sel" data-tkclose="cant_reach" data-i="' + i + '" style="padding:5px 10px;font-size:12px">Can’t reach</button></div>';
       return '<tr><td style="white-space:nowrap">' + tkDue(t) + (t.urgent ? '<div><span class="pill" style="background:#FBE9E4;color:#9A3412">Urgent</span></div>' : '') + '</td>' +
         '<td><b style="font-weight:600">' + esc(t.name || 'Unknown caller') + '</b>' + (t.phone ? '<div><a href="tel:+1' + esc(t.phone) + '" style="font-size:12.5px">' + esc(tkPhone(t.phone)) + '</a></div>' : '') + '<div class="mut" style="font-size:12px">' + esc(short(t.brand || '') + (t.location ? ' · ' + t.location : '')) + '</div></td>' +
-        '<td><div style="font-size:12px" class="mut">' + esc(TK_KIND[t.kind] || t.kind) + (t.calls > 1 ? ' · ' + t.calls + ' calls' : '') + '</div><div style="font-weight:500">' + esc(t.reason || '') + '</div>' + (t.summary ? '<div class="mut" style="font-size:12.5px;max-width:420px">' + esc(t.summary) + '</div>' : '') + '</td>' +
-        '<td>' + owner + '</td><td>' + act + '</td></tr>';
+        '<td><div style="font-size:12px" class="mut">' + esc(TK_KIND[t.kind] || t.kind) + (t.calls > 1 ? ' · ' + t.calls + ' calls' : '') + '</div><div style="font-weight:500">' + esc(t.reason || '') + '</div>' + (t.summary ? '<div class="mut" style="font-size:12.5px;max-width:420px">' + esc(t.summary) + '</div>' : '') +
+        (t.kind === 's2l' ? '<button class="sel" data-tkhist="' + i + '" style="padding:3px 9px;font-size:12px;margin-top:6px">' + (TK.histOpen[t.id] ? 'Hide AI calls' : 'AI calls so far') + '</button>' + (TK.histOpen[t.id] ? tkHistHtml(TK.hist[t.id]) : '') : '') + '</td>' +
+        '<td>' + owner + '</td><td>' + act +
+        (t.kind === 's2l' && open && CAN_EDIT && CFG.portalRole !== 'viewer' && CFG.tasks.s2lToAi ? (TK.ai === i
+          ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><span class="mut" style="font-size:12px">AI calls:</span><button class="sel" data-tkaigo="now" style="padding:4px 9px;font-size:12px"' + dis + '>Now</button><button class="sel" data-tkaigo="1h" style="padding:4px 9px;font-size:12px"' + dis + '>In 1 hour</button><button class="sel" data-tkaigo="tomorrow" style="padding:4px 9px;font-size:12px"' + dis + '>Tomorrow morning</button><button class="sel" data-tkaix="1" style="padding:4px 9px;font-size:12px">Cancel</button></div>'
+          : '<div style="margin-top:6px"><button class="sel" data-tkai="' + i + '" style="padding:4px 9px;font-size:12px">Send back to the AI</button></div>') : '') + '</td></tr>';
     }).join('');
     var empty = '<div class="mut" style="padding:28px 4px;text-align:center">' + (TK.view === 'done' ? 'Nothing closed in the last 14 days.' : TK.view === 'mine' ? 'Nothing assigned to you right now.' : 'No open tasks. New ones appear here as calls come in.') + '</div>';
     w.innerHTML = '<div style="display:flex;flex-direction:column;gap:16px"><div class="oq-card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h2 class="ttl">Tasks</h2><p class="sub">Callbacks and follow-ups from AI CSR, the phone queue and CSR calls. Each has an owner and closes with an outcome.</p></div>' +
@@ -3575,6 +3796,23 @@ export function mountOpsisQA(ROOT, cfg) {
     if (d.tkset) { TK.showSet = !TK.showSet; drawTasks(); if (TK.showSet && !TK.set) tkLoadSet(); return true; }
     if (d.tkcancel) { TK.close = null; drawTasks(); return true; }
     if (d.tkclose) { TK.close = { i: +d.i, st: d.tkclose }; drawTasks(); return true; }
+    if (d.tkhist) {
+      var ht = D.tasks[+d.tkhist]; if (!ht) return true;
+      TK.histOpen[ht.id] = !TK.histOpen[ht.id];
+      if (TK.histOpen[ht.id] && (!TK.hist[ht.id] || TK.hist[ht.id].error) && CFG.tasks.s2lTimeline) {
+        TK.hist[ht.id] = 'loading';
+        CFG.tasks.s2lTimeline(ht.id).then(function (x) { TK.hist[ht.id] = x || { error: 'No AI history for this task.' }; drawTasks(); }).catch(function (e) { TK.hist[ht.id] = { error: e.message || 'Couldn’t load the AI calls.' }; drawTasks(); });
+      }
+      drawTasks(); return true;
+    }
+    if (d.tkai) { TK.ai = +d.tkai; drawTasks(); return true; }
+    if (d.tkaix) { TK.ai = null; drawTasks(); return true; }
+    if (d.tkaigo) {
+      var at = D.tasks[TK.ai]; if (!at || TK.busy) return true;
+      TK.busy = true;
+      CFG.tasks.s2lToAi({ id: at.id, when: d.tkaigo }).then(function (r) { TK.busy = false; TK.ai = null; toast('Sent back to the AI' + (r && r.label ? ': calls ' + r.label + ' their time' : '')); tkLoad(); }).catch(function (e) { TK.busy = false; toast(e.message || 'Couldn’t send it back.'); drawTasks(); });
+      return true;
+    }
     var save = function (p, msg) { if (TK.busy) return; TK.busy = true; CFG.tasks.set(p).then(function () { TK.busy = false; TK.close = null; toast(msg); tkLoad(); }).catch(function (e) { TK.busy = false; toast(e.message || 'Couldn’t save.'); drawTasks(); }); };
     if (d.tkst) { save({ id: D.tasks[+d.i].id, status: d.tkst }, 'Started'); return true; }
     if (d.tkdo) { var o = $('tkout'), v = o ? o.value.trim() : ''; if (!v) { toast('Add a one-line outcome'); return true; } save({ id: D.tasks[TK.close.i].id, status: TK.close.st, outcome: v }, TK.close.st === 'done' ? 'Task closed' : 'Marked can’t reach'); return true; }
@@ -3593,7 +3831,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var EXT = null;
   // Workforce (Erlang C) + AI Speed to Lead (2026-11-09): Command Center pages mounted inside this shell (CFG.mountExt).
   function vExt(kind) {
-    setMain(crumb([[({ wfm: 'Workforce', supervisor: 'Supervisor', wallboard: 'Wallboard', myphone: 'Phone', phonesetup: 'Phone setup', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
+    setMain(crumb([[({ wfm: 'Workforce', supervisor: 'Supervisor', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', phonesetup: 'Phone setup', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
     // the top bar's brand / location picks go along (Becky 11/20: Apple picked, wallboard still showed every brand)
     if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice() });
   }
@@ -3606,7 +3844,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // ---------- Reporting & exports (same options as the classic portal) ----------
   var RP = { sc: null, bill: null, key: '', busy: '', n: 0, scope: 'notbooked', allTypes: false, trans: false, agent: '', team: '', csr: '' };
   var RP_SCOPES = [['notbooked', 'Revenue opportunities — not booked', 'The list to check against your CRM. Includes customer name and phone.'], ['opps', 'All revenue opportunities', 'Booked and not booked.'], ['all', 'All scored calls', 'Every call the AI scored.']];
-  var RP_COLS = ['call_date', 'call_time', 'brand', 'agent', 'customer_name', 'customer_phone', 'customer_phone_10', 'customer_state', 'direction', 'duration_sec', 'call_type',
+  var RP_COLS = ['call_date', 'call_time', 'recording_link', 'brand', 'agent', 'customer_name', 'customer_phone', 'customer_phone_10', 'customer_state', 'direction', 'duration_sec', 'call_type',
     'call_leg', 'leg_no', 'legs', 'transferred', 'journey', 'customer_type', 'commercial', 'opportunity', 'outcome', 'not_booked_reason', 'fcr', 'first_person_resolution', 'sentiment', 'sentiment_score',
     'opportunity_context', 'objections', 'revenue_tip', 'asked_for_booking', 'info_before_pricing', 'set_fee_expectations',
     'asked_for_cc', 'collected_cc', 'topics', 'score_pct', 'earned', 'max', 'introduce', 'listen', 'collect_info', 'sell_expert', 'sell_offer', 'sell_ask', 'sell_card', 'sell_objection', 'sell_appointment', 'confirm_thank', 'steps_missed',
@@ -3737,16 +3975,76 @@ export function mountOpsisQA(ROOT, cfg) {
     var m = {}; cs.rows.forEach(function (r) { var k = r[2] || 'Unknown'; var x = m[k] || (m[k] = { n: 0, sum: 0, sc: 0 }); x.n++; if (typeof r[6] === 'number') { x.sum += r[6]; x.sc++; } });
     return { sheet: 'By CSR', title: 'Calls by CSR', cols: ['CSR', 'Calls', 'Avg QA score %'], rows: Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n; }).map(function (k) { return [k, m[k].n, m[k].sc ? Math.round(m[k].sum / m[k].sc * 10) / 10 : '']; }) };
   }
-  function pageExport(fmt) {
+  // ---------- Export = exactly what's on screen (Becky 11/24) ----------
+  // "Every export needs to be exactly what it is… what we are viewing, just in an exportable format to share."
+  // PDF: a copy of the page as shown (same cards, tiles, charts, tables), without buttons and tooltips, with the
+  // page name, dates, brands and filters on top. Excel / CSV: every section of the page as text in screen order,
+  // each table on screen as its own sheet, and (on call-list pages) the full filtered list. No raw data dumps.
+  function expHeader(label, filters) {
+    return { title: label, sub: fdate(S.start) + ' – ' + fdate(S.end) + ' · ' + (S.brands.length ? S.brands.join(', ') : (LOCK || 'All brands')) + (filters && filters.length ? ' · ' + filters.join(' · ') : '') };
+  }
+  function expCleanClone(src) {
+    var c = src.cloneNode(true);
+    // Becky 11/24: the Ask AI bar isn't part of an export.
+    c.querySelectorAll('#askq').forEach(function (x) { var f = x.closest('form') || x.parentElement; if (f && f !== c) f.remove(); });
+    c.querySelectorAll('.pop, #layer, [data-tip], .sr, script, .skel').forEach(function (x) { x.remove(); });
+    // Becky 11/24: "Why … is trending this way" is part of the export even when it's collapsed on screen.
+    c.querySelectorAll('#why').forEach(function (w) { var b = w.querySelector('.md'); if (b) b.style.display = ''; w.querySelectorAll('[data-whytog] span.mut, #whychev').forEach(function (x) { x.remove(); }); if (b && b.querySelector('.dots')) w.remove(); });
+    c.querySelectorAll('button.sel, button.more, button.lnk[data-ask], [data-ask], [data-act="pexp"], .np').forEach(function (x) { if (!x.classList.contains('on') && !/btnd/.test(x.className) || x.hasAttribute('data-ask')) x.remove(); });
+    c.querySelectorAll('button.sel.btnd').forEach(function (x) { if (x.closest('[role="group"],.row') && /weeks?|days?/i.test(x.textContent || '')) { var sp = document.createElement('span'); sp.className = 'pill'; sp.textContent = x.textContent; x.replaceWith(sp); } else x.remove(); });
+    c.querySelectorAll('button').forEach(function (b) { var d = document.createElement(/\blnk\b/.test(b.className || '') ? 'span' : 'div'); d.innerHTML = b.innerHTML; d.setAttribute('style', b.getAttribute('style') || ''); d.className = (b.className || '').replace(/\bclick\b/, ''); b.replaceWith(d); });
+    c.querySelectorAll('select').forEach(function (x) { var o = x.options[x.selectedIndex]; var sp = document.createElement('b'); sp.textContent = o ? o.text : ''; x.replaceWith(sp); });
+    c.querySelectorAll('input').forEach(function (x) { if (x.type === 'checkbox' || x.type === 'radio') { if (!x.checked) { var l = x.closest('label'); if (l) l.remove(); else x.remove(); } else x.remove(); } else { var sp = document.createElement('span'); sp.textContent = x.value || ''; x.replaceWith(sp); } });
+    c.querySelectorAll('[id]').forEach(function (x) { if (x.id !== 'main') x.removeAttribute('id'); });
+    return c;
+  }
+  function expPdfSnapshot(label, filters, srcEl) {
+    var src = srcEl || $('main'); if (!src) { toast('Nothing to export yet.'); return; }
+    if (src.querySelector('.skel')) toast('Some parts are still loading; they won’t be in the PDF. Export again once the page finishes.');
+    var w = pdfWin(); if (!w) return;
+    var H = expHeader(label, filters), body = expCleanClone(src).innerHTML;
+    var gen = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    w.document.open();
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(H.title) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap"><style>' + CSS +
+      '\n@page{size:letter landscape;margin:8mm}html,body{margin:0;background:#fff}#oqa{background:#fff;min-height:0}#oqa #main{padding:8px 4px;max-width:none}#oqa .oq-card{break-inside:avoid;page-break-inside:avoid;box-shadow:none}' +
+      '#oqa [style*="overflow"]{overflow:visible!important;max-height:none!important}#oqa .xh{border-bottom:3px solid #14302A;padding:0 0 8px;margin:0 0 12px}#oqa .xh h1{font-size:20px;margin:0;color:#14302A}#oqa .xh p{margin:4px 0 0;color:#5F6763;font-size:12px}' +
+      '#oqa .xf{margin-top:12px;border-top:1px solid #E8E4DC;padding-top:6px;color:#8A918D;font-size:10px;display:flex;justify-content:space-between}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>' +
+      '<div id="oqa"><div id="main"><div class="xh"><h1>' + esc(H.title) + '</h1><p>' + esc(H.sub) + '</p></div>' + body +
+      '<div class="xf"><span>Exported ' + esc(gen) + ' · exactly as shown on screen</span><span>Opsis QA · Opsis CX</span></div></div></div></body></html>');
+    w.document.close();
+  }
+  // Every visible section of the page as rows of text, in screen order. Tables inside a section are exported as their own sheet.
+  function expScreenSheet(root) {
+    var rows = []; if (!root) return { sheet: 'Page', title: 'What’s on the page', cols: ['Section', 'Shown'], rows: rows };
+    // Read the same cleaned copy the PDF uses (no buttons, tooltips or unpicked options), laid out off screen so text keeps its lines.
+    var holder = document.createElement('div'); holder.style.cssText = 'position:absolute;left:-20000px;top:0;width:' + (root.offsetWidth || 1100) + 'px';
+    (root.closest('#oqa') || document.body).appendChild(holder);
+    var c = expCleanClone(root); c.removeAttribute('id'); holder.appendChild(c);
+    try {
+      Array.prototype.filter.call(c.querySelectorAll('.oq-card'), function (x) { return !(x.parentElement && x.parentElement.closest('.oq-card')); }).forEach(function (card) {
+        var h = card.querySelector('h1, h2, .ttl, .cap'), title = (h ? (h.innerText || h.textContent || '') : '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        Array.prototype.forEach.call(card.children, function (ch) {
+          if (ch.tagName === 'TABLE' || (ch.querySelector && ch.querySelector('table'))) return;
+          String(ch.innerText || ch.textContent || '').split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(function (l) { return l && l !== 'i' && l !== '›'; })
+            .forEach(function (l) { if (l !== title) rows.push([title, l]); });
+        });
+      });
+    } finally { holder.remove(); }
+    return { sheet: 'Page', title: 'What’s on the page', cols: ['Section', 'Shown'], rows: rows };
+  }
+  function pageExport(fmt, waited) {
+    // Wait for the "Why … is trending this way" summary if it's still being written, so it's in the export.
+    var wb = document.querySelector('#why .md');
+    if (!waited && wb && wb.querySelector('.dots') && CURWHY) { toast('Adding the “Why … is trending” summary…'); CURWHY.then(function () { setTimeout(function () { pageExport(fmt, true); }, 50); }, function () { pageExport(fmt, true); }); return; }
     var label = expPageName(), shown = expTables($('main')), data = [], lists = [];
     var filters = Array.prototype.map.call(($('main') || document).querySelectorAll('.chip.on'), function (c) { return (c.innerText || c.textContent || '').replace(/[✕×]/g, '').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     if (EXP.sig === expSig()) EXP.order.forEach(function (k) { var r = EXP.data[k]; if (expIsCallList(k, r)) { if (k === EXP.list) lists.push([k, r]); } else if (!EXP_LISTS[k.split(':')[0]]) expFlat(r, expHum(k.split(':')[0]), data, 0); });
     data = data.filter(function (s) { return !(s.cols[0] === 'Field' && s.rows.every(function (r) { return /^(Total|Can decide|Ok|Allowed)$/i.test(r[0]); })); });
+    if (fmt === 'pdf') { expPdfSnapshot(label, filters); return; }
+    var screen = expScreenSheet($('main'));
     var finish = function (callSheets) {
-      callSheets = callSheets.reduce(function (acc, cs) { return acc.concat([cs, expByCsr(cs)]); }, []);
-      var sheets = callSheets.concat(shown.map(function (s) { s.sheet = 'Shown – ' + s.sheet; return s; })).concat(data);
-      var pdf = callSheets.map(function (cs) { return cs.sheet !== 'Calls' ? cs : { title: cs.title, cols: cs.cols.slice(0, 11), rows: cs.rows.map(function (r) { return r.slice(0, 11); }) }; }).concat(shown).concat(data.filter(function (s) { return s.cols[0] === 'Field'; }));
-      expRun(fmt, label, sheets, pdf, filters);
+      var sheets = (screen.rows.length ? [screen] : []).concat(shown.map(function (s) { s.sheet = 'Table – ' + s.sheet; return s; })).concat(callSheets.map(function (cs) { cs.sheet = 'All ' + cs.sheet.toLowerCase(); cs.title = 'Every call in this list (' + cs.rows.length + ')'; return cs; }));
+      expRun(fmt, label, sheets, null, filters);
     };
     if (!lists.length) return finish([]);
     toast('Gathering every call for the export…');
@@ -3754,10 +4052,45 @@ export function mountOpsisQA(ROOT, cfg) {
       .then(finish).catch(function (e) { toast((e && e.message) || 'Couldn’t gather the calls. Try again.'); });
   }
   function callExport(fmt) {
-    var c = S.cur; if (!c) return;
+    var c = S.cur, el = $('cd'); if (!c || !el) return;
     var label = 'Call review – ' + (c.agent || 'CSR') + ' – ' + (c.call_date || c.date || '');
-    var sheets = []; expFlat(c, 'Call', sheets, 0);
-    expRun(fmt, label, sheets);
+    if (fmt === 'pdf') { expPdfSnapshot(label, [], el); return; }
+    var rows = String(el.innerText || '').split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(function (l) { return l && l !== 'i' && !/^(Excel|CSV|PDF|Export|Close|Copy link)$/.test(l); }).map(function (l) { return [l]; });
+    expRun(fmt, label, [{ sheet: 'Call', title: label, cols: ['Shown'], rows: rows }].concat(expTables(el)));
+  }
+  // Ask AI answer export (Rob 11/24). Same look as the panel: the "Why … is trending this way" summary from that page
+  // (when the question was asked from a CSR or brand page), then the question and the answer. "open call" becomes a real link.
+  function askExport(mi, fmt, mObj) {
+    var m = mObj || S.ask.msgs[mi]; if (!m || m.error) return;
+    var cx = m.ctx || {}, q = cx.q || (mi != null ? (S.ask.msgs[mi - 1] || {}).content : '') || '';
+    var plan = /coaching plan/i.test(q), nm = (q.match(/coaching plan for (.+?)(?::|\.|$)/i) || [])[1];
+    var label = plan ? 'Coaching plan – ' + (nm || cx.title || 'CSR') : 'Ask AI' + (cx.title ? ' – ' + cx.title : '');
+    var base = location.origin + location.pathname + location.search + '#v=calls&call=';
+    var whyP = cx.whyKey && whyCache[cx.whyKey] ? whyCache[cx.whyKey].then(function (r) { return whyTidy(r.answer); }).catch(function () { return null; }) : Promise.resolve(null);
+    var linkify = function (h) { return h.replace(/<span class="lnk" data-call="([0-9a-f-]{36})"[^>]*>open call ↗<\/span>/gi, function (x, id) { return '<a href="' + esc(base + id) + '" style="color:#2F7D5B;font-weight:600">open call ↗</a>'; }); };
+    var plain = function (t) { return mdRules(t).split('\n').map(function (l) { return l.replace(/(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1$2').replace(/\[call:([0-9a-f-]{36})\]/gi, function (x, id) { return base + id; }).replace(/\*\*/g, '').replace(/^\s*#{1,4}\s+/, '').replace(/^(\s*)[-*]\s+/, '$1• ').replace(/\s+$/, ''); }).filter(function (l) { return l.trim() && !/^(-{3,}|\*{3,})$/.test(l.trim()); }).map(function (l) { return [l]; }); };
+    // Call IDs the AI copied wrong are looked up by their start so every "open call" link in the export works.
+    var fixIds = function (t) {
+      t = String(t || ''); var bad = [], re = /\[call:\s*([0-9a-f]{8}-[0-9a-f]{4})[0-9a-f-]*\]/gi, mm;
+      while ((mm = re.exec(t))) if (!/^\[call:[0-9a-f-]{36}\]$/i.test(mm[0]) && bad.indexOf(mm[1]) < 0) bad.push(mm[1]);
+      if (!bad.length) return Promise.resolve(t);
+      var cfrom = new Date(Date.parse((cx.end || S.end) + 'T12:00:00Z') - 400 * 864e5).toISOString().slice(0, 10);
+      return Promise.all(bad.map(function (b) { return api({ action: 'calls', q: b, start: cfrom, end: todayET(), limit: 2 }).then(function (r) { var rw = (r && r.rows) || []; return rw.length === 1 ? rw[0].id : null; }).catch(function () { return null; }); }))
+        .then(function (ids) { bad.forEach(function (b, i) { t = t.replace(new RegExp('\\[call:\\s*' + b + '[0-9a-f-]*\\]', 'gi'), function (x) { return /^\[call:[0-9a-f-]{36}\]$/i.test(x) ? x : (ids[i] ? '[call:' + ids[i] + ']' : ''); }); }); return t; });
+    };
+    toast('Preparing the export…');
+    Promise.all([whyP.then(function (w) { return w ? fixIds(w) : null; }), fixIds(m.content)]).then(function (got) { var why = got[0]; m = Object.assign({}, m, { content: got[1] });
+      if (fmt === 'pdf') {
+        var box = document.createElement('div');
+        box.innerHTML = (why ? '<div class="oq-card"><h2 class="ttl" style="margin:0 0 8px">Why ' + esc(cx.title) + ' is trending this way</h2><div class="md">' + linkify(md(why)) + '</div></div>' : '') +
+          '<div class="oq-card"><h2 class="ttl" style="margin:0 0 4px">' + esc(plan ? 'Coaching plan' : 'Question') + '</h2><p class="mut" style="margin:0 0 10px;font-size:12.5px">' + esc(q) + '</p><div class="md">' + linkify(md(m.content)) + '</div></div>';
+        expPdfSnapshot(label, ['Asked: ' + q.slice(0, 120)], box); return;
+      }
+      var sheets = [];
+      if (why) sheets.push({ sheet: 'Why trending', title: 'Why ' + cx.title + ' is trending this way', cols: ['Shown'], rows: plain(why) });
+      sheets.push({ sheet: plan ? 'Coaching plan' : 'Answer', title: q, cols: ['Shown'], rows: [['Question: ' + q]].concat(plain(m.content)) });
+      expRun(fmt, label, sheets);
+    });
   }
   function expButtons(act) { return '<span class="mut" style="font-size:12.5px">Export</span>' + [['xlsx', 'Excel'], ['csv', 'CSV'], ['pdf', 'PDF']].map(function (f) { return '<button class="sel" data-act="' + act + '" data-fmt="' + f[0] + '" style="min-height:32px;padding:4px 12px;font-size:12.5px">' + f[1] + '</button>'; }).join(''); }
   // Reports open in an in-page preview (2026-10-27): a pop-up window's print dialog froze the portal until it was closed and reopened.
@@ -3844,7 +4177,7 @@ export function mountOpsisQA(ROOT, cfg) {
     if (!RP.csr || !agents.some(function (a) { return a.name + '|||' + a.brand === RP.csr; })) RP.csr = agents.length ? agents[0].name + '|||' + agents[0].brand : '';
     var names = agents.map(function (a) { return a.name; }).filter(function (n, i, L) { return L.indexOf(n) === i; });
     var row = function (title, sub, ctl, id) { return '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding:14px 0;border-top:1px solid var(--line2)"><div style="flex:1 1 260px"><b>' + title + '</b><div class="mut" style="font-size:12.5px;margin-top:2px">' + sub + '</div>' + (ctl || '') + '</div>' + rpBtns(id) + '</div>'; };
-    var exp = '<div class="oq-card" style="flex:1 1 380px;align-self:flex-start"><h2 class="ttl">Export Calls</h2><p class="sub">A spreadsheet of every matching call — date, brand, CSR, customer, outcome, score, each step and the AI’s notes. Uses the date range and brands at the top.</p>' +
+    var exp = '<div class="oq-card" style="flex:1 1 380px;align-self:flex-start"><h2 class="ttl">Export Calls</h2><p class="sub">A spreadsheet of every matching call — date, a link to hear the recording, brand, CSR, customer, outcome, score, each step and the AI’s notes. Uses the date range and brands at the top.</p>' +
       '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px" role="radiogroup" aria-label="Which calls">' + RP_SCOPES.map(function (s) { return '<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid ' + (RP.scope === s[0] ? '#14302A' : 'var(--line2)') + ';border-radius:10px;cursor:pointer"><input type="radio" name="rpscope" data-rpscope="' + s[0] + '"' + (RP.scope === s[0] ? ' checked' : '') + ' style="margin-top:3px;accent-color:#14302A"><span><b style="font-size:13.5px">' + s[1] + '</b><span class="mut" style="display:block;font-size:12px">' + s[2] + '</span></span></label>'; }).join('') + '</div>' +
       '<div style="margin-top:12px"><label class="l" for="rpag">CSR</label><select id="rpag" class="oq-field" data-rpagent><option value="">All CSRs</option>' + names.map(function (n) { return '<option' + (RP.agent === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></div>' +
       '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input type="checkbox" style="accent-color:#14302A" data-rptypes' + (RP.allTypes ? ' checked' : '') + '> Include voicemail, IVR, wrong-number and spam calls</label>' +
@@ -3897,7 +4230,7 @@ export function mountOpsisQA(ROOT, cfg) {
       RP.busy = ''; drawReporting();
       if (!rows.length) { toast('No calls match these filters'); return; }
       var cols = RP.trans ? RP_COLS.concat(['transcript']) : RP_COLS;
-      var lines = [cols.join(',')]; rows.forEach(function (r) { lines.push(cols.map(function (k) { var v = r[k]; return csvCell(typeof v === 'boolean' ? yn(v) : v); }).join(',')); });
+      var lines = [cols.join(',')]; rows.forEach(function (r) { lines.push(cols.map(function (k) { var v = k === 'recording_link' ? (r.review_id ? location.origin + location.pathname + location.search + '#v=calls&call=' + r.review_id : '') : r[k]; return csvCell(typeof v === 'boolean' ? yn(v) : v); }).join(',')); });
       var tag = RP.scope === 'notbooked' ? 'not-booked-opportunities' : RP.scope === 'opps' ? 'revenue-opportunities' : 'all-calls';
       saveBlob('opsis-qa-' + tag + (RP.agent ? '-' + RP.agent.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '') + rpTag() + '.csv', new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
       toast('Downloaded ' + rows.length.toLocaleString() + ' calls');
@@ -4019,42 +4352,77 @@ export function mountOpsisQA(ROOT, cfg) {
       pdfShell(w, short(brand) + ' — executive scorecard', rangeLabel() + ' · ' + brand, OP_CSS + tiles + (why ? '<div class="ai"><b>AI insights</b>' + md(why) + '</div>' : '') + csrT + '<div class="two"><div>' + stepT + '</div><div>' + catT + whyT + '</div></div>');
     });
   }
-  // CSR scorecard (redesigned 2026-10-27, Becky): colourful, one page, built to grab a CSR's attention in a 1:1.
+  // CSR scorecard (redesigned 2026-10-27; rebuilt 2026-11-24, Becky + Rob: "something helpful that can be sent to a CSR").
+  // Same numbers as the CSR page on screen: QA, booking rate and booking ask rate from `focus` (kpis.cur / prev),
+  // card ask rate from `cardcap` (booked residential service calls), the call-flow steps, and the same
+  // "doing great" / "work on" picks as the coaching card. Written to the CSR, one page, with calls to listen to (links).
+  function csrCardData(name, brand) {
+    return Promise.all([
+      api({ action: 'focus', start: S.start, end: S.end, brand: brand || null, agent: name }),
+      OPSIS ? Promise.resolve(null) : api(Object.assign({ action: 'cardcap' }, win())).catch(function () { return null; }),
+      api({ action: 'calls', start: S.start, end: S.end, brands: brand ? [brand] : (S.brands.length ? S.brands : null), agent: name, score_min: 90, outcome: 'Booked', limit: 2 }).catch(function () { return { rows: [] }; }),
+      api({ action: 'calls', start: S.start, end: S.end, brands: brand ? [brand] : (S.brands.length ? S.brands : null), agent: name, score_max: 60, limit: 3 }).catch(function () { return { rows: [] }; })
+    ]).then(function (r) {
+      var f = r[0] || {}, c = (f.kpis || {}).cur || {}, p = (f.kpis || {}).prev || {}, cb = 0, ca = 0;
+      ((r[1] && r[1].by_agent) || []).forEach(function (x) { if (CARD_SKIP.indexOf(x.brand) >= 0) return; if (brand && x.brand !== brand) return; if (String(x.agent || '').toLowerCase() !== String(name).toLowerCase()) return; cb += +x.booked || 0; ca += +x.asked_cc || 0; });
+      var steps = (f.steps || []).filter(function (s) { return s.applies > 0; }), solid = steps.filter(function (s) { return s.applies >= 3; });
+      return { name: name, brand: brand || (S.brands.length === 1 ? S.brands[0] : LOCK || ''), f: f, steps: steps,
+        qa: c.avg != null ? +c.avg : null, qaP: p.avg != null ? +p.avg : null,
+        br: pct(c.booked, c.decided), brP: pct(p.booked, p.decided), booked: c.booked || 0, decided: c.decided || 0,
+        ask: pct(c.asked, c.opps), askP: pct(p.asked, p.opps), asked: c.asked || 0, opps: c.opps || 0,
+        card: r[1] ? (cb ? 100 * ca / cb : null) : null, cardA: ca, cardB: cb, showCard: !OPSIS && CARD_SKIP.indexOf(brand) < 0,
+        best: solid.slice().sort(function (a, b) { return b.rate - a.rate; }).filter(function (s) { return s.rate >= 70; }).slice(0, 2),
+        work: solid.slice().sort(function (a, b) { return a.rate - b.rate; }).filter(function (s) { return s.rate < 70; }).slice(0, 2),
+        good: ((r[2] || {}).rows || []).slice(0, 1), learn: ((r[3] || {}).rows || []).slice(0, 2) };
+    });
+  }
+  function csrCallLink(c) { return c && c.id ? location.origin + location.pathname + location.search + '#v=calls&call=' + encodeURIComponent(c.id) : ''; }
+  function csrStepHow(s) { var t = String(s.label || '').split(':').slice(1).join(':').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).replace(/\.?$/, '.') : ''; }
   function opCsr(w, name, brand) {
-    return Promise.all([api({ action: 'report', start: S.start, end: S.end, brands: [brand], agent: name }).then(perCall), api({ action: 'focus', start: S.start, end: S.end, brand: brand, agent: name }), api(Object.assign({ action: 'qaextras' }, { start: S.start, end: S.end, brands: [brand] })).catch(function () { return {}; }), opWhy(brand, name),
-      api({ action: 'calls', start: S.start, end: S.end, brands: [brand], agent: name, score_max: 60, limit: 2 }).catch(function () { return { rows: [] }; }),
-      api({ action: 'calls', start: S.start, end: S.end, brands: [brand], agent: name, score_min: 90, outcome: 'Booked', limit: 1 }).catch(function () { return { rows: [] }; })]).then(function (r) {
-      var rep = r[0] || {}, f = r[1] || {}, X = r[2] || {}, why = r[3], low = (r[4] || {}).rows || [], best = ((r[5] || {}).rows || [])[0], k = rep.kpis || {}, kp = rep.prev || {}, x = askNb((X.asknb || {}).by_agent, brand, name);
-      var ini = String(name || '?').split(/\s+/).map(function (p) { return p.charAt(0); }).join('').slice(0, 2).toUpperCase();
+    return csrCardData(name, brand).then(function (D) {
+      var nm = function (s) { return STEPNAMES[s.key] || exStep(s.label); };
+      var ini = String(name || '?').split(/\s+/).map(function (x) { return x.charAt(0); }).join('').slice(0, 2).toUpperCase();
       var lvl = function (v) { return v == null ? '#B5B9B6' : v >= 80 ? '#2F7D5B' : v >= 60 ? '#D9A520' : '#C2562A'; };
-      var css = '<style>@page{size:letter;margin:9mm}body{font-size:11px}h1,.sub,.foot{display:none}' +
+      var days = daysBetween(S.start, S.end);
+      var css = '<style>@page{size:letter;margin:9mm}body{font-size:11px}h1,.sub,.foot{display:none}a{color:#14302A}' +
         '.cb{background:linear-gradient(120deg,#14302A 0%,#2F7D5B 100%);color:#fff;border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:14px}.av{width:46px;height:46px;border-radius:50%;background:#D9A520;color:#14302A;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;flex:none}' +
         '.cb .n{font-size:20px;font-weight:800;letter-spacing:-.01em}.cb .m{font-size:11px;color:#CFE5DF;margin-top:2px}.cb .sc{margin-left:auto;text-align:right}.cb .sc b{display:block;font-size:30px;line-height:1}.cb .sc span{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#CFE5DF}' +
-        '.tl{display:flex;gap:8px;margin:10px 0}.tl>div{flex:1;border-radius:12px;padding:9px 12px;color:#14302A}.tl>div>span{display:block;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.75}.tl b{display:block;font-size:22px;margin:2px 0}.tl i{font-style:normal;font-size:10px;font-weight:700}' +
-        '.c1{background:#E3F1E8}.c2{background:#E6ECF8}.c3{background:#FDF1D8}.c4{background:#F6E6F1}.up{color:#1F5A41}.dn{color:#B4461F}.fl{color:#6B726E;font-weight:600}' +
+        '.tl{display:flex;gap:8px;margin:10px 0}.tl>div{flex:1;border-radius:12px;padding:9px 12px;color:#14302A}.tl>div>span{display:block;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.75}.tl b{display:block;font-size:22px;margin:2px 0}.tl i{display:block;font-style:normal;font-size:10px;font-weight:700}.tl em{display:block;font-style:normal;font-size:9.5px;color:#56605B;margin-top:1px}' +
+        '.c2{background:#E6ECF8}.c3{background:#FDF1D8}.c4{background:#F6E6F1}.up{color:#1F5A41}.dn{color:#B4461F}.fl{color:#6B726E;font-weight:600}' +
         '.sec{font-size:12.5px;font-weight:800;color:#14302A;margin:12px 0 6px;display:flex;align-items:center;gap:6px}.sec:before{content:"";width:4px;height:14px;border-radius:2px;background:#2F7D5B}' +
-        '.st{display:grid;grid-template-columns:150px 1fr 46px 58px;gap:4px 10px;align-items:center;font-size:11px}.bar{height:11px;background:#F1EEE8;border-radius:6px;overflow:hidden}.bar div{height:100%;border-radius:6px}.st b{text-align:right}.st i{font-style:normal;font-size:10px;font-weight:700;text-align:right}' +
-        '.two{display:flex;gap:10px}.two>div{flex:1;border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.45}.win{background:#E3F1E8;border:1px solid #BFDCCB}.grow{background:#FFF1E6;border:1px solid #F3CDAE}.two h3{margin:0 0 4px;font-size:11.5px}' +
-        '.ai{background:#F3F8F5;border-left:4px solid #2F7D5B;border-radius:0 10px 10px 0;padding:8px 12px;margin:10px 0;font-size:11px;line-height:1.45}.ai p,.ai li{margin:2px 0}.ai ul{margin:2px 0 2px 16px;padding:0}' +
-        '.cl{display:flex;gap:8px}.cl>div{flex:1;border:1px solid #E8E4DC;border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.4}.cl b.s{display:inline-block;color:#fff;border-radius:99px;padding:1px 8px;font-size:10px;margin-right:6px}</style>';
-      var dl = function (a, b, u, dec) { if (a == null || b == null) return '<span class="fl">first period</span>'; var d = a - b; if (Math.abs(d) < 0.05) return '<span class="fl">no change</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(dec == null ? 1 : dec) + u + ' vs before</span>'; };
-      var head = '<div class="cb"><div class="av">' + esc(ini) + '</div><div><div class="n">' + esc(name) + '</div><div class="m">' + esc(short(brand)) + ' · ' + esc(rangeLabel()) + (S.range === 'custom' ? '' : ' (' + fdate(S.start) + ' – ' + fdate(S.end) + ')') + '</div></div><div class="sc"><span>Avg QA score</span><b>' + (k.avg != null ? (+k.avg).toFixed(1) : '—') + '</b><span style="text-transform:none;letter-spacing:0;font-weight:700">' + dl(k.avg, kp.avg, '').replace(/class="(up|dn|fl)"/, 'style="color:#fff"') + '</span></div></div>';
+        '.two{display:flex;gap:10px}.two>div{flex:1;border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.45}.win{background:#E3F1E8;border:1px solid #BFDCCB}.grow{background:#FFF1E6;border:1px solid #F3CDAE}.two h3{margin:0 0 6px;font-size:12px}.two .it{margin:0 0 6px}.two .it:last-child{margin:0}.two .how{color:#56605B;font-size:10.5px}' +
+        '.st{display:grid;grid-template-columns:150px 1fr 46px 58px;gap:4px 10px;align-items:center;font-size:11px}.st .h{font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#56605B}.bar{height:11px;background:#F1EEE8;border-radius:6px;overflow:hidden}.bar div{height:100%;border-radius:6px}.st b{text-align:right}.st i{font-style:normal;font-size:10px;font-weight:700;text-align:right}' +
+        '.cl{display:flex;gap:8px}.cl>div{flex:1;border:1px solid #E8E4DC;border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.4}.cl b.s{display:inline-block;color:#fff;border-radius:99px;padding:1px 8px;font-size:10px;margin-right:6px}.cl .tag{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}</style>';
+      var dl = function (a, b, u) { if (a == null || b == null) return '<span class="fl">first period</span>'; var d = a - b; if (Math.abs(d) < 0.05) return '<span class="fl">no change</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + u + '</span>'; };
+      var bf = function (v, isPct) { return v == null ? '—' : isPct ? v.toFixed(1) + '%' : v.toFixed(1); };
+      var head = '<div class="cb"><div class="av">' + esc(ini) + '</div><div><div class="n">' + esc(name) + '</div><div class="m">' + esc(D.brand ? short(D.brand) + ' · ' : '') + esc(fdate(S.start) + ' – ' + fdate(S.end)) + ' · compared with the ' + days + ' days before</div></div>' +
+        '<div class="sc"><span>Avg QA score</span><b>' + bf(D.qa) + '</b><span style="text-transform:none;letter-spacing:0;font-weight:700">' + dl(D.qa, D.qaP, '').replace(/class="(up|dn|fl)"/, 'style="color:#fff"') + ' · before ' + bf(D.qaP) + '</span></div></div>';
+      var tile = function (cls, cap, big, chg, sub) { return '<div class="' + cls + '"><span>' + cap + '</span><b>' + big + '</b><i>' + chg + '</i><em>' + sub + '</em></div>'; };
       var tiles = '<div class="tl">' +
-        '<div class="c1"><span>Calls handled</span><b>' + fmt((rep.funnel || {}).conversations || 0) + '</b><i class="fl">customer conversations</i></div>' +
-        '<div class="c2"><span>Booked</span><b>' + fmt(k.booked_calls || 0) + '</b><i class="fl">of ' + fmt(k.decided_calls || 0) + ' decided opportunities</i></div>' +
-        '<div class="c3"><span>Booking rate</span><b>' + p1(k.booking_rate) + '</b><i>' + dl(k.booking_rate, kp.booking_rate, ' pts') + '</i></div>' +
-        '<div class="c4"><span>Asked when it didn’t book</span><b>' + (x ? Math.round(x.pct) + '%' : '—') + '</b><i class="fl">' + (x ? x.asked + ' of ' + x.nb + ' calls' : '') + '</i></div></div>';
-      var steps = (f.steps || []).filter(function (s) { return s.applies > 0; });
-      var stepT = '<div class="sec">Your call flow</div><div class="st">' + steps.map(function (s) { var d = s.prev_rate == null || s.applies < 5 ? null : s.rate - s.prev_rate; return '<span>' + esc(exStep(s.label)) + '</span><div class="bar"><div style="width:' + (s.rate || 0) + '%;background:' + lvl(s.rate) + '"></div></div><b>' + (s.rate != null ? s.rate + '%' : '—') + '</b><i class="' + (d == null ? 'fl' : d >= 0 ? 'up' : 'dn') + '">' + (d == null ? s.applies + ' calls' : (d > 0 ? '▲' : d < 0 ? '▼' : '±') + Math.abs(d)) + '</i>'; }).join('') + '</div>';
-      var solid = steps.filter(function (s) { return s.applies >= 5; }), wins = solid.slice().sort(function (a, b) { return b.rate - a.rate; }).slice(0, 2), grow = solid.slice().sort(function (a, b) { return b.missed * b.points - a.missed * a.points; })[0];
-      var ww = '<div class="two"><div class="win"><h3>⭐ Doing great</h3>' + (wins.length ? wins.map(function (s) { return '<div><b>' + esc(exStep(s.label)) + '</b>: ' + s.rate + '% of calls</div>'; }).join('') : 'Shows once more calls are scored.') + '</div>' +
-        '<div class="grow"><h3>🎯 Focus for next week</h3>' + (grow ? '<b>' + esc(exStep(grow.label)) + '</b> (' + grow.rate + '% now). ' + esc((function (t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) + '.' : ''; })(String(grow.label || '').split(':').slice(1).join(':').trim())) : 'Keep it up.') + '</div></div>';
+        tile('c2', 'Booking rate', bf(D.br, true), dl(D.br, D.brP, ' pts'), fmt(D.booked) + ' booked of ' + fmt(D.decided) + ' that reached a decision · before ' + bf(D.brP, true)) +
+        tile('c3', 'Booking ask rate', bf(D.ask, true), dl(D.ask, D.askP, ' pts'), 'asked to book on ' + fmt(D.asked) + ' of ' + fmt(D.opps) + ' opportunities · before ' + bf(D.askP, true)) +
+        (D.showCard ? tile('c4', 'Card ask rate', bf(D.card, true), '<span class="fl">' + fmt(D.cardA) + ' of ' + fmt(D.cardB) + '</span>', 'booked residential service calls where you asked for a card') : '') + '</div>';
+      var item = function (s, good) { return '<div class="it"><b>' + esc(nm(s)) + '</b> — ' + (good ? 'done on ' + Math.round(s.rate) + '% of calls' : 'done on ' + Math.round(s.rate) + '% of calls · ' + fmt(s.missed) + ' missed') + (good ? '' : '<div class="how">' + esc(csrStepHow(s)) + '</div>') + '</div>'; };
+      var ww = '<div class="two"><div class="win"><h3>⭐ What you’re doing great</h3>' + (D.best.length ? D.best.map(function (s) { return item(s, true); }).join('') : '<div class="it">Shows once a few more of your calls are scored.</div>') + '</div>' +
+        '<div class="grow"><h3>🎯 Your focus for next week</h3>' + (D.work.length ? D.work.map(function (s) { return item(s, false); }).join('') : '<div class="it">Every step is at 70% or better. Keep it up!</div>') + '</div></div>';
+      var stepT = '<div class="sec">Your call flow, step by step</div><div class="st"><span class="h">Step</span><span></span><span class="h" style="text-align:right">Done</span><span class="h" style="text-align:right">Change</span>' + D.steps.map(function (s) { var d = s.prev_rate == null || s.applies < 5 ? null : s.rate - s.prev_rate; return '<span>' + esc(nm(s)) + '</span><div class="bar"><div style="width:' + (s.rate || 0) + '%;background:' + lvl(s.rate) + '"></div></div><b>' + (s.rate != null ? Math.round(s.rate) + '%' : '—') + '</b><i class="' + (d == null ? 'fl' : d >= 0 ? 'up' : 'dn') + '">' + (d == null ? (s.prev_rate == null ? 'new step' : s.applies + ' calls') : (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '± ') + Math.abs(d).toFixed(1)) + '</i>'; }).join('') + '</div>';
       var trim = function (t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
-      var calls = (best ? [best] : []).concat(low).slice(0, 3);
-      var callT = calls.length ? '<div class="sec">Calls to listen to together</div><div class="cl">' + calls.map(function (c) { var sc = c.score != null ? +c.score : null; return '<div><b class="s" style="background:' + lvl(sc) + '">' + (sc != null ? sc : '—') + '</b><b>' + esc(fdate(c.date || c.call_date || '')) + '</b> · ' + esc(c.outcome || '') + (c === best ? ' · <b style="color:#1F5A41">great example</b>' : '') + '<div style="margin-top:4px">' + esc(trim(c.summary, 150)) + '</div></div>'; }).join('') + '</div>' : '';
-      var ai = why ? '<div class="ai"><b>Coach’s notes</b>' + md(String(why).length > 750 ? String(why).slice(0, 750).replace(/\s+\S*$/, '') + '…' : String(why)) + '</div>' : '';
-      pdfShell(w, name + ' — CSR scorecard', rangeLabel() + ' · ' + brand, css + head + tiles + stepT + ww + ai + callT +
-        '<div style="display:flex;justify-content:space-between;font-size:9px;color:#8A918D;margin-top:10px;border-top:1px solid #E8E4DC;padding-top:5px"><span>Bars: green 80%+ · amber 60–79% · orange under 60%. % = calls where you did the step, out of the calls where it applied.</span><span>Opsis QA · Opsis CX</span></div>');
+      var calls = D.good.map(function (c) { return [c, 'Great example', '#1F5A41']; }).concat(D.learn.map(function (c) { return [c, 'Listen and learn', '#A8441A']; })).slice(0, 3);
+      var callT = calls.length ? '<div class="sec">Calls to listen to</div><div class="cl">' + calls.map(function (x) { var c = x[0], sc = c.score != null ? Math.round(+c.score) : null, u = csrCallLink(c); return '<div><div class="tag" style="color:' + x[2] + '">' + x[1] + '</div><b class="s" style="background:' + lvl(sc) + '">' + (sc != null ? sc + '%' : '—') + '</b><b>' + esc(fdate(c.date || c.call_date || '')) + '</b> · ' + esc(c.outcome || '') + '<div style="margin-top:4px">' + esc(trim(c.summary, 140)) + '</div>' + (u ? '<div style="margin-top:4px"><a href="' + esc(u) + '">▶ Listen to this call</a></div>' : '') + '</div>'; }).join('') + '</div>' : '';
+      pdfShell(w, name + ' — CSR scorecard', rangeLabel() + (D.brand ? ' · ' + D.brand : ''), css + head + tiles + ww + stepT + callT +
+        '<div style="display:flex;justify-content:space-between;gap:12px;font-size:9px;color:#8A918D;margin-top:10px;border-top:1px solid #E8E4DC;padding-top:5px"><span>Done % = calls where you did the step, out of the calls where it applied. Booking rate = booked ÷ calls that reached a decision. Bars: green 80%+ · amber 60–79% · orange under 60%.</span><span style="white-space:nowrap">Opsis QA · Opsis CX</span></div>');
+    });
+  }
+  // CSR page Excel / CSV: the same numbers as the screen and the PDF, plus every scored call with a link to hear it.
+  function csrSheets(name, brand) {
+    return Promise.all([csrCardData(name, brand), rpPull({ scope: 'all', agent: name, brands: brand ? [brand] : (S.brands.length ? S.brands : null) }).catch(function () { return []; })]).then(function (r) {
+      var D = r[0], rows = r[1] || [], v = function (x) { return x == null ? '' : Math.round(x * 10) / 10; }, nm = function (s) { return STEPNAMES[s.key] || exStep(s.label); };
+      return [{ sheet: 'Scorecard', title: name + ' — scorecard', cols: ['Measure', 'This period', 'Before', 'Detail'], rows: [
+          ['Avg QA score', v(D.qa), v(D.qaP), ''], ['Booking rate %', v(D.br), v(D.brP), D.booked + ' booked of ' + D.decided + ' that reached a decision'],
+          ['Booking ask rate %', v(D.ask), v(D.askP), D.asked + ' of ' + D.opps + ' opportunities']].concat(D.showCard ? [['Card ask rate %', v(D.card), '', D.cardA + ' of ' + D.cardB + ' booked residential service calls']] : [])
+          .concat(D.best.map(function (s) { return ['Doing great', nm(s), '', Math.round(s.rate) + '% of calls']; })).concat(D.work.map(function (s) { return ['Focus for next week', nm(s), '', Math.round(s.rate) + '% of calls · ' + s.missed + ' missed']; })) },
+        { sheet: 'Call flow', title: 'Call flow, step by step', cols: ['Step', 'Done %', 'Before %', 'Calls it applied to', 'Missed'], rows: D.steps.map(function (s) { return [nm(s), v(s.rate), v(s.prev_rate), s.applies, s.missed]; }) },
+        { sheet: 'Calls', title: 'Calls', cols: ['Date', 'Time', 'QA score %', 'Outcome', 'Why it didn’t book', 'Steps missed', 'Summary', 'Listen'], rows: rows.map(function (x) { return [x.call_date, x.call_time || '', x.score_pct, x.outcome || '', x.not_booked_reason || '', String(x.steps_missed || '').split(' | ').filter(Boolean).map(function (k) { return STEPNAMES[k] || k; }).join(', '), x.summary || '', x.review_id ? location.origin + location.pathname + location.search + '#v=calls&call=' + x.review_id : '']; }) }];
     });
   }
   // Weekly call-flow scorecard (rebuilt 2026-10-26): every step, every CSR, this week vs the week before, as a colour-coded grid.
@@ -4104,7 +4472,7 @@ export function mountOpsisQA(ROOT, cfg) {
     }
     if (id === 'csr') {
       var p = RP.csr.split('|||'); RP.busy = 'csr'; drawReporting();
-      rpPull({ scope: 'all', agent: p[0], brands: [p[1]] }).then(function (rows) { RP.busy = ''; drawReporting(); return go(bCsr(sc, RP.csr, rows)); }).catch(fail);
+      csrSheets(p[0], p[1]).then(function (sh) { RP.busy = ''; drawReporting(); return go(sh); }).catch(fail);
       return;
     }
     var sheets = id === 'exec' ? bExec(sc) : id === 'team' ? bTeam(sc, RP.team) : bHai(sc);
@@ -4356,6 +4724,16 @@ export function mountOpsisQA(ROOT, cfg) {
     if (HUB.tab === 'wins') return hubWins(tok);
     return hubHome(tok);
   }
+  // Practice + redo use per CSR, last 7 days (Clement 11/25: who's actually using it, and is it working?)
+  function hubUseLine(r) {
+    var u = HUB.use && HUB.use[r.brand + '|' + String(r.name).toLowerCase().trim()]; if (!HUB.use) return '';
+    if (!u || (!u.practice_calls && !u.redos_open && !u.redos_done)) return '<span class="mut" style="font-size:11.5px;width:100%;border-top:1px solid var(--line2);padding-top:6px" title="Practice calls this CSR took in the last 7 days">Practice: none in the last 7 days</span>';
+    var g = u.avg_redo_gain;
+    return '<span style="font-size:11.5px;width:100%;border-top:1px solid var(--line2);padding-top:6px;color:#2B3A67" title="Last 7 days: practice calls taken (redos included); redos done and their average point gain vs the real call; redos still waiting">' +
+      '☎ ' + u.practice_calls + ' practice call' + (u.practice_calls === 1 ? '' : 's') +
+      (u.redos_done ? ' · ↻ ' + u.redos_done + ' redo' + (u.redos_done === 1 ? '' : 's') + (g != null ? ' <b style="color:' + (g >= 0 ? '#1F5A41' : '#A8441A') + '">' + (g >= 0 ? '▲' : '▼') + Math.abs(Math.round(g)) + '</b>' : '') : '') +
+      (u.redos_open ? ' · ' + u.redos_open + ' waiting' : '') + '</span>';
+  }
   function hubRoster(tok) {
     setHub('<div class="oq-crumb"><span style="color:var(--ink);font-weight:600">Coaching Hub</span></div><div id="hubr" style="display:flex;flex-direction:column;gap:4px">' + skel(60, 4) + '</div>');
     var paint = function () {
@@ -4375,14 +4753,14 @@ export function mountOpsisQA(ROOT, cfg) {
       if (!R.rows.length) { el.innerHTML = '<div class="oq-card"><b>No CSRs in the Coaching Hub yet</b><p class="sub">Add the people who answer your phones.</p>' + (LOCK ? '<button class="sel btnd" data-hubpeople="' + esc(LOCK) + '">Add CSRs</button>' : '') + '</div>'; return; }
       var brands = {}; R.rows.forEach(function (r) { (brands[r.brand_short] = brands[r.brand_short] || []).push(r); });
       var dl = function (v, l) { if (v == null || l == null) return ''; var x = v - l; return x === 0 ? '<span class="mut">even</span>' : '<span style="color:' + (x > 0 ? '#1F5A41' : '#A8441A') + ';font-weight:600">' + (x > 0 ? '▲ ' : '▼ ') + Math.abs(x) + '</span>'; };
-      el.innerHTML = locBar + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.02em">Coaching Hub</h1><p class="sub">' + esc(R.week_label) + ' · ' + R.rows.length + ' CSRs' + (R.rows.length < ALLN ? ' of ' + ALLN + (R.rows.length < BRN ? ' (filtered by location)' : ' (filtered by brand)') : '') + ' · open anyone to see exactly what they see, set their focus or send kudos</p></div>' + '<div class="row" style="gap:8px"><button class="sel btnd" data-go="hubqs">What CSRs are asking</button>' + (LOCK ? '<button class="sel" data-hubpeople="' + esc(LOCK) + '">Edit CSR list</button>' : '') + '</div></div>' +
+      el.innerHTML = locBar + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.02em">Coaching Hub</h1><p class="sub">' + esc(R.week_label) + ' · ' + R.rows.length + ' CSRs' + (R.rows.length < ALLN ? ' of ' + ALLN + (R.rows.length < BRN ? ' (filtered by location)' : ' (filtered by brand)') : '') + ' · open anyone to see exactly what they see, set their focus or send kudos</p></div>' + '<div class="row" style="gap:8px">' + (PR.allowed ? '<button class="sel btnd" data-go="redo" title="Real calls scored under 80%, rebuilt so the CSR can take the same call again">↻ Redo calls</button>' : '') + '<button class="sel btnd" data-go="hubqs">What CSRs are asking</button>' + (LOCK ? '<button class="sel" data-hubpeople="' + esc(LOCK) + '">Edit CSR list</button>' : '') + '</div></div>' +
         Object.keys(brands).sort().map(function (b) {
           return '<div style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="cap">' + esc(b) + ' · ' + brands[b].length + '</span>' + (LOCK ? '' : '<button class="more" data-hubpeople="' + esc(brands[b][0].brand) + '">Edit list</button>') + '</div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px">' + brands[b].map(function (r) {
             return '<button class="oq-card click" data-hubcsr="' + r.id + '" style="text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:10px;padding:16px;font:inherit;color:inherit">' +
               '<span style="display:flex;align-items:center;gap:10px;width:100%"><span class="av">' + esc(r.name.split(' ').map(function (p) { return p[0]; }).join('').slice(0, 2)) + '</span><span style="flex:1;min-width:0"><b style="font-weight:600;display:block">' + esc(r.name) + '</b><span class="mut" style="font-size:12px">' + r.n + ' scored calls this week</span></span>' +
               (r.requests ? '<span class="pill" style="background:#EEF2FB;color:#2B3A67">' + r.requests + ' to review</span>' : '') + '</span>' +
               '<span style="display:flex;gap:16px;align-items:baseline;width:100%"><span><span class="num" style="font-size:22px;font-weight:700">' + (r.score == null ? '—' : r.score + '%') + '</span> <span class="mut" style="font-size:12px">score</span></span><span style="font-size:12px">' + dl(r.score, r.last) + '</span><span class="mut" style="font-size:12px;margin-left:auto">' + (r.opps ? r.booked + '/' + r.opps + ' booked' : '') + '</span></span>' +
-              '<span class="mut" style="font-size:12px;line-height:1.4;width:100%">' + (r.focus ? '<b style="color:var(--ink);font-weight:600">Focus:</b> ' + esc(r.focus) : 'Focus set when you open them') + (r.kudos ? ' · ♥ ' + r.kudos : '') + '</span></button>';
+              '<span class="mut" style="font-size:12px;line-height:1.4;width:100%">' + (r.focus ? '<b style="color:var(--ink);font-weight:600">Focus:</b> ' + esc(r.focus) : 'Focus set when you open them') + (r.kudos ? ' · ♥ ' + r.kudos : '') + '</span>' + hubUseLine(r) + '</button>';
           }).join('') + '</div></div>';
         }).join('');
       bindLoc();
@@ -4390,6 +4768,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var bindLoc = function () { var x = $('hubloc'); if (x) x.addEventListener('change', function () { S.locs = this.value ? [this.value] : []; paint(); }); };
     if (!HUB.locs && CFG.csrLocations) CFG.csrLocations().then(function (d) { var m = {}; (d.rows || []).forEach(function (r) { m[r.brand + '|' + String(r.name).toLowerCase().trim()] = r.location; }); HUB.locs = { map: m, mine: d.my_location || null }; if (HUB.roster) paint(); }).catch(function () {});
     if (HUB.roster) { setTimeout(paint, 0); }
+    if (!HUB.useTried) { HUB.useTried = 1; redoApi({ op: 'usage' }).then(function (u) { var m = {}; (u.rows || []).forEach(function (x) { m[String(x.brand) + '|' + String(x.agent).toLowerCase().trim()] = x; }); HUB.use = m; if (HUB.roster) paint(); }).catch(function () { HUB.use = null; }); }
     api({ action: 'hubroster', week: HUB.week || null }).then(function (r) { HUB.roster = r; paint(); }).catch(function (e) { var el = $('hubr'); if (el && !HUB.roster) el.innerHTML = errBox(e); });
   }
   function loadHome(force) {
@@ -4403,8 +4782,25 @@ export function mountOpsisQA(ROOT, cfg) {
     if (cached) paintHome(cached);
     loadHome(true).then(function (d) { if (tok === T) paintHome(d); }).catch(function (e) { var el = $('hubh'); if (el && !cached) el.innerHTML = errBox(e); });
   }
+  // CSR Home (Becky 11/30): "You have a redo waiting" when their coach built a redo they haven't taken yet.
+  function paintRedoNudge() {
+    var el = $('hubh'); if (!SELF || !el || !PR.allowed) return;
+    (PR.d ? Promise.resolve(PR.d) : redoApi({ op: 'library' }).then(function (r) { PR.d = PR.d || r; return r; })).then(function (d) {
+      var el2 = $('hubh'); if (!el2 || S.view !== 'hub') return;
+      var done = {}; (d.sessions || []).forEach(function (x) { if (x.status === 'scored') done[x.scenario_id] = 1; });
+      var w = (d.redos || []).filter(function (r) { return !done[r.id]; });
+      var old = $('redonudge'); if (old) old.remove();
+      if (!w.length) return;
+      var r0 = w[0], div = document.createElement('div'); div.id = 'redonudge';
+      div.innerHTML = '<div class="oq-card" style="background:#FCEBDD;border-color:#F5C98B;display:flex;align-items:center;gap:16px;flex-wrap:wrap"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#A8441A" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>' +
+        '<div style="flex:1;min-width:220px"><b style="font-weight:600;font-size:15px">' + (w.length === 1 ? 'You have a redo waiting' : 'You have ' + w.length + ' redos waiting') + '</b><div style="font-size:13.5px;color:#3B4541;margin-top:2px">Your coach rebuilt a real call' + (r0.original_score != null ? ' (scored ' + Math.round(r0.original_score) + '%)' : '') + ' so you can take it again. Same customer, same questions.</div></div>' +
+        '<button class="sel btnd" data-go="redo">Start redo</button></div>';
+      el2.insertBefore(div, el2.children[1] || null);
+    }).catch(function () { });
+  }
   function paintHome(d) {
     var el = $('hubh'); if (!el) return;
+    if (!SELF && (d.calls || []).length && (!RMAP || Date.now() - RMAP_AT > 60000)) { HUB.lastD = d; redoMapLoad().then(function () { if (HUB.lastD === d && $('hubh')) paintHome(d); }); }
     var f = d.focus, sc = d.score, mg = d.can_manage && !SELF, first = d.csr.first;
     var h = hubHeader(d.csr.name, d.week_label + (SELF ? '' : ' · ' + d.csr.brand_short));
     if (d.past) h += '<div class="banner" style="background:#EEF2FB;color:#2B3A67">Looking back at the week of ' + esc(d.week_label.replace(/^Week of /, '')) + '. Focus, picks and kudos can only be changed for this week. <button class="lnk" data-hubweekreset="1">Back to this week</button></div>';
@@ -4467,8 +4863,8 @@ export function mountOpsisQA(ROOT, cfg) {
         : '<p class="mut" style="font-size:13px;margin:0">' + (SELF ? 'When your manager spots a great call, their kudos show up here.' : 'No kudos yet. ') + '</p>' + (mg ? '<button class="sel" data-hubact="kudos" style="align-self:flex-start">♥ Send ' + esc(first) + ' kudos</button>' : '')) + '</section></div>';
     if (mg && (d.questions || []).length) h += '<section class="oq-card" aria-label="Questions" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 class="ttl" style="font-size:16px">What ' + esc(first) + ' asked the coach</h2><button class="more" data-hubqcsr="' + d.csr.id + '">See all →</button></div>' +
       d.questions.map(function (q) { return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line2)"><span class="pill" style="background:' + (q.mode === 'brand' ? '#EEF2FB;color:#2B3A67' : '#F3F1EC;color:#3B4541') + ';flex-shrink:0">' + esc(q.topic && q.topic !== 'Other' ? q.topic : 'How-to & process') + '</span><span style="flex:1;font-size:13.5px;line-height:1.45">' + esc(q.question) + (q.by_manager ? ' <span class="mut" style="font-size:12px">(asked by a manager)</span>' : '') + '</span><span class="mut" style="font-size:12px;white-space:nowrap">' + fwhen(q.at) + '</span></div>'; }).join('') + '</section>';
-    if (!SELF && (d.calls || []).length) h += '<section class="oq-card" aria-label="Calls this week"><h2 class="ttl" style="font-size:16px">' + (d.past ? 'Calls that week' : 'Calls this week') + ' <span class="mut" style="font-weight:400;font-size:13px">· ' + d.calls.length + ' scored</span></h2>' + d.calls.slice(0, 25).map(function (c) { return '<button class="click" data-call="' + esc(c.id) + '" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line2);font-size:13px"><span class="mut num" style="width:58px">' + fdate(c.d) + '</span><span class="num" style="width:40px;font-weight:600">' + (c.score == null ? '—' : c.score + '%') + '</span><span style="flex:1">' + esc(c.outcome || '') + '</span>' + (c.opp ? '<span class="pill" style="' + (c.ab ? 'background:#E6F0EA;color:#1F5A41' : 'background:#FCEBDD;color:#A8441A') + '">' + (c.ab ? 'Asked to book' : 'Didn’t ask') + '</span>' : '') + '</button>'; }).join('') + (d.calls.length > 25 ? '<p class="mut" style="font-size:12px;margin-top:8px">Showing the latest 25 of ' + d.calls.length + '.</p>' : '') + '</section>';
-    el.innerHTML = h;
+    if (!SELF && (d.calls || []).length) h += '<section class="oq-card" aria-label="Calls this week"><h2 class="ttl" style="font-size:16px">' + (d.past ? 'Calls that week' : 'Calls this week') + ' <span class="mut" style="font-weight:400;font-size:13px">· ' + d.calls.length + ' scored</span></h2>' + d.calls.slice(0, 25).map(function (c) { return '<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line2)"><button class="click" data-call="' + esc(c.id) + '" style="all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:8px 0;font-size:13px"><span class="mut num" style="width:58px">' + fdate(c.d) + '</span><span class="num" style="width:40px;font-weight:600">' + (c.score == null ? '—' : c.score + '%') + '</span><span style="flex:1">' + esc(c.outcome || '') + '</span>' + (c.opp ? '<span class="pill" style="' + (c.ab ? 'background:#E6F0EA;color:#1F5A41' : 'background:#FCEBDD;color:#A8441A') + '">' + (c.ab ? 'Asked to book' : 'Didn’t ask') + '</span>' : '') + '</button><span style="flex-shrink:0;min-width:' + (PR.allowed || RMAP ? 108 : 0) + 'px;text-align:right">' + redoCell(c) + '</span></div>'; }).join('') + (d.calls.length > 25 ? '<p class="mut" style="font-size:12px;margin-top:8px">Showing the latest 25 of ' + d.calls.length + '.</p>' : '') + '</section>';
+    el.innerHTML = h; if (SELF) paintRedoNudge();
   }
   function improvedCard(list, brand) {
     return '<section class="oq-card" aria-label="Most improved" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 class="ttl" style="font-size:16px">Most improved at ' + esc(brand) + '</h2><span class="mut" style="font-size:12px">Last 3 weeks vs the 4 before</span></div>' +
@@ -4945,6 +5341,44 @@ export function mountOpsisQA(ROOT, cfg) {
     }).catch(function (e) { el.innerHTML = '<h2 class="ttl">When calls come in</h2><p class="mut">' + esc(e.message) + '</p>'; });
   }
 
+  // ---------- Help: the portal user manual (2026-11-15) ----------
+  // Content lives in ./portalManual.js (generated from the manual doc). Search filters sections as you type.
+  var HELPQ = '';
+  function vHelp() {
+    var toc = PORTAL_MANUAL.map(function (m) { return '<button class="chip" data-helpto="' + m.id + '">' + esc(m.title) + '</button>'; }).join('');
+    setMain(crumb([['User manual']]) +
+      '<style>#oqhelp h3{font-size:16px;margin:22px 0 6px}#oqhelp p,#oqhelp li{font-size:14px;line-height:1.6}#oqhelp ul,#oqhelp ol{padding-left:22px;margin:6px 0 10px}#oqhelp table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.5px}#oqhelp th,#oqhelp td{border:1px solid #E8E4DC;padding:8px 10px;text-align:left;vertical-align:top}#oqhelp th{background:#F7F5F0;font-weight:600}#oqhelp .hsec{scroll-margin-top:16px}#oqhelp mark{background:#FFF1B8;border-radius:3px}</style>' +
+      '<div class="oq-card"><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.02em">User manual</h1><p class="sub">How to use every page of the portal. Search, or jump to a section.</p>' +
+      '<label class="sr" for="helpq">Search the manual</label><input id="helpq" class="oq-field" autocomplete="off" placeholder="Search — e.g. change a score, card capture, invite" value="' + esc(HELPQ) + '" style="width:100%;max-width:520px;margin-top:10px">' +
+      '<div id="helpcount" class="mut" style="font-size:12.5px;margin-top:6px"></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">' + toc + '</div></div>' +
+      '<div id="oqhelp">' + PORTAL_MANUAL.map(function (m) { return '<div class="oq-card hsec" id="help-' + m.id + '" data-helpsec="' + m.id + '"><h2 class="ttl" style="font-size:19px">' + esc(m.title) + '</h2><div class="hbody">' + m.html + '</div></div>'; }).join('') + '</div>' +
+      '<div class="oq-card mut" style="font-size:13px">Still stuck? Contact the Opsis CX Support team.</div>');
+    var q = $('helpq');
+    if (q) { q.oninput = function () { HELPQ = q.value; helpFilter(); }; }
+    ROOT.querySelectorAll('[data-helpto]').forEach(function (b) { b.onclick = function () { HELPQ = ''; if (q) q.value = ''; helpFilter(); var el = $('help-' + b.getAttribute('data-helpto')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+    helpFilter();
+  }
+  function helpFilter() {
+    var words = HELPQ.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1; }), shown = 0;
+    PORTAL_MANUAL.forEach(function (m) {
+      var el = $('help-' + m.id); if (!el) return;
+      var ok = !words.length || words.every(function (w) { return m.text.indexOf(w) >= 0; });
+      el.style.display = ok ? '' : 'none'; if (ok) shown++;
+      var body = el.querySelector('.hbody'); body.innerHTML = m.html;
+      if (ok && words.length) helpMark(body, words);
+    });
+    var c = $('helpcount'); if (c) c.textContent = words.length ? (shown ? shown + ' section' + (shown === 1 ? '' : 's') + ' match' + (shown === 1 ? 'es' : '') + ' “' + HELPQ.trim() + '”' : 'Nothing matches “' + HELPQ.trim() + '”. Try fewer words.') : '';
+  }
+  function helpMark(root, words) {
+    var re = new RegExp('(' + words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'gi');
+    var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [], n;
+    while ((n = walk.nextNode())) nodes.push(n);
+    nodes.forEach(function (t) {
+      if (!re.test(t.nodeValue)) return; re.lastIndex = 0;
+      var span = document.createElement('span'); span.innerHTML = esc(t.nodeValue).replace(re, '<mark>$1</mark>'); t.parentNode.replaceChild(span, t);
+    });
+  }
+
   function crumb(parts) {
     if (S.tileFrom && TILE_VIEWS.indexOf(S.view) >= 0 && parts.length && parts[0][1] !== S.tileFrom[0]) parts = [[S.tileFrom[1], S.tileFrom[0]]].concat(parts);
     return '<div class="oq-crumb">' + parts.map(function (p, i) { return i === parts.length - 1 ? '<span style="color:var(--ink);font-weight:600">' + esc(p[0]) + '</span>' : '<button data-go="' + p[1] + '">' + esc(p[0]) + '</button><span aria-hidden="true">/</span>'; }).join('') + '</div>';
@@ -5209,20 +5643,22 @@ export function mountOpsisQA(ROOT, cfg) {
     if ((c.risk_flags || []).length) h += '<div class="oq-card" style="background:#FDF0F0;border-color:#F3C9C9"><b style="color:#8A1515">Risk flags</b><ul style="margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.5">' + c.risk_flags.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div>';
     if (c.summary) h += '<div class="oq-card"><b>Summary</b><div style="line-height:1.6;margin-top:6px;font-size:13.5px">' + esc(c.summary) + '</div></div>';
     if (c.coaching) h += '<div class="oq-card" style="background:#EEF6F2;border-color:#CFE3D8"><b style="color:#1F5A41">Coaching note</b><div style="line-height:1.6;margin-top:6px;font-size:13.5px">' + esc(c.coaching) + '</div></div>';
-    h += '<div class="oq-card" style="padding:14px 8px"><div style="padding:0 12px"><b>Detailed scoring</b>' + (CAN_EDIT ? '<div class="mut" style="font-size:12px;margin-top:2px">Heard something different? Use <b>' + (IS_ADMIN ? 'Change' : 'Request change') + '</b> on any step.</div>' : '') + '</div>';
+    // Becky 11/25: an unscored call (not a new opportunity) shows no misses, marks or points, just what happened at each step, folded away.
+    h += noq ? '<details class="oq-card" style="padding:14px 8px"><summary style="padding:0 12px;cursor:pointer"><b>Call flow notes</b> <span class="mut" style="font-size:12px">· not scored, for reference only</span></summary>' : '';
+    h += noq ? '' : '<div class="oq-card" style="padding:14px 8px"><div style="padding:0 12px"><b>Detailed scoring</b>' + (CAN_EDIT ? '<div class="mut" style="font-size:12px;margin-top:2px">Heard something different? Use <b>' + (IS_ADMIN ? 'Change' : 'Request change') + '</b> on any step.</div>' : '') + '</div>';
     steps.forEach(function (s, i) {
       var rq = ((REQS[c.id] || []).filter(function (x) { return x.key === s.key; }))[0];
-      var a = ans(s), cc = a === 'yes' ? ['#E6F0EA', '#1F5A41', '✓'] : (a === 'no' ? ['#FDECEC', '#A61B1B', '✕'] : ['#EEEBE4', '#56605B', '–']), adj = s.adj;
-      h += '<div class="step"><div style="display:flex;gap:12px;align-items:flex-start"><div style="width:28px;height:28px;border-radius:999px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + cc[0] + ';color:' + cc[1] + '" aria-label="' + (a === 'yes' ? 'done' : a === 'no' ? 'missed' : 'not applicable') + '">' + cc[2] + '</div><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:600;line-height:1.35">' + esc(s.label) + '</b><span class="num mut" style="font-size:12px;white-space:nowrap">' + (a === 'no' ? 0 : (s.max || s.points)) + ' / ' + (s.max || s.points) + '</span></div>' +
+      var a = ans(s), cc = noq ? ['#EEEBE4', '#56605B', '·'] : a === 'yes' ? ['#E6F0EA', '#1F5A41', '✓'] : (a === 'no' ? ['#FDECEC', '#A61B1B', '✕'] : ['#EEEBE4', '#56605B', '–']), adj = s.adj;
+      h += '<div class="step"><div style="display:flex;gap:12px;align-items:flex-start"><div style="width:28px;height:28px;border-radius:999px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + cc[0] + ';color:' + cc[1] + '" aria-label="' + (noq ? 'not scored' : a === 'yes' ? 'done' : a === 'no' ? 'missed' : 'not applicable') + '">' + cc[2] + '</div><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:600;line-height:1.35">' + esc(s.label) + '</b><span class="num mut" style="font-size:12px;white-space:nowrap">' + (noq ? '' : a === 'na' ? 'N/A' : (a === 'no' ? 0 : (s.max || s.points)) + ' / ' + (s.max || s.points)) + '</span></div>' +
         (s.why ? '<div style="font-size:13px;line-height:1.5;color:#3B4541;margin-top:4px">' + esc(s.why) + '</div>' : '') +
         (adj ? '<div style="margin-top:6px;font-size:12.5px;background:#FFF8E8;border-radius:8px;padding:7px 10px;color:#6B4E12"><b>Changed to ' + (ANS[a] || a) + ' by ' + esc(adj.by || 'an admin') + '</b>' + (adj.at ? ' · ' + ago(adj.at) : '') + (adj.why ? ': “' + esc(adj.why) + '”' : '') + (IS_ADMIN ? ' <button class="more" data-act="restore" data-k="' + esc(s.key) + '">Undo</button>' : '') + '</div>' : '') +
         (rq ? '<div style="margin-top:6px;font-size:12.5px;background:#EEF2FB;border-radius:8px;padding:7px 10px;color:#2B3A67"><b>' + esc(rq.requested_by || 'Someone') + ' asked to change this to ' + (ANS[rq.to] || rq.to) + '</b> · ' + ago(rq.at) + ': “' + esc(rq.why || '') + '”' + (IS_ADMIN ? ' <button class="more" data-act="reqok" data-r="' + rq.id + '">Approve</button> <button class="more" data-act="reqno" data-r="' + rq.id + '">Decline</button>' : ' <span class="mut">Waiting for your account admin.</span>') + '</div>' : '') +
-        (a === 'no' && s.misses && s.misses.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + s.misses.map(function (x) { return '<span class="pill" style="background:#FDECEC;color:#A61B1B">Missed: ' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+        (!noq && a === 'no' && s.misses && s.misses.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + s.misses.map(function (x) { return '<span class="pill" style="background:#FDECEC;color:#A61B1B">Missed: ' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
         '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:flex-start">' + (s.evidence ? '<div style="flex:1 1 240px;background:#F5F3EE;border-radius:10px;padding:8px 12px;font-size:12.5px;font-style:italic;color:#3B4541">“' + evHtml(s.evidence) + '”</div>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (stepRange(s) && P.info && P.info.url ? '<button class="sel" data-pstep="' + i + '" style="min-height:36px;padding:6px 12px;white-space:nowrap">' + (P.step === i && !AU.paused ? '■ Stop' : '▶ Play this step') + '</button>' : (P.info && P.info.url ? '<span class="mut" style="font-size:12px;align-self:center">' + (a === 'no' ? 'Not done on the call, so there’s no moment to play' : 'No moment to play for this step') + '</span>' : '')) + (CAN_EDIT ? '<button class="sel" data-change="' + i + '" style="min-height:36px;padding:6px 12px">' + (IS_ADMIN ? 'Change' : 'Request change') + '</button>' : '') + '</div></div></div></div></div>';
     });
-    h += '</div>' + trCard(c) + '<div class="oq-card" id="cnotes"><b>Notes</b><div id="cnlist" style="margin-top:8px">' + skel(18, 2) + '</div>' +
+    h += (noq ? '</details>' : '</div>') + trCard(c) + '<div class="oq-card" id="cnotes"><b>Notes</b><div id="cnlist" style="margin-top:8px">' + skel(18, 2) + '</div>' +
       (CAN_EDIT ? '<form id="cnform" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><label class="sr" for="cnbody">Add a note</label><textarea id="cnbody" class="oq-field" style="min-height:64px;resize:vertical" maxlength="4000" placeholder="Add a note for your team…"></textarea><div><button class="sel btnd" type="submit">Add note</button></div></form>' : '') + '</div>' +
-      '<div class="row"><button class="sel" data-act="pdf">Print / save PDF</button><button class="sel" data-ccgo="1">Ask AI about this call</button>' + (CAN_EDIT && !CFG.csrSelf ? '<button class="sel" data-hubkudoscall="' + c.id + '">♥ Send kudos</button>' : '') + '</div>';
+      '<div class="row"><button class="sel" data-act="pdf">Print / save PDF</button><button class="sel" data-ccgo="1">Ask AI about this call</button>' + (CAN_EDIT && !CFG.csrSelf ? '<button class="sel" data-hubkudoscall="' + c.id + '">♥ Send kudos</button>' : '') + ((RMAP && RMAP[c.id]) ? redoCell(c) : PR.allowed && CAN_EDIT && !CFG.csrSelf && c.agent && c.score != null && c.score < 80 ? '<button class="sel" data-act="redocall" data-id="' + c.id + '" title="Rebuild this call as a practice call: the AI plays this same customer so the CSR can take it again">↻ Redo this call</button>' : '') + '</div>';
     var keep = $('cnbody') ? $('cnbody').value : ''; var keepq = $('ccq') ? $('ccq').value : '';
     $('cd').innerHTML = h; bindTr();
     if (keep && $('cnbody')) $('cnbody').value = keep;
@@ -5477,10 +5913,16 @@ export function mountOpsisQA(ROOT, cfg) {
       .replace(/\bweakest\b/gi, 'lowest-scoring').replace(/\bworst\b/gi, 'lowest')
       .replace(/\bstruggling\b/gi, 'working to improve').replace(/\bstruggles\b/gi, 'has room to grow');
   }
+  // Rob 11/25: an AI "---" (on its own line or mid-line) is a break, never shown; *single stars* are italics, never shown.
+  function mdRules(t) { return String(t || '').replace(/(^|[ \t])(?:-{3,}|\*{3,}|_{3,})(?=[ \t]|$)/gm, '\n'); }
   function md(t) {
-    var s = esc(soften(t));
-    s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    var s = esc(soften(mdRules(t)));
+    // Bold that runs onto the next line is still bold (Rob 11/24), and no stray ** is ever shown.
+    s = s.replace(/\*\*([^*]+?)\*\*/g, function (x, b) { return '<b>' + b.replace(/\s*\n\s*/g, ' ') + '</b>'; }).replace(/\*\*/g, '');
+    s = s.replace(/(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1<i>$2</i>');
     s = s.replace(/\[call:([0-9a-f-]{36})\]/gi, '<span class="lnk" data-call="$1" role="button" tabindex="0">open call ↗</span>');
+    // A call ID the AI copied wrong (Rob 11/24): still an "open call" link; it's found by the start of the ID when clicked.
+    s = s.replace(/\[call:\s*([0-9a-f]{8}-[0-9a-f]{4})[0-9a-f-]*\]/gi, '<span class="lnk" data-call="pre:$1" role="button" tabindex="0">open call ↗</span>').replace(/\[call:[^\]]{0,60}\]/gi, '');
     // Lists (Becky 11/2): indented "  - " lines become sub-bullets under the bullet above them.
     var lines = s.split(/\n/), out = '', depth = 0, liOpen = [];
     var closeTo = function (d) { while (depth > d) { if (liOpen[depth]) out += '</li>'; liOpen[depth] = false; out += '</ul>'; depth--; } };
@@ -5510,7 +5952,11 @@ export function mountOpsisQA(ROOT, cfg) {
     if (!A.msgs.length) h += '<p class="mut" style="font-size:13px">Ask anything about your calls, brands and CSRs. Answers are built from your live call data.</p><div style="display:flex;flex-direction:column;gap:6px">' + suggestList().map(function (q) { return '<button class="chip" data-ask="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
     A.msgs.forEach(function (m, mi) {
       if (m.role === 'user') h += '<div style="align-self:flex-end;background:var(--side);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px;max-width:85%;font-size:13.5px">' + esc(m.content) + '</div>';
-      else h += '<div class="ai" style="max-width:100%"><div class="md">' + (m.error ? '<span style="color:#A8441A">' + esc(m.content) + '</span>' : md(m.content)) + '</div>' +
+      else h += '<div class="ai" style="max-width:100%">' +
+        // Rob 11/24: every answer can be exported (with the "Why … is trending this way" summary when asked from a CSR or brand page). Becky 11/24: at the top.
+        (m.error ? '' : '<div class="row" style="gap:6px;margin-bottom:10px;align-items:center"><span class="mut" style="font-size:12.5px">Export</span>' + [['xlsx', 'Excel'], ['csv', 'CSV'], ['pdf', 'PDF']].map(function (f) { return '<button class="sel" data-act="askexp" data-mi="' + mi + '" data-fmt="' + f[0] + '" style="min-height:32px;padding:4px 12px;font-size:12.5px">' + f[1] + '</button>'; }).join('') + '</div>') +
+        (m.note ? '<p class="mut" style="font-size:12px;margin:0 0 8px">' + esc(m.note) + '</p>' : '') +
+        '<div class="md">' + (m.error ? '<span style="color:#A8441A">' + esc(m.content) + '</span>' : md(m.content)) + '</div>' +
         ((m.downloads || []).length ? '<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">' + m.downloads.map(function (d, di) { return '<button class="sel btnd" data-act="askdl" data-mi="' + mi + '" data-di="' + di + '" style="justify-content:flex-start;gap:8px;text-align:left"' + (RP.busy ? ' disabled' : '') + '><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>Download ' + esc(d.label) + ' (' + (d.format === 'xlsx' ? 'Excel' : String(d.format || 'pdf').toUpperCase()) + ')</button>'; }).join('') + '<span class="mut" style="font-size:12px">' + fdate(m.downloads[0].start) + ' – ' + fdate(m.downloads[0].end) + '</span></div>' : '') + '</div>';
     });
     if (A.busy) h += '<div class="ai"><span class="dots"><span></span><span></span><span></span></span> <span class="mut" style="font-size:13px">Looking through your calls…</span></div>';
@@ -5524,11 +5970,18 @@ export function mountOpsisQA(ROOT, cfg) {
     q = (q || '').trim(); if (!q) return;
     if (phoneQ(q)) { openCalls({ q: q }); return; }
     var A = S.ask; A.open = true; S.callId = null;
+    var sm = q.match(/coaching (?:plan|session) for ([^:.,?!\n]+)/i), sname = sm ? sm[1].trim().toLowerCase() : null;
+    var sagent = sname ? (KNOWN.agents || []).filter(function (x) { return String(x).toLowerCase() === sname; })[0] : null;
+    if (sagent) { sessOpen(sagent); return; }
     var history = A.msgs.filter(function (m) { return !m.error; }).slice(-6).map(function (m) { return { role: m.role, content: m.content }; });
     A.msgs.push({ role: 'user', content: q }); A.busy = true; askPanel();
     var pg = S.view === 'brand' || S.view === 'csr' ? { view: S.view, brand: S.brand || null, agent: S.view === 'csr' ? (S.agent || null) : null } : null;
+    var anm = pg ? (S.view === 'brand' ? S.brand : S.agent) : null;
+    var actx = { q: q, start: S.start, end: S.end, brands: S.brands.slice(), kind: pg && anm ? S.view : null, name: anm || null, title: anm ? (S.view === 'brand' ? short(anm) : anm) : null,
+      whyKey: anm ? 'why7|' + S.view + '|' + anm + '|' + S.start + '|' + S.end : null };
     api({ action: 'ask', question: q, history: history, start: S.start, end: S.end, brands: S.brands.length ? S.brands : null, page: pg, dl: 1 }).then(function (r) {
-      A.msgs.push({ role: 'assistant', content: r.answer, downloads: Array.isArray(r.downloads) ? r.downloads : [] }); A.busy = false; if (A.open) askPanel();
+      var am = { role: 'assistant', content: r.answer, downloads: Array.isArray(r.downloads) ? r.downloads : [], ctx: actx }; A.msgs.push(am);
+      A.busy = false; if (A.open) askPanel();
     }).catch(function (e) { A.msgs.push({ role: 'assistant', content: e.message, error: true }); A.busy = false; if (A.open) askPanel(); });
   }
 
@@ -5879,8 +6332,8 @@ export function mountOpsisQA(ROOT, cfg) {
     if (S.view === 'receptionist' && RC.res && !RC.live) { RC.res = null; drawRecep(); window.scrollTo(0, 0); return; }
     // Practice (Becky 11/18): Back during a call hangs up (ringing = cancel, connected = end and score) instead of leaving the page
     // with the call still running; Back on a debrief returns to the scenario list straight away.
-    if (S.view === 'practice' && PR.live) { if (PR.live.state === 'ringing') prCancel(); else prFinish(); window.scrollTo(0, 0); return; }
-    if (S.view === 'practice' && (PR.result || PR.err)) { PR.result = null; PR.err = null; if (PR.d) drawPractice(); else render(); window.scrollTo(0, 0); return; }
+    if ((S.view === 'practice' || S.view === 'redo') && PR.live) { if (PR.live.state === 'ringing') prCancel(); else prFinish(); window.scrollTo(0, 0); return; }
+    if ((S.view === 'practice' || S.view === 'redo') && (PR.result || PR.err)) { PR.result = null; PR.err = null; if (PR.d) drawPractice(); else render(); window.scrollTo(0, 0); return; }
     if (typeof CAL !== 'undefined' && CAL.item && S.view === 'calib') { calLeave(); EXT = null; S.pop = null; window.scrollTo(0, 0); render(); return; }
     var h = HIST.pop(); saveHist(); if (!h) return;
     if ($('layer') && $('layer').innerHTML) closeLayer();
@@ -5929,11 +6382,16 @@ export function mountOpsisQA(ROOT, cfg) {
     // Coaching clips + My coaching removed from the portal (Becky 11/23: unused; coaching notes, Coaching Hub and Call reviews cover it).
     if (S.view === 'coachclips') S.view = 'overview'; if (S.view === 'mycoach') S.view = 'hub';
     prCheckAccess();
-    if (S.view !== 'practice' && PR.live && PR.live.state === 'ringing') prCancel();
-    if (CFG.csrSelf && !/^hub/.test(S.view)) S.view = 'hub';
-    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
+    if (S.view !== 'practice' && S.view !== 'redo' && PR.live && PR.live.state === 'ringing') prCancel();
+    if (CFG.csrSelf) {
+      // CSR view (Becky 11/30): Phone if on, the Coaching Hub once it's open for them, Practice if they have it.
+      var HUBON = CFG.csrHub !== false;
+      var okv = (/^hub/.test(S.view) && HUBON) || ((S.view === 'practice' || S.view === 'redo') && PR.allowed) || (S.view === 'myphone' && CFG.csrPhone) || (S.view === 'csrnone' && !HUBON);
+      if (!okv) S.view = CFG.csrPhone && (S.view === 'overview' || !HUBON) ? 'myphone' : HUBON ? 'hub' : PR.allowed ? 'practice' : 'csrnone';
+    }
+    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
     if (CFG.onView) { try { CFG.onView(S.view); } catch (e) {} }
-    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs }[S.view] || vOverview;
+    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];
     if (gk && CFG.features && !(FEAT && FEAT[gk])) {
       if (!FEAT) { setMain('<div class="oq-card">' + skel(30, 4) + '</div>'); featLoad().then(function () { if (tok === T) render(); }); return; }
@@ -6161,10 +6619,13 @@ export function mountOpsisQA(ROOT, cfg) {
     if (!el) return;
     var d = el.dataset;
     if (d.brandcb !== undefined || d.allbrands !== undefined) {
-      if (d.allbrands !== undefined) S.brands = [];
-      else { var i = S.brands.indexOf(d.brandcb); if (i >= 0) S.brands.splice(i, 1); else S.brands.push(d.brandcb); }
-      // on a brand's page the picker moves you: one brand = that brand's page, anything else = the Brands table (2026-10-26)
-      if (S.view === 'brand') { if (S.brands.length === 1) S.brand = S.brands[0]; else { S.pop = null; go('brands'); return; } }
+      // Excel-style (Rob 11/25): All on → every brand checked; uncheck one = all but that one; uncheck All = clear, then pick
+      var bsel = pickedBrands(), ball = KNOWN.brands.length;
+      if (d.allbrands !== undefined) { if (d.allbrands !== '1' && ball && bsel.length === ball) bsel = []; else bsel = KNOWN.brands.slice(); if (d.allbrands === '1') S.pop = null; }
+      else { var i = bsel.indexOf(d.brandcb); if (i >= 0) bsel.splice(i, 1); else bsel.push(d.brandcb); }
+      S.brandsNone = !bsel.length; S.brands = (!bsel.length || (ball && bsel.length >= ball)) ? [] : bsel;
+      // on a brand's page the picker moves you: one brand = that brand's page, none = wait for a pick, anything else = the Brands table (2026-10-26)
+      if (S.view === 'brand') { if (S.brands.length === 1) S.brand = S.brands[0]; else if (!S.brandsNone) { S.pop = null; go('brands'); return; } }
       render(); return;
     }
     if (d.close && t !== el && !t.closest('button[data-close]') && t.closest('.drawer')) { return; /* inside drawer: let forms, inputs and links behave normally */ }
@@ -6173,6 +6634,10 @@ export function mountOpsisQA(ROOT, cfg) {
     if (d.go) { if (S.ask.open || S.callId) closeLayer(); if (d.go === 'hubqs') { HQ.csr = null; HQ.topic = null; } go(d.go); }
     else if (d.brand !== undefined && !d.outcome) { closeLayer(); S.brand = d.brand; go('brand'); }
     else if (d.agent !== undefined) { closeLayer(); S.agent = d.agent; go('csr'); }
+    else if (d.call && d.call.indexOf('pre:') === 0) { var cpre = d.call.slice(4), cfrom = new Date(Date.parse(S.end + 'T12:00:00Z') - 400 * 864e5).toISOString().slice(0, 10);
+      api({ action: 'calls', q: cpre, start: cfrom, end: todayET(), limit: 2 }).then(function (r) { var rw = (r && r.rows) || [];
+        if (rw.length !== 1) { toast('Couldn’t find that call. Open it from the CSR’s call list.'); return; }
+        S.fromAsk = !!S.ask.open; S.ask.open = false; S.callId = rw[0].id; callDrawer(); }).catch(function () { toast('Couldn’t open that call. Try again.'); }); }
     else if (d.call) { S.fromAsk = !!S.ask.open || (!!S.fromAsk && !!S.callId); S.ask.open = false; S.callId = d.call; callDrawer(); }
     else if (d.change !== undefined) { S.change = +d.change; changeModal(); }
     else if (d.kpi) { if (kpiGo(d.kpi)) return;
@@ -6185,7 +6650,7 @@ export function mountOpsisQA(ROOT, cfg) {
     else if (d.callsfor) { if (d.callsfor === 'csr') openCalls({}, S.agent); else { S.brands = [S.brand]; openCalls({}); } }
     else if (d.ask) { ask(d.ask); }
     else if (d.q !== undefined || d.outcome) { openCalls({ q: d.q || '', outcome: d.outcome || null }); }
-    else if (d.pop) { S.pop = S.pop === d.pop ? null : d.pop; render(); if (S.pop === 'brands') ensureBrands(); }
+    else if (d.pop) { S.pop = S.pop === d.pop ? null : d.pop; S.brandsNone = false; render(); if (S.pop === 'brands') ensureBrands(); }
     else if (d.range) { S.range = d.range; S.pop = null; cache = {}; applyRange(); render(); }
     else if (d.bsort) { S.brandDir = S.brandSort === d.bsort ? -(S.brandDir || 1) : 1; S.brandSort = d.bsort; render(); }
     else if (d.csort) { S.csrDir = S.csrSort === d.csort ? -(S.csrDir || 1) : 1; S.csrSort = d.csort; render(); }
@@ -6256,6 +6721,9 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'jvcancel') { MN.edit = null; drawMoney(); }
       else if (a === 'jvsave') { jvSave(d.jt); }
       else if (a === 'rpdl') { rpDownload(d.r, d.f); }
+      else if (a === 'askexp') { askExport(+d.mi, d.fmt); }
+      else if (a === 'sessbuild') { sessOpen(d.sa); }
+      else if (a === 'sessexp') { var sa = d.sa; if (SESS[sa]) askExport(null, 'pdf', SESS[sa]); else api({ action: 'coachplan', op: 'get', agent: sa }).then(function (r) { if (r && r.plan) { SESS[sa] = sessMsg(r.plan); sessLabel(sa); askExport(null, 'pdf', SESS[sa]); } else toast('Build the session first, then export it here.'); }).catch(function () { toast('Couldn’t load the session. Try again.'); }); }
       else if (a === 'askdl') { var am = S.ask.msgs[+d.mi]; if (am && am.downloads) askDownload(am.downloads[+d.di]); }
       else if (a === 'rpweek') { var wk0 = ($('rpwk') || {}).value || lastMon(); RP.week = wk0; RP.wkb = ($('rpwkb') || {}).value || ''; var ww = pdfWin(); if (ww) { RP.busy = 'week'; drawReporting(); opWeek(ww, wk0, RP.wkb || (LOCK || null)).then(function () { RP.busy = ''; drawReporting(); }).catch(function (e) { try { ww.close(); } catch (x) {} RP.busy = ''; drawReporting(); toast(e.message || 'Couldn’t build that report.'); }); } }
       else if (a === 'qsinsedit') { QSE.ins = true; drawQs(); }
@@ -6320,6 +6788,13 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'prcancel') { prCancel(); }
       else if (a === 'prback') { PR.result = null; PR.err = null; if (PR.d) drawPractice(); else render(); }
       else if (a === 'prview') { prView(d.id); }
+      else if (a === 'hubredo') { closeLayer(); PR.result = null; PR.pendingView = d.sid || null; if (S.view === 'redo' && PR.d && d.sid) { PR.pendingView = null; prView(d.sid); } else go('redo'); }
+      else if (a === 'redocall') { el.disabled = true; el.textContent = 'Building the redo…';
+        redoApi({ op: 'create', review_id: d.id }).then(function (r) { RMAP = null; PR.d = null;
+          if (S.view === 'hub' && !S.callId) { toast('Redo ready in Coaching Hub → Redo calls: ' + (r.title || '')); render(); return; }
+          if (S.view === 'redo') { closeLayer(); toast(r.existing ? 'This call already has a redo.' : 'Redo ready: ' + (r.title || '')); PR.result = null; vRedo(T); return; }
+          toast(r.existing ? 'This call already has a redo. Opening Redo calls.' : 'Redo ready in Redo calls: ' + (r.title || '')); PR.result = null; closeLayer(); go('redo'); })
+          .catch(function (e2) { el.disabled = false; el.textContent = '↻ Redo this call'; toast(e2.message || 'Couldn’t build the redo.'); }); }
       else if (a === 'vxprev') {
         var vs = el.parentNode && el.parentNode.querySelector('select'), vid = vs && (VX_DEF[vs.value] || vs.value), vv = (VX.list || []).filter(function (x) { return x.id === vid; })[0];
         if (VX.audio) { try { VX.audio.pause(); } catch (x) { } var wb = VX.btn; VX.audio = null; VX.btn = null; if (wb) wb.textContent = '▶ Sample'; if (wb === el) return; }
@@ -6425,6 +6900,13 @@ export function mountOpsisQA(ROOT, cfg) {
   if (lg) { lg.src = CFG.logo || 'https://dqvuviyqrcrgapmxkoyx.supabase.co/storage/v1/object/public/portal-assets/9726e6eb-1364-4dba-8ddb-10c07a408ecb/logo-1793310857674.png'; /* Becky 11/23: Opsis CX is the default, never another client's logo */ lg.alt = CLIENT; }
   try { var bc0 = JSON.parse(localStorage.getItem('oqa_brand_' + (CFG.clientId || 'own')) || 'null'); if (bc0) applyBranding(bc0); } catch (x) {}
   if (!CFG.csrSelf) api({ action: 'branding' }).then(function (b) { try { localStorage.setItem('oqa_brand_' + (CFG.clientId || 'own'), JSON.stringify(b)); } catch (x) {} var g0 = G; applyBranding(b); if (G !== g0) render(); }).catch(function () {});
+  // Becky 11/24: if a table has to scroll sideways, its first column (the names) stays frozen.
+  // Only containers that really overflow get .oq-sx, so tables that fit look exactly the same.
+  var SXT = null;
+  function markScrollX() { var r = $('oqa'); if (!r) return; Array.prototype.forEach.call(r.querySelectorAll('[style*="overflow-x:auto"], [style*="overflow-x: auto"]'), function (el) { if (!el.querySelector('table')) return; var sx = el.scrollWidth > el.clientWidth + 2; if (el.classList.contains('oq-sx') !== sx) el.classList.toggle('oq-sx', sx); }); }
+  var SXO = window.MutationObserver ? new MutationObserver(function () { clearTimeout(SXT); SXT = setTimeout(markScrollX, 150); }) : null;
+  if (SXO) SXO.observe(ROOT, { childList: true, subtree: true });
+  on(window, 'resize', function () { clearTimeout(SXT); SXT = setTimeout(markScrollX, 150); });
   var DEEP_CALL = (location.hash.match(/(?:^#|&)call=([0-9a-f-]{36})/i) || [])[1];
   readHash(true); if (COACHMODE && !/(^|&)v=/.test(location.hash.replace(/^#/, ''))) S.view = 'coach'; render();
   if (DEEP_CALL && !CFG.csrSelf) { S.callId = DEEP_CALL; callDrawer(); }
@@ -6432,6 +6914,7 @@ export function mountOpsisQA(ROOT, cfg) {
     LISTENERS.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); }); LISTENERS = [];
     try { AU.pause(); AU.removeAttribute('src'); AU.load(); } catch (x) {}
     if (EXT) { try { EXT(); } catch (x) {} EXT = null; }
+    if (SXO) SXO.disconnect(); clearTimeout(SXT);
   };
 })();
   return function () { destroy(); ROOT.innerHTML = ''; };

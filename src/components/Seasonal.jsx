@@ -28,8 +28,12 @@ export const SEASONS = [
 ]
 
 let _off = false
+// Early preview for ONE person (Brittney, 2026-11-27): a seasonal_prefs row (key 'preview_christmas',
+// enabled) makes Christmas show for that login only, before Dec 1. Nobody else is affected; delete the row to turn it off.
+let _forced = null
 // Dates are checked in America/New_York, so Halloween ends at midnight Nov 1 Eastern for everyone.
 export function activeSeason(d = new Date()) {
+  if (_forced) return SEASONS.find(s => s.key === _forced) || null
   const [mo, da] = d.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).split('/').map(Number)
   const md = mo * 100 + da
   return SEASONS.find(s => md >= s.from[0] * 100 + s.from[1] && md <= s.to[0] * 100 + s.to[1]) || null
@@ -535,16 +539,17 @@ function TgFrame() {
   const w = right - left, h = bottom - top
   if (w < 640 || h < 320) { layoutRef.current = null; return null }
   const k = Math.max(.7, Math.min(1.1, w / 1490))
-  const L = -1, R = w - 3, B = h - 3   // the 2px line's center, measured from inside the border
+  const R = w - 3, B = h - 3  // the 2px line's center, measured from inside the border
   // each piece: the point (cx, cy) in the art (where its corner of the line was painted) lands on (x, y) in the frame box
   const piece = (name, cx, cy, x, y) => ({ name: 'tg_' + name, art: name, src: ART + 'frame_' + name + '.png', place: (sc) => {
     const [nw, nh] = FRAME_ART[name], kk = k * sc
     return { left: left + x - cx * kk, top: top + y - cy * kk, w: nw * kk, h: nh * kk, rel: { left: x - cx * kk, top: y - cy * kk } }
   } })
-  // just two touches: the leaf cluster in the bottom-left corner and the pumpkin patch on the bottom edge
-  // always shown in their corners (Brittney, 2026-11-22). Chat names, buttons and Send sit in front of them;
-  // the pumpkins sit over the empty corner of the message box (noLift) so they stay visible
-  const pieces = [{ ...piece('bl', 3, 146, L, B), always: true }, { ...piece('pumpkins', 314, 92, R, B), always: true, noLift: '.re-wrap' }]
+  // just one touch now: the pumpkin patch on the bottom edge, always shown in its corner (Brittney, 2026-11-22).
+  // The bottom-left leaf cluster was removed on 2026-11-25 (Brittney) because it sat over the chat list.
+  // Chat names, buttons and Send sit in front of the pumpkins; they sit over the empty corner of the
+  // message box (noLift) so they stay visible
+  const pieces = [{ ...piece('pumpkins', 314, 92, R, B), always: true, noLift: '.re-wrap' }]
   layoutRef.current = pieces
   return (
     // zIndex 29: under the app's header (30), so menus that open from the header always sit on top
@@ -973,7 +978,7 @@ export function SeasonHeaderDecor() {
 // The bottom-right corner is left empty on purpose so the phone button stays clear.
 // ============================================================
 const XART = '/seasonal/christmas/'
-const XART_SIZE = { top_garland: [365, 133], corner_tl: [392, 275], corner_tr: [935, 365], snowman: [442, 340], corner_br: [250, 330], xm_sleigh: [487, 122], xm_trees_cl: [142, 68], xm_trees_cr: [187, 70], xm_trees_hl: [402, 113], xm_trees_hr: [285, 114], xm_trees_side: [206, 146], scene: [1225, 924], gift: [64, 64] }
+const XART_SIZE = { top_garland: [365, 133], xm_tree: [120, 128], corner_tl: [392, 275], corner_tr: [935, 365], snowman: [442, 340], corner_br: [250, 330], xm_sleigh: [487, 122], xm_trees_cl: [142, 68], xm_trees_cr: [187, 70], xm_trees_hl: [402, 113], xm_trees_hr: [285, 114], xm_trees_side: [206, 146], scene: [1225, 924], gift: [64, 64] }
 const XTEAL = '#13707A', XTEAL_D = '#0B555E'
 const XMAS_KEY = 'christmas_mode-2026'
 function XImg({ name, w, h, style, ...rest }) {
@@ -1010,8 +1015,9 @@ body.cc-christmas .topbar {
 body.cc-christmas .workbar { background: color-mix(in srgb, #EDF5FA calc(var(--xm-a) * .9), var(--workbar-bg)); border-bottom-color: color-mix(in srgb, #BCD8E6 45%, var(--workbar-line)); }
 body.cc-christmas .main { background: color-mix(in srgb, #C9DFEC var(--xm-b), var(--canvas)); }
 body.cc-christmas [data-cc-chatpane] { background: linear-gradient(180deg, color-mix(in srgb, #F0F6FA var(--xm-a), var(--surface)) 0%, color-mix(in srgb, #E3EEF5 var(--xm-a), var(--surface)) 100%); }
-/* the snowy forest sits behind the messages, anchored bottom-right (it never scrolls with them) */
-body.cc-christmas [data-cc-chatpane] > div[style*="overflow-y: auto"] {
+/* the snowy forest sits behind the messages, anchored bottom-right (it never scrolls with them).
+   Only when Christmas Mode is switched on (the toggle in the top corner) — Brittney, 2026-11-27 */
+html.cc-xmas body.cc-christmas [data-cc-chatpane] > div[style*="overflow-y: auto"] {
   background: linear-gradient(rgba(15,23,32,var(--xm-shade)), rgba(15,23,32,var(--xm-shade))), url(${'/seasonal/christmas/scene.webp'}) right bottom / contain no-repeat;
 }
 @media (min-width: 1000px) { body.cc-christmas .topbar .tb-right { margin-right: 196px; } }
@@ -1104,14 +1110,45 @@ function XmToggle({ on, onChange, compact }) {
     </button>
   )
 }
-// The pine branch hanging from the top bar, just to the right of the page name.
+// Frosty the Snowman stands on the top bar just right of the page name (2026-11-27, Brittney).
+// Click him to play his song, click again to stop it. Nothing plays on its own.
+const FROSTY_SIZE = [97, 128]
 function XmTopGarland({ onRight, hidden }) {
   const crumb = useAnchorRect('.topbar .crumb', 800), bar = useAnchorRect('.topbar', 800)
-  const right = crumb && bar ? crumb.right + 8 + (XART_SIZE.top_garland[0] / 2) * Math.min(1.15, Math.max(.8, bar.height / 64)) : null
+  const [playing, setPlaying] = useState(false)
+  const audioRef = useRef(null)
+  useEffect(() => () => { try { audioRef.current?.pause() } catch { /* ignore */ } }, [])
+  const h = bar ? Math.round(Math.min(74, Math.max(52, bar.height - 6))) : 0
+  const w = Math.round(h * FROSTY_SIZE[0] / FROSTY_SIZE[1])
+  const right = crumb && bar ? crumb.right + 8 + w : null
   useEffect(() => { onRight?.(right) }, [right]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!crumb || !bar || window.innerWidth < 900 || hidden) return null
-  const k = Math.min(1.15, Math.max(.8, bar.height / 64))
-  return <XImg name="top_garland" w={XART_SIZE.top_garland[0] / 2 * k} className="cc-desktop-only" style={{ position: 'fixed', left: crumb.right + 8, top: bar.top, zIndex: 2355, pointerEvents: 'none' }} />
+  const toggle = () => {
+    try {
+      if (!audioRef.current) {
+        const a = new Audio(XART + 'frosty.mp3')
+        a.volume = 0.5
+        a.onplay = () => setPlaying(true)
+        a.onpause = () => setPlaying(false)
+        a.onended = () => setPlaying(false)
+        audioRef.current = a
+      }
+      const a = audioRef.current
+      if (a.paused) a.play().catch(() => setPlaying(false))
+      else { a.pause(); a.currentTime = 0 }
+    } catch { /* ignore */ }
+  }
+  return (
+    <>
+      <style>{'@keyframes xmFrostyBop { 0%,100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) translateY(-2px) } } @media (prefers-reduced-motion: reduce) { .xm-frosty-on { animation: none !important } }'}</style>
+      <button type="button" className={'cc-desktop-only' + (playing ? ' xm-frosty-on' : '')} onClick={toggle}
+        title={playing ? 'Click Frosty to stop his song' : 'Click Frosty to hear his song'} aria-label={playing ? 'Stop Frosty the Snowman song' : 'Play Frosty the Snowman song'} aria-pressed={playing}
+        style={{ position: 'fixed', left: crumb.right + 8, top: bar.top + 3, width: w, height: h, zIndex: 2355, padding: 0, border: 0, background: 'transparent', cursor: 'pointer', transformOrigin: '50% 100%',
+          animation: playing ? 'xmFrostyBop 1.1s ease-in-out infinite' : 'none' }}>
+        <img src={XART + 'frosty.png'} alt="" aria-hidden="true" draggable="false" width={w} height={h} style={{ display: 'block', userSelect: 'none' }} />
+      </button>
+    </>
+  )
 }
 // "25 Days of Christmas" — the main button, centered in the work bar under the header.
 const xmDay = () => {
@@ -1645,9 +1682,24 @@ export default function Seasonal() {
   const [canPreview, setCanPreview] = useState(false)
   const [garlandRight, setGarlandRight] = useState(null)
   const [garlandAway, setGarlandAway] = useState(false)
+  const [, setForceTick] = useState(0)
   const season = activeSeason()
   const idRef = useRef(0)
   const still = reduceMotion()
+
+  // Early Christmas preview for the one login that has the preview_christmas pref (see _forced above).
+  useEffect(() => {
+    if (!user?.id) return
+    let alive = true
+    supabase.from('seasonal_prefs').select('enabled').eq('profile_id', user.id).eq('key', 'preview_christmas').maybeSingle()
+      .then(({ data }) => {
+        if (!alive) return
+        const f = data?.enabled ? 'christmas' : null
+        if (f !== _forced) { _forced = f; setForceTick(t => t + 1); window.dispatchEvent(new Event('cc:seasonal-state')) }
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [user?.id])
 
   useEffect(() => {
     if (!user?.id || !season) return

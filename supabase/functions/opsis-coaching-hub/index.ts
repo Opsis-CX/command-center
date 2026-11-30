@@ -734,7 +734,8 @@ Deno.serve(async (req: Request) => {
     const C = await context(req, p);
     const a = String(p?.action || "").replace(/^hub/, "");
     // CSR access is off until the CSR program switch is turned back on (csr_set_scorecards_paused(false)).
-    if (C.kind === "csr" && await rpc("csr_scorecards_paused", {})) throw new HttpErr(403, "Your Coaching Hub isn't open yet. Your coach will let you know when it is.");
+    // CSR view test logins (csr_view_testers) get in while it is paused (Becky 11/30).
+    if (C.kind === "csr" && await rpc("csr_hub_closed_for", { p_uid: C.uid })) throw new HttpErr(403, "Your Coaching Hub isn't open yet. Your coach will let you know when it is.");
     if (a === "me") {
       if (C.kind !== "csr") return json({ kind: C.kind, name: C.name, can_manage: isMgr(C) });
       const csr = await csrFor(C, p);

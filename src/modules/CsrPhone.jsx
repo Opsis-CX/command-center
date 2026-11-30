@@ -34,6 +34,42 @@ const STATE_LOOK = {
   offline: { label: 'Logged out', color: 'light-dark(#64748b, #9fb4bb)', bg: 'light-dark(#f1f5f9, #1b2327)' },
 }
 
+// 11/28 (Becky): cards held for the Acumatica import. Opsis admins only (the RPC returns null for everyone else).
+// Downloading erases the card numbers from our system in the same step. Import the file, then delete it.
+const GARAGECO = 'c7c50cda-92a6-4665-baa3-3e207f853326'
+function CardExport() {
+  const [n, setN] = useState(null)
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const load = useCallback(() => { supabase.rpc('cx_card_pending', { p_client: GARAGECO }).then(({ data }) => setN(data ?? null)) }, [])
+  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t) }, [load])
+  if (n == null || (n === 0 && !msg)) return null
+  const go = async () => {
+    setBusy(true); setSure(false)
+    const { data, error } = await supabase.rpc('cx_card_export', { p_client: GARAGECO })
+    setBusy(false)
+    if (error) { setMsg(error.message); return }
+    const rows = data || []
+    const cols = ['call_at', 'brand', 'location', 'customer', 'phone', 'email', 'address', 'outcome', 'card_type', 'card_number', 'card_exp', 'name_on_card']
+    const q = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }
+    const csv = [cols.join(','), ...rows.map(r => cols.map(c => q(r[c])).join(','))].join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    const a = document.createElement('a'); a.href = url; a.download = `acumatica-cards-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+    setMsg(`${rows.length} card${rows.length === 1 ? '' : 's'} downloaded and erased from our system. Import the file into Acumatica, then delete it.`)
+    load()
+  }
+  return (
+    <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <span style={{ flex: 1, minWidth: 220 }}>{msg || <><b>{n} card{n === 1 ? '' : 's'} waiting for the Acumatica import.</b> Downloading erases them here. Cards not downloaded within 4 days are erased automatically.</>}</span>
+      {n > 0 && !sure && <button disabled={busy} onClick={() => setSure(true)} style={S.btn}>Download cards</button>}
+      {n > 0 && sure && <><button disabled={busy} onClick={go} style={{ ...S.btn, background: '#b45309', borderColor: '#b45309', color: '#fff' }}>Download and erase</button><button onClick={() => setSure(false)} style={S.btn}>Cancel</button></>}
+      {msg && n === 0 && <button onClick={() => setMsg('')} style={S.btn}>OK</button>}
+    </div>
+  )
+}
+
 export default function CsrPhone({ accent = '#14302A' }) {
   const voice = useVoice()
   const [d, setD] = useState(null)
@@ -53,6 +89,20 @@ export default function CsrPhone({ accent = '#14302A' }) {
     if (error) setErr(error.message); else { setD(data); setErr('') }
   }, [])
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t) }, [load])
+  // 11/28 (Becky): a call that ended without a disposition (page refreshed, box closed) — offer to finish it
+  const [resume, setResume] = useState(null)
+  useEffect(() => {
+    if (call || voice?.busy) { setResume(null); return }
+    supabase.rpc('csr_resume_dispo').then(({ data }) => setResume(data || null))
+  }, [d, call, voice?.busy])
+  async function openDispo(attemptId) {
+    const { data, error } = await supabase.rpc('csr_resume_dispo', attemptId ? { p_attempt: attemptId } : {})
+    if (error) { setErr(error.message); return }
+    if (!data) { setErr('That call already has a disposition.'); return }
+    started.current = false; setCall(data); setPhase('dispo'); setResume(null); window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  // 11/27 (Becky): this page has the call controls — the floating Phone popup stays closed here
+  useEffect(() => { if (voice?.open) voice.setOpen(false) }, [voice?.open]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // keep the softphone's own status in step with ours
   useEffect(() => { voice?.refreshStatus?.() }, [d?.status?.state]) // eslint-disable-line
@@ -100,7 +150,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     await act('csr_set_status', { p_state: 'ready' })
   }
 
-  if (!d) return <div style={S.wrap}><div style={S.card}>{err || 'Loading your phone…'}</div></div>
+  if (!d) return <div className="csr-wrap" style={S.wrap}><div style={S.card}>{err || 'Loading your phone…'}</div></div>
 
   const st = d.status?.state || 'offline'
   const loggedIn = !!d.day
@@ -112,7 +162,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
 
   // ---------- an answered inbound call: the guided call screen ----------
   if (onInbound && phase === 'idle') {
-    return <div style={S.wrap}><StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} /><div style={{ marginTop: 12 }}><Dialer embedded /></div></div>
+    return <div className="csr-wrap" style={S.wrap}><StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} /><div style={{ marginTop: 12 }}><Dialer embedded /></div></div>
   }
 
   // ---------- a manual call in progress / wrapping up ----------
@@ -134,10 +184,10 @@ export default function CsrPhone({ accent = '#14302A' }) {
       </div>
     )
     return (
-      <div style={S.wrap}>
+      <div className="csr-wrap" style={S.wrap}>
         <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
         <div style={{ marginTop: 12 }}>
-          <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', brand: call.brand || '' }}
+          <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', customer_name: call.name || '', brand: call.brand || '' }}
             context={[{ label: 'Calling', value: `${call.name || 'Customer'} · …${call.last4}` }, { label: 'Brand', value: call.brand }]}
             contact={null} contactNote="You typed this number." callBar={callBar}
             dispositions={call.dispositions || []} canSave={phase === 'dispo'} onSave={saveDispo} saving={saving} error={saveErr}
@@ -150,9 +200,16 @@ export default function CsrPhone({ accent = '#14302A' }) {
   // ---------- home ----------
   const t = d.today || {}
   return (
-    <div style={S.wrap}>
+    <div className="csr-wrap" style={S.wrap}>
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
+      <CardExport />
+      {resume && (
+        <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>
+          <span style={{ flex: 1, minWidth: 220 }}><b>Your {resume.at ? tme(resume.at) : 'last'} call{resume.name ? ` with ${resume.name}` : ''} (…{resume.last4}) still needs a disposition.</b></span>
+          <button onClick={() => openDispo(resume.attempt_id)} style={{ ...S.btn, background: '#b45309', color: '#fff', borderColor: '#b45309', fontWeight: 700 }}>Disposition it</button>
+        </div>
+      )}
 
       {!loggedIn ? (
         <div style={{ ...S.card, marginTop: 12, textAlign: 'center', padding: '36px 16px' }}>
@@ -209,14 +266,16 @@ export default function CsrPhone({ accent = '#14302A' }) {
               </div>
             </div>
             <div style={S.card}>
-              <div style={S.h}>My recent calls</div>
+              <div style={S.h}>Call history <span style={{ fontWeight: 500, fontSize: 12, opacity: 0.6, textTransform: 'none', letterSpacing: 0 }}>· click a call to open its details</span></div>
               {(d.recent || []).length === 0 ? <p style={S.mut}>No calls yet.</p> : (
                 <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}><tbody>
                   {(d.recent || []).slice(0, 12).map((r, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid light-dark(#eef2f6, #2a3439)' }}>
+                    <tr key={i} onClick={r.iid ? () => window.dispatchEvent(new CustomEvent('cx-open-call', { detail: { iid: r.iid } })) : undefined} title={r.iid ? 'Open this call' : undefined} style={{ borderTop: '1px solid light-dark(#eef2f6, #2a3439)', cursor: r.iid ? 'pointer' : 'default' }}>
                       <td style={{ padding: '6px 4px', whiteSpace: 'nowrap' }}>{r.kind === 'in' ? '↘ In' : '↗ Out'}</td>
                       <td style={{ padding: '6px 4px' }}>{r.name || 'Customer'} <span style={{ opacity: 0.55 }}>…{r.last4}</span></td>
-                      <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', color: 'light-dark(#475569, #b3c1c7)' }}>{r.disposition || r.status || ''}</td>
+                      <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', color: 'light-dark(#475569, #b3c1c7)' }}>{r.kind === 'out' && !r.disposition && r.attempt_id && !/no-answer|busy|failed|canceled/.test(r.status || '')
+                        ? <button onClick={e => { e.stopPropagation(); openDispo(r.attempt_id) }} style={{ ...S.btn, padding: '3px 9px', fontSize: 12, borderColor: '#b45309', color: 'light-dark(#b45309, #e07524)' }}>Disposition</button>
+                        : (r.disposition || r.status || '')}</td>
                       <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', textAlign: 'right', color: 'light-dark(#64748b, #9fb4bb)' }}>{mmss(r.secs)} · {tme(r.at)}</td>
                     </tr>
                   ))}
@@ -272,6 +331,8 @@ function MyTasks({ onCall }) {
   const [out, setOut] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [hist, setHist] = useState({}) // Speed to Lead tasks: task id → the AI's calls on that lead (or 'loading')
+  const [ai, setAi] = useState(null)   // task id with the "Send back to the AI" choices open
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('csr_tasks_mine')
     if (error) { setErr(error.message); return }
@@ -284,6 +345,19 @@ function MyTasks({ onCall }) {
     setBusy(false)
     if (error) { setErr(error.message); return }
     setClose(null); setOut(''); load()
+  }
+  const toggleHist = async (id) => {
+    if (hist[id] && hist[id] !== 'loading') { setHist(h => { const n = { ...h }; delete n[id]; return n }); return }
+    setHist(h => ({ ...h, [id]: 'loading' }))
+    const { data, error } = await supabase.rpc('csr_s2l_task_timeline', { p_task: id })
+    setHist(h => ({ ...h, [id]: error ? { error: error.message } : (data || { error: 'No AI history for this task.' }) }))
+  }
+  const toAi = async (id, when) => {
+    setBusy(true)
+    const { error } = await supabase.rpc('csr_s2l_task_send_to_ai', { p_task: id, p_when: when })
+    setBusy(false)
+    if (error) { setErr(error.message); return }
+    setAi(null); load()
   }
   const tasks = d?.tasks || []
   if (!d || (!tasks.length && !err)) return null
@@ -313,6 +387,17 @@ function MyTasks({ onCall }) {
               </div>
               {t.reason && <div style={{ marginTop: 6, fontWeight: 600, fontSize: 13.5 }}>{t.reason}</div>}
               {t.summary && <div style={{ ...S.mut, marginTop: 2 }}>{t.summary}</div>}
+              {t.kind === 's2l' && (
+                <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button style={{ ...S.btn, padding: '4px 10px', fontSize: 12.5 }} onClick={() => toggleHist(t.id)}>{hist[t.id] ? 'Hide AI calls' : 'AI calls so far'}</button>
+                  {ai === t.id ? (<>
+                    <span style={S.mut}>AI calls:</span>
+                    {[['now', 'Now'], ['1h', 'In 1 hour'], ['tomorrow', 'Tomorrow morning']].map(([k, l]) => <button key={k} disabled={busy} style={{ ...S.btn, padding: '4px 10px', fontSize: 12.5 }} onClick={() => toAi(t.id, k)}>{l}</button>)}
+                    <button style={{ ...S.btn, padding: '4px 10px', fontSize: 12.5 }} onClick={() => setAi(null)}>Cancel</button>
+                  </>) : <button style={{ ...S.btn, padding: '4px 10px', fontSize: 12.5 }} onClick={() => setAi(t.id)}>Send back to the AI</button>}
+                </div>
+              )}
+              {t.kind === 's2l' && hist[t.id] && <AiHistory h={hist[t.id]} />}
               {close?.id === t.id && (
                 <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                   <label style={{ flex: '1 1 220px' }}><span style={{ position: 'absolute', left: -9999 }}>Outcome</span>
@@ -326,6 +411,32 @@ function MyTasks({ onCall }) {
           )
         })}
       </div>
+    </div>
+  )
+}
+
+// Speed to Lead task (Becky 11/25): what the AI already did, so the CSR never starts cold.
+const AI_OUT = { booked: 'Booked', transferred: 'Live transfer', callback: 'Asked for a callback', question_answered: 'Question answered', voicemail: 'Voicemail left', no_answer: 'No answer', busy: 'Busy', not_interested: 'Not interested', wrong_number: 'Wrong number', do_not_call: 'Opted out', already_handled: 'Already handled', failed: 'Call didn’t go through', callback_to_csr: 'Callback handed to a CSR' }
+const AI_KIND = { first: 'First AI call', retry: 'AI re-dial', callback: 'AI callback they asked for' }
+const aiWhen = x => (x ? new Date(x).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '')
+function AiHistory({ h }) {
+  if (h === 'loading') return <div style={{ ...S.mut, marginTop: 6 }}>Loading the AI’s calls…</div>
+  if (!h || h.error) return <div style={{ ...S.mut, marginTop: 6 }}>{(h && h.error) || 'No AI history for this task.'}</div>
+  return (
+    <div style={{ marginTop: 8, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={S.mut}>Request: {h.service}{h.message ? ` — ${h.message}` : ''}</div>
+      {(h.calls || []).map(c => {
+        const x = c.data || {}
+        const extra = [x.callback_time && `wants a call ${x.callback_time}`, x.urgency && x.urgency !== 'unknown' && x.urgency, x.property_type && x.property_type !== 'unknown' && x.property_type].filter(Boolean).join(' · ')
+        return (
+          <div key={c.id} style={{ borderTop: '1px solid light-dark(#e2e8f0, #2a3439)', paddingTop: 6 }}>
+            <b>{AI_KIND[c.kind] || `AI call ${c.attempt}`}</b> · {aiWhen(c.placed_at || c.scheduled_at)} · {c.status === 'scheduled' ? 'scheduled' : (AI_OUT[c.outcome] || c.outcome || c.status)}
+            {extra && <div style={S.mut}>{extra}</div>}
+            {c.summary && <div style={{ marginTop: 2 }}>{c.summary}</div>}
+          </div>
+        )
+      })}
+      {(h.dials || []).map((a, i) => <div key={i} style={{ borderTop: '1px solid light-dark(#e2e8f0, #2a3439)', paddingTop: 6 }}><b>{a.by || 'CSR'}</b> called · {aiWhen(a.at)} · {a.result}{a.notes ? <div style={S.mut}>{a.notes}</div> : null}</div>)}
     </div>
   )
 }

@@ -31,6 +31,7 @@ import { supabase } from './supabase'
 
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.18.5/dist/twilio.min.js'
 const STATUS_POLL_MS = 30000
+const AUTO_ANSWER_MS = 1200      // ring this long, then answer on its own (Becky 11/27)
 
 let sdkPromise = null
 function loadSdk() {
@@ -79,7 +80,9 @@ const BLANK_AGENT = { state: 'offline', reason: null, since: null, inbound_membe
 export function VoiceProvider({ children, canDialNumbers = false, canCallPeople = true }) {
   const deviceRef = useRef(null)
   const callRef = useRef(null)
+  const mutedRef = useRef(false)
   const incomingRef = useRef(null)
+  const acceptRef = useRef(null)   // auto-answer calls this (set below, once acceptIncoming exists)
   const inboundRef = useRef(null)      // answered inbound call waiting for its disposition
   const timerRef = useRef(null)
   // status: idle | incoming | connecting | ringing | in-call | ended | error
@@ -96,6 +99,7 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
   // Wire up events for an outgoing OR accepted incoming call.
   const wire = useCallback((c) => {
     callRef.current = c
+    mutedRef.current = false
     c.on('ringing', () => patch({ status: 'ringing' }))
     c.on('accept', () => {
       patch({ status: 'in-call', seconds: 0 })
@@ -138,6 +142,9 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
     call.on('cancel', clear)   // caller hung up, or a teammate answered first
     call.on('reject', clear)
     call.on('disconnect', clear)
+    // 11/27 (Becky): auto-answer — the CSR doesn't choose whether to take the call. A short ring so they
+    // know it's coming, then it connects on its own.
+    setTimeout(() => { if (incomingRef.current === call) acceptRef.current?.() }, AUTO_ANSWER_MS)
   }, [patch])
 
   // One device per page, even if two callers ask at once (2026-11-22).
@@ -328,6 +335,7 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
       patch({ status: 'error', error: msg })
     }
   }, [patch, wire])
+  acceptRef.current = acceptIncoming
 
   const declineIncoming = useCallback(() => {
     const c = incomingRef.current
@@ -349,12 +357,22 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
     else deviceRef.current?.disconnectAll?.()
   }, [])
 
-  const toggleMute = useCallback(() => {
+  // Mute (11/25 fix): muting only the browser mic wasn't reliable on CX-engine (conference) calls, so the
+  // CSR is also muted in the conference itself — the caller can't hear them either way.
+  const toggleMute = useCallback(async () => {
     const c = callRef.current
     if (!c) return
-    const next = !c.isMuted()
-    c.mute(next)
+    const next = !mutedRef.current
+    mutedRef.current = next
+    try { c.mute(next) } catch (e) { console.warn('local mute failed', e) }
     patch({ muted: next })
+    try {
+      const { data } = await supabase.rpc('csr_cx_my_call')
+      if (data?.interaction_id && ['connected', 'held'].includes(data.status)) {
+        const { error } = await supabase.functions.invoke('cx-control', { body: { action: next ? 'mute' : 'unmute', interaction_id: data.interaction_id } })
+        if (error) console.warn('conference mute failed', error)
+      }
+    } catch (e) { console.warn('conference mute failed', e) }
   }, [patch])
 
   const sendDigit = useCallback(d => { callRef.current?.sendDigits?.(d) }, [])
