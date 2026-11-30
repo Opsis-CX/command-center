@@ -28,6 +28,8 @@ const AUTO_POLL_MS = 4000
 const POP_SECS = 15   // auto-dial (speed-to-lead) campaigns look for new leads every 4s
 // Auto-dial = progressive with a 0-second countdown: calls go out as soon as a lead is handed over.
 const isAutoDial = c => !!c && c.mode === 'progressive' && Number(c.progressive_delay_sec) === 0
+// 11/29 (Becky): the countdown before each call follows the campaign's setting (Cheney: 20 seconds); 15s if none
+const popSecs = c => (c && c.mode === 'progressive' && Number(c.progressive_delay_sec) > 0 ? Math.min(60, Number(c.progressive_delay_sec)) : POP_SECS)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 function mmss(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 function fmt(ts) { return ts ? new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '' }
@@ -281,7 +283,7 @@ function OutboundWork({ me }) {
         setContact(row); setInfo(null); callStarted.current = false
         // Progressive with a 0-second countdown = auto-dial: the call goes out the moment the
         // lead is handed over — no Call, Pause or Skip for the agent.
-        setPhase('countdown'); setCountdown(isAutoDial(c) ? 0 : POP_SECS)
+        setPhase('countdown'); setCountdown(isAutoDial(c) ? 0 : popSecs(c))
         return
       }
       setContact(null); setPhase('idle'); setMsg('No one to call right now. Checking again every few seconds…')
