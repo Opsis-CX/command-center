@@ -180,7 +180,7 @@ export function mountOpsisQA(ROOT, cfg) {
     if (k === 'brandset') k = 'settings';
     return {
       overview: 'M4 5h16v14H4zM4 9h16M9 9v10', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01', reviews: 'M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3M12 17v-6M16 17v-4', coach: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21v-1a6 6 0 0 1 9-5.2M16 15l2 2 4-4', leadtime: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3', dash: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', wallboard: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12V9M11 12V7M15 12v-2', trends: 'M3 17l5-5 4 4 8-8M15 8h5v5', coachclips: 'M4 5h16v11H8l-4 4zM10 8.5v4l3.5-2z', phonesetup: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', myphone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', aistl: 'M13 2L4 14h7l-1 8 9-12h-7z', field: 'M3 7h18v11H3zM3 11h18M8 7V4h8v3M7 18v2M17 18v2', wfm: 'M4 20V10M10 20V4M16 20v-7M22 20H2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', brands: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6', csrs: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6',
-      cardcap: 'M2 6h20v12H2zM2 10h20M6 15h4', supervisor: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', receptionist: 'M12 2a4 4 0 0 1 4 4v1a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zM4 21v-1a8 8 0 0 1 16 0v1M19 9h2M3 9h2', practice: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2', pricetalk: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01', calib: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01', calls: 'M12 21a9 9 0 1 0-9-9c0 1.6.4 3 1.1 4.3L3 21l4.7-1.1A9 9 0 0 0 12 21zM10 9v6l5-3z', insights: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+      cardcap: 'M2 6h20v12H2zM2 10h20M6 15h4', supervisor: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', receptionist: 'M12 2a4 4 0 0 1 4 4v1a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zM4 21v-1a8 8 0 0 1 16 0v1M19 9h2M3 9h2', redo: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', practice: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2', pricetalk: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01', calib: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01', calls: 'M12 21a9 9 0 1 0-9-9c0 1.6.4 3 1.1 4.3L3 21l4.7-1.1A9 9 0 0 0 12 21zM10 9v6l5-3z', insights: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
       connect: 'M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-12 0V8z', kb: 'M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 1 2 2z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
       hub: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z', hubask: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z', hubwins: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',
       scorecards: 'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8 11h8M8 15h8M8 19h5', reporting: 'M12 3v12M7 10l5 5 5-5M4 17v3h16v-3', money: 'M12 2v20M17 6.5c0-1.9-2.2-3.5-5-3.5s-5 1.6-5 3.5 2.2 3.2 5 3.5 5 1.6 5 3.5-2.2 3.5-5 3.5-5-1.6-5-3.5', team: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20v-1a5 5 0 0 1 10 0v1M17 11a3 3 0 1 0 0-6M22 20v-1a5 5 0 0 0-4-4.9', qasettings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h12M20 18h0M15 4v4M9 10v4M18 16v4'
@@ -250,9 +250,9 @@ export function mountOpsisQA(ROOT, cfg) {
   var COACHMODE = (function () { if (COACH_ROLE) return true; if (!COACH_OK()) return false; try { var v = localStorage.getItem('oq_coachmode'); if (v === '1' || v === '0') return v === '1'; } catch (e) {} return !!CFG.coachDefault; })();
   function setCoachMode(on) { if (COACH_ROLE && !on) return; COACHMODE = !!on; try { localStorage.setItem('oq_coachmode', on ? '1' : '0'); } catch (e) {} if (on) go('coach'); else { renderNav(); renderWho(); } toast(on ? 'Coach mode on: just the coaching pages.' : 'Coach mode off: full menu.'); }
   function renderNav() {
-    var cur = S.view === 'brand' ? 'brands' : (S.view === 'csr' ? 'csrs' : (S.view === 'repeat' ? 'insights' : (S.view === 'hubqs' ? 'hub' : S.view)));
+    var cur = S.view === 'brand' ? 'brands' : (S.view === 'csr' ? 'csrs' : (S.view === 'repeat' ? 'insights' : (S.view === 'hubqs' || (S.view === 'redo' && !CFG.csrSelf) ? 'hub' : S.view)));
     var GRP = { phone: 'Performance', brands: 'Performance', csrs: 'Performance', calls: 'Performance', cardcap: 'Performance', pricetalk: 'Performance', money: 'Performance', leadtime: 'Performance',
-      reviews: 'Performance', calib: 'Coaching', coach: 'Coaching', hub: 'Coaching', practice: 'Coaching', coachclips: 'Coaching',
+      reviews: 'Performance', calib: 'Coaching', coach: 'Coaching', hub: 'Coaching', practice: 'Coaching', redo: 'Coaching', coachclips: 'Coaching',
       reporting: 'Tools', tasks: 'Tools', supervisor: 'Tools', receptionist: 'Tools', aistl: 'Tools', wallboard: 'Tools', myphone: 'Tools', field: 'Tools', wfm: 'Tools', intraday: 'Tools' };
     var ORD = { '': 0, Performance: 1, Coaching: 2, Tools: 3 };
     var NAV0 = NAV; if (COACHMODE) NAV = [['', NAV0[0][1].filter(function (n) { return COACH_NAV.indexOf(n[0]) >= 0; })]];
@@ -2454,7 +2454,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function prCheckAccess() {
     if (PR.okChecked || OPSIS) return; PR.okChecked = true;
     // CSR logins (Becky 11/25): Practice tab next to their Coaching Hub, served by practice-redo.
-    if (CFG.csrSelf) { redoApi({ op: 'access' }).then(function (r) { if (!r || !r.allowed) return; PR.allowed = true; var sc0 = NAV[0][1]; if (!sc0.some(function (n) { return n[0] === 'practice'; })) { sc0.push(['practice', 'Practice']); } renderNav(); }).catch(function () { }); return; }
+    if (CFG.csrSelf) { redoApi({ op: 'access' }).then(function (r) { if (!r || !r.allowed) return; PR.allowed = true; var sc0 = NAV[0][1]; if (!sc0.some(function (n) { return n[0] === 'practice'; })) { sc0.push(['practice', 'Practice']); sc0.push(['redo', 'Redo calls']); } renderNav(); }).catch(function () { }); return; }
     api({ action: 'practice', op: 'access' }).then(function (r) {
       if (!r || !r.allowed) return; PR.allowed = true;
       var sec = NAV[0][1]; if (!sec.some(function (n) { return n[0] === 'practice'; })) { var keys = function () { return sec.map(function (n) { return n[0]; }); }; var i = keys().indexOf('hub'); sec.splice(i >= 0 ? i + 1 : sec.length, 0, ['practice', 'Practice']); var j = keys().indexOf('reporting'); sec.splice(j >= 0 ? j + 1 : sec.length, 0, ['receptionist', 'AI CSR']); mgrNav(); }
@@ -2467,6 +2467,31 @@ export function mountOpsisQA(ROOT, cfg) {
     setMain(crumb([['Practice']]) + '<div id="prwrap"><div class="oq-card">' + skel(30, 6) + '</div></div>');
     prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) { var lastB = null; try { lastB = localStorage.getItem('oqa_pr_brand'); } catch (x) { } PR.brand = r.lock || (lastB && PR_BRANDS.indexOf(lastB) >= 0 ? lastB : null) || ((r.redos || [])[0] || {}).source_brand || 'Quality Overhead Door'; } drawPractice(); })
       .catch(function (e) { if (tok === T && $('prwrap')) $('prwrap').innerHTML = errBox(e); });
+  }
+  // Redo calls (Rob + Becky 11/30): its own page under Coaching Hub so Practice is just the practice scenarios.
+  // Same data and live-call screens as Practice (prwrap / drawPractice), plus a phone-number search for the real call.
+  function vRedo(tok) {
+    if (!PR.live) PR.result = null;
+    setMain((CFG.csrSelf ? crumb([['Redo calls']]) : crumb([['Coaching Hub', 'hub'], ['Redo calls']])) + '<div id="prwrap"><div class="oq-card">' + skel(30, 6) + '</div></div>');
+    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) PR.brand = r.lock || ((r.redos || [])[0] || {}).source_brand || 'Quality Overhead Door'; drawPractice(); })
+      .catch(function (e) { if (tok === T && $('prwrap')) $('prwrap').innerHTML = errBox(e); });
+  }
+  function prRedoSearchHtml() {
+    if (CFG.csrSelf) return '';
+    var R = PR.rq || {}, body = '';
+    if (R.busy) body = skel(54, 3);
+    else if (R.err) body = '<p style="color:#A8441A;margin-top:10px">' + esc(R.err) + '</p>';
+    else if (R.rows) body = R.rows.length ? '<p class="mut" style="font-size:12.5px;margin:10px 0 0">' + fmt(R.total) + ' call' + (R.total === 1 ? '' : 's') + ' from this number · all dates · newest first. Calls scored under 80% can be redone.</p>' + R.rows.map(function (c) { return '<div style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0">' + callRow(c) + '</div><div style="flex:none">' + (redoCell(c) || '<span class="mut" style="font-size:12px" title="' + (c.score == null ? 'Not scored, so it can’t be redone' : 'Scored 80% or higher') + '">' + (c.score == null ? 'not scored' : '80%+') + '</span>') + '</div></div>'; }).join('') : '<p class="mut" style="margin-top:10px">No calls from that number.</p>';
+    return '<div class="oq-card"><h2 class="ttl" style="margin:0">Find a call by phone number</h2><p class="sub" style="margin:2px 0 10px">Look up the customer’s number to find the real call and build a redo from it.</p>' +
+      '<form id="rdq" class="row" style="gap:8px"><label class="sr" for="rdqi">Phone number</label><input id="rdqi" class="oq-field" style="width:230px" inputmode="tel" placeholder="(555) 555-1234" value="' + esc(R.q || '') + '"><button class="sel btnd" type="submit">Search</button>' + (R.q ? '<button class="more" type="button" id="rdqx">Clear</button>' : '') + '</form>' + body + '</div>';
+  }
+  function prRedoSearch(q) {
+    var d = phoneQ(q); PR.rq = { q: q };
+    if (!d) { PR.rq.err = 'Enter a phone number (at least 7 digits).'; drawPractice(); return; }
+    PR.rq.busy = true; drawPractice();
+    Promise.all([api({ action: 'calls', q: d, start: '2025-01-01', end: todayET(), limit: 25, offset: 0 }), RMAP ? null : redoMapLoad().catch(function () { return null; })]).then(function (rr) {
+      if (!PR.rq || PR.rq.q !== q) return; PR.rq = { q: q, rows: rr[0].rows || [], total: rr[0].total || 0 }; if (S.view === 'redo') drawPractice();
+    }).catch(function (e) { if (PR.rq && PR.rq.q === q) { PR.rq = { q: q, err: e.message || 'Search failed.' }; if (S.view === 'redo') drawPractice(); } });
   }
   // go-live PRAC-06 (11/20): tries / best and the history follow the "Practice as" brand.
   function prBrandNow() { return LOCK || PR.brand || 'Quality Overhead Door'; }
@@ -2498,14 +2523,22 @@ export function mountOpsisQA(ROOT, cfg) {
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="mut" style="font-size:12px">' + (mine.length ? mine.length + ' tr' + (mine.length === 1 ? 'y' : 'ies') + ' · best ' + Math.round(best || 0) : 'Not tried yet') + '</span><button class="sel btnd" data-act="prstart" data-id="' + esc(s.id) + '"' + (d.ready && !PR.busy ? '' : ' disabled') + '>☎ Start call</button></div></div>';
     }).join('') + '</div>';
     var redoIds = {}; (d.redos || []).forEach(function (r) { redoIds[r.id] = 1; });
-    var hist = (d.sessions || []).filter(function (x) { return (x.status === 'scored' || x.status === 'failed') && (LOCK || !x.brand || x.brand === prBrandNow() || redoIds[x.scenario_id]); });
+    var ONREDO = S.view === 'redo';
+    var hist = (d.sessions || []).filter(function (x) { return (x.status === 'scored' || x.status === 'failed') && (ONREDO ? redoIds[x.scenario_id] : !redoIds[x.scenario_id] && (LOCK || !x.brand || x.brand === prBrandNow())); });
     var names = {}; prAllSc().forEach(function (s) { names[s.id] = s.title; });
     var showWho = hist.some(function (x) { return x.user_id !== d.me; });
-    var htbl = '<div class="oq-card"><h2 class="ttl">Practice history</h2><p class="sub">' + esc(d.teamLabel || (showWho ? 'Everyone in the pilot' : 'Your practice calls')) + ' · click one to see the debrief.</p>' + (hist.length ? '<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="font-size:13px"><thead><tr><th>When</th>' + (showWho ? '<th>Who</th>' : '') + '<th>Scenario</th>' + (LOCK ? '' : '<th>Brand</th>') + '<th style="text-align:right">Length</th><th style="text-align:right">Booked</th><th style="text-align:right" title="How many checklist steps the live assist had to nudge during the call">Nudges</th><th style="text-align:right">Score</th></tr></thead><tbody>' +
+    var htbl = '<div class="oq-card"><h2 class="ttl">' + (ONREDO ? 'Redo history' : 'Practice history') + '</h2><p class="sub">' + esc(d.teamLabel || (showWho ? 'Everyone in the pilot' : 'Your practice calls')) + ' · click one to see the debrief.</p>' + (hist.length ? '<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="font-size:13px"><thead><tr><th>When</th>' + (showWho ? '<th>Who</th>' : '') + '<th>Scenario</th>' + (LOCK ? '' : '<th>Brand</th>') + '<th style="text-align:right">Length</th><th style="text-align:right">Booked</th><th style="text-align:right" title="How many checklist steps the live assist had to nudge during the call">Nudges</th><th style="text-align:right">Score</th></tr></thead><tbody>' +
       hist.map(function (x) { return '<tr style="cursor:pointer" data-act="prview" data-id="' + esc(x.id) + '"><td>' + fdate(String(x.started_at).slice(0, 10)) + '</td>' + (showWho ? '<td>' + esc(x.user_name || '') + '</td>' : '') + '<td>' + esc(names[x.scenario_id] || '') + '</td>' + (LOCK ? '' : '<td class="mut">' + esc(short(x.brand || '')) + '</td>') + '<td class="num" style="text-align:right">' + (x.duration_secs ? fsecs(x.duration_secs) : '—') + '</td><td style="text-align:right">' + (x.status === 'failed' ? '<span class="mut">too short</span>' : x.booked ? 'Yes' : 'No') + '</td><td class="num" style="text-align:right">' + (x.assist_nudges == null ? '<span class="mut">—</span>' : x.assist_nudges) + '</td><td style="text-align:right">' + prScoreChip(x.score_pct) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="mut" style="margin-top:8px">No practice calls yet.</p>') + '</div>';
     var pick = LOCK || CFG.csrSelf ? '' : '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px" class="mut" title="The brand the AI caller asks for on the practice scenarios below. Redo calls always use the real call’s brand.">Practice scenarios as<select id="prbrand" class="oq-field" style="min-width:210px">' + PR_BRANDS.map(function (b) { return '<option' + (PR.brand === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>';
-    var libHead = (d.redos && d.redos.length) || pick ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px"><h2 class="ttl" style="margin:0">Practice scenarios</h2>' + pick + '</div>' : '';
-    w.innerHTML = intro + prRedoHtml(d) + libHead + cards + htbl;
+    var libHead = pick ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px"><h2 class="ttl" style="margin:0">Practice scenarios</h2>' + pick + '</div>' : '';
+    if (ONREDO) {
+      w.innerHTML = (PR.err ? '<div class="banner" style="background:#FDECEC;border-color:#F3C7C7;color:#A61B1B">' + esc(PR.err) + '</div>' : '') + prRedoSearchHtml() + (prRedoHtml(d) || '<div class="oq-card"><h2 class="ttl" style="margin:0">Redo calls</h2><p class="sub" style="margin:4px 0 0">' + (CFG.csrSelf ? 'None yet. Your coach picks these from your real calls.' : 'None yet. Any real call scored under 80% can be redone: find it by phone number above, or press <b>↻ Redo</b> on the call.') + '</p></div>') + htbl;
+      var fq = $('rdq'); if (fq) fq.addEventListener('submit', function (e) { e.preventDefault(); prRedoSearch($('rdqi').value); });
+      var fx = $('rdqx'); if (fx) fx.addEventListener('click', function () { PR.rq = null; drawPractice(); });
+      if (PR.pendingView) { var pv0 = PR.pendingView; PR.pendingView = null; prView(pv0); }
+      return;
+    }
+    w.innerHTML = intro + libHead + cards + htbl;
     var bs = $('prbrand'); if (bs) bs.addEventListener('change', function () { PR.brand = bs.value; try { localStorage.setItem('oqa_pr_brand', bs.value); } catch (x) { } drawPractice(); });
     if (PR.pendingView) { var pv = PR.pendingView; PR.pendingView = null; prView(pv); }
   }
@@ -4705,7 +4738,7 @@ export function mountOpsisQA(ROOT, cfg) {
       if (!R.rows.length) { el.innerHTML = '<div class="oq-card"><b>No CSRs in the Coaching Hub yet</b><p class="sub">Add the people who answer your phones.</p>' + (LOCK ? '<button class="sel btnd" data-hubpeople="' + esc(LOCK) + '">Add CSRs</button>' : '') + '</div>'; return; }
       var brands = {}; R.rows.forEach(function (r) { (brands[r.brand_short] = brands[r.brand_short] || []).push(r); });
       var dl = function (v, l) { if (v == null || l == null) return ''; var x = v - l; return x === 0 ? '<span class="mut">even</span>' : '<span style="color:' + (x > 0 ? '#1F5A41' : '#A8441A') + ';font-weight:600">' + (x > 0 ? '▲ ' : '▼ ') + Math.abs(x) + '</span>'; };
-      el.innerHTML = locBar + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.02em">Coaching Hub</h1><p class="sub">' + esc(R.week_label) + ' · ' + R.rows.length + ' CSRs' + (R.rows.length < ALLN ? ' of ' + ALLN + (R.rows.length < BRN ? ' (filtered by location)' : ' (filtered by brand)') : '') + ' · open anyone to see exactly what they see, set their focus or send kudos</p></div>' + '<div class="row" style="gap:8px"><button class="sel btnd" data-go="hubqs">What CSRs are asking</button>' + (LOCK ? '<button class="sel" data-hubpeople="' + esc(LOCK) + '">Edit CSR list</button>' : '') + '</div></div>' +
+      el.innerHTML = locBar + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.02em">Coaching Hub</h1><p class="sub">' + esc(R.week_label) + ' · ' + R.rows.length + ' CSRs' + (R.rows.length < ALLN ? ' of ' + ALLN + (R.rows.length < BRN ? ' (filtered by location)' : ' (filtered by brand)') : '') + ' · open anyone to see exactly what they see, set their focus or send kudos</p></div>' + '<div class="row" style="gap:8px">' + (PR.allowed ? '<button class="sel btnd" data-go="redo" title="Real calls scored under 80%, rebuilt so the CSR can take the same call again">↻ Redo calls</button>' : '') + '<button class="sel btnd" data-go="hubqs">What CSRs are asking</button>' + (LOCK ? '<button class="sel" data-hubpeople="' + esc(LOCK) + '">Edit CSR list</button>' : '') + '</div></div>' +
         Object.keys(brands).sort().map(function (b) {
           return '<div style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="cap">' + esc(b) + ' · ' + brands[b].length + '</span>' + (LOCK ? '' : '<button class="more" data-hubpeople="' + esc(brands[b][0].brand) + '">Edit list</button>') + '</div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px">' + brands[b].map(function (r) {
             return '<button class="oq-card click" data-hubcsr="' + r.id + '" style="text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:10px;padding:16px;font:inherit;color:inherit">' +
@@ -6268,8 +6301,8 @@ export function mountOpsisQA(ROOT, cfg) {
     if (S.view === 'receptionist' && RC.res && !RC.live) { RC.res = null; drawRecep(); window.scrollTo(0, 0); return; }
     // Practice (Becky 11/18): Back during a call hangs up (ringing = cancel, connected = end and score) instead of leaving the page
     // with the call still running; Back on a debrief returns to the scenario list straight away.
-    if (S.view === 'practice' && PR.live) { if (PR.live.state === 'ringing') prCancel(); else prFinish(); window.scrollTo(0, 0); return; }
-    if (S.view === 'practice' && (PR.result || PR.err)) { PR.result = null; PR.err = null; if (PR.d) drawPractice(); else render(); window.scrollTo(0, 0); return; }
+    if ((S.view === 'practice' || S.view === 'redo') && PR.live) { if (PR.live.state === 'ringing') prCancel(); else prFinish(); window.scrollTo(0, 0); return; }
+    if ((S.view === 'practice' || S.view === 'redo') && (PR.result || PR.err)) { PR.result = null; PR.err = null; if (PR.d) drawPractice(); else render(); window.scrollTo(0, 0); return; }
     if (typeof CAL !== 'undefined' && CAL.item && S.view === 'calib') { calLeave(); EXT = null; S.pop = null; window.scrollTo(0, 0); render(); return; }
     var h = HIST.pop(); saveHist(); if (!h) return;
     if ($('layer') && $('layer').innerHTML) closeLayer();
@@ -6318,10 +6351,10 @@ export function mountOpsisQA(ROOT, cfg) {
     // Coaching clips + My coaching removed from the portal (Becky 11/23: unused; coaching notes, Coaching Hub and Call reviews cover it).
     if (S.view === 'coachclips') S.view = 'overview'; if (S.view === 'mycoach') S.view = 'hub';
     prCheckAccess();
-    if (S.view !== 'practice' && PR.live && PR.live.state === 'ringing') prCancel();
-    if (CFG.csrSelf && !/^hub/.test(S.view) && !(S.view === 'practice' && PR.allowed)) S.view = 'hub';
-    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
-    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
+    if (S.view !== 'practice' && S.view !== 'redo' && PR.live && PR.live.state === 'ringing') prCancel();
+    if (CFG.csrSelf && !/^hub/.test(S.view) && !((S.view === 'practice' || S.view === 'redo') && PR.allowed)) S.view = 'hub';
+    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
+    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];
     if (gk && CFG.features && !(FEAT && FEAT[gk])) {
       if (!FEAT) { setMain('<div class="oq-card">' + skel(30, 4) + '</div>'); featLoad().then(function () { if (tok === T) render(); }); return; }
@@ -6716,11 +6749,12 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'prcancel') { prCancel(); }
       else if (a === 'prback') { PR.result = null; PR.err = null; if (PR.d) drawPractice(); else render(); }
       else if (a === 'prview') { prView(d.id); }
-      else if (a === 'hubredo') { closeLayer(); PR.result = null; PR.pendingView = d.sid || null; if (S.view === 'practice' && PR.d && d.sid) { PR.pendingView = null; prView(d.sid); } else go('practice'); }
+      else if (a === 'hubredo') { closeLayer(); PR.result = null; PR.pendingView = d.sid || null; if (S.view === 'redo' && PR.d && d.sid) { PR.pendingView = null; prView(d.sid); } else go('redo'); }
       else if (a === 'redocall') { el.disabled = true; el.textContent = 'Building the redo…';
         redoApi({ op: 'create', review_id: d.id }).then(function (r) { RMAP = null; PR.d = null;
-          if (S.view === 'hub' && !S.callId) { toast('Redo ready in Practice: ' + (r.title || '')); render(); return; }
-          toast(r.existing ? 'This call already has a redo. Opening Practice.' : 'Redo ready in Practice: ' + (r.title || '')); PR.result = null; closeLayer(); go('practice'); })
+          if (S.view === 'hub' && !S.callId) { toast('Redo ready in Coaching Hub → Redo calls: ' + (r.title || '')); render(); return; }
+          if (S.view === 'redo') { closeLayer(); toast(r.existing ? 'This call already has a redo.' : 'Redo ready: ' + (r.title || '')); PR.result = null; vRedo(T); return; }
+          toast(r.existing ? 'This call already has a redo. Opening Redo calls.' : 'Redo ready in Redo calls: ' + (r.title || '')); PR.result = null; closeLayer(); go('redo'); })
           .catch(function (e2) { el.disabled = false; el.textContent = '↻ Redo this call'; toast(e2.message || 'Couldn’t build the redo.'); }); }
       else if (a === 'vxprev') {
         var vs = el.parentNode && el.parentNode.querySelector('select'), vid = vs && (VX_DEF[vs.value] || vs.value), vv = (VX.list || []).filter(function (x) { return x.id === vid; })[0];
