@@ -1458,10 +1458,14 @@ export function mountOpsisQA(ROOT, cfg) {
       };
       var draw = function () {
         // Becky 11/30: bottom third of each brand (rounded up, so every brand gets at least 1), instead of the lowest 15 overall. Aim ~30 sessions/week on Last 30 days.
-        var m = M[COACH.m], byB = {}, list = [];
+        // Becky 11/30: skip anyone who had a 1:1 (attended) in the last 7 days and fill their spot with the next-lowest CSR at that brand
+        var m = M[COACH.m], byB = {}, list = [], skipped = 0;
+        var cut = new Date(Date.now() - 7 * 864e5), cutS = cut.getFullYear() + '-' + ('0' + (cut.getMonth() + 1)).slice(-2) + '-' + ('0' + cut.getDate()).slice(-2);
+        var recent = function (a) { return !!(a.h && a.h.last && String(a.h.last).slice(0, 10) > cutS); };
         rows.filter(m.ok).forEach(function (a) { var k = a.brand || '—'; (byB[k] = byB[k] || []).push(a); });
-        Object.keys(byB).sort().forEach(function (k) { var g = byB[k].sort(function (a, b) { return m.v(a) - m.v(b); }); list = list.concat(g.slice(0, Math.ceil(g.length / 3))); });
-        var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Who needs coaching</h2><p class="sub">Bottom third of each brand by ' + esc(m.l.toLowerCase()) + ' (' + list.length + ' CSRs) · ' + esc(rangeLabel()) + ' · pick the CSRs for this week’s 1:1s (15–20 minutes). Check the calls before the session.</p></div>' +
+        Object.keys(byB).sort().forEach(function (k) { var g = byB[k].sort(function (a, b) { return m.v(a) - m.v(b); }), n = Math.ceil(g.length / 3);
+          skipped += g.slice(0, n).filter(recent).length; list = list.concat(g.filter(function (a) { return !recent(a); }).slice(0, n)); });
+        var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Who needs coaching</h2><p class="sub">Bottom third of each brand by ' + esc(m.l.toLowerCase()) + ' (' + list.length + ' CSRs) · ' + esc(rangeLabel()) + ' · pick the CSRs for this week’s 1:1s (15–20 minutes). Check the calls before the session.' + (skipped ? ' <span title="Had a coaching session in the last 7 days, so the next-lowest CSR at their brand is shown instead">' + skipped + ' coached in the last 7 days ' + (skipped === 1 ? 'is' : 'are') + ' left off ⓘ</span>' : '') + '</p></div>' +
           '<div class="row" style="gap:6px">' + Object.keys(M).map(function (k) { return '<button class="chip' + (COACH.m === k ? ' on' : '') + '" data-coachm="' + k + '" title="' + esc(M[k].t) + '">' + M[k].l + '</button>'; }).join('') + '</div></div>';
         if (!list.length) h += '<p class="mut" style="margin-top:10px">Not enough calls in this date range. Try Last 30 days.</p>';
         else h += '<div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="font-size:13.5px"><thead><tr><th>CSR</th><th class="num" title="' + esc(M.card.t) + '">Card ask</th><th class="num" title="' + esc(M.qa.t) + '">QA score</th><th class="num" title="' + esc(M.book.t) + '">Booking rate</th><th class="num">Calls</th><th>Coaching so far</th><th></th></tr></thead><tbody>' +
