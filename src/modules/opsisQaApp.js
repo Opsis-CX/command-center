@@ -2986,7 +2986,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function rcIn(path, opt) {
     opt = opt || {}; var v = rcGet(path); var dis = RC.s.can_edit ? '' : ' disabled';
     if (opt.type === 'textarea') return '<textarea class="oq-field" data-k="' + path + '" rows="' + (opt.rows || 2) + '" style="width:100%;resize:vertical"' + dis + '>' + esc(v == null ? '' : v) + '</textarea>';
-    if (opt.type === 'select') return '<select class="oq-field" data-k="' + path + '"' + (opt.num ? ' data-num="1"' : '') + ' style="width:auto;max-width:100%;' + (opt.style || '') + '"' + dis + '>' + opt.options.map(function (o) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(val) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }).join('') + '</select>';
+    if (opt.type === 'select') return '<select class="oq-field" data-k="' + path + '"' + (opt.num ? ' data-num="1"' : '') + (opt.bool ? ' data-bool="1"' : '') + ' style="width:auto;max-width:100%;' + (opt.style || '') + '"' + dis + '>' + opt.options.map(function (o) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(val) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }).join('') + '</select>';
     if (opt.type === 'check') return '<input type="checkbox" data-k="' + path + '"' + (v ? ' checked' : '') + dis + '>';
     if (opt.type === 'time') return '<input type="time" class="oq-field" data-k="' + path + '" value="' + esc(v || '') + '" style="width:120px"' + dis + '>';
     if (opt.type === 'number') return '<input type="number" class="oq-field" data-k="' + path + '" data-num="1" min="' + (opt.min != null ? opt.min : 0) + '" max="' + (opt.max != null ? opt.max : 999) + '" value="' + esc(v == null ? '' : v) + '" style="width:' + (opt.w || 80) + 'px"' + dis + '>';
@@ -3085,7 +3085,7 @@ export function mountOpsisQA(ROOT, cfg) {
       rcSec('qs', 'Required questions', 'asked on every call, e.g. how did you hear about us', qs) +
       rcSec('tr', 'Transfers', 'emergency, sales, commercial… who and when', trs) +
       rcSec('sched', 'Scheduling', 'earliest day, job types, arrival windows', sc) +
-      rcSec('cal', 'Live booking calendar', 'real open times from the GarageCo booking page', rcRow('Offer real open times', '<label style="display:inline-flex;gap:6px;align-items:center;font-size:13.5px">' + rcIn('live_calendar', { type: 'check' }) + ' Check the GarageCo booking calendar for open days and windows</label>', 'She looks up the same open times your team sees on the booking page, applies the earliest-day rules under Scheduling, and only offers what’s open.') + rcBookHtml(R, s)) +
+      rcSec('cal', 'Booking', 'where she finds open times and books the visit', rcRow('Where she books', rcIn('dispatch_hub', { type: 'select', bool: true, options: [['true', 'Dispatch Hub (the same schedule your CSRs book on)'], ['false', 'GarageCo booking calendar (HighLevel / GHL form)']] }), s.dispatch_hub ? 'She finds the best open times near the caller’s zip on Dispatch Hub and books the one they pick, marked “Booked by AI CSR”. The booking calendar settings below aren’t used while this is on.' : 'She uses the GarageCo booking calendar settings below. Switch to Dispatch Hub to book on the same schedule your CSRs use.') + rcRow('Offer real open times', '<label style="display:inline-flex;gap:6px;align-items:center;font-size:13.5px">' + rcIn('live_calendar', { type: 'check' }) + ' Check the GarageCo booking calendar for open days and windows</label>', 'She looks up the same open times your team sees on the booking page, applies the earliest-day rules under Scheduling, and only offers what’s open.') + rcBookHtml(R, s)) +
       rcSec('loc', 'Locations and service area', 'towns and zip codes each location covers', lc) +
       rcSec('web', 'Website', 'pages she can look up to answer questions', wb) +
       rcSec('beh', 'Call behavior', 'interruptions, silence, speed, call length', bh) +
@@ -3094,8 +3094,9 @@ export function mountOpsisQA(ROOT, cfg) {
     var sb = $('rcsbrand'); if (sb) sb.addEventListener('change', function () { if (RC.dirty && !confirm('Discard unsaved changes?')) { sb.value = brand; return; } RC.brand = sb.value; rcLoadSettings(sb.value); });
     [].forEach.call(el.querySelectorAll('[data-k]'), function (inp) {
       inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', function () {
-        var v = inp.type === 'checkbox' ? inp.checked : inp.getAttribute('data-num') ? (inp.value === '' ? null : Number(inp.value)) : inp.value;
+        var v = inp.type === 'checkbox' ? inp.checked : inp.getAttribute('data-bool') ? inp.value === 'true' : inp.getAttribute('data-num') ? (inp.value === '' ? null : Number(inp.value)) : inp.value;
         rcSet(inp.getAttribute('data-k'), v);
+        if (inp.getAttribute('data-bool')) drawRcSettings(); // 11/29: the Booking help text follows the choice
         if (/greeting$/.test(inp.getAttribute('data-k')) || /^(agent_name|company_name)$/.test(inp.getAttribute('data-k'))) { clearTimeout(drawRcSettings.t); drawRcSettings.t = setTimeout(function () { var a = document.activeElement, k = a && a.getAttribute && a.getAttribute('data-k'), pos = a && a.selectionStart; drawRcSettings(); if (k) { var n = el.querySelector('[data-k="' + k + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } } }, 600); }
       });
     });
