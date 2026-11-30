@@ -1457,8 +1457,11 @@ export function mountOpsisQA(ROOT, cfg) {
         book: { l: 'Booking rate', t: 'Booked ÷ booking opportunities', ok: function (a) { return a.rate != null && a.calls >= 10; }, v: function (a) { return a.rate; } }
       };
       var draw = function () {
-        var m = M[COACH.m], list = rows.filter(m.ok).sort(function (a, b) { return m.v(a) - m.v(b); }).slice(0, 15);
-        var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Who needs coaching</h2><p class="sub">Lowest ' + esc(m.l.toLowerCase()) + ' · ' + esc(rangeLabel()) + ' · pick the CSRs for this week’s 1:1s (15–20 minutes). Check the calls before the session.</p></div>' +
+        // Becky 11/30: bottom third of each brand (rounded up, so every brand gets at least 1), instead of the lowest 15 overall. Aim ~30 sessions/week on Last 30 days.
+        var m = M[COACH.m], byB = {}, list = [];
+        rows.filter(m.ok).forEach(function (a) { var k = a.brand || '—'; (byB[k] = byB[k] || []).push(a); });
+        Object.keys(byB).sort().forEach(function (k) { var g = byB[k].sort(function (a, b) { return m.v(a) - m.v(b); }); list = list.concat(g.slice(0, Math.ceil(g.length / 3))); });
+        var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Who needs coaching</h2><p class="sub">Bottom third of each brand by ' + esc(m.l.toLowerCase()) + ' (' + list.length + ' CSRs) · ' + esc(rangeLabel()) + ' · pick the CSRs for this week’s 1:1s (15–20 minutes). Check the calls before the session.</p></div>' +
           '<div class="row" style="gap:6px">' + Object.keys(M).map(function (k) { return '<button class="chip' + (COACH.m === k ? ' on' : '') + '" data-coachm="' + k + '" title="' + esc(M[k].t) + '">' + M[k].l + '</button>'; }).join('') + '</div></div>';
         if (!list.length) h += '<p class="mut" style="margin-top:10px">Not enough calls in this date range. Try Last 30 days.</p>';
         else h += '<div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="font-size:13.5px"><thead><tr><th>CSR</th><th class="num" title="' + esc(M.card.t) + '">Card ask</th><th class="num" title="' + esc(M.qa.t) + '">QA score</th><th class="num" title="' + esc(M.book.t) + '">Booking rate</th><th class="num">Calls</th><th>Coaching so far</th><th></th></tr></thead><tbody>' +
