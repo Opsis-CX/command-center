@@ -255,6 +255,10 @@ function CsrPortal({ session }) {
   const [mustChange, setMustChange] = useState(null) // null = still checking
   // Phone tab (2026-11-10): CSRs set up to take or make calls get the phone first.
   const [hasPhone, setHasPhone] = useState(false)
+  const [phoneChecked, setPhoneChecked] = useState(false)
+  // New CSR view (Becky 11/30): one left menu (Phone if on, Coaching Hub, Practice). RPC csr_view_get says
+  // whether this login gets it (test logins now, a company switch later) and whether the phone is allowed.
+  const [view, setView] = useState(null) // { new_view, phone_allowed }
   const [tab, setTab] = useState(() => { try { return localStorage.getItem('csr-tab') || 'phone' } catch { return 'phone' } })
   const pickTab = (t) => { setTab(t); try { localStorage.setItem('csr-tab', t) } catch { /* private mode */ } }
 
@@ -264,8 +268,11 @@ function CsrPortal({ session }) {
       .then(({ data }) => { if (active) setMustChange(!!data?.must_change_password) })
       .catch(() => { if (active) setMustChange(false) })
     supabase.rpc('csr_phone_get')
-      .then(({ data }) => { if (active) setHasPhone(!!(data && (data.manual || (data.lines || []).length))) })
-      .catch(() => {})
+      .then(({ data }) => { if (active) { setHasPhone(!!(data && (data.manual || (data.lines || []).length))); setPhoneChecked(true) } })
+      .catch(() => { if (active) setPhoneChecked(true) })
+    supabase.rpc('csr_view_get')
+      .then(({ data }) => { if (active) setView(data || {}) })
+      .catch(() => { if (active) setView({}) })
     return () => { active = false }
   }, [session.user.id])
 
@@ -278,8 +285,9 @@ function CsrPortal({ session }) {
     return () => { active = false }
   }, [session.user.id])
 
-  if (mustChange === null || brand === null) return <div className="loading-screen">Loading…</div>
+  if (mustChange === null || brand === null || view === null || !phoneChecked) return <div className="loading-screen">Loading…</div>
   if (mustChange) return <ChangePassword forced onDone={() => setMustChange(false)} />
+  if (view.new_view) return <OpsisQAPortal csrSelf csrPhone={hasPhone && !!view.phone_allowed} logo={brand.portal_logo_url || undefined} onSignOut={() => signOut()} />
 
   const accent = brand.portal_accent || '#0f766e'
   const name = brand.portal_name || 'GarageCo'

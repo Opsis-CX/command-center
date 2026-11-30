@@ -65,7 +65,7 @@ async function invoke(body) {
   return data
 }
 
-export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, csrMode = 'manager', onSignOut, onClassic, staff = false, csrSelf = false }) {
+export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, csrMode = 'manager', onSignOut, onClassic, staff = false, csrSelf = false, csrPhone = false }) {
   const ref = useRef(null)
   const [me, setMe] = useState(null)
   const [err, setErr] = useState('')
@@ -119,7 +119,8 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   const phoneRef = useRef(null)
   useEffect(() => {
     // No phone on the setup interview (Becky 11/23): it mounts once setup is done.
-    if (!sup || csrSelf || setup === null || needsSetup) return
+    // CSR logins get it only when the phone is on for them (CSR view, Becky 11/30).
+    if (csrSelf ? !csrPhone : (!sup || setup === null || needsSetup)) return
     const phoneEl = document.createElement('div')
     Object.entries(PORTAL_THEME).forEach(([k, v]) => { if (k.startsWith('--')) phoneEl.style.setProperty(k, v); else phoneEl.style[k] = v })
     const parking = document.createElement('div'); parking.style.display = 'none'; parking.appendChild(phoneEl)
@@ -144,7 +145,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     )
     phoneRef.current = { show: (el) => el.appendChild(phoneEl), park: () => parking.appendChild(phoneEl) }
     return () => { phoneRef.current = null; setTimeout(() => { root.unmount(); parking.remove(); host.remove() }, 0) }
-  }, [sup, csrSelf, setup === null, needsSetup]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sup, csrSelf, csrPhone, setup === null, needsSetup]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup) return
@@ -162,6 +163,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       brandLock: csrSelf ? me.brand : me.brand_lock,
       clientName: me.client_name,
       csrSelf,
+      csrPhone: csrSelf && !!csrPhone,
       userFirst: me.first || (me.name || '').split(' ')[0],
       staff: staff || me.staff,
       userName: me.name,
