@@ -104,6 +104,14 @@ export default function CsrPhone({ accent = '#14302A' }) {
   // 11/27 (Becky): this page has the call controls — the floating Phone popup stays closed here
   useEffect(() => { if (voice?.open) voice.setOpen(false) }, [voice?.open]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  // 11/30 (Becky): during a call from your lists the script goes to the top and the dial pad, today, history and
+  // tasks step aside (the live call column is docked, or the phone is connecting / ringing / on a call)
+  const [docked, setDocked] = useState(() => typeof document !== 'undefined' && document.body.classList.contains('cx-docked'))
+  useEffect(() => {
+    const sync = () => setDocked(document.body.classList.contains('cx-docked'))
+    const mo = new MutationObserver(sync); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    return () => mo.disconnect()
+  }, [])
   // keep the softphone's own status in step with ours
   useEffect(() => { voice?.refreshStatus?.() }, [d?.status?.state]) // eslint-disable-line
 
@@ -199,11 +207,13 @@ export default function CsrPhone({ accent = '#14302A' }) {
 
   // ---------- home ----------
   const t = d.today || {}
+  const focus = loggedIn && (d.queue_campaigns || 0) > 0 && (docked || ['connecting', 'ringing', 'in-call'].includes(voice?.status))
+  const aside = focus ? { display: 'none' } : null
   return (
-    <div className="csr-wrap" style={S.wrap}>
+    <div className="csr-wrap" style={{ ...S.wrap, display: 'flex', flexDirection: 'column' }}>
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
-      <CardExport />
+      <div style={aside || undefined}><CardExport /></div>
       {resume && (
         <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>
           <span style={{ flex: 1, minWidth: 220 }}><b>Your {resume.at ? tme(resume.at) : 'last'} call{resume.name ? ` with ${resume.name}` : ''} (…{resume.last4}) still needs a disposition.</b></span>
@@ -212,14 +222,14 @@ export default function CsrPhone({ accent = '#14302A' }) {
       )}
 
       {!loggedIn ? (
-        <div style={{ ...S.card, marginTop: 12, textAlign: 'center', padding: '36px 16px' }}>
+        <div style={{ ...S.card, marginTop: 12, textAlign: 'center', padding: '36px 16px', order: 5 }}>
           <div style={{ fontSize: 20, fontWeight: 800, color: accent }}>Good to see you{d.me?.name ? `, ${d.me.name.split(' ')[0]}` : ''}.</div>
           <p style={{ color: 'light-dark(#475569, #b3c1c7)', margin: '8px 0 18px' }}>Log in for the day when you're at your desk. Calls will start ringing here, and you can make calls.</p>
           <button disabled={busy} onClick={() => act('csr_day_start')} style={{ ...S.big, background: accent }}>Log in for the day</button>
           <p style={{ fontSize: 12.5, color: 'light-dark(#64748b, #9fb4bb)', marginTop: 14 }}>Use a headset. Your browser will ask to use the microphone the first time.</p>
         </div>
       ) : (
-        <div style={S.grid}>
+        <div style={{ ...S.grid, order: 5, ...(aside || {}) }}>
           <div style={S.card}>
             <div style={S.h}>Make a call</div>
             {!d.manual ? <p style={S.mut}>You're not set up to make calls yet. Ask your manager.</p> : (
@@ -286,12 +296,12 @@ export default function CsrPhone({ accent = '#14302A' }) {
         </div>
       )}
       {/* My tasks (Becky 11/20): follow-ups assigned to this CSR (csr_tasks_mine / csr_task_set). "Call" fills the dial pad. */}
-      <MyTasks onCall={(p, n) => { setNum(p || ''); setName(n || ''); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+      <div style={{ order: 6, ...(aside || {}) }}><MyTasks onCall={(p, n) => { setNum(p || ''); setName(n || ''); window.scrollTo({ top: 0, behavior: 'smooth' }) }} /></div>
       {/* Calls from your lists (2026-11-10): blended outbound — next contact comes in the location's order
           (missed calls, speed to lead, callbacks…), paused while a customer is waiting on your line. */}
       {loggedIn && (d.queue_campaigns || 0) > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div style={{ ...S.h, margin: '4px 2px 8px' }}>Calls from your lists</div>
+        <div style={{ marginTop: 12, order: focus ? 1 : 7 }}>
+          <div style={{ ...S.h, margin: '4px 2px 8px' }}>{focus ? 'On a call' : 'Calls from your lists'}</div>
           <Dialer embedded />
         </div>
       )}
