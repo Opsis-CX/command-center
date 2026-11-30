@@ -81,7 +81,7 @@ export default function Overview() {
           {d?.opsis && (d.cc_options || []).length > 0 && (
             <select className="ov-btn" value={cc} onChange={e => { const v = e.target.value; startTransition(() => setCc(v)) }} aria-label="Client">
               <option value="">All client projects</option>
-              {[...d.cc_options].sort((a, b) => (a === 'Not assigned yet') - (b === 'Not assigned yet') || a.localeCompare(b)).map(o => <option key={o} value={o}>{o}</option>)}
+              {d.cc_options.map(o => <option key={o} value={o}>{o}</option>)}
             </select>
           )}
           <select className="ov-btn" value={days} onChange={e => { const v = +e.target.value; startTransition(() => setDays(v)) }} aria-label="Date range">
@@ -110,7 +110,7 @@ export default function Overview() {
             <h2>By client project<Info text="Calls our agents took, split by the contact-center client project they took them for (for example GarageCo · Web Leads). Each call's brand (Five9 skill) is assigned to a client in Admin settings → Contact center clients." /></h2>
             <button className="ov-link" onClick={() => navigate('/cc-clients')}>Assign brands to clients →</button>
           </div>
-          {(d.by_client || []).length === 0 ? <p className="ov-empty">No calls in this range.</p> : (
+          {(d.by_client || []).length === 0 ? <p className="ov-empty">No contact center projects set up yet.</p> : (
             <div style={{ overflowX: 'auto' }}>
               <table className="ov-tbl">
                 <thead><tr><th>Client project</th><th>Calls</th><th>QA score</th><th>Booking rate</th><th>Agents</th><th>vs previous</th></tr></thead>
@@ -123,12 +123,13 @@ export default function Overview() {
                       <tr key={r.client}>
                         <td>{un ? <button className="ov-link" onClick={() => navigate('/cc-clients')} title="Some brands aren't assigned to a client yet">Not assigned yet →</button>
                           : <button className="ov-link" style={{ color: 'var(--ink)' }} onClick={() => setCc(r.client)} title={`Show only ${r.client}`}><b>{r.client}</b></button>}</td>
+                        {!r.calls ? <td colSpan={5} className="ov-empty" style={{ fontSize: 12.5 }}>No data in these dates</td> : <>
                         <td>{Number(r.calls).toLocaleString()}</td>
                         <td><span className={'ov-pill ' + tone}>{r.qa ?? '—'}</span></td>
                         <td>{r.conv == null ? '—' : r.conv + '%'}</td>
                         <td>{r.agents}</td>
                         <td className="ov-wrap">{r.prev_calls ? <span className={'ov-pill ' + (r.calls >= r.prev_calls ? 'ov-up' : 'ov-down')}>{r.calls >= r.prev_calls ? '▲' : '▼'} {Math.abs(r.calls - r.prev_calls)} calls</span> : null}
-                          {dq != null && Math.abs(dq) >= 0.1 ? <span className={'ov-pill ' + (dq > 0 ? 'ov-up' : 'ov-down')} style={{ marginLeft: 6 }}>{dq > 0 ? '▲' : '▼'} {Math.abs(dq).toFixed(1)} QA</span> : null}</td>
+                          {dq != null && Math.abs(dq) >= 0.1 ? <span className={'ov-pill ' + (dq > 0 ? 'ov-up' : 'ov-down')} style={{ marginLeft: 6 }}>{dq > 0 ? '▲' : '▼'} {Math.abs(dq).toFixed(1)} QA</span> : null}</td></>}
                       </tr>
                     )
                   })}
