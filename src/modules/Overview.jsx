@@ -1,7 +1,7 @@
 // Overview — the one-platform home page from Becky's merged mockup (11/24, staging).
 // Real numbers for the workspace picked under your picture (top right), from RPC cc_overview (scored calls in
 // ai_qa_fact + Command Center's phone status log). Opsis CX workspace = our own scored calls.
-import { useEffect, useState } from 'react'
+import { startTransition, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useWorkspace } from '../lib/workspace'
@@ -39,7 +39,7 @@ export default function Overview() {
 
   useEffect(() => {
     let on = true
-    setD(null); setErr('')
+    setErr('')
     supabase.rpc('cc_overview', { p_client: client, p_days: days, p_cc: id ? null : (cc || null) }).then(({ data, error }) => {
       if (!on) return
       if (error) setErr(error.message || 'Could not load the overview.')
@@ -79,12 +79,12 @@ export default function Overview() {
         </div>
         <div className="ov-tools">
           {d?.opsis && (d.cc_options || []).length > 0 && (
-            <select className="ov-btn" value={cc} onChange={e => setCc(e.target.value)} aria-label="Client">
+            <select className="ov-btn" value={cc} onChange={e => { const v = e.target.value; startTransition(() => setCc(v)) }} aria-label="Client">
               <option value="">All client projects</option>
               {[...d.cc_options].sort((a, b) => (a === 'Not assigned yet') - (b === 'Not assigned yet') || a.localeCompare(b)).map(o => <option key={o} value={o}>{o}</option>)}
             </select>
           )}
-          <select className="ov-btn" value={days} onChange={e => setDays(+e.target.value)} aria-label="Date range">
+          <select className="ov-btn" value={days} onChange={e => { const v = +e.target.value; startTransition(() => setDays(v)) }} aria-label="Date range">
             {RANGES.map(r => <option key={r[0]} value={r[0]}>{r[1]}</option>)}
           </select>
           {id && <button className="ov-btn ov-btnp" onClick={() => goClient('insights')}>Ask Opsis AI</button>}
