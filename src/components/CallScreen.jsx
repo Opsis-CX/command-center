@@ -210,7 +210,8 @@ export default function CallScreen({
   }
   // 11/25: live assist knows which step the call is on — move forward with it (never backward; the CSR can still click)
   useEffect(() => {
-    // 11/28: one step at a time — the script never skips steps on its own
+    // 11/28: one step at a time — the script never skips steps on its own (11/30: the panel now sends this with every
+    // suggestion, not only when the step number changes, so the script keeps catching up one step per suggestion)
     const on = e => { const n = Number(e.detail?.step_no) - 1; if (Number.isFinite(n) && n >= 0 && n < steps.length) setStep(s => (n > s ? s + 1 : s)) }
     window.addEventListener('cx-step', on)
     return () => window.removeEventListener('cx-step', on)
@@ -289,6 +290,18 @@ export default function CallScreen({
                     <div role="status" style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: 'light-dark(#fff6ec, #33240f)', border: '1px solid light-dark(#f3d7b6, #6b4a1f)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                       <span style={{ flex: 1 }}><b style={{ color: 'light-dark(#7a3f0b, #f0b46b)' }}>They asked: {liveObj.q}</b><span style={{ display: 'block', fontSize: 16, marginTop: 3 }}>“<Merged text={liveObj.a} ctx={mctx} />”</span></span>
                       <button onClick={() => setLiveObj(null)} aria-label="Close" style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16 }}>×</button>
+                    </div>
+                  )}
+                  {/* 11/30 (Becky): pushback buttons — one tap shows the brand's answer right here, no waiting for trigger words */}
+                  {docked && (sc.objections || []).length > 0 && (
+                    <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }} aria-label="Caller pushback">
+                      <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', opacity: 0.7, marginRight: 2 }}>They say</span>
+                      {sc.objections.slice(0, 8).map((o, oi) => (
+                        <button key={oi} onClick={() => setLiveObj({ q: o.q, a: o.a, at: Date.now() })} title={o.a}
+                          style={{ border: '1px solid light-dark(#f3d7b6, #6b4a1f)', background: liveObj && liveObj.q === o.q ? 'light-dark(#fde7c8, #4a3315)' : 'light-dark(#fff6ec, #2a1f10)', color: 'inherit', borderRadius: 999, padding: '6px 11px', fontSize: 12.5, cursor: 'pointer', minHeight: 32 }}>
+                          {String(o.q).replace(/^["“]|["”]$/g, '')}
+                        </button>
+                      ))}
                     </div>
                   )}
                   {(st.blocks || []).map((b, i) => (

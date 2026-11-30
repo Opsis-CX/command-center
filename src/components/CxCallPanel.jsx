@@ -135,7 +135,7 @@ export default function CxCallPanel() {
   // 11/28 one script: the call screen ticks its checklist from what's been covered and captured
   useEffect(() => { window.dispatchEvent(new CustomEvent('cx-covered', { detail: { checklist: assist?.checklist || [], fields: details?.fields || {}, doors: details?.doors || [] } })) }, [assist?.checklist, details])
   // 2: the script follows the call — tell the call screen which step we're on
-  useEffect(() => { if (assist?.step_no) window.dispatchEvent(new CustomEvent('cx-step', { detail: { step_no: assist.step_no } })) }, [assist?.step_no])
+  useEffect(() => { if (assist?.step_no) window.dispatchEvent(new CustomEvent('cx-step', { detail: { step_no: assist.step_no } })) }, [assist])
   async function ask(e) {
     e?.preventDefault?.()
     const q = askQ.trim(); if (!q || asking) return
