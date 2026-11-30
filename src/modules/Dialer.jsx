@@ -25,6 +25,7 @@ const POLL_MS = 15000
 const AUTO_POLL_MS = 4000
 // Becky 11/25: CSRs don't choose outbound work. The next contact pops with who and why, and dials itself
 // after this many seconds. Speed-to-lead (auto-dial) campaigns still dial right away.
+// 11/30 (Becky): Cheney lists are set to dial immediately (0 seconds) with the script on screen as the call goes out.
 const POP_SECS = 15   // auto-dial (speed-to-lead) campaigns look for new leads every 4s
 // Auto-dial = progressive with a 0-second countdown: calls go out as soon as a lead is handed over.
 const isAutoDial = c => !!c && c.mode === 'progressive' && Number(c.progressive_delay_sec) === 0
@@ -36,8 +37,15 @@ function fmt(ts) { return ts ? new Date(ts).toLocaleString('en-US', { month: 'sh
 const TYPE_LABEL = { team: 'Team member', applicant: 'Job applicant', campaign_contact: 'Campaign contact', unknown: 'New caller' }
 
 // A campaign that only has the old plain-text script still gets a usable screen.
-function scriptFor(campaign) {
-  if (campaign?.script_config && Object.keys(campaign.script_config).length) return campaign.script_config
+// 11/30 (Becky): one callback list holds missed calls, callbacks, not-booked follow-ups and AI CSR messages.
+// A script can carry open_by_kind: the opening step for each kind, so the CSR reads the right first line.
+function scriptFor(campaign, contact) {
+  const cfg = campaign?.script_config
+  if (cfg && Object.keys(cfg).length) {
+    const open = cfg.open_by_kind?.[contact?.data?.kind]
+    if (open && Array.isArray(cfg.steps) && cfg.steps.length) return { ...cfg, steps: [open, ...cfg.steps.slice(1)] }
+    return cfg
+  }
   return {
     eyebrow: campaign?.brand ? `Call script · ${campaign.brand}` : 'Call script', title: campaign?.name || 'Call',
     steps: [{ title: 'Script', blocks: campaign?.script ? [{ type: 'say', text: campaign.script }] : [{ type: 'note', text: 'No script yet — assign one on the Scripts page.' }] }],
@@ -404,7 +412,7 @@ function OutboundWork({ me }) {
     )
   }
 
-  const script = scriptFor(campaign)
+  const script = scriptFor(campaign, contact)
   const d = contact.data || {}
   const first = (contact.contact_name || '').split(' ')[0] || ''
   const flat = Object.fromEntries(Object.entries(d).filter(([, v]) => v != null && typeof v !== 'object').map(([k, v]) => [k, String(v)]))
