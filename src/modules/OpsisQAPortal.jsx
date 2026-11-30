@@ -65,7 +65,7 @@ async function invoke(body) {
   return data
 }
 
-export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, csrMode = 'manager', onSignOut, onClassic, staff = false, csrSelf = false, csrPhone = false }) {
+export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, csrMode = 'manager', onSignOut, onClassic, staff = false, csrSelf = false, csrPhone = false, csrHub = true }) {
   const ref = useRef(null)
   const [me, setMe] = useState(null)
   const [err, setErr] = useState('')
@@ -95,7 +95,17 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
 
   useEffect(() => {
     let active = true
-    invoke(csrSelf ? { action: 'hubme' } : clientId ? { action: 'me', client_id: clientId } : { action: 'me' })
+    // CSRs whose Coaching Hub isn't open yet (gradual rollout, Becky 11/30): who-am-I comes from their own profile.
+    const meCall = csrSelf && !csrHub
+      ? Promise.all([
+          supabase.auth.getUser().then(({ data }) => supabase.from('profiles').select('full_name, email, portal_brand').eq('id', data?.user?.id).maybeSingle()),
+          supabase.rpc('csr_portal_branding'),
+        ]).then(([{ data: p }, { data: b }]) => {
+          const name = p?.full_name || p?.email || 'there'
+          return { kind: 'csr', name, first: String(name).split(' ')[0], brand: p?.portal_brand || null, client_name: b?.portal_name || 'GarageCo', logo: b?.portal_logo_url || null }
+        })
+      : invoke(csrSelf ? { action: 'hubme' } : clientId ? { action: 'me', client_id: clientId } : { action: 'me' })
+    meCall
       .then((m) => { if (active) setMe(m) })
       .catch((e) => { if (active) setErr(e.message || 'Could not load your account.') })
     return () => { active = false }
@@ -164,6 +174,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       clientName: me.client_name,
       csrSelf,
       csrPhone: csrSelf && !!csrPhone,
+      csrHub: !csrSelf || csrHub !== false,
       userFirst: me.first || (me.name || '').split(' ')[0],
       staff: staff || me.staff,
       userName: me.name,

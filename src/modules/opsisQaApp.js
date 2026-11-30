@@ -193,7 +193,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // Wallboard + Phone sit under AI Speed to Lead until the CCaaS phone system is finished and ready for use.
   // Practice + AI CSR are added after the pilot check (see vPractice access below).
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
-  var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat([['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
+  var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
     .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK ? [] : [['brands', W_BRANDS]])
     .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
@@ -2455,7 +2455,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function prCheckAccess() {
     if (PR.okChecked || OPSIS) return; PR.okChecked = true;
     // CSR logins (Becky 11/25): Practice tab next to their Coaching Hub, served by practice-redo.
-    if (CFG.csrSelf) { redoApi({ op: 'access' }).then(function (r) { if (!r || !r.allowed) return; PR.allowed = true; var hubSec = NAV.filter(function (x) { return x[0] === 'Coaching Hub'; })[0]; if (!NAV.some(function (x) { return x[0] === 'Practice'; })) { if (hubSec) hubSec[1].push(['redo', 'Redo calls']); NAV.push(['Practice', [['practice', 'Practice calls']]]); } renderNav(); if (S.view === 'hub' && typeof paintRedoNudge === 'function') paintRedoNudge(); }).catch(function () { }); return; }
+    if (CFG.csrSelf) { redoApi({ op: 'access' }).then(function (r) { if (!r || !r.allowed) return; PR.allowed = true; var hubSec = NAV.filter(function (x) { return x[0] === 'Coaching Hub'; })[0]; if (!NAV.some(function (x) { return x[0] === 'Practice'; })) { if (hubSec) hubSec[1].push(['redo', 'Redo calls']); NAV.push(['Practice', hubSec ? [['practice', 'Practice calls']] : [['practice', 'Practice calls'], ['redo', 'Redo calls']]]); } renderNav(); if (S.view === 'csrnone') go('practice'); else if (S.view === 'hub' && typeof paintRedoNudge === 'function') paintRedoNudge(); }).catch(function () { }); return; }
     api({ action: 'practice', op: 'access' }).then(function (r) {
       if (!r || !r.allowed) return; PR.allowed = true;
       var sec = NAV[0][1]; if (!sec.some(function (n) { return n[0] === 'practice'; })) { var keys = function () { return sec.map(function (n) { return n[0]; }); }; var i = keys().indexOf('hub'); sec.splice(i >= 0 ? i + 1 : sec.length, 0, ['practice', 'Practice']); var j = keys().indexOf('reporting'); sec.splice(j >= 0 ? j + 1 : sec.length, 0, ['receptionist', 'AI CSR']); mgrNav(); }
@@ -2471,6 +2471,9 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   // Redo calls (Rob + Becky 11/30): its own page under Coaching Hub so Practice is just the practice scenarios.
   // Same data and live-call screens as Practice (prwrap / drawPractice), plus a phone-number search for the real call.
+  function vCsrNone() {
+    setMain('<div class="oq-card" style="max-width:560px;margin:40px auto;text-align:center;padding:32px"><h1 style="margin:0 0 8px;font-size:22px;font-weight:600">Welcome' + (CFG.userFirst ? ', ' + esc(CFG.userFirst) : '') + '</h1><p class="sub" style="line-height:1.55">Your Coaching Hub isn’t open yet. Your coach will let you know when it is.</p></div>');
+  }
   function vRedo(tok) {
     if (!PR.live) PR.result = null;
     setMain((CFG.csrSelf ? crumb([['Redo calls']]) : crumb([['Coaching Hub', 'hub'], ['Redo calls']])) + '<div id="prwrap"><div class="oq-card">' + skel(30, 6) + '</div></div>');
@@ -6369,9 +6372,14 @@ export function mountOpsisQA(ROOT, cfg) {
     if (S.view === 'coachclips') S.view = 'overview'; if (S.view === 'mycoach') S.view = 'hub';
     prCheckAccess();
     if (S.view !== 'practice' && S.view !== 'redo' && PR.live && PR.live.state === 'ringing') prCancel();
-    if (CFG.csrSelf && !/^hub/.test(S.view) && !((S.view === 'practice' || S.view === 'redo') && PR.allowed) && !(S.view === 'myphone' && CFG.csrPhone)) S.view = CFG.csrPhone && S.view === 'overview' ? 'myphone' : 'hub';
+    if (CFG.csrSelf) {
+      // CSR view (Becky 11/30): Phone if on, the Coaching Hub once it's open for them, Practice if they have it.
+      var HUBON = CFG.csrHub !== false;
+      var okv = (/^hub/.test(S.view) && HUBON) || ((S.view === 'practice' || S.view === 'redo') && PR.allowed) || (S.view === 'myphone' && CFG.csrPhone) || (S.view === 'csrnone' && !HUBON);
+      if (!okv) S.view = CFG.csrPhone && (S.view === 'overview' || !HUBON) ? 'myphone' : HUBON ? 'hub' : PR.allowed ? 'practice' : 'csrnone';
+    }
     T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
-    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
+    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];
     if (gk && CFG.features && !(FEAT && FEAT[gk])) {
       if (!FEAT) { setMain('<div class="oq-card">' + skel(30, 4) + '</div>'); featLoad().then(function () { if (tok === T) render(); }); return; }

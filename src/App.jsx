@@ -287,7 +287,7 @@ function CsrPortal({ session }) {
 
   if (mustChange === null || brand === null || view === null || !phoneChecked) return <div className="loading-screen">Loading…</div>
   if (mustChange) return <ChangePassword forced onDone={() => setMustChange(false)} />
-  if (view.new_view) return <OpsisQAPortal csrSelf csrPhone={hasPhone && !!view.phone_allowed} logo={brand.portal_logo_url || undefined} onSignOut={() => signOut()} />
+  if (view.new_view) return <OpsisQAPortal csrSelf csrPhone={hasPhone && !!view.phone_allowed} csrHub={view.hub !== false} logo={brand.portal_logo_url || undefined} onSignOut={() => signOut()} />
 
   const accent = brand.portal_accent || '#0f766e'
   const name = brand.portal_name || 'GarageCo'
