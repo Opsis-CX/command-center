@@ -236,6 +236,66 @@ const TAGS = { cc: ['CC', 'Command Center'], p: ['P', 'Client portal'], b: ['Bot
 const TAG_GROUPS = [['n', 'New'], ['cc', 'Command Center'], ['b', 'In both'], ['p', 'Client portal']]
 const NAV_ONE_BY_TAG = TAG_GROUPS.map(([t, label]) => ({ group: label, items: NAV_ONE.flatMap(g => g.items.filter(it => it.tag === t)) })).filter(g => g.items.length)
 // One-platform menu is on by default on staging; Settings → "Classic menu" switches back (per browser).
+// ---- Sidebar menu editor (Brittney 12/1) -----------------------------------------------------------------
+// Admins arrange the one-platform sidebar in Admin settings → Configuration → Sidebar menu. The saved layout only
+// says WHERE pages go and what they're called; which pages exist (and who may see each one) still comes from
+// NAV_ONE + permissions, so a page someone can't open never shows, wherever it sits. New pages added later that
+// aren't in the saved layout yet show at the bottom under "More", so nothing gets lost.
+export const NAV_CATALOG = (() => {
+  const m = {}
+  for (const g of NAV_ONE) for (const it of g.items) {
+    if (it.type === 'link') m[it.to] = { to: it.to, label: it.label, ic: it.ic, perm: it.perm, tag: it.tag, end: it.end }
+    else for (const c of it.children) m[c.to] = { to: c.to, label: c.label, ic: it.ic, perm: c.perm, tag: it.tag, from: it.label }
+  }
+  return m
+})()
+const navSlug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x'
+export const NAV_DEFAULT_LAYOUT = {
+  groups: NAV_ONE_BY_TAG.map(g => ({
+    id: 'g-' + navSlug(g.group), label: g.group,
+    items: g.items.map(it => it.type === 'link' ? { id: it.to } : { id: 'sec-' + it.key, label: it.label, ic: it.ic, children: it.children.map(c => ({ id: c.to })) }),
+  })),
+  hidden: [],
+}
+export function layoutToNav(layout) {
+  const L = layout && Array.isArray(layout.groups) ? layout : NAV_DEFAULT_LAYOUT
+  const hidden = new Set(L.hidden || [])
+  const used = new Set()
+  const leaf = (x) => {
+    const c = NAV_CATALOG[x.id]
+    if (!c) return null
+    used.add(x.id)
+    return hidden.has(x.id) ? null : { ...c, label: x.label || c.label }
+  }
+  const groups = L.groups.map(g => ({
+    group: g.label || '',
+    items: (g.items || []).map(it => {
+      if (Array.isArray(it.children)) return { type: 'section', key: it.id, label: it.label || 'Menu', ic: it.ic || '📁', children: it.children.map(leaf).filter(Boolean) }
+      const l = leaf(it)
+      return l ? { type: 'link', ...l } : null
+    }).filter(Boolean),
+  }))
+  const rest = Object.keys(NAV_CATALOG).filter(k => !used.has(k) && !hidden.has(k))
+  if (rest.length) groups.push({ group: 'More', items: rest.map(k => ({ type: 'link', ...NAV_CATALOG[k] })) })
+  return groups
+}
+let _navLayout = { layout: null, updated_at: null, updated_by: null, loaded: false }
+export function useNavLayout() {
+  const [st, setSt] = useState(_navLayout)
+  useEffect(() => {
+    let on = true
+    const load = () => supabase.rpc('nav_layout_get').then(({ data, error }) => {
+      _navLayout = { layout: error ? null : (data?.layout || null), updated_at: data?.updated_at || null, updated_by: data?.updated_by || null, loaded: true }
+      if (on) setSt(_navLayout)
+    })
+    if (!_navLayout.loaded) load()
+    const h = () => load()
+    window.addEventListener('cc-nav-layout', h)
+    return () => { on = false; window.removeEventListener('cc-nav-layout', h) }
+  }, [])
+  return st
+}
+
 export function useOneMenu() {
   const [on, setOn] = useState(() => { try { return localStorage.getItem('cc_classic_nav') !== '1' } catch { return true } })
   const set = (v) => { try { localStorage.setItem('cc_classic_nav', v ? '0' : '1') } catch { /* ignore */ } setOn(v); window.dispatchEvent(new Event('cc-nav-mode')) }
@@ -328,7 +388,8 @@ export default function Sidebar({ open, onNavigate }) {
     : (!p || canAny(appRole, p))
   // One shared ordering now; both names resolve to the same array.
   const [oneMenu, setOneMenu] = useOneMenu()
-  const NAV = oneMenu ? NAV_ONE_BY_TAG : (isAdmin || level >= 100 || (roles || []).includes('owner')) ? NAV_ADMIN : NAV_DEFAULT
+  const navLayout = useNavLayout()
+  const NAV = oneMenu ? layoutToNav(navLayout.layout) : (isAdmin || level >= 100 || (roles || []).includes('owner')) ? NAV_ADMIN : NAV_DEFAULT
   const [showTags, setShowTags] = useState(() => { try { return localStorage.getItem('cc_nav_tags') !== '0' } catch { return true } })
   const flipTags = () => setShowTags(v => { try { localStorage.setItem('cc_nav_tags', v ? '0' : '1') } catch { /* ignore */ } return !v })
   // the account menu (top right) can turn the labels back on
