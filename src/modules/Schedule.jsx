@@ -5,6 +5,7 @@ import { can } from '../lib/permissions'
 import { notifyIntervalReleased, notifyNoShow, notifyIntervalAssigned } from '../lib/notify'
 import { TIERED_RELEASE, ALL_AGENTS_RELEASE } from '../lib/releasePolicy'
 import { createPoliteReloader } from '../lib/politePoll'
+import { loadMyWave, isReleasedForMe, opensForMeAt, myWaveName, etDateDaysAgo, claimsFromQuery, stripJoin } from '../lib/releaseWave'
 import { COMPANY_TZ, wallTimeToViewer } from '../lib/tz'
 // Click-to-call (2026-10-15): a 📞 next to each person in the interval popover's
 // Claimants list (e.g. call a no-show). useVoice() is null for agents, so
@@ -54,7 +55,8 @@ function mondayOf(d) {
 // none). This is the SAME moment the enforce_claim_rules trigger allows agent
 // claims — keeping the UI on it means an agent never sees an interval the
 // database will refuse ("isn't released yet").
-function isReleased(block) { return !block?.release_at || new Date(block.release_at).getTime() <= Date.now() }
+// 2026-12-01: also waits for the agent's release wave (Top 11:30, High 11:45, …).
+function isReleased(block) { return isReleasedForMe(block) }
 
 function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -208,18 +210,31 @@ export default function Schedule() {
   const [adminView, setAdminView] = useState('team') // team | mine (admins only)
 
   // `silent` skips the loading spinner, so background polling doesn't flicker
+  // Background reloads (realtime/poll) only re-fetch intervals from a week ago
+  // onward and merge them in. Re-downloading every interval + claim ever made on
+  // each claim was overloading the database at 11:00 release (2026-12-01).
+  const fullLoaded = React.useRef(false)
+  const blocksRef = React.useRef([])
+  useEffect(() => { blocksRef.current = blocks }, [blocks])
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     setErr('')
+    const partial = silent && fullLoaded.current
+    const cutoff = etDateDaysAgo(7)
     try {
       const { data: { user } } = await supabase.auth.getUser()
+      if (!partial) await loadMyWave()
       const [meRes, profRes, tierRes, schRes, blkRes, clmRes, audRes, recRes, certRes, trdRes, vtoRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
         supabase.from('profiles').select('id, full_name, email, tier_id, is_admin, is_active, release_penalty_until_thu').is('client_id', null).order('full_name'),
         supabase.from('performance_tiers').select('*').order('sort_order'),
         supabase.from('schedules').select('*').order('week_start_date', { ascending: false }),
-        fetchAllRows(() => supabase.from('shift_blocks').select('*').order('block_date').order('start_time').order('id')),
-        fetchAllRows(() => supabase.from('shift_claims').select('*').order('id')),
+        partial
+          ? fetchAllRows(() => supabase.from('shift_blocks').select('*').gte('block_date', cutoff).order('block_date').order('start_time').order('id'))
+          : fetchAllRows(() => supabase.from('shift_blocks').select('*').order('block_date').order('start_time').order('id')),
+        partial
+          ? fetchAllRows(() => claimsFromQuery(cutoff))
+          : fetchAllRows(() => supabase.from('shift_claims').select('*').order('id')),
         supabase.from('schedule_audience').select('*'),
         supabase.from('agent_cert_records').select('*'),
         supabase.from('certifications').select('id, call_type_id, active'),
@@ -231,8 +246,19 @@ export default function Schedule() {
       setProfiles(profRes.data || [])
       setTiers(tierRes.data || [])
       setSchedules(schRes.data || [])
-      setBlocks(blkRes.data || [])
-      setClaims(clmRes.data || [])
+      if (partial) {
+        if (blkRes.error || clmRes.error) throw (blkRes.error || clmRes.error)
+        const fresh = blkRes.data || []
+        const freshClaims = stripJoin(clmRes.data)
+        const older = blocksRef.current.filter(b => b.block_date < cutoff)
+        const oldIds = new Set(older.map(b => b.id))
+        setBlocks([...older, ...fresh])
+        setClaims(pc => [...pc.filter(c => oldIds.has(c.shift_block_id)), ...freshClaims])
+      } else {
+        setBlocks(blkRes.data || [])
+        setClaims(clmRes.data || [])
+        fullLoaded.current = true
+      }
       setTrades(trdRes.data || [])
       // Module-scope first, then state — so the re-render this triggers already
       // sees the fresh windows in canReleaseBlock()/vtoForBlock().
@@ -377,8 +403,9 @@ export default function Schedule() {
         flash(`That interval isn't available yet — it unlocks at your release time.`); return
       }
       if (!isReleased(block)) {
-        const at = new Date(block.release_at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-        flash(`That interval isn't released yet — it opens ${at} ET.`); load(true); return
+        const at = new Date(opensForMeAt(block)).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        const w = myWaveName()
+        flash(`That interval opens for you ${at} ET${w ? ` (${w} wave)` : ''}.`); return
       }
     }
     const existing = claims.filter(c => c.shift_block_id === block.id)
