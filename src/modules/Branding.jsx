@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { hasPerm, usingNewPermissions } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
@@ -89,11 +89,15 @@ export function BrandPreview({ name, logo, primary, sidebar, b = {} }) {
             width: ls.w === 'auto' ? 'auto' : `calc(${ls.w} * ${scale})`, height: `calc(${ls.h} * ${scale})`, maxWidth: '100%', objectFit: 'contain',
             borderRadius: ls.radius, background: ls.frame, padding: ls.pad === '0' ? 0 : '6%', boxSizing: 'border-box' } : { maxWidth: '100%', maxHeight: 34, objectFit: 'contain' }} />
           : <b style={{ fontSize: 13 }}>{name || 'Your company'}</b>}</div>
-        {[['🏠', 'Home'], ['💬', 'Chat'], ['📊', 'Reporting'], ['🗂️', 'Projects']].map(([ic, x], i) => (
-          <div key={x} style={{ fontSize: b.nav_font_size ? b.nav_font_size * 0.86 : 12, fontFamily: fontStack(b.nav_font) || 'inherit', padding: '5px 8px', borderRadius: 7, display: 'flex', gap: 6, alignItems: 'center',
-            background: i === 2 ? `color-mix(in srgb, ${p} 30%, transparent)` : 'transparent', opacity: i === 2 ? 1 : .85 }}>
+        {[['🏠', 'Home'], ['💬', 'Chat'], ['📊', 'Reporting'], ['🗂️', 'Projects']].map(([ic, x], i) => (<Fragment key={x}>
+          {(i === 0 || i === 2) && <div style={{ fontSize: (b.nav_group_size || 11.5) * 0.8, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase',
+            color: hexOk(b.nav_group_color) ? b.nav_group_color : 'rgba(255,255,255,.92)', padding: i === 2 ? '8px 4px 0' : '2px 4px 0',
+            borderTop: i === 2 ? `1px solid ${b.nav_dividers === false ? 'transparent' : hexOk(b.nav_divider_color) ? b.nav_divider_color : 'rgba(255,255,255,.12)'}` : 0 }}>{i === 0 ? 'Team' : 'Reports'}</div>}
+          <div style={{ fontSize: b.nav_font_size ? b.nav_font_size * 0.86 : 12, fontFamily: fontStack(b.nav_font) || 'inherit', padding: '5px 8px', borderRadius: 7, display: 'flex', gap: 6, alignItems: 'center',
+            background: i === 2 ? `color-mix(in srgb, ${hexOk(b.nav_active_color) ? b.nav_active_color : '#22E3E3'} 22%, transparent)` : 'transparent', opacity: i === 2 ? 1 : .85,
+            boxShadow: i === 2 ? `inset 3px 0 0 0 ${hexOk(b.nav_active_color) ? b.nav_active_color : '#22E3E3'}` : 'none' }}>
             {b.nav_icon_style === 'bw' ? <NavIcon ic={ic} line size={14} /> : <span style={{ filter: ICON_FILTERS[b.nav_icon_style || 'color'] }}>{ic}</span>}{x}</div>
-        ))}
+        </Fragment>))}
       </div>
       <div style={{ padding: 14 }}>
         <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Reporting</div>
@@ -126,7 +130,7 @@ export default function Branding() {
   useEffect(() => { if (b) applyBranding(b) }, [b])
   useEffect(() => () => { loadBranding(true).catch(() => {}) }, [])
 
-  const FIELDS = ['company_name', 'logo_url', 'logo_dark_url', 'icon_url', 'primary_color', 'sidebar_color', 'logo_size', 'logo_shape', 'logo_frame_color', 'nav_font', 'nav_font_size', 'nav_text_color', 'nav_icon_style']
+  const FIELDS = ['company_name', 'logo_url', 'logo_dark_url', 'icon_url', 'primary_color', 'sidebar_color', 'logo_size', 'logo_shape', 'logo_frame_color', 'nav_font', 'nav_font_size', 'nav_text_color', 'nav_icon_style', 'nav_group_color', 'nav_group_size', 'nav_dividers', 'nav_divider_color', 'nav_active_color']
   const dirty = b && saved && FIELDS.some(k => String(b[k] ?? '') !== String(saved[k] ?? ''))
   async function upload(field, file) {
     setMsg(null)
@@ -134,13 +138,16 @@ export default function Branding() {
     catch (e) { setMsg({ kind: 'err', text: String(e.message || e) }) }
   }
   async function save() {
-    for (const k of ['primary_color', 'sidebar_color', 'logo_frame_color', 'nav_text_color']) if (b[k] && !hexOk(b[k])) return setMsg({ kind: 'err', text: 'Colors need to look like #0077B6.' })
+    for (const k of ['primary_color', 'sidebar_color', 'logo_frame_color', 'nav_text_color', 'nav_group_color', 'nav_divider_color', 'nav_active_color']) if (b[k] && !hexOk(b[k])) return setMsg({ kind: 'err', text: 'Colors need to look like #0077B6.' })
     setBusy(true); setMsg(null)
     const patch = { company_name: (b.company_name || '').trim() || null, logo_url: b.logo_url || null, logo_dark_url: b.logo_dark_url || null,
       icon_url: b.icon_url || null, primary_color: b.primary_color || null, sidebar_color: b.sidebar_color || null,
       logo_size: b.logo_size ? Number(b.logo_size) : null, logo_shape: b.logo_shape || null, logo_frame_color: b.logo_frame_color || null,
       nav_font: b.nav_font || null, nav_font_size: b.nav_font_size ? Number(b.nav_font_size) : null, nav_text_color: b.nav_text_color || null,
-      nav_icon_style: b.nav_icon_style || null, updated_at: new Date().toISOString() }
+      nav_icon_style: b.nav_icon_style || null,
+      nav_group_color: b.nav_group_color || null, nav_group_size: b.nav_group_size ? Number(b.nav_group_size) : null,
+      nav_dividers: b.nav_dividers === false ? false : null, nav_divider_color: b.nav_divider_color || null, nav_active_color: b.nav_active_color || null,
+      updated_at: new Date().toISOString() }
     const { error } = await supabase.from('org_branding').update(patch).eq('id', true)
     setBusy(false)
     if (error) return setMsg({ kind: 'err', text: /row-level|permission/i.test(error.message) ? "You don't have permission to change branding." : error.message })
@@ -215,6 +222,31 @@ export default function Branding() {
           </div>
           <ColorField label="Menu text color" value={b.nav_text_color} presets={['#C7D2D6', '#FFFFFF', '#E2E8F0', '#00E6E6', '#FDE68A', '#111827']} disabled={!canEdit}
             onChange={v => setB(x => ({ ...x, nav_text_color: v }))} hint="The tab names in the sidebar. The selected tab keeps its highlight so you always know where you are." />
+          <ColorField label="Selected tab highlight" value={b.nav_active_color} presets={['#22E3E3', '#FFFFFF', '#38BDF8', '#A78BFA', '#F59E0B', '#22C55E']} disabled={!canEdit}
+            onChange={v => setB(x => ({ ...x, nav_active_color: v }))} hint="The glow and side bar on the tab you're on." />
+
+          {/* ---- menu group names + lines between groups (12/1) ---- */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
+            <ColorField label="Group name color" value={b.nav_group_color} presets={['#FFFFFF', '#E2E8F0', '#94A3B8', '#22E3E3', '#FDE68A', '#111827']} disabled={!canEdit}
+              onChange={v => setB(x => ({ ...x, nav_group_color: v }))} hint="The section names in the sidebar, like HOME or PERFORMANCE." />
+            <label style={{ fontSize: 13, fontWeight: 700 }}>Group name size
+              <select className="br-in" style={{ marginTop: 6 }} disabled={!canEdit} value={b.nav_group_size || ''} onChange={e => setB(x => ({ ...x, nav_group_size: e.target.value ? Number(e.target.value) : null }))}>
+                <option value="">Default (11.5px)</option>
+                {[10, 11, 12, 13, 14, 15, 16].map(n => <option key={n} value={n}>{n}px</option>)}
+              </select></label>
+          </div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Lines between groups</div>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+            {[[true, 'Show lines'], [false, 'No lines']].map(([v, l]) => {
+              const on = (b.nav_dividers !== false) === v
+              return <button key={l} type="button" disabled={!canEdit} onClick={() => setB(x => ({ ...x, nav_dividers: v ? null : false }))}
+                style={{ border: '2px solid ' + (on ? 'var(--accent)' : 'var(--line)'), background: on ? 'var(--accent-bg)' : 'var(--surface)', borderRadius: 10, padding: '7px 14px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>{l}</button>
+            })}
+          </div>
+          {b.nav_dividers !== false && (
+            <ColorField label="Line color" value={b.nav_divider_color} presets={['#FFFFFF', '#94A3B8', '#22E3E3', '#334155', '#000000']} disabled={!canEdit}
+              onChange={v => setB(x => ({ ...x, nav_divider_color: v }))} hint="Leave empty for a soft, see-through line." />
+          )}
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Menu icons</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
             {[['color', 'Color'], ['bw', 'Line icons'], ['white', 'All white'], ['black', 'All black']].map(([k, l]) => {
@@ -235,7 +267,8 @@ export default function Branding() {
               <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Saving…' : 'Save branding'}</button>
               {dirty && <button className="btn btn-ghost" onClick={() => { setB(saved); setMsg(null) }}>Discard changes</button>}
               <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setB(x => ({ ...x, logo_url: null, logo_dark_url: null, icon_url: null, primary_color: null, sidebar_color: null,
-                logo_size: null, logo_shape: null, logo_frame_color: null, nav_font: null, nav_font_size: null, nav_text_color: null, nav_icon_style: null }))}>Reset to Command Center default</button>
+                logo_size: null, logo_shape: null, logo_frame_color: null, nav_font: null, nav_font_size: null, nav_text_color: null, nav_icon_style: null,
+                nav_group_color: null, nav_group_size: null, nav_dividers: null, nav_divider_color: null, nav_active_color: null }))}>Reset to Command Center default</button>
             </div>
           )}
         </div>

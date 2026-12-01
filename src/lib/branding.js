@@ -54,6 +54,11 @@ export function applyBranding(b) {
   setOr('--nav-font', fontStack(b?.nav_font))
   setOr('--nav-size', b?.nav_font_size ? b.nav_font_size + 'px' : '')
   setOr('--nav-ink', hexOk(b?.nav_text_color) ? b.nav_text_color : '')
+  // group names, lines between groups, selected-tab highlight (12/1)
+  setOr('--nav-group-ink', hexOk(b?.nav_group_color) ? b.nav_group_color : '')
+  setOr('--nav-group-size', b?.nav_group_size ? b.nav_group_size + 'px' : '')
+  setOr('--nav-divider', b?.nav_dividers === false ? 'transparent' : hexOk(b?.nav_divider_color) ? b.nav_divider_color : '')
+  setOr('--nav-active', hexOk(b?.nav_active_color) ? b.nav_active_color : '')
   // 'bw' = Line icons: drawn outlines (NavIcon), so no filter; white/black silhouette the emojis
   setOr('--nav-ic-filter', ['white', 'black'].includes(b?.nav_icon_style) ? ICON_FILTERS[b.nav_icon_style] : '')
   if (b && hexOk(b.primary_color)) {
