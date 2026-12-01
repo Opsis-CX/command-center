@@ -11,7 +11,6 @@ import { NavLink, Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
 import { isPortalStaff } from './PortalMenu'
-import { NEW_PAGE_PERMS } from './Sidebar'
 import { useWorkspace } from '../lib/workspace'
 
 // ws: true = a client workspace's setting (needs a client picked in Workspace)
@@ -19,56 +18,61 @@ import { useWorkspace } from '../lib/workspace'
 // which Opsis uses for itself too (Brittney 11/27).
 export const ADMIN_NAV = [
   { group: 'Configuration', items: [
-    { to: '/branding', label: 'Branding', perm: '__admin' },
-    { to: '/dashboard-settings', label: 'Dashboard', perm: '__admin' },
-    { to: '/alerts', label: 'Alerts', perm: '__admin' },
-    { to: '/schedule-settings', label: 'Schedule settings', perm: '__admin' },
-    { to: '/schedule-rules', label: 'Schedule rules', perm: '__admin' },
-    { to: '/chat-support', label: 'Chat support lines', perm: '__admin' },
-    { to: '/clients', label: 'Clients', perm: 'clients.view_only' },
-    { to: '/cc-clients', label: 'Contact center clients', perm: 'clients.view_only' },
-    { to: '/service-account', label: 'Service account', perm: '__admin' },
+    { to: '/branding', key: 'settings.branding', label: 'Branding', perm: '__admin' },
+    { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin' },
+    { to: '/alerts', key: 'settings.alerts', label: 'Alerts', perm: '__admin' },
+    { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', perm: '__admin' },
+    { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', perm: '__admin' },
+    { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin' },
+    { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only' },
+    { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only' },
+    { to: '/service-account', key: 'settings.service_account', label: 'Service account', perm: '__admin' },
   ] },
   { group: 'Backend', items: [
-    { to: '/updates', label: 'Updates', perm: '__updates_post' },
-    { to: '/backend/quotes', label: 'Daily quotes', perm: '__admin' },
-    { to: '/backend/spotlight', label: 'Spotlight', perm: '__admin' },
-    { to: '/sms-consents', label: 'SMS consent', perm: '__admin' },
-    { to: '/survey', label: 'New hire survey', perm: '__admin' },
+    { to: '/updates', key: 'settings.updates', label: 'Updates', perm: '__updates_post' },
+    { to: '/backend/quotes', key: 'settings.quotes', label: 'Daily quotes', perm: '__admin' },
+    { to: '/backend/spotlight', key: 'settings.spotlight', label: 'Spotlight', perm: '__admin' },
+    { to: '/sms-consents', key: 'settings.sms_consent', label: 'SMS consent', perm: '__admin' },
+    { to: '/survey', key: 'settings.survey', label: 'New hire survey', perm: '__admin' },
   ] },
   { group: 'Integrations', items: [
-    { to: '/integrations', label: 'Integrations', perm: '__admin' },
-    { to: '/w/connect', label: 'Connect your calls', perm: '__portal', ws: true },
+    { to: '/integrations', key: 'settings.integrations', label: 'Integrations', perm: '__admin' },
+    { to: '/w/connect', key: 'settings.connect', label: 'Connect your calls', perm: '__portal', ws: true },
   ] },
   { group: 'Access & Permissions', items: [
-    { to: '/roles', label: 'Access & Permissions', perm: '__admin' },
-    { to: '/people', label: 'People & tags', perm: 'people_and_tags.view_only' },
-    { to: '/positions', label: 'Positions', perm: 'positions.view_only' },
+    { to: '/roles', key: 'settings.roles', label: 'Access & Permissions', perm: '__admin' },
+    { to: '/people', key: 'settings.people', label: 'People & tags', perm: 'people_and_tags.view_only' },
+    { to: '/positions', key: 'settings.positions', label: 'Positions', perm: 'positions.view_only' },
   ] },
   { group: 'Portal', ws: true, items: [
-    { to: '/w/qasettings', label: 'QA settings', perm: '__portal', ws: true },
-    { to: '/w/kb', label: 'Knowledge base (what the AI knows)', perm: '__portal', ws: true },
-    { to: '/w/phonesetup', label: 'Phone setup', perm: '__portal', ws: true },
-    { to: '/w/callflow', label: 'Call flow', perm: '__portal', ws: true },
-    { to: '/w/team', label: 'Team & access', perm: '__portal', ws: true },
-    { to: '/w/brandset', label: 'Portal settings', perm: '__portal', ws: true },
+    { to: '/w/qasettings', key: 'settings.qa_settings', label: 'QA settings', perm: '__portal', ws: true },
+    { to: '/w/kb', key: 'settings.kb', label: 'Knowledge base (what the AI knows)', perm: '__portal', ws: true },
+    { to: '/w/phonesetup', key: 'settings.phone_setup', label: 'Phone setup', perm: '__portal', ws: true },
+    { to: '/w/callflow', key: 'settings.call_flow', label: 'Call flow', perm: '__portal', ws: true },
+    { to: '/w/team', key: 'settings.team', label: 'Team & access', perm: '__portal', ws: true },
+    { to: '/w/brandset', key: 'settings.portal_settings', label: 'Portal settings', perm: '__portal', ws: true },
   ] },
 ]
 const ADMIN_PATHS = new Set(ADMIN_NAV.flatMap(g => g.items.map(i => i.to)))
 export const isAdminPath = (path) => ADMIN_PATHS.has(path)
 
-// Same rules the sidebar used for these pages.
+// Who can open a settings page (Brittney 12/1): with the new roles system, each page has its own checkbox in
+// Access & Permissions → Admin settings (settings.*). Before that system is on, the old rules apply.
+const BY_PATH = Object.fromEntries(ADMIN_NAV.flatMap(g => g.items.map(i => [i.to, i])))
+export function canOpenSetting(path, { isAdmin, isOwner, appRole }) {
+  const i = BY_PATH[path]
+  if (!i) return true
+  if (usingNewPermissions()) return hasPerm(i.key)
+  const p = i.perm
+  if (p === '__admin') return !!(isAdmin || isOwner)
+  if (p === '__portal') return isPortalStaff(isAdmin, appRole)
+  if (p === '__updates_post') return !!(isAdmin || isOwner || String(appRole || '').toLowerCase().split(',').map(r => r.trim()).some(r => ['admin', 'asc', 'certification'].includes(r)))
+  return !p || canAny(appRole, p)
+}
 export function useAdminNav() {
   const { isAdmin, level, roles, appRole } = useAuth()
-  const isOwner = level >= 100 || (roles || []).includes('owner')
-  const ok = (p, to) => {
-    if (usingNewPermissions() && NEW_PAGE_PERMS[to]) return [].concat(NEW_PAGE_PERMS[to]).some(k => hasPerm(k))
-    if (p === '__admin') return !!(isAdmin || isOwner)
-    if (p === '__portal') return isPortalStaff(isAdmin, appRole)
-    if (p === '__updates_post') return !!(isAdmin || isOwner || String(appRole || '').toLowerCase().split(',').map(r => r.trim()).some(r => ['admin', 'asc', 'certification'].includes(r)))
-    return !p || canAny(appRole, p)
-  }
-  return ADMIN_NAV.map(g => ({ ...g, items: g.items.filter(i => ok(i.perm, i.to)) })).filter(g => g.items.length)
+  const ctx = { isAdmin, isOwner: level >= 100 || (roles || []).includes('owner'), appRole }
+  return ADMIN_NAV.map(g => ({ ...g, items: g.items.filter(i => canOpenSetting(i.to, ctx)) })).filter(g => g.items.length)
 }
 
 // /admin → the first settings page this person can open.

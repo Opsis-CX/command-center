@@ -59,7 +59,7 @@ import WorkspacePage from './modules/WorkspacePage'
 import AgentPhone from './modules/AgentPhone'
 import WorkforcePage from './modules/WorkforcePage'
 import CcClients from './modules/CcClients'
-import { AdminFrame, AdminHome } from './components/AdminSettings'
+import { AdminFrame, AdminHome, canOpenSetting, isAdminPath } from './components/AdminSettings'
 import { isPortalStaff } from './components/PortalMenu'
 import { useOneMenu } from './components/Sidebar'
 import HelpCenter from './modules/HelpCenter'
@@ -515,6 +515,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   // Dashboard (redesign 2026-11-04): Overview or Client/Project access (new permissions), else the old rule.
   // One-platform menu (11/24): Overview is the home page; the staffing Dashboard moves to /dashboard.
   const [oneMenu] = useOneMenu()
+  const { level, roles } = useAuth()   // Admin settings pages check their own checkbox (12/1)
   const canSeeDashboard = usingNewPermissions() ? (hasPerm('dashboard.overview') || hasPerm('dashboard.client')) : canAny(appRole, 'dashboard')
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
   const rsnOk = useRsnAccess()
@@ -563,6 +564,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
             <PushEnrollmentBanner profileId={session.user.id} />
             <RefreshBoundary>
             <AdminFrame path={location.pathname}>
+            {isAdminPath(location.pathname) && !canOpenSetting(location.pathname, { isAdmin, isOwner: (level >= 100 || (roles || []).includes('owner')), appRole }) ? <NoAccess /> :
             <Routes>
               <Route path="/admin" element={<AdminHome />} />
               <Route path="/cc-clients" element={(isAdmin || canAny(appRole, 'clients.view_only')) ? <CcClients /> : <NoAccess />} />
@@ -675,7 +677,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/positions" element={canAny(appRole, 'positions.view_only') ? <Positions /> : <NoAccess />} />
               <Route path="/insights" element={(canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned')) ? <ScheduleInsights /> : <NoAccess />} />
               <Route path="*" element={canSeeDashboard ? <Dashboard /> : <Profile />} />
-            </Routes>
+            </Routes>}
             </AdminFrame>
             </RefreshBoundary>
           </div>
