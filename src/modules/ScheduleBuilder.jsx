@@ -282,7 +282,7 @@ export default function ScheduleBuilder() {
             {!sBlocks.length ? (
               <div className="page-sub" style={{ padding: '6px 0' }}>No intervals yet.</div>
             ) : (viewBySchedule[s.id] || 'grid') === 'grid' ? (
-              <ScheduleGrid blocks={sBlocks} claims={claims} today={today}
+              <ScheduleGrid blocks={sBlocks} claims={claims} today={today} scheduleId={s.id}
                 onEdit={(b) => setEditBlock({ scheduleId: s.id, block: b })}
                 onAdd={(dayISO, startHM, mins) => setEditBlock({ scheduleId: s.id, preset: { date: dayISO, start: startHM, end: addMinsHM(startHM, mins) } })}
                 onDeleteDay={(dayISO) => deleteDay(s, dayISO)}
@@ -585,8 +585,10 @@ function ReviewCard({ claim, block, person, meId, onDone }) {
 //  • Click an empty slot (today or later) → new interval prefilled there.
 //  • "Select" mode → click / shift-click / day header / time label to pick
 //    many intervals, then change spots, change times, or delete them together.
+//    Empty slots can be picked in the same way, then added as new intervals
+//    in one go (same length and spots for each).
 // Past days are read-only: the DB refuses to re-time, re-size or delete them.
-function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, onDeleteMany, onChanged, today }) {
+function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, onDeleteMany, onChanged, today, scheduleId }) {
   const claimCount = (b) => claims.filter(c => c.shift_block_id === b.id).length
 
   // One week (Mon–Sun) at a time. Opens on this week, or the schedule's next
@@ -612,6 +614,10 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
   const [setTo, setSetTo] = useState('')
   const [tStart, setTStart] = useState('')
   const [tEnd, setTEnd] = useState('')
+  // Empty slots picked in Select mode, keyed "YYYY-MM-DD|HH:MM".
+  const [emptySel, setEmptySel] = useState(() => new Set())
+  const [newSpots, setNewSpots] = useState('1')
+  const [newLen, setNewLen] = useState('')
 
   // All 7 days of the week as columns (empty days can still be clicked to add),
   // and every start time the schedule uses as rows, so the grid keeps the same
@@ -632,7 +638,17 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
     return best ? Number(best[0]) : 30
   })()
 
+  // Most common role on this schedule — new intervals added from empty slots get it.
+  const typicalRole = (() => {
+    const counts = {}
+    for (const b of allBlocks) if (b.role) counts[b.role] = (counts[b.role] || 0) + 1
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
+    return best ? best[0] : null
+  })()
+
   const editable = (b) => b && (!today || b.block_date >= today)
+  const openDay = (dk) => !today || dk >= today
+  const emptyKeyFor = (dk, sk) => (!byCell[dk + '|' + sk] && openDay(dk)) ? dk + '|' + sk : null
   const selBlocks = allBlocks.filter(b => sel.has(b.id))
   const selOtherWeeks = selBlocks.filter(b => b.block_date < week || b.block_date > weekEnd).length
 
@@ -643,36 +659,65 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
       const next = new Set([...prev].filter(id => ids.has(id)))
       return next.size === prev.size ? prev : next
     })
+    // An empty slot that now has an interval is no longer "empty".
+    setEmptySel(prev => {
+      const taken = new Set(allBlocks.map(b => b.block_date + '|' + b.start_time.slice(0, 5)))
+      const next = new Set([...prev].filter(k => !taken.has(k)))
+      return next.size === prev.size ? prev : next
+    })
   }, [allBlocks])
 
-  function toggleMany(list, forceOn) {
+  // Toggle intervals and empty slots together. If everything given is already
+  // picked, unpick it all; otherwise pick it all (or force with forceOn).
+  function toggleMany(list, forceOn, empties = []) {
     const ids = list.filter(editable).map(b => b.id)
-    if (!ids.length) return
-    setSel(prev => {
-      const next = new Set(prev)
-      const allOn = ids.every(id => next.has(id))
-      const turnOn = forceOn ?? !allOn
-      ids.forEach(id => turnOn ? next.add(id) : next.delete(id))
-      return next
-    })
+    const keys = empties.filter(Boolean)
+    if (!ids.length && !keys.length) return
+    const allOn = ids.every(id => sel.has(id)) && keys.every(k => emptySel.has(k))
+    const turnOn = forceOn ?? !allOn
+    if (ids.length) setSel(prev => { const next = new Set(prev); ids.forEach(id => turnOn ? next.add(id) : next.delete(id)); return next })
+    if (keys.length) setEmptySel(prev => { const next = new Set(prev); keys.forEach(k => turnOn ? next.add(k) : next.delete(k)); return next })
   }
 
   function clickCell(dIdx, tIdx, b, e) {
     if (!selecting) { if (b) onEdit(b); else if (onAdd && (!today || dayKeys[dIdx] >= today)) onAdd(dayKeys[dIdx], startKeys[tIdx], typicalMins); return }
-    if (!b) return
+    if (!b && !openDay(dayKeys[dIdx])) return
     if (e.shiftKey && anchor) {
+      // Range = the same kind of cell you started on (intervals, or empty slots).
       const d0 = Math.min(anchor.d, dIdx), d1 = Math.max(anchor.d, dIdx)
       const t0 = Math.min(anchor.t, tIdx), t1 = Math.max(anchor.t, tIdx)
-      const list = []
-      for (let d = d0; d <= d1; d++) for (let t = t0; t <= t1; t++) { const x = byCell[dayKeys[d] + '|' + startKeys[t]]; if (x) list.push(x) }
-      toggleMany(list, true)
+      const list = [], empties = []
+      for (let d = d0; d <= d1; d++) for (let t = t0; t <= t1; t++) {
+        const x = byCell[dayKeys[d] + '|' + startKeys[t]]
+        if (x) list.push(x); else empties.push(emptyKeyFor(dayKeys[d], startKeys[t]))
+      }
+      if (anchor.empty) toggleMany([], true, empties); else toggleMany(list, true)
     } else {
-      toggleMany([b])
-      setAnchor({ d: dIdx, t: tIdx })
+      if (b) toggleMany([b]); else toggleMany([], undefined, [emptyKeyFor(dayKeys[dIdx], startKeys[tIdx])])
+      setAnchor({ d: dIdx, t: tIdx, empty: !b })
     }
   }
 
-  function exitSelect() { setSelecting(false); setSel(new Set()); setAnchor(null); setBulkErr('') }
+  function exitSelect() { setSelecting(false); setSel(new Set()); setEmptySel(new Set()); setAnchor(null); setBulkErr('') }
+
+  // Create one new interval per picked empty slot.
+  async function addEmpties() {
+    const n = parseInt(newSpots, 10)
+    const mins = parseInt(newLen || typicalMins, 10)
+    if (!n || n < 1) { setBulkErr('Enter spots for the new intervals (1 or more).'); return }
+    if (!mins || mins < 5) { setBulkErr('Enter a length in minutes (5 or more).'); return }
+    const payload = [...emptySel].sort().map(k => {
+      const [d, t] = k.split('|')
+      return { schedule_id: scheduleId, block_date: d, start_time: t, end_time: addMinsHM(t, mins), total_spots: n, role: typicalRole, notes: null }
+    }).filter(r => r.end_time > r.start_time)
+    if (!payload.length) { setBulkErr('Those slots would end after midnight — pick a shorter length.'); return }
+    setBusy(true); setBulkErr('')
+    const { error } = await supabase.from('shift_blocks').insert(payload)
+    setBusy(false)
+    if (error) { setBulkErr(`Couldn't add intervals: ${error.message}`); return }
+    setEmptySel(new Set())
+    onChanged(`Added ${payload.length} interval${payload.length !== 1 ? 's' : ''}`)
+  }
 
   // Run one update per interval; report what was skipped and why.
   async function runBulk(makePayload, label) {
@@ -760,7 +805,7 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 11, height: 11, borderRadius: 3, background: 'var(--failed-bg)', border: '1px solid var(--failed)' }} />Unfilled</span>
         <span style={{ marginLeft: 'auto' }}>
           {selecting
-            ? <>Click intervals to select · Shift-click for a range · Click a day or time to select it all</>
+            ? <>Click intervals or empty slots to select · Shift-click for a range · Click a day or time to select it all</>
             : <>Click an interval to edit or delete · Click an empty slot to add one</>}
         </span>
         <button className={'btn ' + (selecting ? 'btn-primary' : 'btn-ghost')} style={small}
@@ -772,6 +817,17 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
       {selecting && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '10px 12px', marginBottom: 10, borderRadius: 8, border: '1px solid var(--line)', background: 'var(--canvas)', fontSize: 13 }}>
           <b style={{ marginRight: 4 }}>{sel.size} selected{selOtherWeeks ? ` (${selOtherWeeks} on other weeks)` : ''}</b>
+          {emptySel.size > 0 && <>
+            <span style={{ flexBasis: '100%', height: 0 }} />
+            <b style={{ marginRight: 4, color: 'var(--accent, #0077B6)' }}>{emptySel.size} empty slot{emptySel.size !== 1 ? 's' : ''} picked</b>
+            <span className="page-sub" style={{ marginLeft: 6 }} title="How many people each new interval needs">Spots</span>
+            <input type="number" min="1" value={newSpots} onChange={e => setNewSpots(e.target.value)} style={{ width: 60, padding: '5px 8px', border: '1px solid var(--line)', borderRadius: 6 }} />
+            <span className="page-sub" style={{ marginLeft: 6 }} title="Length of each new interval, from its start time">Length (min)</span>
+            <input type="number" min="5" step="5" value={newLen} placeholder={String(typicalMins)} onChange={e => setNewLen(e.target.value)} style={{ width: 70, padding: '5px 8px', border: '1px solid var(--line)', borderRadius: 6 }} />
+            <button className="btn btn-primary" style={small} disabled={busy} onClick={addEmpties}>+ Add {emptySel.size} interval{emptySel.size !== 1 ? 's' : ''}</button>
+            <button className="btn btn-ghost" style={small} disabled={busy} onClick={() => setEmptySel(new Set())}>Clear slots</button>
+            <span style={{ flexBasis: '100%', height: 0 }} />
+          </>}
           {sel.size > 0 && <>
             <span className="page-sub" style={{ marginLeft: 6 }}>Spots</span>
             <button className="btn btn-ghost" style={small} disabled={busy} onClick={() => bumpSpots(-1)} title="One fewer spot on each (never below who's already claimed)">−1</button>
@@ -787,7 +843,7 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
               onClick={() => onDeleteMany(selBlocks)}>🗑 Delete {sel.size}</button>
             <button className="btn btn-ghost" style={small} disabled={busy} onClick={() => setSel(new Set())}>Clear</button>
           </>}
-          {sel.size === 0 && <span className="page-sub">Pick intervals in the grid below.</span>}
+          {sel.size === 0 && emptySel.size === 0 && <span className="page-sub">Pick intervals to change, or empty slots to add, in the grid below.</span>}
           {busy && <span className="page-sub">Saving…</span>}
           {bulkErr && <div style={{ flexBasis: '100%', color: 'var(--failed)', fontSize: 12.5 }}>{bulkErr}</div>}
         </div>
@@ -806,8 +862,8 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
               return (
                 <th key={dk} style={{ width: 84, fontSize: 11.5, fontWeight: 600, color: dk === focusDay ? 'var(--accent, #0077B6)' : 'var(--ink-soft)', padding: '6px 0 4px', textAlign: 'center',
                   position: 'sticky', top: 0, zIndex: 2, background: dk === focusDay ? 'var(--canvas)' : 'var(--surface)', borderBottom: '1px solid var(--line)' }}>
-                  <div onClick={selecting && !past ? () => toggleMany(dayBlocks) : undefined}
-                    title={selecting && !past ? 'Select every interval on this day' : undefined}
+                  <div onClick={selecting && !past ? () => toggleMany(dayBlocks, undefined, startKeys.map(sk => emptyKeyFor(dk, sk))) : undefined}
+                    title={selecting && !past ? 'Select every interval and empty slot on this day' : undefined}
                     style={{ cursor: selecting && !past ? 'pointer' : 'default', textDecoration: selecting && !past ? 'underline dotted' : 'none' }}>
                     {dayLabel(dk)}
                   </div>
@@ -828,8 +884,8 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
         <tbody>
           {startKeys.map((sk, tIdx) => (
             <tr key={sk}>
-              <td onClick={selecting ? () => toggleMany(blocks.filter(b => b.start_time.slice(0, 5) === sk)) : undefined}
-                title={selecting ? 'Select this time on every day' : undefined}
+              <td onClick={selecting ? () => toggleMany(blocks.filter(b => b.start_time.slice(0, 5) === sk), undefined, dayKeys.map(dk => emptyKeyFor(dk, sk))) : undefined}
+                title={selecting ? 'Select this time on every day (intervals and empty slots)' : undefined}
                 style={{ fontSize: 11, color: 'var(--ink-soft)', textAlign: 'right', paddingRight: 6, whiteSpace: 'nowrap', cursor: selecting ? 'pointer' : 'default', textDecoration: selecting ? 'underline dotted' : 'none',
                   position: 'sticky', left: 0, zIndex: 1, background: 'var(--surface)' }}>{hourLabel(sk)}</td>
               {dayKeys.map((dk, dIdx) => {
@@ -837,10 +893,19 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
                 const past = today && dk < today
                 if (!b) {
                   const canAdd = !selecting && onAdd && !past
-                  return <td key={dk} onClick={canAdd ? (e) => clickCell(dIdx, tIdx, null, e) : undefined}
-                    className={canAdd ? 'sb-empty-cell' : undefined}
-                    title={canAdd ? `Add an interval on ${dayLabel(dk)} at ${hourLabel(sk)}` : undefined}
-                    style={{ height: 34, borderRadius: 5, background: dk === focusDay ? 'var(--needed-bg)' : 'var(--canvas)', opacity: .4, cursor: canAdd ? 'copy' : 'default', textAlign: 'center', fontSize: 14, color: 'var(--ink-soft)' }} />
+                  const canPick = selecting && !past && !!scheduleId
+                  const picked = canPick && emptySel.has(dk + '|' + sk)
+                  if (picked) {
+                    return <td key={dk} onClick={(e) => clickCell(dIdx, tIdx, null, e)}
+                      title={`New interval on ${dayLabel(dk)} at ${hourLabel(sk)} · click to unpick`}
+                      style={{ height: 34, borderRadius: 5, background: 'rgba(0,119,182,.08)', border: '2px dashed var(--accent, #0077B6)', color: 'var(--accent, #0077B6)', cursor: 'pointer', textAlign: 'center', fontSize: 11, fontWeight: 700, verticalAlign: 'middle' }}>
+                      + new
+                    </td>
+                  }
+                  return <td key={dk} onClick={(canAdd || canPick) ? (e) => clickCell(dIdx, tIdx, null, e) : undefined}
+                    className={(canAdd || canPick) ? 'sb-empty-cell' : undefined}
+                    title={canAdd ? `Add an interval on ${dayLabel(dk)} at ${hourLabel(sk)}` : canPick ? `Pick ${dayLabel(dk)} at ${hourLabel(sk)} to add an interval` : undefined}
+                    style={{ height: 34, borderRadius: 5, background: dk === focusDay ? 'var(--needed-bg)' : 'var(--canvas)', opacity: .4, cursor: canAdd ? 'copy' : canPick ? 'pointer' : 'default', textAlign: 'center', fontSize: 14, color: 'var(--ink-soft)' }} />
                 }
                 const tn = tone(b)
                 const isSel = sel.has(b.id)
