@@ -1049,6 +1049,8 @@ body.cc-christmas .topbar {
 @media (prefers-reduced-motion: reduce) { .xm-glitter, .xm-twinkle { animation: none; } .xm-twinkle { opacity: .8; } }
 /* the chat Send / Post update button always sits in front of the bottom-right branch */
 body.cc-christmas [data-cc-chatpane] .btn-primary, body.cc-christmas [data-cc-chatpane] .btn-cta { position: relative; z-index: 30; }
+/* with a thread open, its panel is on top: the main Send button must not poke through it and sit over the thread's own Reply button */
+body.cc-christmas [data-cc-chatpane]:has([data-cc-thread]) .btn-primary, body.cc-christmas [data-cc-chatpane]:has([data-cc-thread]) .btn-cta { z-index: auto; }
 .xm-script { font-family: 'Kaushan Script', 'Dancing Script', cursive; font-weight: 400; letter-spacing: .3px; line-height: 1.25; white-space: nowrap; }
 .xm-toggle { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px 0 6px; border-radius: 999px; border: 0; background: transparent;
   font: inherit; font-size: 14px; font-weight: 700; color: #0F3D45; cursor: pointer; white-space: nowrap; }
