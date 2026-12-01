@@ -711,7 +711,8 @@ const CLUCK_CSS = `
 function findComposer() {
   const pane = document.querySelector('[data-cc-chatpane]')
   if (!pane) return null
-  const wraps = [...pane.querySelectorAll('.re-wrap')].filter(w => w.offsetParent)
+  const thread = pane.querySelector('[data-cc-thread]')   // an open thread has its own reply box: decorations stay off it
+  const wraps = [...pane.querySelectorAll('.re-wrap')].filter(w => w.offsetParent && !(thread && thread.contains(w)))
   if (!wraps.length) return null
   // the main composer is the bottom-most, widest editor in the chat pane
   const wrap = wraps.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0]
@@ -732,6 +733,7 @@ function findComposer() {
     }
     if (found) break
   }
+  if (thread) hi = Math.min(hi, thread.getBoundingClientRect().left - 14)
   return { wrap, top: r.top, lo, hi, editable: wrap.querySelector('[contenteditable="true"]') }
 }
 function CluckNorris() {
@@ -1306,6 +1308,15 @@ function useFitPieces(layoutRef) {
       if (!alive || !L) return
       const next = {}
       let waiting = false
+      // a button we lifted in front of a garland (e.g. Call / Members) must not stay in front of an open thread panel,
+      // or it covers the panel's Close button: put those back; the panel's own buttons get lifted instead if a garland is on them
+      const tp = document.querySelector('[data-cc-thread]')
+      for (const [el, prev] of _lifted) {
+        if (!el.isConnected) { _lifted.delete(el); continue }
+        if (!tp || tp.contains(el)) continue
+        const r = tp.getBoundingClientRect(), q = el.getBoundingClientRect()
+        if (q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom) { el.style.position = prev.position; el.style.zIndex = prev.zIndex; _lifted.delete(el) }
+      }
       for (const p of L) {
         const pts = xmMask(p.name, p.skip, p.src)
         if (!pts) { next[p.name] = 0; waiting = true; continue }   // picture still loading: check again shortly
