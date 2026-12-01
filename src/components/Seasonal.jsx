@@ -1013,9 +1013,9 @@ function Snowflake({ size = 22, color = XTEAL, sw = 1.6, style }) {
   )
 }
 const XM_CSS = `
-body.cc-christmas { --xm-a: 72%; --xm-b: 55%; --xm-shade: 0; }
-:root[data-theme="dark"] body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; } }
+body.cc-christmas { --xm-a: 72%; --xm-b: 55%; --xm-shade: 0; --xm-veil: .55; }
+:root[data-theme="dark"] body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; --xm-veil: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; --xm-veil: 0; } }
 body.cc-christmas .topbar {
   background: linear-gradient(90deg, color-mix(in srgb, #E3EFF6 var(--xm-a), var(--surface)) 0%, color-mix(in srgb, #F3F8FB var(--xm-a), var(--surface)) 50%, color-mix(in srgb, #E5F0F7 var(--xm-a), var(--surface)) 100%) !important;
   border-bottom-color: color-mix(in srgb, #BCD8E6 50%, var(--line)) !important;
@@ -1026,7 +1026,7 @@ body.cc-christmas [data-cc-chatpane] { background: linear-gradient(180deg, color
 /* the snowy forest sits behind the messages, anchored bottom-right (it never scrolls with them).
    Only when Christmas Mode is switched on (the toggle in the top corner) — Brittney, 2026-11-27 */
 html.cc-xmas body.cc-christmas [data-cc-chatpane] > div[style*="overflow-y: auto"] {
-  background: linear-gradient(rgba(15,23,32,var(--xm-shade)), rgba(15,23,32,var(--xm-shade))), url(${'/seasonal/christmas/scene.webp'}) right bottom / contain no-repeat;
+  background: linear-gradient(rgba(15,23,32,var(--xm-shade)), rgba(15,23,32,var(--xm-shade))), linear-gradient(rgba(240,247,252,var(--xm-veil)), rgba(240,247,252,var(--xm-veil))), url(${'/seasonal/christmas/scene.webp'}) right bottom / contain no-repeat;
 }
 @media (min-width: 1000px) { body.cc-christmas .topbar .tb-right { margin-right: 196px; } }
 /* top bar: the icy, snowy banner background (the "Wishing you…" lettering sits on top of it) */
