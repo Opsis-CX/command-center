@@ -48,6 +48,32 @@ const THEMES = {
     title: 'Heri za Kwanzaa!', sparkle: ['#BB0A1E', '#007A3D', '#1A1A1A', '#E3B23C'] },
 }
 
+const HANUKKAH_CSS = `
+html.cc-hol-hanukkah .topbar, html.cc-hol-hanukkah .workbar { background:
+  radial-gradient(circle at 12% 30%, rgba(255,255,255,.95) 0 1.5px, transparent 2.5px),
+  radial-gradient(circle at 31% 70%, rgba(255,255,255,.9) 0 1.2px, transparent 2.2px),
+  radial-gradient(circle at 48% 25%, rgba(255,255,255,.95) 0 1.6px, transparent 2.6px),
+  radial-gradient(circle at 66% 65%, rgba(255,255,255,.9) 0 1.2px, transparent 2.2px),
+  radial-gradient(circle at 83% 35%, rgba(255,255,255,.95) 0 1.5px, transparent 2.5px),
+  radial-gradient(ellipse at 50% 0%, #F7FBFF 0%, transparent 70%),
+  linear-gradient(180deg, #D7E8FB 0%, #BFD8F5 100%) !important;
+  background-size: 190px 100%, 230px 100%, 170px 100%, 260px 100%, 210px 100%, 100% 100%, 100% 100% !important; }
+:root[data-theme="dark"].cc-hol-hanukkah .topbar, :root[data-theme="dark"].cc-hol-hanukkah .workbar { background: linear-gradient(180deg, #16284A, #0F1D38) !important; }
+html.cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { background:
+  url(/seasonal/hanukkah/menorah_scene.svg) right bottom / auto min(68%, 400px) no-repeat,
+  radial-gradient(circle at 18% 22%, rgba(255,255,255,.95) 0 26px, transparent 27px),
+  radial-gradient(circle at 70% 14%, rgba(255,255,255,.8) 0 40px, transparent 41px),
+  radial-gradient(circle at 42% 58%, rgba(255,255,255,.7) 0 18px, transparent 19px),
+  radial-gradient(circle at 90% 46%, rgba(255,255,255,.75) 0 24px, transparent 25px),
+  radial-gradient(circle at 8% 78%, rgba(255,255,255,.7) 0 32px, transparent 33px),
+  linear-gradient(115deg, transparent 30%, rgba(255,255,255,.5) 38%, transparent 46%, rgba(255,255,255,.35) 58%, transparent 66%),
+  linear-gradient(180deg, #F4F9FF 0%, #DCEAFB 100%) !important; }
+:root[data-theme="dark"].cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: url(/seasonal/hanukkah/menorah_scene.svg) right bottom / auto min(68%, 400px) no-repeat, linear-gradient(180deg, #14233F, #0E1A31) !important; }
+@keyframes holShimmer { 0%, 100% { filter: brightness(1) } 50% { filter: brightness(1.25) } }
+.hol-gold-frame { animation: holShimmer 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hol-gold-frame { animation: none; } }
+`
+
 const THEME_CSS = (kind) => {
   const t = THEMES[kind]
   return `
@@ -75,6 +101,7 @@ html.cc-hol .sidebar .signout { color: ${t.sideSub}; }
 @keyframes holFlame { 0%, 100% { transform: scale(1) translateY(0); opacity: 1 } 50% { transform: scale(1.12, .92) translateY(.4px); opacity: .88 } }
 .hol-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: holFlame 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hol-flame { animation: none; } }
+${kind === 'hanukkah' ? HANUKKAH_CSS : ''}
 `
 }
 
@@ -220,15 +247,45 @@ function HolidayBanner({ kind }) {
   const sub = kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
   const h = Math.min(bar.height - 6, 56)
   const art = Math.round(h * .82)
+  const heb = kind === 'hanukkah'
+  const side = heb ? <GoldStar size={Math.round(art * .9)} /> : <Kinara day={n} height={art} />
   return (
-    <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 2350, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, userSelect: 'none' }}>
-      {kind === 'hanukkah' ? <Menorah night={n} height={art} /> : <Kinara day={n} height={art} />}
+    <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 2350, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
+      {side}
       <div style={{ textAlign: 'center', lineHeight: 1.05, minWidth: 0 }}>
-        <div style={{ fontFamily: "'Kaushan Script', 'Dancing Script', cursive", fontSize: Math.round(Math.min(30, h * .5)), color: t.accent2, whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.8)' }}>{t.title}</div>
-        {fit >= 440 && <div style={{ marginTop: 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: 11.5, fontWeight: 700, color: t.ink, opacity: .8, whiteSpace: 'nowrap' }}>{sub}</div>}
+        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(30, h * .5)), color: heb ? '#14306E' : t.accent2, whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
+        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
       </div>
-      {kind === 'hanukkah' ? <Menorah night={n} height={art} /> : <Kinara day={n} height={art} />}
+      {side}
     </div>
+  )
+}
+
+function GoldStar({ size = 36 }) {
+  const id = 'gs' + size
+  const tri = (s) => [0, 1, 2].map(i => { const a = -Math.PI / 2 * s + i * 2 * Math.PI / 3; return `${(50 + Math.cos(a) * 42).toFixed(1)},${(50 + Math.sin(a) * 42).toFixed(1)}` }).join(' ')
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 1px 2px rgba(120,90,10,.45))' }}>
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8A6A12" /><stop offset=".3" stopColor="#F6DB7A" /><stop offset=".6" stopColor="#C9A227" /><stop offset="1" stopColor="#FFF0B0" /></linearGradient></defs>
+      <polygon points={tri(1)} fill="none" stroke={`url(#${id})`} strokeWidth="9" strokeLinejoin="round" />
+      <polygon points={tri(-1)} fill="none" stroke={`url(#${id})`} strokeWidth="9" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+// gold glittery frame around the work area (Hanukkah)
+function GoldFrame() {
+  const bar = useRect('.topbar'), work = useRect('.workbar'), main = useRect('.main')
+  if (!bar || !main) return null
+  const top = (work ? work.top + work.height : bar.top + bar.height) + 10
+  const left = main.left + 14, right = main.right - 14
+  if (right - left < 300) return null
+  return (
+    <div className="hol-gold-frame" aria-hidden="true" style={{ position: 'fixed', top, left, width: right - left, height: Math.max(0, window.innerHeight - top), zIndex: 29, pointerEvents: 'none',
+      border: '3px solid transparent', borderBottom: 0, borderRadius: '10px 10px 0 0', boxSizing: 'border-box',
+      background: 'linear-gradient(115deg, #8A6A12, #F6DB7A 18%, #C9A227 34%, #FFF3BE 50%, #C9A227 66%, #F6DB7A 82%, #8A6A12) border-box',
+      WebkitMask: 'linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0)', mask: 'linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0)',
+      WebkitMaskComposite: 'xor', maskComposite: 'exclude', boxShadow: '0 0 10px rgba(246,219,122,.55)' }} />
   )
 }
 
@@ -283,7 +340,7 @@ export function HolidayLayer({ kind }) {
   useEffect(() => {
     document.documentElement.classList.add('cc-hol', 'cc-hol-' + kind)
     let link = document.getElementById('cc-hol-font')
-    if (!link) { link = document.createElement('link'); link.id = 'cc-hol-font'; link.rel = 'stylesheet'; link.href = 'https://fonts.googleapis.com/css2?family=Kaushan+Script&display=swap'; document.head.appendChild(link) }
+    if (!link) { link = document.createElement('link'); link.id = 'cc-hol-font'; link.rel = 'stylesheet'; link.href = 'https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Great+Vibes&display=swap'; document.head.appendChild(link) }
     return () => { document.documentElement.classList.remove('cc-hol', 'cc-hol-' + kind); document.getElementById('cc-hol-font')?.remove() }
   }, [kind])
   return (
@@ -291,6 +348,7 @@ export function HolidayLayer({ kind }) {
       <style>{THEME_CSS(kind)}</style>
       <HolidaySparkle kind={kind} />
       <HolidayBanner kind={kind} />
+      {kind === 'hanukkah' && <GoldFrame />}
     </>
   )
 }
