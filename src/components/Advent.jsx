@@ -868,6 +868,7 @@ export default function Advent({ onClose, userId, canPreview }) {
   const [opened, setOpened] = useState(() => lsGet(cacheKey, []))
   const [opening, setOpening] = useState(null)
   const [day, setDay] = useState(null)
+  const [bonus, setBonus] = useState(null)   // { day, tokens } — a token surprise hidden behind today's door (Becky, 2026-12-01)
   const still = reduceMotion()
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') { if (day) setDay(null); else onClose() } }
@@ -886,8 +887,14 @@ export default function Advent({ onClose, userId, canPreview }) {
     setOpened(prev => { const all = [...new Set([...prev, d])]; lsSet(cacheKey, all); return all })
     if (userId) supabase.from('seasonal_prefs').upsert({ profile_id: userId, key: KEY(d), enabled: true, updated_at: new Date().toISOString() }, { onConflict: 'profile_id,key' }).then(() => {})
   }
+  // Some days hide token surprises. The server decides (and pays) — only for opening TODAY's door, once per person.
+  const claimBonus = (d) => {
+    if (preview || d !== today || !userId) return
+    supabase.rpc('advent_claim_tokens', { p_day: d }).then(({ data }) => { if (data && data.tokens > 0) setBonus({ day: d, tokens: data.tokens }) }, () => {})
+  }
   const openDoor = (d) => {
     if (d > unlockedTo || opening) return
+    claimBonus(d)
     if (opened.includes(d) || still) { markOpened(d); setDay(d); return }
     setOpening(d)
     setTimeout(() => { markOpened(d); setOpening(null); setDay(d) }, 820)
@@ -954,7 +961,16 @@ export default function Advent({ onClose, userId, canPreview }) {
               <button className="xcal-btn ghost" onClick={() => setDay(null)}>‹ All presents</button>
               <span className="xcal-small" style={{ flex: 1, minWidth: 180 }}>{D.i}</span>
             </div>
-            <div className="xcal-panel-body"><D.C userId={userId} onClose={onClose} />
+            <div className="xcal-panel-body">
+              {bonus && bonus.day === day && (
+                <div className="xcal-box" role="status" style={{ background: 'linear-gradient(135deg, #FFF8DA, #FFE9A6)', borderColor: '#E3B23C', textAlign: 'center', animation: 'adPop .4s ease' }}>
+                  <div style={{ fontSize: 26 }}>🎁✨</div>
+                  <div className="xcal-q" style={{ margin: '4px 0' }}>Surprise! You found {bonus.tokens} tokens!</div>
+                  <div className="xcal-small" style={{ marginBottom: 8 }}>That's ${(bonus.tokens / 10).toFixed(2)} to spend on a gift card. They're already in your wallet.</div>
+                  <button className="xcal-btn" onClick={() => { onClose(); if (!/^\/tokens/.test(window.location.pathname)) { window.history.pushState({}, '', '/tokens'); window.dispatchEvent(new PopStateEvent('popstate')) } }}>See my tokens</button>
+                </div>
+              )}
+              <D.C userId={userId} onClose={onClose} />
               <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}`)}>💬 Share in team chat</button>
                 <span className="xcal-small">Adds a card to the chat you have open. You pick the chat and hit Send.</span>
