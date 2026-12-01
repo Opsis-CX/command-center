@@ -31,7 +31,7 @@ function blockMins(b) {
   return mins
 }
 
-export default function TimeAdmin() {
+export default function TimeAdmin({ embedded } = {}) {
   const { isAdmin } = useAuth()
 
   const today = new Date()
@@ -182,7 +182,7 @@ export default function TimeAdmin() {
 
   return (
     <div className="page" style={{ maxWidth: 1100 }}>
-      <h1 className="page-title">Time</h1>
+      {!embedded && <h1 className="page-title">Time</h1>}
       <p className="page-sub">Find and adjust anyone's tracked time. Sort by “Longest first” to catch timers left running.</p>
 
       {/* filters */}

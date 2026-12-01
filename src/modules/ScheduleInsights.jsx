@@ -35,7 +35,7 @@ const TIER_COLORS = {
 }
 function tierColor(name) { return TIER_COLORS[name] || { bg: 'var(--canvas)', text: 'var(--ink-soft)' } }
 
-export default function ScheduleInsights() {
+export default function ScheduleInsights({ embedded } = {}) {
   const { isAdmin, appRole } = useAuth()
   // Full-visibility roles (admin / schedule.all) see every schedule.
   // Everyone else (e.g. ASC) sees insights only for schedules they're
@@ -132,7 +132,7 @@ export default function ScheduleInsights() {
   return (
     <div>
       <div style={{ marginBottom: 18 }}>
-        <h1 className="page-title">Schedule insights</h1>
+        {!embedded && <h1 className="page-title">Schedule insights</h1>}
         <p className="page-sub">Coverage by client and hour, fill rate by tier and role, and the full activity log.{!viewAll ? ' Showing schedules assigned to you.' : ''}</p>
       </div>
 

@@ -178,7 +178,7 @@ export default function Overview() {
           </div>
           {d && !(fl.ready || fl.on_call || fl.wrap || fl.away) && <p className="ov-empty" style={{ margin: 0 }}>Nobody is logged into the phone right now.</p>}
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <button className="ov-link" onClick={() => navigate('/live')}>Who's On →</button>
+            <button className="ov-link" onClick={() => navigate('/schedule?tab=whos-on')}>Who's On →</button>
             {id && <button className="ov-link" onClick={() => goClient('wallboard')}>Open wallboard →</button>}
           </div>
         </div>

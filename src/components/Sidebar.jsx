@@ -148,10 +148,11 @@ const NAV_MAIN = [
 // inside Command Center at /w/<page> for the workspace picked at the top of the sidebar.
 // tag = where the page came from: 'cc' Command Center, 'p' portal, 'b' in both today, 'n' new.
 // Same perm keys as NAV_MAIN; '__portal' = Opsis staff who can open client portals.
+// Schedule cleanup (Brittney 12/1): Staffing dashboard, Schedule insights, Who's On and Time are tabs on the
+// Schedule page now (Staffing / Who's On / Time), so they're no longer separate menu items here.
 const NAV_ONE = [
   { group: '', items: [
     { type: 'link', to: '/overview', label: 'Overview', ic: '📊', perm: 'dashboard', tag: 'n' },
-    { type: 'link', to: '/dashboard', label: 'Staffing dashboard', ic: '📋', perm: 'dashboard', tag: 'cc' },
     { type: 'link', to: '/my-phone', label: 'My phone', ic: '🎧', perm: '__phone', tag: 'b' },
     { type: 'link', to: '/w/insights', label: 'Insights', ic: '💡', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/overview', label: 'Client dashboard', ic: '🏠', perm: '__portal', tag: 'p' },
@@ -200,12 +201,9 @@ const NAV_ONE = [
   { group: 'Workforce', items: [
     { type: 'link', to: '/schedule', label: 'Schedule', ic: '◷', perm: 'schedule.view_my_schedule', tag: 'cc' },
     { type: 'link', to: '/schedule-builder', label: 'Schedule builder', ic: '🧱', perm: 'schedule.create_schedules', tag: 'cc' },
-    { type: 'link', to: '/insights', label: 'Schedule insights', ic: '🔎', perm: 'schedule.view_insights_assigned', tag: 'cc' },
     { type: 'link', to: '/workforce', label: 'Workforce (WFM)', ic: '📐', perm: '__wfm', tag: 'b' },
     { type: 'link', to: '/w/wallboard', label: 'Wallboard', ic: '🖥️', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/supervisor', label: 'Supervisor', ic: '👀', perm: '__portal', tag: 'p' },
-    { type: 'link', to: '/live', label: "Who's On", ic: '🟢', perm: 'live_status', tag: 'cc' },
-    { type: 'link', to: '/time', label: 'Time', ic: '⏲️', perm: '__admin', tag: 'cc' },
   ] },
   { group: 'Team', items: [
     { type: 'link', to: '/chat', label: 'Chat', ic: '💬', perm: 'chat', tag: 'cc' },

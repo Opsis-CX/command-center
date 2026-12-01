@@ -105,7 +105,11 @@ const Loading = () => <div className="db-card"><div className="db-empty">Loading
 const Err = ({ msg }) => <div className="db-card"><div className="db-empty" style={{ color: '#B91C1C' }}>{/not allowed/i.test(msg) ? "You don't have access to this view." : msg}</div></div>
 
 // ============================================================
-export default function Dashboard() {
+// part (Brittney 12/1, staging): the Schedule page shows this dashboard inside its tabs.
+//   'staffing' → Schedule → Staffing tab: no page title, no Who's on view, plus the extra views the Schedule page
+//                passes in (Fill rate, Insights) so everything about staffing is one page.
+//   'whos_on'  → Schedule → Who's On tab: only the Who's on view.
+export default function Dashboard({ part, extraViews = [], initialView, fallback = null }) {
   const T = useTerms()
   const [scope, setScope] = useState(null)
   const [tab, setTab] = useState(null)            // 'overview' | 'client'
@@ -133,28 +137,37 @@ export default function Dashboard() {
       setScope(s)
       const t = s.overview ? 'overview' : s.client_tab ? 'client' : null
       setTab(t)
-      setView(['operations', 'staffing', 'schedule', 'activity'].find(v => s.views?.[v]) || null)
+      const keys = part === 'whos_on' ? ['whos_on'] : ['operations', 'staffing', 'schedule', 'activity']
+      const avail = [...(t ? keys.filter(v => s.views?.[v]) : []), ...(part === 'staffing' ? extraViews.map(x => x.key) : [])]
+      setView(avail.includes(initialView) ? initialView : (avail[0] || null))
       if (!s.overview && s.clients?.length) setClientId(s.clients[0].id)
     })
   }, [])
 
   if (!scope) return <div className="db-wrap"><style>{CSS}</style><p className="page-sub">Loading dashboard…</p></div>
-  if (!tab || !view) return (
+  const extra = extraViews.find(x => x.key === view)
+  if ((!view || (!tab && !extra)) && fallback) return fallback
+  if (!view || (!tab && !extra)) return (
     <div className="db-wrap"><style>{CSS}</style>
       <div className="db-card"><div className="db-empty">The Dashboard isn't part of your access yet. Ask an administrator if you need it.</div></div>
     </div>
   )
   const client = scope.clients?.find(c => c.id === clientId)
   const filter = tab === 'overview' ? { c: null, p: null } : { c: clientId || null, p: projectId || null }
-  const VIEWS = [['operations', 'Operations', I.ops], ['staffing', 'Staffing', I.staff], ['schedule', 'Schedule', I.sched], ['activity', 'Activity', I.act], ['whos_on', "Who's on", I.eye]].filter(([k]) => scope.views?.[k])
+  const VIEWS = [
+    ...[['operations', 'Operations', I.ops], ['staffing', 'Staffing', I.staff], ['schedule', part ? 'Coverage' : 'Schedule', I.sched], ['activity', 'Activity', I.act], ['whos_on', "Who's on", I.eye]]
+      .filter(([k]) => tab && scope.views?.[k] && !(part === 'staffing' && k === 'whos_on')),
+    ...(part === 'staffing' ? extraViews.map(x => [x.key, x.label, x.icon || I.ops]) : []),
+  ]
+  const embedded = !!part
 
   return (
     <div className="db-wrap">
       <style>{CSS}</style>
       <div className="db-head">
         <div style={{ flex: 1, minWidth: 260 }}>
-          <h1>Dashboard</h1>
-          <p>{tab === 'overview' ? `Organization overview across all your ${T.clients.toLowerCase()} and ${T.projects.toLowerCase()}.` : `Everything for one ${T.client.toLowerCase()} — or one ${T.project.toLowerCase()}.`}</p>
+          {!embedded && <h1>Dashboard</h1>}
+          <p>{extra ? extra.sub : tab === 'overview' ? `Organization overview across all your ${T.clients.toLowerCase()} and ${T.projects.toLowerCase()}.` : `Everything for one ${T.client.toLowerCase()} — or one ${T.project.toLowerCase()}.`}</p>
         </div>
         {(view === 'operations' || view === 'schedule') && (
           <select className="db-sel" style={{ minWidth: 150 }} value={days} onChange={e => setDays(Number(e.target.value))} aria-label="Date range">
@@ -163,7 +176,7 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      {!extra && <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div className="db-pills" role="tablist">
           {scope.overview && <button role="tab" className={'db-pill' + (tab === 'overview' ? ' on' : '')} onClick={() => setTab('overview')}>Overview</button>}
           {scope.client_tab && (scope.clients || []).length > 0 && <button role="tab" className={'db-pill' + (tab === 'client' ? ' on' : '')}
@@ -180,12 +193,13 @@ export default function Dashboard() {
             </select>
           </>
         )}
-      </div>
+      </div>}
 
-      <div className="db-views">
+      {part !== 'whos_on' && VIEWS.length > 1 && <div className="db-views">
         <span className="page-sub" style={{ fontSize: 13, marginRight: 4 }}>View:</span>
         {VIEWS.map(([k, l, ic]) => <button key={k} className={'db-view' + (view === k ? ' on' : '')} onClick={() => setView(k)}><Ico d={ic} size={16} />{l}</button>)}
-      </div>
+      </div>}
+      {extra && extra.render()}
 
       {view === 'operations' && <Operations key={`o${tab}${filter.c}${filter.p}${days}`} f={filter} days={days} from={from} T={T} overview={tab === 'overview'} />}
       {view === 'staffing' && <Staffing key={`s${tab}${filter.c}${filter.p}`} f={filter} T={T} canNudge={!!scope.nudge && flags.nudge !== false} canCheck={!!scope.checkin}

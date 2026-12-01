@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { initTheme } from './lib/theme'
 import { supabase } from './lib/supabase'
 import ChangePassword from './components/ChangePassword'
@@ -571,7 +571,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/sidebar-menu" element={<SidebarMenuEditor />} />
               <Route path="/cc-clients" element={(isAdmin || canAny(appRole, 'clients.view_only')) ? <CcClients /> : <NoAccess />} />
               <Route path="/" element={canSeeDashboard ? (oneMenu ? <Overview /> : <Dashboard />) : <Profile />} />
-              <Route path="/dashboard" element={canSeeDashboard ? <Dashboard /> : <NoAccess />} />
+              {/* Schedule cleanup (12/1): with the one-platform menu these pages are tabs on Schedule. */}
+              <Route path="/dashboard" element={oneMenu ? <Navigate to="/schedule?tab=staffing" replace /> : canSeeDashboard ? <Dashboard /> : <NoAccess />} />
               <Route path="/my-phone" element={<AgentPhone />} />
               <Route path="/overview" element={canSeeDashboard ? <Overview /> : <NoAccess />} />
               <Route path="/w/:view" element={isPortalStaff(isAdmin, appRole) ? <WorkspacePage /> : <NoAccess />} />
@@ -643,12 +644,12 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/notes" element={<Notes />} />
               <Route path="/coaching" element={canAny(appRole, 'coaching') ? <Coaching /> : <NoAccess />} />
               <Route path="/meetings" element={canAny(appRole, 'meetings') ? <Meetings /> : <NoAccess />} />
-              <Route path="/live" element={canAny(appRole, 'live_status') ? <LiveStatusPage /> : <NoAccess />} />
+              <Route path="/live" element={oneMenu ? <Navigate to="/schedule?tab=whos-on" replace /> : canAny(appRole, 'live_status') ? <LiveStatusPage /> : <NoAccess />} />
               {/* Time (admin) — find/adjust anyone's tracked time, stop runaway timers.
                   The Sidebar has linked here since the module landed, but the route was
                   never registered, so /time fell through to "*" and rendered Dashboard.
                   TimeAdmin re-checks isAdmin itself and RLS enforces it server-side. */}
-              <Route path="/time" element={<TimeAdmin />} />
+              <Route path="/time" element={oneMenu ? <Navigate to="/schedule?tab=time" replace /> : <TimeAdmin />} />
               {/* New Hire Survey — open to any signed-in user. Agents arrive from the
                   notification link and see only the form; admins/reporting also get
                   the aggregate results below it. Responses are anonymous by DB design. */}
@@ -677,7 +678,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/business-reviews" element={isAdmin ? <BusinessReviews /> : <NoAccess />} />
               <Route path="/schedule-builder" element={canAny(appRole, 'schedule.create_schedules') ? <ScheduleBuilder /> : <NoAccess />} />
               <Route path="/positions" element={canAny(appRole, 'positions.view_only') ? <Positions /> : <NoAccess />} />
-              <Route path="/insights" element={(canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned')) ? <ScheduleInsights /> : <NoAccess />} />
+              <Route path="/insights" element={oneMenu ? <Navigate to="/schedule?tab=staffing&view=insights" replace /> : (canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned')) ? <ScheduleInsights /> : <NoAccess />} />
               <Route path="*" element={canSeeDashboard ? <Dashboard /> : <Profile />} />
             </Routes>}
             </AdminFrame>

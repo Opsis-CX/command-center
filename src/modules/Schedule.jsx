@@ -3,7 +3,13 @@ import ScheduleTeam, { ST_CSS, colorVars, useScheduleSettings } from './Schedule
 import { useScheduleRules, capOn, capHours, lockOn, lockHours, graceOn, graceMin, commitmentText, lockLabel, releaseText } from '../lib/scheduleRules'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can, hasPerm, usingNewPermissions } from '../lib/permissions'
+import { can, canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
+import { useSearchParams } from 'react-router-dom'
+import Dashboard from './Dashboard'
+import ScheduleInsights from './ScheduleInsights'
+import TimeAdmin from './TimeAdmin'
+import LiveStatus from './LiveStatus'
+import { TeamStatus } from '../components/Presence'
 import { notifyIntervalReleased, notifyNoShow, notifyIntervalAssigned } from '../lib/notify'
 import { TIERED_RELEASE, ALL_AGENTS_RELEASE } from '../lib/releasePolicy'
 import { createPoliteReloader } from '../lib/politePoll'
@@ -161,6 +167,52 @@ function releaseDayIndex(tier) {
   return key in DAY_INDEX ? DAY_INDEX[key] : 3
 }
 
+const MANAGER_TABS = new Set(['staffing', 'whos_on', 'time'])
+const TAB_SUB = {
+  staffing: 'Fill rate, open spots, coverage and insights for every client and project.',
+  whos_on: "Who's checked in right now, what they're working on, and who hasn't checked in yet.",
+  time: "Find and adjust anyone's tracked time against what they were scheduled for.",
+}
+
+// Staffing tab = the Staffing dashboard's views + Fill rate + Schedule insights, as one page.
+function StaffingTab({ canDash, canFillRate, canInsights, initialView }) {
+  const extra = [
+    ...(canFillRate ? [{ key: 'fillrate', label: 'Fill rate', sub: 'Live coverage and staffed fill rate by client, for one day.', render: () => <FillRateView /> }] : []),
+    ...(canInsights ? [{ key: 'insights', label: 'Insights', sub: 'Coverage by client and hour, fill rate by tier and role, and the full activity log.', render: () => <ScheduleInsights embedded /> }] : []),
+  ]
+  if (!canDash) {
+    // No dashboard access: just the pieces this person can see.
+    const [first] = extra
+    return <StaffingExtrasOnly extra={extra} initial={initialView || first?.key} />
+  }
+  return <Dashboard key={initialView || 'd'} part="staffing" extraViews={extra} initialView={initialView} />
+}
+function StaffingExtrasOnly({ extra, initial }) {
+  const [v, setV] = useState(initial)
+  const cur = extra.find(x => x.key === v) || extra[0]
+  if (!cur) return <p className="page-sub">Nothing here is part of your access yet.</p>
+  return (
+    <div>
+      {extra.length > 1 && <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>{extra.map(x => <button key={x.key} className={'btn ' + (cur.key === x.key ? 'btn-primary' : 'btn-ghost')} onClick={() => setV(x.key)}>{x.label}</button>)}</div>}
+      {cur.render()}
+    </div>
+  )
+}
+// Who's On tab = the dashboard's live floor (check-ins, adjust check-in, edit time) + team status. People without
+// the dashboard get the Who's On list they had before.
+function WhosOnTab({ canDash }) {
+  return (
+    <div>
+      {canDash ? <Dashboard part="whos_on" fallback={<LiveStatus />} /> : <LiveStatus />}
+      <div style={{ marginTop: 28, marginBottom: 12 }}>
+        <h2 className="page-title" style={{ fontSize: 20 }}>Team status</h2>
+        <p className="page-sub">Who's online, everyone's self-set status, and who's out of office.</p>
+      </div>
+      <TeamStatus />
+    </div>
+  )
+}
+
 export default function Schedule() {
   const { isAdmin, appRole } = useAuth()
   // Certification (and admin) can VIEW every published schedule read-only,
@@ -187,7 +239,29 @@ export default function Schedule() {
   const [certifications, setCertifications] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
-  const [tab, setTab] = useState('claim') // claim | myshifts | trade
+  // Schedule cleanup (Brittney 12/1, staging): the Staffing dashboard, Schedule insights, the Fill Rate tab,
+  // Who's On and Time are tabs here now instead of their own menu items. ?tab= opens one directly
+  // (the old addresses /dashboard, /insights, /live and /time send people here).
+  const canDash = usingNewPermissions() ? (hasPerm('dashboard.overview') || hasPerm('dashboard.client')) : canAny(appRole, 'dashboard')
+  const canInsights = isAdmin || canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned')
+  const canStaffing = canDash || canFillRate || canInsights
+  const canWhosOn = isAdmin || canAny(appRole, 'live_status') || canDash
+  const canTime = !!isAdmin
+  const [params, setParams] = useSearchParams()
+  const URL_TAB = { staffing: 'staffing', 'whos-on': 'whos_on', time: 'time', fillrate: 'staffing', 'my-schedule': 'myshifts', trade: 'trade' }
+  const allowed = (t) => (t === 'staffing' ? canStaffing : t === 'whos_on' ? canWhosOn : t === 'time' ? canTime : true)
+  const [tab, setTabState] = useState(() => { const t = URL_TAB[params.get('tab')]; return t && allowed(t) ? t : 'claim' }) // claim | myshifts | trade | staffing | whos_on | time
+  const [staffView, setStaffView] = useState(params.get('view') || '')
+  useEffect(() => {
+    const t = URL_TAB[params.get('tab')]
+    if (t && allowed(t) && t !== tab) setTabState(t)
+    if (params.get('view')) setStaffView(params.get('view'))
+  }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
+  const setTab = (t) => {
+    setTabState(t)
+    const back = Object.entries(URL_TAB).find(([, v]) => v === t)?.[0]
+    setParams(back ? { tab: back } : {}, { replace: true })
+  }
   const [weekStart, setWeekStart] = useState(mondayOf(etNow()))
 
   // Click-to-call: { [profileId]: hasPhone } from call_directory() (no numbers).
@@ -619,9 +693,9 @@ export default function Schedule() {
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, marginBottom: 18, flexWrap: 'wrap' }}>
         <div>
           <h1 className="page-title">Schedule</h1>
-          <p className="page-sub">Claim your intervals for the week. First come, first served.</p>
+          <p className="page-sub">{TAB_SUB[tab] || 'Claim your intervals for the week. First come, first served.'}</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className={'btn ' + (tab === 'claim' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('claim')}>Schedule</button>
           <button className={'btn ' + (tab === 'myshifts' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('myshifts')}>My schedule</button>
           <button className={'btn ' + (tab === 'trade' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('trade')} style={{ position: 'relative' }}>
@@ -632,19 +706,23 @@ export default function Schedule() {
               </span>
             )}
           </button>
-          {canFillRate && (
-            <button className={'btn ' + (tab === 'fillrate' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('fillrate')}>Fill Rate</button>
-          )}
+          {canStaffing && <button className={'btn ' + (tab === 'staffing' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('staffing')}>Staffing</button>}
+          {canWhosOn && <button className={'btn ' + (tab === 'whos_on' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('whos_on')}>Who's On</button>}
+          {canTime && <button className={'btn ' + (tab === 'time' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('time')}>Time</button>}
         </div>
       </div>
 
-      <VtoBanner rows={vtoRows} schedules={schedules} />
+      {!MANAGER_TABS.has(tab) && <VtoBanner rows={vtoRows} schedules={schedules} />}
 
       {err && <div className="card" style={{ borderColor: 'var(--failed)', marginBottom: 16 }}><b style={{ color: 'var(--failed)' }}>Error.</b><p className="page-sub" style={{ marginTop: 6 }}>{err}</p></div>}
       {toast && <div style={{ position: 'fixed', bottom: 24, right: 24, background: 'var(--ink)', color: '#fff', padding: '11px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, zIndex: 2000, boxShadow: '0 8px 24px rgba(0,0,0,.3)' }}>{toast}</div>}
 
-      {tab === 'fillrate' ? (
-        <FillRateView />
+      {tab === 'staffing' ? (
+        <StaffingTab canDash={canDash} canFillRate={canFillRate} canInsights={canInsights} initialView={staffView} />
+      ) : tab === 'whos_on' ? (
+        <WhosOnTab canDash={canDash} />
+      ) : tab === 'time' ? (
+        <TimeAdmin embedded />
       ) : tab === 'claim' ? (
         <ClaimView
           isAdmin={isAdmin} canTeamView={isAdmin || !!me?.schedule_team_view} adminView={adminView} setAdminView={setAdminView} schedScope={schedScope} savedViews={savedViews}
