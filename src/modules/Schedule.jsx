@@ -200,15 +200,17 @@ function StaffingExtrasOnly({ extra, initial }) {
 }
 // Who's On tab = the dashboard's live floor (check-ins, adjust check-in, edit time) + team status. People without
 // the dashboard get the Who's On list they had before.
-function WhosOnTab({ canDash }) {
+function WhosOnTab({ canDash, canTeamStatus }) {
   return (
     <div>
       {canDash ? <Dashboard part="whos_on" fallback={<LiveStatus />} /> : <LiveStatus />}
-      <div style={{ marginTop: 28, marginBottom: 12 }}>
-        <h2 className="page-title" style={{ fontSize: 20 }}>Team status</h2>
-        <p className="page-sub">Who's online, everyone's self-set status, and who's out of office.</p>
-      </div>
-      <TeamStatus />
+      {canTeamStatus && <>
+        <div style={{ marginTop: 28, marginBottom: 12 }}>
+          <h2 className="page-title" style={{ fontSize: 20 }}>Team status</h2>
+          <p className="page-sub">Who's online, everyone's self-set status, and who's out of office.</p>
+        </div>
+        <TeamStatus />
+      </>}
     </div>
   )
 }
@@ -242,15 +244,25 @@ export default function Schedule() {
   // Schedule cleanup (Brittney 12/1, staging): the Staffing dashboard, Schedule insights, the Fill Rate tab,
   // Who's On and Time are tabs here now instead of their own menu items. ?tab= opens one directly
   // (the old addresses /dashboard, /insights, /live and /time send people here).
-  const canDash = usingNewPermissions() ? (hasPerm('dashboard.overview') || hasPerm('dashboard.client')) : canAny(appRole, 'dashboard')
-  const canInsights = isAdmin || canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned')
-  const canStaffing = canDash || canFillRate || canInsights
-  const canWhosOn = isAdmin || canAny(appRole, 'live_status') || canDash
-  const canTime = !!isAdmin
+  // Each tab has its own checkbox in Access & Permissions → "Schedule page — which tabs they see", and each view
+  // inside Staffing / Who's On / Time has its own too (Brittney 12/1). Before the new roles system, the old rules apply.
+  const NEW = usingNewPermissions()
+  const canDash = NEW ? (hasPerm('dashboard.overview') || hasPerm('dashboard.client')) : canAny(appRole, 'dashboard')
+  const canInsights = NEW ? hasPerm('schedule.insights') : (isAdmin || canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned'))
+  const canStaffing = NEW ? hasPerm('schedule.tab_staffing') : (canDash || canFillRate || canInsights)
+  const canWhosOn = NEW ? hasPerm('schedule.tab_whos_on') : (isAdmin || canAny(appRole, 'live_status') || canDash)
+  const canTime = NEW ? hasPerm('schedule.tab_time') : !!isAdmin
+  const canTabClaim = NEW ? hasPerm('schedule.tab_schedule') : true
+  const canTabMine = NEW ? hasPerm('schedule.tab_my') : true
+  const canTabTrade = NEW ? hasPerm('schedule.tab_trade') : true
+  const canTeamStatus = NEW ? hasPerm('schedule.team_status') : true
+  const timeEdit = NEW ? hasPerm('time.edit') : !!isAdmin
+  const timeDelete = NEW ? hasPerm('time.delete') : !!isAdmin
   const [params, setParams] = useSearchParams()
   const URL_TAB = { staffing: 'staffing', 'whos-on': 'whos_on', time: 'time', fillrate: 'staffing', 'my-schedule': 'myshifts', trade: 'trade' }
-  const allowed = (t) => (t === 'staffing' ? canStaffing : t === 'whos_on' ? canWhosOn : t === 'time' ? canTime : true)
-  const [tab, setTabState] = useState(() => { const t = URL_TAB[params.get('tab')]; return t && allowed(t) ? t : 'claim' }) // claim | myshifts | trade | staffing | whos_on | time
+  const allowed = (t) => ({ claim: canTabClaim, myshifts: canTabMine, trade: canTabTrade, staffing: canStaffing, whos_on: canWhosOn, time: canTime })[t] || false
+  const firstTab = ['claim', 'myshifts', 'trade', 'staffing', 'whos_on', 'time'].find(allowed) || null
+  const [tab, setTabState] = useState(() => { const t = URL_TAB[params.get('tab')]; return t && allowed(t) ? t : firstTab }) // claim | myshifts | trade | staffing | whos_on | time
   const [staffView, setStaffView] = useState(params.get('view') || '')
   useEffect(() => {
     const t = URL_TAB[params.get('tab')]
@@ -696,16 +708,16 @@ export default function Schedule() {
           <p className="page-sub">{TAB_SUB[tab] || 'Claim your intervals for the week. First come, first served.'}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className={'btn ' + (tab === 'claim' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('claim')}>Schedule</button>
-          <button className={'btn ' + (tab === 'myshifts' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('myshifts')}>My schedule</button>
-          <button className={'btn ' + (tab === 'trade' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('trade')} style={{ position: 'relative' }}>
+          {canTabClaim && <button className={'btn ' + (tab === 'claim' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('claim')}>Schedule</button>}
+          {canTabMine && <button className={'btn ' + (tab === 'myshifts' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('myshifts')}>My schedule</button>}
+          {canTabTrade && <button className={'btn ' + (tab === 'trade' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('trade')} style={{ position: 'relative' }}>
             Trade board
             {trades.filter(tr => tr.offered_by !== me?.id).length > 0 && (
               <span style={{ marginLeft: 7, background: 'var(--cta)', color: '#fff', fontSize: 11, fontWeight: 700, borderRadius: 999, padding: '1px 7px' }}>
                 {trades.filter(tr => tr.offered_by !== me?.id).length}
               </span>
             )}
-          </button>
+          </button>}
           {canStaffing && <button className={'btn ' + (tab === 'staffing' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('staffing')}>Staffing</button>}
           {canWhosOn && <button className={'btn ' + (tab === 'whos_on' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('whos_on')}>Who's On</button>}
           {canTime && <button className={'btn ' + (tab === 'time' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('time')}>Time</button>}
@@ -717,12 +729,14 @@ export default function Schedule() {
       {err && <div className="card" style={{ borderColor: 'var(--failed)', marginBottom: 16 }}><b style={{ color: 'var(--failed)' }}>Error.</b><p className="page-sub" style={{ marginTop: 6 }}>{err}</p></div>}
       {toast && <div style={{ position: 'fixed', bottom: 24, right: 24, background: 'var(--ink)', color: '#fff', padding: '11px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, zIndex: 2000, boxShadow: '0 8px 24px rgba(0,0,0,.3)' }}>{toast}</div>}
 
-      {tab === 'staffing' ? (
+      {!tab ? (
+        <div className="card"><p className="page-sub" style={{ margin: 0 }}>None of the Schedule tabs are part of your access yet. Ask an administrator if you need them.</p></div>
+      ) : tab === 'staffing' ? (
         <StaffingTab canDash={canDash} canFillRate={canFillRate} canInsights={canInsights} initialView={staffView} />
       ) : tab === 'whos_on' ? (
-        <WhosOnTab canDash={canDash} />
+        <WhosOnTab canDash={canDash} canTeamStatus={canTeamStatus} />
       ) : tab === 'time' ? (
-        <TimeAdmin embedded />
+        <TimeAdmin embedded allowed canEdit={timeEdit} canDelete={timeDelete} />
       ) : tab === 'claim' ? (
         <ClaimView
           isAdmin={isAdmin} canTeamView={isAdmin || !!me?.schedule_team_view} adminView={adminView} setAdminView={setAdminView} schedScope={schedScope} savedViews={savedViews}

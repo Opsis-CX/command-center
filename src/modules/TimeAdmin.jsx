@@ -31,8 +31,13 @@ function blockMins(b) {
   return mins
 }
 
-export default function TimeAdmin({ embedded } = {}) {
-  const { isAdmin } = useAuth()
+// Inside Schedule → Time (12/1): the Schedule page decides who gets the tab (allowed) and passes the separate
+// Edit and Delete checkboxes; the database enforces the same checkboxes. On its own (classic menu) it stays admin-only.
+export default function TimeAdmin({ embedded, allowed, canEdit, canDelete } = {}) {
+  const { isAdmin: adminFlag } = useAuth()
+  const isAdmin = allowed ?? adminFlag
+  const mayEdit = canEdit ?? adminFlag
+  const mayDelete = canDelete ?? adminFlag
 
   const today = new Date()
   const start = new Date(); start.setDate(today.getDate() - 14)
@@ -258,9 +263,9 @@ export default function TimeAdmin({ embedded } = {}) {
                         : <div style={{ fontSize: 13, fontWeight: 700, color: flagged ? 'var(--failed)' : 'var(--ink)' }}>{hrs(r.mins)}h</div>}
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      {r.running && <button title="Stop timer" onClick={() => stopEntry(r)} style={{ background: 'var(--failed)', border: 0, color: '#fff', borderRadius: 14, padding: '4px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Stop</button>}
-                      <button title="Edit" onClick={() => beginEdit(r)} style={iconBtn}>✎</button>
-                      <button title="Delete" onClick={() => deleteEntry(r)} style={iconBtn}>✕</button>
+                      {mayEdit && r.running && <button title="Stop timer" onClick={() => stopEntry(r)} style={{ background: 'var(--failed)', border: 0, color: '#fff', borderRadius: 14, padding: '4px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Stop</button>}
+                      {mayEdit && <button title="Edit" onClick={() => beginEdit(r)} style={iconBtn}>✎</button>}
+                      {mayDelete && <button title="Delete" onClick={() => deleteEntry(r)} style={iconBtn}>✕</button>}
                     </div>
                   </div>
                 )
