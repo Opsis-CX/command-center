@@ -429,6 +429,19 @@ export default function Sidebar({ open, onNavigate }) {
       return next
     })
   }, [location.pathname])
+  // Collapsible groups (Brittney 12/1): click a group name to fold it. Remembered per browser; the group holding
+  // the page you're on opens itself so you're never on a page you can't see in the menu.
+  const [closedGroups, setClosedGroups] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('cc_nav_closed') || '[]')) } catch { return new Set() } })
+  const flipGroup = (g) => setClosedGroups(prev => {
+    const n = new Set(prev); if (n.has(g)) n.delete(g); else n.add(g)
+    try { localStorage.setItem('cc_nav_closed', JSON.stringify([...n])) } catch { /* private window */ }
+    return n
+  })
+  useEffect(() => {
+    const path = location.pathname
+    const here = NAV.find(grp => grp.items.some(it => it.to === path || (it.children || []).some(c => c.to === path)))?.group
+    if (here && closedGroups.has(here)) flipGroup(here)
+  }, [location.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   // Is a single item visible to this person? Used to decide whether a group
   // header should render at all.
   const itemVisible = (item) => {
@@ -501,12 +514,14 @@ export default function Sidebar({ open, onNavigate }) {
           return (
             <div key={grp.group} className="nav-group">
               {grp.group ? (
-                <div className="nav-group-label"
-                  style={{ padding: '14px 12px 4px', fontSize: 10.5, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', opacity: .45 }}>
-                  {grp.group}
-                </div>
+                <button type="button" className={'nav-group-label' + (closedGroups.has(grp.group) ? ' closed' : '')}
+                  onClick={() => flipGroup(grp.group)} aria-expanded={!closedGroups.has(grp.group)}
+                  title={closedGroups.has(grp.group) ? 'Show this group' : 'Hide this group'}>
+                  <span>{grp.group}</span>
+                  <span className="nav-group-caret" aria-hidden="true">▾</span>
+                </button>
               ) : null}
-              {grp.items.map(renderItem)}
+              {!(grp.group && closedGroups.has(grp.group)) && grp.items.map(renderItem)}
             </div>
           )
         })}
