@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 // ============================================================
@@ -19,6 +19,12 @@ const KEY = (d) => `advent-2026-${String(d).padStart(2, '0')}`
 const reduceMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false } }
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }
+// Scoreable days tell the share button how the person did (so the card can show "3 of 3").
+const ResultCtx = React.createContext(null)
+function useReport(result, deps) {
+  const rep = useContext(ResultCtx)
+  useEffect(() => { if (rep) rep(result) }, deps)   // eslint-disable-line react-hooks/exhaustive-deps
+}
 function useSaved(userId, name, initial) {
   const k = `cc.advent2026.${userId || 'me'}.${name}`
   const [v, setV] = useState(() => lsGet(k, initial))
@@ -121,6 +127,8 @@ function Sparkles({ n = 12, spread = 70 }) {
 // ---------- shared pieces for the surprises ----------
 function Quiz({ items, emojiPrompt }) {
   const [picks, setPicks] = useState({})
+  const right = items.filter((it, i) => picks[i] === it.a).length, answered = Object.keys(picks).length
+  useReport(answered ? { num: right, den: items.length, label: 'correct', partial: answered < items.length } : null, [right, answered])
   return items.map((it, qi) => {
     const p = picks[qi]
     return (
@@ -208,6 +216,7 @@ function SpotDifference() {
   const [found, setFound] = useState([])
   const [showAll, setShowAll] = useState(false)
   const pick = (i) => setFound(f => (f.includes(i) ? f : [...f, i]))
+  useReport(found.length ? { num: found.length, den: 5, label: 'differences found', partial: found.length < 5 } : null, [found.length])
   return (
     <div className="xcal-box">
       <div className="xcal-q">Find the 5 differences between the two pictures — click them on either picture.</div>
@@ -254,6 +263,8 @@ const SCRAMBLE = [{ s: 'NSLETI', w: 'TINSEL', h: 'Shiny strands that go on the t
   { s: 'TOELSTIME', w: 'MISTLETOE', h: 'Stand under it and you might get a kiss' }, { s: 'DEERNIRE', w: 'REINDEER', h: 'They pull the sleigh' }]
 function Scramble() {
   const [vals, setVals] = useState({}), [state, setState] = useState({})
+  const solvedN = SCRAMBLE.filter((it, i) => (state[i] || {}).result === 'yes').length
+  useReport(solvedN ? { num: solvedN, den: SCRAMBLE.length, label: 'unscrambled', partial: solvedN < SCRAMBLE.length } : null, [solvedN])
   return SCRAMBLE.map((it, i) => {
     const st = state[i] || {}
     const check = () => setState(s => ({ ...s, [i]: { ...st, result: (vals[i] || '').trim().toUpperCase() === it.w ? 'yes' : 'no' } }))
@@ -486,16 +497,36 @@ async function svgToPngFile(svg, name, caption) {
   return new File([blob], name, { type: 'image/png' })
 }
 // A simple picture card for any day ("Day 7 · Christmas Movie Trivia"), for sharing in team chat.
-async function dayCardFile(day, emoji, title, extra) {
-  const W = 720, H = 360, c = document.createElement('canvas'); c.width = W; c.height = H
+async function dayCardFile(day, emoji, title, extra, result) {
+  const W = 720, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0F6E7A'); bg.addColorStop(1, '#2C8FD6'); g.fillStyle = bg; g.fillRect(0, 0, W, H)
-  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${.15 + ((i * 37) % 60) / 100})`; g.beginPath(); g.arc((i * 211) % W, (i * 97) % H, 1 + (i % 3), 0, 7); g.fill() }
-  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect ? g.roundRect(40, 40, W - 80, H - 80, 24) : g.rect(40, 40, W - 80, H - 80); g.fill()
-  g.textAlign = 'center'; g.fillStyle = '#0F6E7A'; g.font = '700 22px Montserrat, Poppins, sans-serif'; g.fillText('25 DAYS OF CHRISTMAS', W / 2, 88)
-  g.font = '700 64px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0B3F5C'; g.fillText(day ? `Day ${day}` : 'My progress', W / 2, 165)
-  g.font = '600 30px Montserrat, Poppins, sans-serif'; g.fillStyle = '#12506B'; g.fillText(`${emoji} ${title}`.slice(0, 40), W / 2, 220)
-  g.font = '500 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(extra, W / 2, 272)
+  for (let i = 0; i < 110; i++) { g.fillStyle = `rgba(255,255,255,${.12 + ((i * 37) % 60) / 100})`; g.beginPath(); g.arc((i * 211) % W, (i * 97) % H, 1 + (i % 3), 0, 7); g.fill() }
+  const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h) }
+  g.fillStyle = 'rgba(255,255,255,.96)'; rr(36, 36, W - 72, H - 72, 26); g.fill()
+  g.strokeStyle = '#E3B23C'; g.lineWidth = 3; rr(44, 44, W - 88, H - 88, 20); g.stroke()
+  g.textAlign = 'center'
+  g.fillStyle = '#0F6E7A'; g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillText('25 DAYS OF CHRISTMAS', W / 2, 84)
+  g.fillStyle = '#0B3F5C'; g.font = '700 46px Montserrat, Poppins, sans-serif'; g.fillText(day ? `Day ${day}` : 'My progress', W / 2, 138)
+  g.font = '600 26px Montserrat, Poppins, sans-serif'; g.fillStyle = '#12506B'; g.fillText(`${emoji} ${title}`.slice(0, 42), W / 2, 178)
+  if (result && result.den) {
+    const perfect = result.num === result.den
+    g.font = '800 84px Montserrat, Poppins, sans-serif'; g.fillStyle = perfect ? '#B8860B' : '#0F6E7A'; g.fillText(`${result.num} / ${result.den}`, W / 2, 262)
+    g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.label || '', W / 2, 306)
+    if (result.den <= 5) {   // gold stars
+      const sx = W / 2 - (result.den * 44) / 2 + 22
+      g.font = '38px sans-serif'; for (let i = 0; i < result.den; i++) { g.fillStyle = i < result.num ? '#E3B23C' : '#D9E2E8'; g.fillText('★', sx + i * 44, 350) }
+    } else {         // progress bar
+      g.fillStyle = '#DCE6EC'; rr(160, 322, W - 320, 18, 9); g.fill(); g.fillStyle = perfect ? '#E3B23C' : '#17758A'; rr(160, 322, Math.max(18, (W - 320) * result.num / result.den), 18, 9); g.fill()
+    }
+    if (result.extra || perfect) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#B8860B'; g.fillText(result.extra || (result.den > 1 ? 'Perfect score! 🎉' : ''), W / 2, 376) }
+  } else if (result && result.text) {
+    g.font = '800 40px Montserrat, Poppins, sans-serif'; g.fillStyle = '#B8860B'; g.fillText(result.text, W / 2, 272)
+    g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.extra || '', W / 2, 312)
+  } else {
+    g.font = '600 24px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(extra, W / 2, 285)
+    g.font = '64px sans-serif'; g.fillText(emoji, W / 2, 350)
+  }
   const blob = await new Promise(res => c.toBlob(res, 'image/png'))
   return new File([blob], day ? `christmas-day-${day}.png` : 'christmas-calendar.png', { type: 'image/png' })
 }
@@ -544,6 +575,8 @@ function Bingo({ userId }) {
   for (let c = 0; c < 5; c++) lines.push([0, 1, 2, 3, 4].map(r => r * 5 + c))
   lines.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20])
   const bingo = lines.some(l => l.every(has))
+  const marked = Array.from({ length: 25 }, (_, i) => i).filter(has).length - 1
+  useReport(marked ? { num: marked, den: 24, label: 'squares marked', extra: bingo ? 'BINGO! 🎉' : '', partial: !bingo } : null, [marked, bingo])
   return (
     <div className="xcal-box">
       <div className="xcal-q">Mark off the things you've done this season (just for you — nobody else sees it).</div>
@@ -624,6 +657,7 @@ function Puzzle() {
   const [tiles, setTiles] = useState(start)
   const [sel, setSel] = useState(null)
   const solved = tiles.every((t, i) => t === i)
+  useReport(solved ? { text: 'Puzzle solved!', extra: '🧩 All the pieces fit' } : null, [solved])
   const tap = (i) => {
     if (solved) return
     if (sel == null) { setSel(i); return }
@@ -847,6 +881,8 @@ function Characters() {
     { clues: ["I'm known for one very shiny feature.", 'The other reindeer used to laugh and call me names.', 'One foggy Christmas Eve, I guided Santa\'s sleigh.'], options: ['Dasher', 'Rudolph', 'Olive', 'Blitzen'], a: 1 },
     { clues: ['I was visited by three ghosts in one night.', 'My famous words were "Bah! Humbug!"', 'I woke up on Christmas morning a changed man.'], options: ['Ebenezer Scrooge', 'Mr. Potter', 'The Grinch', 'Kris Kringle'], a: 0 }]
   const [n, setN] = useState({}), [p, setP] = useState({})
+  const gotIt = chars.filter((c, i) => p[i] === c.a).length, tried = Object.keys(p).length
+  useReport(tried ? { num: gotIt, den: chars.length, label: 'guessed right', partial: tried < chars.length } : null, [gotIt, tried])
   return chars.map((c, i) => (
     <div key={i} className="xcal-box">
       <div className="xcal-q">Mystery character #{i + 1}</div>
@@ -868,6 +904,7 @@ export default function Advent({ onClose, userId, canPreview }) {
   const [opened, setOpened] = useState(() => lsGet(cacheKey, []))
   const [opening, setOpening] = useState(null)
   const [day, setDay] = useState(null)
+  const [result, setResult] = useState(null)   // how they did today (from scoreable days), for the share card
   const [bonus, setBonus] = useState(null)   // { day, tokens } — a token surprise hidden behind today's door (Becky, 2026-12-01)
   const still = reduceMotion()
   useEffect(() => {
@@ -900,11 +937,13 @@ export default function Advent({ onClose, userId, canPreview }) {
     setTimeout(() => { markOpened(d); setOpening(null); setDay(d) }, 820)
   }
   const [sharing, setSharing] = useState(false)
-  const shareCard = async (d, e, t, extra, text) => {
+  const shareCard = async (d, e, t, extra, text, res) => {
     if (sharing) return
     setSharing(true)
-    try { attachToChat(await dayCardFile(d, e, t, extra), text, onClose) } catch { setSharing(false) }
+    try { attachToChat(await dayCardFile(d, e, t, extra, res), text, onClose) } catch { setSharing(false) }
   }
+  const reportResult = React.useCallback((r) => setResult(r ? { ...r, day } : null), [day])
+  const curResult = result && result.day === day ? result : null
   const D = day ? DAYS[day - 1] : null
   const footer = (today === 0 || preview)
     ? (preview ? <><span className="xcal-script" style={{ fontSize: 24 }}>Preview</span><span style={{ width: 2, height: 30, background: '#9FC4D4' }} /><span className="xcal-script" style={{ fontSize: 19 }}>Testing — every present is unlocked for admins</span></>
@@ -970,9 +1009,9 @@ export default function Advent({ onClose, userId, canPreview }) {
                   <button className="xcal-btn" onClick={() => { onClose(); if (!/^\/tokens/.test(window.location.pathname)) { window.history.pushState({}, '', '/tokens'); window.dispatchEvent(new PopStateEvent('popstate')) } }}>See my tokens</button>
                 </div>
               )}
-              <D.C userId={userId} onClose={onClose} />
+              <ResultCtx.Provider value={reportResult}><D.C userId={userId} onClose={onClose} /></ResultCtx.Provider>
               <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}`)}>💬 Share in team chat</button>
+                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}` + (curResult && curResult.den ? ` — I got ${curResult.num} of ${curResult.den}${curResult.label ? ' ' + curResult.label : ''}!` : curResult && curResult.text ? ` — ${curResult.text}` : ''), curResult)}>💬 {curResult ? 'Share my score in team chat' : 'Share in team chat'}</button>
                 <span className="xcal-small">Adds a card to the chat you have open. You pick the chat and hit Send.</span>
               </div>
             </div>
