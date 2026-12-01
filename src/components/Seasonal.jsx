@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { createPortal } from 'react-dom'
 import Advent from './Advent'
+import Journey from './Journey'
 import { HolidayLayer, HolidayPickerDock, HolidayPicker, HOLIDAY_KEYS, inHolidayWindow } from './HolidayModes'
 
 // ============================================================
@@ -1059,6 +1060,7 @@ body.cc-christmas [data-cc-chatpane] .btn-primary, body.cc-christmas [data-cc-ch
   font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; border: 1px solid #0B5961; background: linear-gradient(180deg, #1A7F89 0%, #0F6670 55%, #0C5A63 100%);
   box-shadow: 0 8px 18px -10px rgba(8,70,78,.85), inset 0 1px 0 rgba(255,255,255,.22); transition: transform .15s, box-shadow .15s; }
 .xm-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -12px rgba(8,70,78,.9), inset 0 1px 0 rgba(255,255,255,.25); }
+.xm-jbtn { background: linear-gradient(180deg, #2F6FB0 0%, #174E86 100%) !important; box-shadow: 0 10px 20px -12px rgba(10,40,90,.9), inset 0 0 0 1.5px rgba(233,238,244,.8), inset 0 1px 0 rgba(255,255,255,.3) !important; }
 .xm-btn:focus-visible { outline: 2px solid #7DD3DC; outline-offset: 2px; }
 .xm-day { background: #EAF6F8; color: #0C5A63; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(12,90,99,.15); }
   display: grid; place-items: center; font: inherit; font-size: 22px; font-weight: 800; color: #0F5B64; transition: transform .15s, box-shadow .15s; }
@@ -1160,27 +1162,43 @@ const xmDay = () => {
   const [mo, da] = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).split('/').map(Number)
   return mo === 12 ? Math.min(25, da) : 1   // before December the badge shows Day 1 (the calendar itself says "Coming December 1")
 }
-function XmButton({ onOpen }) {
+function XmButton({ onOpen, onOpenJourney }) {
   const left = useAnchorRect('.workbar .wb-left', 800), right = useAnchorRect('.workbar .wb-right', 800), bar = useAnchorRect('.workbar', 800), top = useAnchorRect('.topbar', 800)
   if (!bar) return null
   const lo = (left ? left.right : bar.left) + 22, hi = (right ? right.left : bar.right) - 22
   const center = top ? top.left + top.width / 2 : bar.left + bar.width / 2
   const half = Math.min(center - lo, hi - center)
   const day = xmDay()
-  const longW = textWidth('25 Days of Christmas', '700 13.5px Montserrat') + 24 + 54 + 14 + 3 * 9 + 20
-  const shortW = textWidth('25 Days', '700 13.5px Montserrat') + 24 + 54 + 14 + 3 * 9 + 20
-  let mode = half * 2 >= longW ? 'long' : half * 2 >= shortW ? 'short' : null
+  const btnW = (label) => textWidth(label, '700 13.5px Montserrat') + 24 + 54 + 14 + 3 * 9 + 20
+  const longW = btnW('25 Days of Christmas'), shortW = btnW('25 Days')
+  const jLongW = btnW('The Journey to Christmas'), jShortW = btnW('Journey')
+  const GAP = 10, avail = half * 2
+  // fit both buttons side by side: full names, then short names; if even that is too tight, the 25 Days button keeps the room alone
+  let mode = null, jMode = null
+  if (onOpenJourney && avail >= longW + jLongW + GAP) { mode = 'long'; jMode = 'long' }
+  else if (onOpenJourney && avail >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short' }
+  else if (onOpenJourney && hi - lo >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short' }
+  else mode = avail >= longW ? 'long' : avail >= shortW ? 'short' : null
   let boxLeft = center - half, boxW = half * 2
+  if (jMode && avail < shortW + jShortW + GAP) { boxLeft = lo; boxW = hi - lo }
   if (!mode && hi - lo >= shortW) { mode = 'short'; boxLeft = lo; boxW = hi - lo }
   if (!mode) return null
   return (
-    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: GAP, pointerEvents: 'none' }}>
       <button className="xm-btn" onClick={onOpen} title="Open the 25 Days of Christmas">
         <XImg name="gift" h={22} />
         <span>{mode === 'long' ? '25 Days of Christmas' : '25 Days'}</span>
         <span className="xm-day">Day {day}</span>
         <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
+      {jMode && (
+        <button className="xm-btn xm-jbtn" onClick={onOpenJourney} title="Open The Journey to Christmas (optional daily reading from Luke)">
+          <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>📖</span>
+          <span>{jMode === 'long' ? 'The Journey to Christmas' : 'Journey'}</span>
+          <span className="xm-day">Day {day}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      )}
     </div>
   )
 }
@@ -1676,13 +1694,13 @@ const CONFETTI = [
 class AdventGuard extends React.Component {
   state = { err: null }
   static getDerivedStateFromError(err) { return { err } }
-  componentDidCatch(err) { try { console.error('25 Days failed to open', err) } catch { /* ignore */ } }
+  componentDidCatch(err) { try { console.error('Holiday popup failed to open', err) } catch { /* ignore */ } }
   render() {
     if (!this.state.err) return this.props.children
     return (
       <div role="alert" onClick={this.props.onClose} style={{ position: 'fixed', inset: 0, zIndex: 2147483000, background: 'rgba(6,26,44,.55)', display: 'grid', placeItems: 'center', padding: 16 }}>
         <div onClick={e => e.stopPropagation()} style={{ background: '#fff', color: '#0E2A44', borderRadius: 16, padding: '20px 24px', maxWidth: 520, fontFamily: 'Montserrat, system-ui, sans-serif' }}>
-          <b>The 25 Days calendar hit a problem.</b>
+          <b>{this.props.name || 'The 25 Days calendar'} hit a problem.</b>
           <div style={{ marginTop: 8, fontSize: 13, wordBreak: 'break-word' }}>{String(this.state.err && (this.state.err.message || this.state.err))}</div>
           <button className="btn" style={{ marginTop: 14 }} onClick={this.props.onClose}>Close</button>
         </div>
@@ -1704,6 +1722,7 @@ export default function Seasonal() {
   const xmCacheKey = user?.id ? `cc.${XMAS_KEY}.${user.id}` : null
   const [holiday, setHolidayState] = useState('off')   // off | christmas | hanukkah | kwanzaa (saved per person)
   const [adventOpen, setAdventOpen] = useState(false)
+  const [journeyOpen, setJourneyOpen] = useState(false)
   const [canPreview, setCanPreview] = useState(false)
   const [garlandRight, setGarlandRight] = useState(null)
   const [garlandAway, setGarlandAway] = useState(false)
@@ -1922,10 +1941,14 @@ export default function Seasonal() {
       <XmFrame />
       <XmTopGarland onRight={setGarlandRight} hidden={garlandAway} />
       <XmHeader mode={holiday} setMode={setHoliday} options={holidayOptions} garlandRight={garlandRight} onTight={setGarlandAway} />
-      <XmButton onOpen={() => setAdventOpen(true)} />
+      <XmButton onOpen={() => setAdventOpen(true)} onOpenJourney={() => setJourneyOpen(true)} />
       {adventOpen && createPortal(
         <AdventGuard onClose={() => setAdventOpen(false)}>
           <Advent onClose={() => setAdventOpen(false)} userId={user?.id} canPreview={canPreview} />
+        </AdventGuard>, document.body)}
+      {journeyOpen && createPortal(
+        <AdventGuard name="The Journey to Christmas" onClose={() => setJourneyOpen(false)}>
+          <Journey onClose={() => setJourneyOpen(false)} userId={user?.id} />
         </AdventGuard>, document.body)}
       {xmMode && <XmModeLayer />}
       <div className="cc-season-layer" aria-hidden="true">
