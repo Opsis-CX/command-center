@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { createPortal } from 'react-dom'
 import Advent from './Advent'
 
 // ============================================================
@@ -1665,6 +1666,26 @@ const CONFETTI = [
   () => <Sparkle size={14} />, () => <Sparkle size={12} color="#F9A8D4" />, () => <Pumpkin size={18} face={false} />,
 ]
 
+
+// Shows the 25 Days calendar above everything (rendered straight into the page body). If it ever fails to draw,
+// it says so on screen with the reason instead of silently doing nothing (2026-12-01, Brittney: it would not open).
+class AdventGuard extends React.Component {
+  state = { err: null }
+  static getDerivedStateFromError(err) { return { err } }
+  componentDidCatch(err) { try { console.error('25 Days failed to open', err) } catch { /* ignore */ } }
+  render() {
+    if (!this.state.err) return this.props.children
+    return (
+      <div role="alert" onClick={this.props.onClose} style={{ position: 'fixed', inset: 0, zIndex: 2147483000, background: 'rgba(6,26,44,.55)', display: 'grid', placeItems: 'center', padding: 16 }}>
+        <div onClick={e => e.stopPropagation()} style={{ background: '#fff', color: '#0E2A44', borderRadius: 16, padding: '20px 24px', maxWidth: 520, fontFamily: 'Montserrat, system-ui, sans-serif' }}>
+          <b>The 25 Days calendar hit a problem.</b>
+          <div style={{ marginTop: 8, fontSize: 13, wordBreak: 'break-word' }}>{String(this.state.err && (this.state.err.message || this.state.err))}</div>
+          <button className="btn" style={{ marginTop: 14 }} onClick={this.props.onClose}>Close</button>
+        </div>
+      </div>
+    )
+  }
+}
 export default function Seasonal() {
   const { user } = useAuth()
   const [on, setOn] = useState(null)
@@ -1863,7 +1884,10 @@ export default function Seasonal() {
       <XmTopGarland onRight={setGarlandRight} hidden={garlandAway} />
       <XmHeader mode={xmMode} setMode={setXmMode} garlandRight={garlandRight} onTight={setGarlandAway} />
       <XmButton onOpen={() => setAdventOpen(true)} />
-      {adventOpen && <Advent onClose={() => setAdventOpen(false)} userId={user?.id} canPreview={canPreview} />}
+      {adventOpen && createPortal(
+        <AdventGuard onClose={() => setAdventOpen(false)}>
+          <Advent onClose={() => setAdventOpen(false)} userId={user?.id} canPreview={canPreview} />
+        </AdventGuard>, document.body)}
       {xmMode && <XmModeLayer />}
       <div className="cc-season-layer" aria-hidden="true">
         {bursts.map(b => (

@@ -32,7 +32,7 @@ export function adventToday(d = new Date()) {
 
 const TEAL = '#0F6E7A', NAVY = '#0E2A44'
 const CSS = `
-.ad-wrap { position: fixed; inset: 0; z-index: 2600; background: rgba(6,26,44,.55); display: grid; place-items: center; padding: 14px; }
+.ad-wrap { position: fixed; inset: 0; z-index: 2147482000; background: rgba(6,26,44,.55); display: grid; place-items: center; padding: 14px; }
 .ad-card { position: relative; width: min(820px, 100%); max-height: calc(100vh - 28px); display: flex; flex-direction: column; border-radius: 34px; overflow: hidden;
   border: 3px solid rgba(255,255,255,.92); box-shadow: 0 0 0 2px rgba(150,215,255,.45), 0 0 46px rgba(110,200,255,.55), 0 30px 80px -20px rgba(0,20,50,.7);
   background: url(${ART}adv_glitter.png) 0 0 / 320px 320px repeat, radial-gradient(120% 70% at 50% 0%, rgba(150,215,255,.55), transparent 60%),
