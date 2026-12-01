@@ -1335,7 +1335,7 @@ function XmFrame() {
     // the garlands trail off softly where they end instead of stopping in a straight line
     piece('corner_tl', base('corner_tl') * .84, left - 14, top - 8, 2 / 392, 22 / 275, { style: trail('to right', 62), skip: (fx) => fx > .8 }),
     piece('corner_tr', base('corner_tr') * .9, right + 6, top - 10, 920 / 935, 22 / 365, { style: trail('to left', 78), skip: (fx) => fx < .16 }),
-    piece('snowman', base('snowman'), left, bottom, 2 / 442, 1),
+    // The painted snowman bottom-left was removed on 2026-12-01 (Brittney): it sat over the chat list.
     piece('corner_br', base('corner_br') * 1.5, main.right + 14, bottom + 4, 1, 1),
   ]
   layoutRef.current = pieces
