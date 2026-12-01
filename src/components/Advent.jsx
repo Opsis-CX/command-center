@@ -68,6 +68,7 @@ const CSS = `
   box-shadow: 0 0 0 3px #FFD35C, 0 0 18px 6px rgba(255,214,92,.75); animation: adGlow 2.4s ease-in-out infinite; }
 @keyframes adGlow { 0%, 100% { box-shadow: 0 0 0 3px #FFD35C, 0 0 14px 4px rgba(255,214,92,.6) } 50% { box-shadow: 0 0 0 3px #FFE38F, 0 0 24px 9px rgba(255,214,92,.85) } }
 .xcal-door.opened .xcal-num { color: ${TEAL}; }
+.xcal-door.today.opened .xcal-num { color: #fff; }
 .xcal-door .xcal-lid { clip-path: inset(0 0 63% 0); }
 .xcal-door.opening .xcal-lid { animation: adLid .75s cubic-bezier(.3,.6,.4,1) forwards; }
 .xcal-door.opening .xcal-base { animation: adShake .35s ease-in-out 2; }
