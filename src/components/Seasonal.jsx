@@ -1172,33 +1172,47 @@ function XmButton({ onOpen, onOpenJourney }) {
   const longW = btnW('25 Days of Christmas'), shortW = btnW('25 Days')
   const jLongW = btnW('The Journey to Christmas'), jShortW = btnW('Journey')
   const GAP = 10, avail = half * 2
-  // fit both buttons side by side: full names, then short names; if even that is too tight, the 25 Days button keeps the room alone
-  let mode = null, jMode = null
-  if (onOpenJourney && avail >= longW + jLongW + GAP) { mode = 'long'; jMode = 'long' }
-  else if (onOpenJourney && avail >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short' }
-  else if (onOpenJourney && hi - lo >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short' }
-  else mode = avail >= longW ? 'long' : avail >= shortW ? 'short' : null
-  let boxLeft = center - half, boxW = half * 2
-  if (jMode && avail < shortW + jShortW + GAP) { boxLeft = lo; boxW = hi - lo }
+  // The Journey button lives at the top left (beside Frosty, left of the centered 25 Days button) when there is room;
+  // on tighter headers it slides in next to the 25 Days button, and on the tightest it steps aside.
+  const mode25 = avail >= longW ? 'long' : avail >= shortW ? 'short' : null
+  const w25 = mode25 === 'long' ? longW : shortW
+  const slot = (center - w25 / 2) - GAP - lo
+  let mode = mode25, jMode = null, jLeft = null
+  if (onOpenJourney && mode25) {
+    if (slot >= jLongW) { jMode = 'long'; jLeft = lo }
+    else if (slot >= jShortW) { jMode = 'short'; jLeft = lo }
+  }
+  let boxLeft = center - half, boxW = half * 2, together = false
+  if (onOpenJourney && !jMode) {
+    if (avail >= longW + jLongW + GAP) { mode = 'long'; jMode = 'long'; together = true }
+    else if (avail >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short'; together = true }
+    else if (hi - lo >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short'; together = true; boxLeft = lo; boxW = hi - lo }
+  }
   if (!mode && hi - lo >= shortW) { mode = 'short'; boxLeft = lo; boxW = hi - lo }
   if (!mode) return null
+  const journeyBtn = (
+    <button className="xm-btn xm-jbtn" onClick={onOpenJourney} title="Open The Journey to Christmas (optional daily reading from Luke)">
+      <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>📖</span>
+      <span>{jMode === 'long' ? 'The Journey to Christmas' : 'Journey'}</span>
+      <span className="xm-day">Day {day}</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button>
+  )
   return (
-    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: GAP, pointerEvents: 'none' }}>
-      <button className="xm-btn" onClick={onOpen} title="Open the 25 Days of Christmas">
-        <XImg name="gift" h={22} />
-        <span>{mode === 'long' ? '25 Days of Christmas' : '25 Days'}</span>
-        <span className="xm-day">Day {day}</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
-      {jMode && (
-        <button className="xm-btn xm-jbtn" onClick={onOpenJourney} title="Open The Journey to Christmas (optional daily reading from Luke)">
-          <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>📖</span>
-          <span>{jMode === 'long' ? 'The Journey to Christmas' : 'Journey'}</span>
+    <>
+      <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: GAP, pointerEvents: 'none' }}>
+        <button className="xm-btn" onClick={onOpen} title="Open the 25 Days of Christmas">
+          <XImg name="gift" h={22} />
+          <span>{mode === 'long' ? '25 Days of Christmas' : '25 Days'}</span>
           <span className="xm-day">Day {day}</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
+        {jMode && together && journeyBtn}
+      </div>
+      {jMode && !together && (
+        <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: jLeft, zIndex: 2360, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>{journeyBtn}</div>
       )}
-    </div>
+    </>
   )
 }
 // Painted pieces around the page content: garlands on the top corners (with the hanging ornaments),
