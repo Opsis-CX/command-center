@@ -6,6 +6,7 @@
 //  The pages themselves are unchanged and keep their own addresses and access checks; this adds the
 //  left-hand settings menu around them (AdminFrame) and decides who sees which item (useAdminNav).
 // ============================================================
+import { useEffect, useState } from 'react'
 import { NavLink, Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
@@ -17,40 +18,40 @@ import { useWorkspace } from '../lib/workspace'
 // ws: true = saved per workspace (Opsis CX or the client picked in Workspace) — the portal's "Your setup" tools,
 // which Opsis uses for itself too (Brittney 11/27).
 export const ADMIN_NAV = [
-  { group: 'Your setup', items: [
-    { to: '/w/qasettings', label: 'QA settings', perm: '__portal', ws: true },
-    { to: '/w/kb', label: 'Knowledge base (what the AI knows)', perm: '__portal', ws: true },
-    { to: '/w/connect', label: 'Connect your calls', perm: '__portal', ws: true },
-    { to: '/w/phonesetup', label: 'Phone setup', perm: '__portal', ws: true },
-    { to: '/w/callflow', label: 'Call flow', perm: '__portal', ws: true },
-    { to: '/w/team', label: 'Team & access', perm: '__portal', ws: true },
-    { to: '/w/brandset', label: 'Portal settings', perm: '__portal', ws: true },
-  ] },
-  { group: 'Company', items: [
+  { group: 'Configuration', items: [
     { to: '/branding', label: 'Branding', perm: '__admin' },
     { to: '/dashboard-settings', label: 'Dashboard', perm: '__admin' },
     { to: '/alerts', label: 'Alerts', perm: '__admin' },
-    { to: '/integrations', label: 'Integrations', perm: '__admin' },
-    { to: '/chat-support', label: 'Chat support lines', perm: '__admin' },
-  ] },
-  { group: 'People & access', items: [
-    { to: '/roles', label: 'Access & Permissions', perm: '__admin' },
-    { to: '/people', label: 'People & tags', perm: 'people_and_tags.view_only' },
-    { to: '/positions', label: 'Positions', perm: 'positions.view_only' },
-  ] },
-  { group: 'Schedule', items: [
     { to: '/schedule-settings', label: 'Schedule settings', perm: '__admin' },
     { to: '/schedule-rules', label: 'Schedule rules', perm: '__admin' },
-  ] },
-  { group: 'Opsis admin', items: [
+    { to: '/chat-support', label: 'Chat support lines', perm: '__admin' },
     { to: '/clients', label: 'Clients', perm: 'clients.view_only' },
     { to: '/cc-clients', label: 'Contact center clients', perm: 'clients.view_only' },
     { to: '/service-account', label: 'Service account', perm: '__admin' },
+  ] },
+  { group: 'Backend', items: [
     { to: '/updates', label: 'Updates', perm: '__updates_post' },
     { to: '/backend/quotes', label: 'Daily quotes', perm: '__admin' },
     { to: '/backend/spotlight', label: 'Spotlight', perm: '__admin' },
     { to: '/sms-consents', label: 'SMS consent', perm: '__admin' },
     { to: '/survey', label: 'New hire survey', perm: '__admin' },
+  ] },
+  { group: 'Integrations', items: [
+    { to: '/integrations', label: 'Integrations', perm: '__admin' },
+    { to: '/w/connect', label: 'Connect your calls', perm: '__portal', ws: true },
+  ] },
+  { group: 'Access & Permissions', items: [
+    { to: '/roles', label: 'Access & Permissions', perm: '__admin' },
+    { to: '/people', label: 'People & tags', perm: 'people_and_tags.view_only' },
+    { to: '/positions', label: 'Positions', perm: 'positions.view_only' },
+  ] },
+  { group: 'Portal', ws: true, items: [
+    { to: '/w/qasettings', label: 'QA settings', perm: '__portal', ws: true },
+    { to: '/w/kb', label: 'Knowledge base (what the AI knows)', perm: '__portal', ws: true },
+    { to: '/w/phonesetup', label: 'Phone setup', perm: '__portal', ws: true },
+    { to: '/w/callflow', label: 'Call flow', perm: '__portal', ws: true },
+    { to: '/w/team', label: 'Team & access', perm: '__portal', ws: true },
+    { to: '/w/brandset', label: 'Portal settings', perm: '__portal', ws: true },
   ] },
 ]
 const ADMIN_PATHS = new Set(ADMIN_NAV.flatMap(g => g.items.map(i => i.to)))
@@ -81,21 +82,30 @@ export function AdminHome() {
 export function AdminFrame({ path, children }) {
   const nav = useAdminNav()
   const { name } = useWorkspace()
+  // Dropdowns (Brittney 12/1): the group holding the page you're on starts open; the rest stay closed until clicked.
+  const [open, setOpen] = useState(() => new Set())
+  const here = nav.find(g => g.items.some(i => i.to === path))?.group
+  useEffect(() => { if (here) setOpen(o => (o.has(here) ? o : new Set([...o, here]))) }, [here])
   if (!isAdminPath(path) || !nav.length) return children
+  const flip = (g) => setOpen(o => { const n = new Set(o); if (n.has(g)) n.delete(g); else n.add(g); return n })
   return (
     <div className="adm">
       <nav className="adm-nav" aria-label="Admin settings">
         <div className="adm-title">Admin settings</div>
-        {nav.map(g => (
-          <div key={g.group} className="adm-group">
-            <div className="adm-cap">{g.group}{g.group === 'Your setup' ? <span className="adm-ws"> · {name}</span> : null}</div>
-            {g.items.map(i => (
-              <NavLink key={i.to} to={i.to} className={({ isActive }) => 'adm-item' + (isActive ? ' on' : '')}>
-                {i.label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
+        {nav.map(g => {
+          const isOpen = open.has(g.group)
+          return (
+            <div key={g.group} className="adm-group">
+              <button type="button" className={'adm-head' + (isOpen ? ' on' : '')} onClick={() => flip(g.group)} aria-expanded={isOpen}>
+                <span>{g.group}{g.ws ? <span className="adm-ws"> · {name}</span> : null}</span>
+                <span className="adm-caret" aria-hidden="true">▸</span>
+              </button>
+              {isOpen && g.items.map(i => (
+                <NavLink key={i.to} to={i.to} className={({ isActive }) => 'adm-item' + (isActive ? ' on' : '')}>{i.label}</NavLink>
+              ))}
+            </div>
+          )
+        })}
       </nav>
       <div className="adm-page">{children}</div>
     </div>

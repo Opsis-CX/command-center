@@ -1322,3 +1322,8 @@ body{
 .adm-page{min-width:0}
 @media (max-width:900px){.adm{grid-template-columns:1fr}.adm-nav{position:static;max-height:none}}
 .adm-ws{text-transform:none;letter-spacing:0;font-weight:600;color:var(--accent)}
+.adm-head{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13.5px;font-weight:700;color:var(--ink)}
+.adm-head:hover,.adm-head:focus-visible{background:var(--canvas)}
+.adm-caret{font-size:11px;color:var(--ink-soft);transition:transform .15s}
+.adm-head.on .adm-caret{transform:rotate(90deg)}
+.adm-group .adm-item{padding-left:20px}
