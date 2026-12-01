@@ -1062,6 +1062,12 @@ body.cc-christmas [data-cc-chatpane] .btn-primary, body.cc-christmas [data-cc-ch
   font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; border: 1px solid #0B5961; background: linear-gradient(180deg, #1A7F89 0%, #0F6670 55%, #0C5A63 100%);
   box-shadow: 0 8px 18px -10px rgba(8,70,78,.85), inset 0 1px 0 rgba(255,255,255,.22); transition: transform .15s, box-shadow .15s; }
 .xm-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -12px rgba(8,70,78,.9), inset 0 1px 0 rgba(255,255,255,.25); }
+.xm-menu { position: absolute; top: calc(100% + 6px); left: 50%; margin-left: -135px; width: 270px; padding: 6px; border-radius: 16px; background: #fff; border: 1px solid #CFE3E8; box-shadow: 0 18px 36px -14px rgba(8,50,60,.55); z-index: 5; animation: xmIn .15s ease; }
+:root[data-theme="dark"] .xm-menu { background: #182a30; border-color: #2D4851; }
+.xm-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 11px; background: transparent; font: inherit; color: #12303A; cursor: pointer; text-align: left; }
+:root[data-theme="dark"] .xm-menu-item { color: #E3F1F5; }
+.xm-menu-item:hover, .xm-menu-item:focus-visible { background: rgba(31,140,151,.14); outline: none; }
+.xm-menu-item b { display: block; font-size: 13.5px; } .xm-menu-item small { display: block; font-size: 11.5px; opacity: .7; margin-top: 1px; }
 .xm-btn:focus-visible { outline: 2px solid #7DD3DC; outline-offset: 2px; }
 .xm-day { background: #EAF6F8; color: #0C5A63; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(12,90,99,.15); }
   display: grid; place-items: center; font: inherit; font-size: 22px; font-weight: 800; color: #0F5B64; transition: transform .15s, box-shadow .15s; }
@@ -1165,56 +1171,49 @@ const xmDay = () => {
 }
 function XmButton({ onOpen, onOpenJourney }) {
   const left = useAnchorRect('.workbar .wb-left', 800), right = useAnchorRect('.workbar .wb-right', 800), bar = useAnchorRect('.workbar', 800), top = useAnchorRect('.topbar', 800)
+  const [menu, setMenu] = useState(false)
+  const wrapRef = useRef(null)
+  useEffect(() => {
+    if (!menu) return
+    const close = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setMenu(false) }
+    const esc = (e) => { if (e.key === 'Escape') setMenu(false) }
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [menu])
   if (!bar) return null
   const lo = (left ? left.right : bar.left) + 22, hi = (right ? right.left : bar.right) - 22
   const center = top ? top.left + top.width / 2 : bar.left + bar.width / 2
   const half = Math.min(center - lo, hi - center)
   const day = xmDay()
-  const btnW = (label) => textWidth(label, '700 13.5px Montserrat') + 24 + 54 + 14 + 3 * 9 + 20
-  const longW = btnW('25 Days of Christmas'), shortW = btnW('25 Days')
-  const jLongW = btnW('The Journey to Christmas'), jShortW = btnW('Journey')
-  const GAP = 10, avail = half * 2
-  // The Journey button lives at the top left (beside Frosty, left of the centered 25 Days button) when there is room;
-  // on tighter headers it slides in next to the 25 Days button, and on the tightest it steps aside.
-  const mode25 = avail >= longW ? 'long' : avail >= shortW ? 'short' : null
-  const w25 = mode25 === 'long' ? longW : shortW
-  const slot = (center - w25 / 2) - GAP - lo
-  let mode = mode25, jMode = null, jLeft = null
-  if (onOpenJourney && mode25) {
-    if (slot >= jLongW) { jMode = 'long'; jLeft = lo }
-    else if (slot >= jShortW) { jMode = 'short'; jLeft = lo }
-  }
-  let boxLeft = center - half, boxW = half * 2, together = false
-  if (onOpenJourney && !jMode) {
-    if (avail >= longW + jLongW + GAP) { mode = 'long'; jMode = 'long'; together = true }
-    else if (avail >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short'; together = true }
-    else if (hi - lo >= shortW + jShortW + GAP) { mode = 'short'; jMode = 'short'; together = true; boxLeft = lo; boxW = hi - lo }
-  }
+  const longW = textWidth('25 Days of Christmas', '700 13.5px Montserrat') + 24 + 54 + 14 + 3 * 9 + 20
+  const shortW = textWidth('25 Days', '700 13.5px Montserrat') + 24 + 54 + 14 + 3 * 9 + 20
+  let mode = half * 2 >= longW ? 'long' : half * 2 >= shortW ? 'short' : null
+  let boxLeft = center - half, boxW = half * 2
   if (!mode && hi - lo >= shortW) { mode = 'short'; boxLeft = lo; boxW = hi - lo }
   if (!mode) return null
-  const journeyBtn = (
-    <button className="xm-btn xm-jbtn" onClick={onOpenJourney} title="Open The Journey to Christmas (optional daily reading from Luke)">
-      <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>📖</span>
-      <span>{jMode === 'long' ? 'The Journey to Christmas' : 'Journey'}</span>
-      <span className="xm-day">Day {day}</span>
-      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    </button>
-  )
+  const pick = (fn) => { setMenu(false); fn() }
+  // ONE button: the 25 Days calendar, with a little menu that also offers The Journey to Christmas (optional Luke readings)
   return (
-    <>
-      <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: GAP, pointerEvents: 'none' }}>
-        <button className="xm-btn" onClick={onOpen} title="Open the 25 Days of Christmas">
+    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+      <div ref={wrapRef} style={{ position: 'relative', pointerEvents: 'auto' }}>
+        <button className="xm-btn" onClick={() => (onOpenJourney ? setMenu(m => !m) : onOpen())} aria-haspopup={onOpenJourney ? 'menu' : undefined} aria-expanded={onOpenJourney ? menu : undefined} title="25 Days of Christmas">
           <XImg name="gift" h={22} />
           <span>{mode === 'long' ? '25 Days of Christmas' : '25 Days'}</span>
           <span className="xm-day">Day {day}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        {jMode && together && journeyBtn}
+        {menu && (
+          <div role="menu" aria-label="Christmas" className="xm-menu">
+            <button role="menuitem" className="xm-menu-item" onClick={() => pick(onOpen)}>
+              <XImg name="gift" h={22} /><span><b>25 Days of Christmas</b><small>A little surprise each day</small></span>
+            </button>
+            <button role="menuitem" className="xm-menu-item" onClick={() => pick(onOpenJourney)}>
+              <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1, width: 22, textAlign: 'center' }}>📖</span><span><b>The Journey to Christmas</b><small>Optional daily reading from Luke</small></span>
+            </button>
+          </div>
+        )}
       </div>
-      {jMode && !together && (
-        <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: jLeft, zIndex: 2360, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>{journeyBtn}</div>
-      )}
-    </>
+    </div>
   )
 }
 // Painted pieces around the page content: garlands on the top corners (with the hanging ornaments),
