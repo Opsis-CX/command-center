@@ -74,6 +74,21 @@ html.cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { backg
 @media (prefers-reduced-motion: reduce) { .hol-gold-frame { animation: none; } }
 `
 
+const KENTE = `repeating-linear-gradient(90deg, #BB0A1E 0 14px, #111 14px 20px, #007A3D 20px 34px, #E3B23C 34px 38px)`
+const KWANZAA_CSS = `
+html.cc-hol-kwanzaa .topbar, html.cc-hol-kwanzaa .workbar { background:
+  radial-gradient(ellipse at 50% 0%, #FFF8EA 0%, transparent 70%),
+  linear-gradient(180deg, #F8E7C8 0%, #F1D9AE 100%) !important; }
+:root[data-theme="dark"].cc-hol-kwanzaa .topbar, :root[data-theme="dark"].cc-hol-kwanzaa .workbar { background: linear-gradient(180deg, #2B1B12, #1F130C) !important; }
+html.cc-hol-kwanzaa [data-cc-chatpane] > div[style*="overflow-y: auto"] { background:
+  url(/seasonal/kwanzaa/kinara_scene.svg) right bottom / auto min(66%, 380px) no-repeat,
+  repeating-linear-gradient(45deg, rgba(187,10,30,.045) 0 2px, transparent 2px 26px),
+  repeating-linear-gradient(-45deg, rgba(0,122,61,.045) 0 2px, transparent 2px 26px),
+  radial-gradient(ellipse at 50% 0%, #FFF9EE, transparent 75%),
+  linear-gradient(180deg, #FCF1DD 0%, #F6E3C0 100%) !important; }
+:root[data-theme="dark"].cc-hol-kwanzaa [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: url(/seasonal/kwanzaa/kinara_scene.svg) right bottom / auto min(66%, 380px) no-repeat, linear-gradient(180deg, #2A1B12, #1E130C) !important; }
+`
+
 const THEME_CSS = (kind) => {
   const t = THEMES[kind]
   return `
@@ -101,7 +116,7 @@ html.cc-hol .sidebar .signout { color: ${t.sideSub}; }
 @keyframes holFlame { 0%, 100% { transform: scale(1) translateY(0); opacity: 1 } 50% { transform: scale(1.12, .92) translateY(.4px); opacity: .88 } }
 .hol-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: holFlame 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hol-flame { animation: none; } }
-${kind === 'hanukkah' ? HANUKKAH_CSS : ''}
+${kind === 'hanukkah' ? HANUKKAH_CSS : KWANZAA_CSS}
 `
 }
 
@@ -248,16 +263,34 @@ function HolidayBanner({ kind }) {
   const h = Math.min(bar.height - 6, 56)
   const art = Math.round(h * .82)
   const heb = kind === 'hanukkah'
-  const side = heb ? <GoldStar size={Math.round(art * .9)} /> : <Kinara day={n} height={art} />
+  const side = heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
   return (
     <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 2350, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
+      {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} />}
       {side}
-      <div style={{ textAlign: 'center', lineHeight: 1.05, minWidth: 0 }}>
-        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(30, h * .5)), color: heb ? '#14306E' : t.accent2, whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
+      <div style={{ textAlign: 'center', lineHeight: 1.05, flexShrink: 0 }}>
+        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
         {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
       </div>
       {side}
+      {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} flip />}
     </div>
+  )
+}
+
+function Diamond({ size = 16 }) {
+  return <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" style={{ display: 'block' }}><path d="M10 1 L19 10 L10 19 L1 10Z" fill="#E3B23C" stroke="#8A5A0A" strokeWidth="1.5" /><path d="M10 5 L15 10 L10 15 L5 10Z" fill="#BB0A1E" /></svg>
+}
+// feather-leaf swoosh beside the title (red / black / green)
+function Swoosh({ w = 140, h = 50, flip }) {
+  if (w < 40) return null
+  return (
+    <svg width={w} height={h} viewBox="0 0 150 50" aria-hidden="true" style={{ display: 'block', transform: flip ? 'scaleX(-1)' : undefined }}>
+      <path d="M2 40 C40 44 90 36 148 8 C110 22 70 24 2 40Z" fill="#BB0A1E" />
+      <path d="M10 44 C50 46 100 40 140 16 C108 30 66 32 10 44Z" fill="#111" />
+      <path d="M20 47 C60 49 104 44 134 24 C106 36 66 38 20 47Z" fill="#007A3D" />
+      <path d="M28 36 C52 22 90 14 148 8" fill="none" stroke="#E3B23C" strokeWidth="1.2" opacity=".8" />
+    </svg>
   )
 }
 
@@ -270,6 +303,20 @@ function GoldStar({ size = 36 }) {
       <polygon points={tri(1)} fill="none" stroke={`url(#${id})`} strokeWidth="9" strokeLinejoin="round" />
       <polygon points={tri(-1)} fill="none" stroke={`url(#${id})`} strokeWidth="9" strokeLinejoin="round" />
     </svg>
+  )
+}
+
+// kente-pattern band + frame around the work area (Kwanzaa)
+function KenteFrame() {
+  const bar = useRect('.topbar'), work = useRect('.workbar'), main = useRect('.main')
+  if (!bar || !main) return null
+  const top = (work ? work.top + work.height : bar.top + bar.height) + 10
+  const left = main.left + 14, right = main.right - 14
+  if (right - left < 300) return null
+  return (
+    <div aria-hidden="true" style={{ position: 'fixed', top, left, width: right - left, height: Math.max(0, window.innerHeight - top), zIndex: 29, pointerEvents: 'none', border: '2px solid #8A5A2B', borderBottom: 0, borderRadius: '10px 10px 0 0', boxSizing: 'border-box' }}>
+      <div style={{ height: 7, background: KENTE, borderRadius: '8px 8px 0 0' }} />
+    </div>
   )
 }
 
@@ -348,7 +395,7 @@ export function HolidayLayer({ kind }) {
       <style>{THEME_CSS(kind)}</style>
       <HolidaySparkle kind={kind} />
       <HolidayBanner kind={kind} />
-      {kind === 'hanukkah' && <GoldFrame />}
+      {kind === 'hanukkah' ? <GoldFrame /> : <KenteFrame />}
     </>
   )
 }
