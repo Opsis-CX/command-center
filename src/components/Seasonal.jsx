@@ -1060,7 +1060,6 @@ body.cc-christmas [data-cc-chatpane] .btn-primary, body.cc-christmas [data-cc-ch
   font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; border: 1px solid #0B5961; background: linear-gradient(180deg, #1A7F89 0%, #0F6670 55%, #0C5A63 100%);
   box-shadow: 0 8px 18px -10px rgba(8,70,78,.85), inset 0 1px 0 rgba(255,255,255,.22); transition: transform .15s, box-shadow .15s; }
 .xm-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -12px rgba(8,70,78,.9), inset 0 1px 0 rgba(255,255,255,.25); }
-.xm-jbtn { background: linear-gradient(180deg, #2F6FB0 0%, #174E86 100%) !important; box-shadow: 0 10px 20px -12px rgba(10,40,90,.9), inset 0 0 0 1.5px rgba(233,238,244,.8), inset 0 1px 0 rgba(255,255,255,.3) !important; }
 .xm-btn:focus-visible { outline: 2px solid #7DD3DC; outline-offset: 2px; }
 .xm-day { background: #EAF6F8; color: #0C5A63; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(12,90,99,.15); }
   display: grid; place-items: center; font: inherit; font-size: 22px; font-weight: 800; color: #0F5B64; transition: transform .15s, box-shadow .15s; }
