@@ -485,6 +485,20 @@ async function svgToPngFile(svg, name, caption) {
   const blob = await new Promise(res => c.toBlob(res, 'image/png'))
   return new File([blob], name, { type: 'image/png' })
 }
+// A simple picture card for any day ("Day 7 · Christmas Movie Trivia"), for sharing in team chat.
+async function dayCardFile(day, emoji, title, extra) {
+  const W = 720, H = 360, c = document.createElement('canvas'); c.width = W; c.height = H
+  const g = c.getContext('2d')
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0F6E7A'); bg.addColorStop(1, '#2C8FD6'); g.fillStyle = bg; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${.15 + ((i * 37) % 60) / 100})`; g.beginPath(); g.arc((i * 211) % W, (i * 97) % H, 1 + (i % 3), 0, 7); g.fill() }
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect ? g.roundRect(40, 40, W - 80, H - 80, 24) : g.rect(40, 40, W - 80, H - 80); g.fill()
+  g.textAlign = 'center'; g.fillStyle = '#0F6E7A'; g.font = '700 22px Montserrat, Poppins, sans-serif'; g.fillText('25 DAYS OF CHRISTMAS', W / 2, 88)
+  g.font = '700 64px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0B3F5C'; g.fillText(day ? `Day ${day}` : 'My progress', W / 2, 165)
+  g.font = '600 30px Montserrat, Poppins, sans-serif'; g.fillStyle = '#12506B'; g.fillText(`${emoji} ${title}`.slice(0, 40), W / 2, 220)
+  g.font = '500 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(extra, W / 2, 272)
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'))
+  return new File([blob], day ? `christmas-day-${day}.png` : 'christmas-calendar.png', { type: 'image/png' })
+}
 function attachToChat(file, text, onClose) {
   onClose?.()
   if (!/^\/chat/.test(window.location.pathname)) { window.history.pushState({}, '', '/chat'); window.dispatchEvent(new PopStateEvent('popstate')) }
@@ -878,6 +892,12 @@ export default function Advent({ onClose, userId, canPreview }) {
     setOpening(d)
     setTimeout(() => { markOpened(d); setOpening(null); setDay(d) }, 820)
   }
+  const [sharing, setSharing] = useState(false)
+  const shareCard = async (d, e, t, extra, text) => {
+    if (sharing) return
+    setSharing(true)
+    try { attachToChat(await dayCardFile(d, e, t, extra), text, onClose) } catch { setSharing(false) }
+  }
   const D = day ? DAYS[day - 1] : null
   const footer = (today === 0 || preview)
     ? (preview ? <><span className="xcal-script" style={{ fontSize: 24 }}>Preview</span><span style={{ width: 2, height: 30, background: '#9FC4D4' }} /><span className="xcal-script" style={{ fontSize: 19 }}>Testing — every present is unlocked for admins</span></>
@@ -917,6 +937,11 @@ export default function Advent({ onClose, userId, canPreview }) {
               })}
             </div>
             <div className="xcal-foot">{footer}</div>
+            {opened.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '0 16px 12px', flexWrap: 'wrap' }}>
+                <button className="xcal-btn ghost" disabled={sharing} onClick={() => shareCard(0, '🎁', `${opened.length} of 25 presents opened`, 'Join in — open yours in Command Center!', `I've opened ${opened.length} of 25 presents in our 25 Days of Christmas calendar! 🎁`)}>💬 Share my progress in team chat</button>
+              </div>
+            )}
             {canPreview && (today === 0 || ADVENT_TEST_UNLOCK) && (
               <label style={{ position: 'absolute', left: 22, top: 22, color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer', textShadow: '0 1px 4px rgba(0,30,60,.6)' }}>
                 <input type="checkbox" checked={preview} onChange={e => setPreview(e.target.checked)} /> Admin preview
@@ -929,7 +954,12 @@ export default function Advent({ onClose, userId, canPreview }) {
               <button className="xcal-btn ghost" onClick={() => setDay(null)}>‹ All presents</button>
               <span className="xcal-small" style={{ flex: 1, minWidth: 180 }}>{D.i}</span>
             </div>
-            <div className="xcal-panel-body"><D.C userId={userId} onClose={onClose} /></div>
+            <div className="xcal-panel-body"><D.C userId={userId} onClose={onClose} />
+              <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}`)}>💬 Share in team chat</button>
+                <span className="xcal-small">Adds a card to the chat you have open. You pick the chat and hit Send.</span>
+              </div>
+            </div>
           </div>
         )}
       </div>

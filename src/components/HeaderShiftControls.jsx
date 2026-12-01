@@ -19,6 +19,14 @@ function companyInstant(dateStr, timeStr) {
   return companyTimeToInstant(dateStr, (timeStr || '00:00').slice(0, 5))
 }
 
+// Check in / Check out buttons are tucked away during the 25 Days of Christmas (Eastern time) to free up header room.
+function xmasHideCheckIn() {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, x.value]))
+    return Number(p.month) === 12 && Number(p.day) <= 25
+  } catch { return false }
+}
+
 export default function HeaderShiftControls({ tickMs = 30000 }) {
   const { user } = useAuth()
   const userId = user?.id || null
@@ -91,6 +99,7 @@ export default function HeaderShiftControls({ tickMs = 30000 }) {
     load()
   }
 
+  if (xmasHideCheckIn()) return null   // hidden Dec 1-25 (Christmas season) at Brittney's request
   return !activeClaim.c.checked_in_at ? (
     <button type="button" className="wb-btn wb-checkin" onClick={checkIn} disabled={busy} aria-label="I'm here — check in" title="I'm here — check in to my shift">
       <CheckIcon /> Check in
