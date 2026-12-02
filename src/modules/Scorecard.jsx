@@ -56,6 +56,9 @@ export default function Scorecard() {
   const [err, setErr] = useState('')
   const [selected, setSelected] = useState(null)   // agent_name to view in detail
   const [statusFilter, setStatusFilter] = useState('Active')   // 'Active' | 'Inactive' | 'All'
+  const [sort, setSort] = useState({ key: null, dir: 'asc' })    // click a column header to sort
+  const [tierPick, setTierPick] = useState([])                   // empty = every tier
+  const [tierOpen, setTierOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true); setErr('')
@@ -105,6 +108,29 @@ export default function Scorecard() {
     )
   }
 
+  // Sorting + tier filter for the team table
+  const SORT_VAL = {
+    rank: r => r.agent_rank, agent: r => (r.agent_name || '').toLowerCase(), tier: r => (r.performance_tier || '').toLowerCase(),
+    conv: r => r.adj_conversion_rate ?? r.conversion_rate_last_30_days, qual: r => r.adj_quality ?? r.avg_clean_qa_score_last_30_days,
+    acw: r => r.acw_pct_last_14_days, nr: r => r.nr_pct_last_14_days, adh: r => r.schedule_adherence_last_14_days, calls: r => r.calls_handled_last_30_days,
+  }
+  const allTiers = ['Top Performer', 'High Performer', 'Developing Performer', 'Improvement Opportunity', 'Unrated', 'Onboarding', 'Not Working']
+  function toggleSort(k) {
+    // First click: A→Z (or lowest→highest; rank 1 first). Second click flips it. Third click goes back to the default order.
+    setSort(prev => prev.key !== k ? { key: k, dir: 'asc' } : prev.dir === 'asc' ? { key: k, dir: 'desc' } : { key: null, dir: 'asc' })
+  }
+  let shownRows = rows.filter(r => (statusFilter === 'All' || r.status === statusFilter) && (tierPick.length === 0 || tierPick.includes(r.performance_tier)))
+  if (sort.key) {
+    const f = SORT_VAL[sort.key], m = sort.dir === 'asc' ? 1 : -1
+    shownRows = shownRows.slice().sort((a, b) => {
+      const x = f(a), y = f(b)
+      if (x == null && y == null) return 0
+      if (x == null) return 1            // blanks always at the bottom
+      if (y == null) return -1
+      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * m
+    })
+  }
+
   // Manager team view
   return (
     <div>
@@ -132,11 +158,40 @@ export default function Scorecard() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 860 }}>
             <thead>
               <tr style={{ background: 'var(--canvas)', textAlign: 'left' }}>
-                <Th>#</Th><Th>Agent</Th><Th>Tier</Th><Th right>Conversion</Th><Th right>Quality</Th><Th right>ACW%</Th><Th right>NR%</Th><Th right>Adherence</Th><Th right>Calls 30d</Th>
+                <Th k="rank" sort={sort} onSort={toggleSort}>#</Th>
+                <Th k="agent" sort={sort} onSort={toggleSort}>Agent</Th>
+                <Th k="tier" sort={sort} onSort={toggleSort} extra={(
+                  <span style={{ position: 'relative', display: 'inline-block', marginLeft: 6 }}>
+                    <button type="button" title="Show only certain tiers" onClick={e => { e.stopPropagation(); setTierOpen(o => !o) }}
+                      style={{ fontSize: 11, fontWeight: 700, padding: '1px 7px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', border: '1px solid var(--line)', background: tierPick.length ? 'var(--accent)' : 'var(--surface)', color: tierPick.length ? '#fff' : 'var(--ink-soft)' }}>
+                      {tierPick.length ? `${tierPick.length} shown` : 'Filter'} ▾
+                    </button>
+                    {tierOpen && (
+                      <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 26, left: 0, zIndex: 20, minWidth: 210, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.18)', padding: 8, textTransform: 'none', letterSpacing: 0 }}>
+                        {allTiers.map(t => (
+                          <label key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px', fontSize: 13, fontWeight: 500, color: 'var(--ink)', cursor: 'pointer' }}>
+                            <input type="checkbox" checked={tierPick.includes(t)} onChange={() => setTierPick(p => p.includes(t) ? p.filter(x => x !== t) : [...p, t])} />
+                            {t}
+                          </label>
+                        ))}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--line-soft)' }}>
+                          <button type="button" onClick={() => setTierPick([])} style={{ border: 0, background: 'transparent', color: 'var(--accent)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>Show all</button>
+                          <button type="button" onClick={() => setTierOpen(false)} style={{ border: 0, background: 'transparent', color: 'var(--ink-soft)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>Done</button>
+                        </div>
+                      </div>
+                    )}
+                  </span>
+                )}>Tier</Th>
+                <Th right k="conv" sort={sort} onSort={toggleSort}>Conversion</Th>
+                <Th right k="qual" sort={sort} onSort={toggleSort}>Quality</Th>
+                <Th right k="acw" sort={sort} onSort={toggleSort}>ACW%</Th>
+                <Th right k="nr" sort={sort} onSort={toggleSort}>NR%</Th>
+                <Th right k="adh" sort={sort} onSort={toggleSort}>Adherence</Th>
+                <Th right k="calls" sort={sort} onSort={toggleSort}>Calls 30d</Th>
               </tr>
             </thead>
             <tbody>
-              {rows.filter(r => statusFilter === 'All' || r.status === statusFilter).map(r => {
+              {shownRows.map(r => {
                 const ts = TIER_STYLE[r.performance_tier] || null
                 return (
                   <tr key={r.agent_name} onClick={() => setSelected(r.agent_name)}
@@ -157,7 +212,7 @@ export default function Scorecard() {
                   </tr>
                 )
               })}
-              {rows.length === 0 && <tr><Td>—</Td><Td>No scorecard data yet.</Td><Td /><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
+              {shownRows.length === 0 && <tr><Td>—</Td><Td>{rows.length === 0 ? 'No scorecard data yet.' : 'Nobody matches these filters.'}</Td><Td /><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
             </tbody>
           </table>
         </div>
@@ -235,8 +290,14 @@ function PastScheduleLookup() {
   )
 }
 
-function Th({ children, right }) {
-  return <th style={{ padding: '11px 14px', fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--ink-soft)', textAlign: right ? 'right' : 'left', whiteSpace: 'nowrap' }}>{children}</th>
+function Th({ children, right, k, sort, onSort, extra }) {
+  const on = sort && sort.key === k
+  return (
+    <th onClick={k && onSort ? () => onSort(k) : undefined}
+      style={{ padding: '11px 14px', fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: on ? 'var(--accent)' : 'var(--ink-soft)', textAlign: right ? 'right' : 'left', whiteSpace: 'nowrap', cursor: k ? 'pointer' : 'default', userSelect: 'none' }}>
+      {children}{k && <span style={{ marginLeft: 4, opacity: on ? 1 : 0.35 }}>{on ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>}{extra}
+    </th>
+  )
 }
 function Td({ children, right }) {
   return <td style={{ padding: '11px 14px', textAlign: right ? 'right' : 'left', whiteSpace: 'nowrap' }}>{children}</td>
