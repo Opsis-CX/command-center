@@ -151,6 +151,7 @@ function MaybeVoice({ enabled, canCallPeople, canDialNumbers, children }) {
 // pass it into the form as a prop.
 import { useParams } from 'react-router-dom'
 import TechDay from './modules/TechDay'
+import VersionNotice from './components/VersionNotice'
 // /profile = your own page; /profile/:id = anyone's page (Admins and Owners only; the database enforces it)
 function ProfileRoute() {
   const { id } = useParams()
@@ -522,6 +523,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
       <LsaReminderPopup />
       <PhotoNudge />
       <UpdatePopup />
+      <VersionNotice />
       {/* holiday decorations (date-based; each person can turn off in Settings) */}
       <Seasonal />
       <ReminderPopup />
