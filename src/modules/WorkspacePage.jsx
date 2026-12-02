@@ -9,7 +9,7 @@ import { canAny } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
 
 // Portal pages that were merged into one Command Center page (duplicate merges, 11/25+).
-const MERGED = { wfm: '/workforce', intraday: '/workforce?tab=intraday', csrs: '/scorecard?tab=agents' }
+const MERGED = { wfm: '/workforce', intraday: '/workforce?tab=intraday', csrs: '/scorecard/agents' }
 
 export default function WorkspacePage() {
   const { view } = useParams()

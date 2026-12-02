@@ -16,7 +16,8 @@ import { WorkspaceView } from './WorkspacePage'
 
 const URL_TAB = { mine: 'mine', agents: 'agents' }
 
-export default function ScorecardPage() {
+// fixedTab (12/2): the sidebar has My scorecard and Agents under Scorecard, at /scorecard/mine and /scorecard/agents.
+export default function ScorecardPage({ fixedTab } = {}) {
   const { isAdmin, appRole } = useAuth()
   const navigate = useNavigate()
   const NEW = usingNewPermissions()
@@ -24,29 +25,25 @@ export default function ScorecardPage() {
   const canAgents = NEW ? hasPerm('scorecard.tab_agents') : (canAny(appRole, 'service_performance_scorecard.view_all_scorecards') || isPortalStaff(isAdmin, appRole))
   const allowed = (t) => (t === 'mine' ? canMine : t === 'agents' ? canAgents : false)
   const first = ['mine', 'agents'].find(allowed) || null
-  const [params, setParams] = useSearchParams()
-  const [tab, setTabState] = useState(() => { const t = URL_TAB[params.get('tab')]; return t && allowed(t) ? t : first })
+  const [params] = useSearchParams()
+  const [tab, setTabState] = useState(() => { const t = fixedTab || URL_TAB[params.get('tab')]; return t && allowed(t) ? t : first })
   // Inside Agents: the list (csrs) or one person's page (csr) stay on this page; anything else opens that portal page.
   const [agentView, setAgentView] = useState('csrs')
   useEffect(() => {
+    if (fixedTab) { if (allowed(fixedTab)) { setTabState(fixedTab); if (fixedTab === 'agents') setAgentView('csrs') } return }
     const t = URL_TAB[params.get('tab')]
     if (t && allowed(t) && t !== tab) { setTabState(t); if (t === 'agents') setAgentView('csrs') }
-  }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
-  const setTab = (t) => { setTabState(t); if (t === 'agents') setAgentView('csrs'); setParams({ tab: t }, { replace: true }) }
+  }, [params, fixedTab]) // eslint-disable-line react-hooks/exhaustive-deps
+  // /scorecard on its own → the first sub-tab this person has, so the sidebar shows which one you're on.
+  useEffect(() => { if (!fixedTab && tab) navigate('/scorecard/' + tab, { replace: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="page">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
-          <h1 className="page-title">Scorecard</h1>
+          <h1 className="page-title">{tab === 'agents' ? 'Agents' : 'My scorecard'}</h1>
           <p className="page-sub" style={{ margin: 0 }}>{tab === 'agents' ? "Everyone's scorecards: QA score, booking rate and more for each person." : 'Your own numbers and where you rank.'}</p>
         </div>
-        {(canMine && canAgents) && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label="Scorecard tabs">
-            <button role="tab" aria-selected={tab === 'mine'} className={'btn ' + (tab === 'mine' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('mine')}>My scorecard</button>
-            <button role="tab" aria-selected={tab === 'agents'} className={'btn ' + (tab === 'agents' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('agents')}>Agents</button>
-          </div>
-        )}
       </div>
 
       {!tab && <div className="card"><p className="page-sub" style={{ margin: 0 }}>None of the Scorecard tabs are part of your access yet. Ask an administrator if you need them.</p></div>}

@@ -627,7 +627,9 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                   the CSR Scorecards, agents to their own card. The classic menu keeps the old page.
                   12/2: one Scorecard page with My scorecard + Agents tabs; /my-scorecard and /w/csrs land on it. */}
               <Route path="/scorecard" element={oneMenu ? <ScorecardPage /> : canAny(appRole, 'service_performance_scorecard') ? <Scorecard /> : <NoAccess />} />
-              <Route path="/my-scorecard" element={oneMenu ? <Navigate to="/scorecard?tab=mine" replace /> : <MyScorecard />} />
+              <Route path="/scorecard/mine" element={<ScorecardPage fixedTab="mine" />} />
+              <Route path="/scorecard/agents" element={<ScorecardPage fixedTab="agents" />} />
+              <Route path="/my-scorecard" element={oneMenu ? <Navigate to="/scorecard/mine" replace /> : <MyScorecard />} />
               <Route path="/help" element={<HelpCenter />} />
               <Route path="/quality" element={(canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews')) ? <QualityAudit /> : <NoAccess />} />
               {/* Internal Call QA (AI) — full manager view incl. Rubric, all campaigns (GarageCo / Lavin / Open Invoices). */}
