@@ -49,6 +49,7 @@ import Notifications from './modules/Notifications'
 import KnowledgeBase from './modules/KnowledgeBase'
 import Scorecard from './modules/Scorecard'
 import MyScorecard from './modules/MyScorecard'
+import ScorecardPage from './modules/ScorecardPage'
 import QualityAudit from './modules/QualityAudit'
 import CallQA from './modules/CallQA'
 // Opsis QA client portal v2 (2026-10-20): new look for garageco.opsiscx.com. Client logins get it
@@ -623,9 +624,10 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/knowledge" element={<KnowledgeBase />} />
               {/* Scorecard merge (12/2, staging): with the one-platform menu the old Scorecard is retired — managers go to
-                  the CSR Scorecards, agents to their own card. The classic menu keeps the old page. */}
-              <Route path="/scorecard" element={oneMenu ? <Navigate to={canAny(appRole, 'service_performance_scorecard.view_all_scorecards') ? '/w/csrs' : '/my-scorecard'} replace /> : canAny(appRole, 'service_performance_scorecard') ? <Scorecard /> : <NoAccess />} />
-              <Route path="/my-scorecard" element={<MyScorecard />} />
+                  the CSR Scorecards, agents to their own card. The classic menu keeps the old page.
+                  12/2: one Scorecard page with My scorecard + Agents tabs; /my-scorecard and /w/csrs land on it. */}
+              <Route path="/scorecard" element={oneMenu ? <ScorecardPage /> : canAny(appRole, 'service_performance_scorecard') ? <Scorecard /> : <NoAccess />} />
+              <Route path="/my-scorecard" element={oneMenu ? <Navigate to="/scorecard?tab=mine" replace /> : <MyScorecard />} />
               <Route path="/help" element={<HelpCenter />} />
               <Route path="/quality" element={(canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews')) ? <QualityAudit /> : <NoAccess />} />
               {/* Internal Call QA (AI) — full manager view incl. Rubric, all campaigns (GarageCo / Lavin / Open Invoices). */}

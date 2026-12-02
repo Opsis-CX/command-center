@@ -30,7 +30,7 @@ function Tile({ label, value, prev, hint, dp = 0 }) {
   )
 }
 
-export default function MyScorecard() {
+export default function MyScorecard({ embedded } = {}) {
   const [days, setDays] = useState(30)
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
@@ -48,12 +48,12 @@ export default function MyScorecard() {
   const weeks = data?.weeks || []
   const ts = TIER[t?.tier] || null
   return (
-    <div className="page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-        <div>
+    <div className={embedded ? '' : 'page'}>
+      <div style={{ display: 'flex', justifyContent: embedded ? 'flex-end' : 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+        {!embedded && <div>
           <h1 className="page-title">My scorecard</h1>
           <p className="page-sub" style={{ margin: 0 }}>How your calls are going, from the calls our AI graded, and where you rank.</p>
-        </div>
+        </div>}
         <label style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>Show
           <select className="input" value={days} onChange={e => setDays(Number(e.target.value))} style={{ width: 'auto' }}>
             <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>

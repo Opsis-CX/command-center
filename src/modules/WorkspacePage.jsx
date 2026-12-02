@@ -9,15 +9,19 @@ import { canAny } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
 
 // Portal pages that were merged into one Command Center page (duplicate merges, 11/25+).
-const MERGED = { wfm: '/workforce', intraday: '/workforce?tab=intraday' }
+const MERGED = { wfm: '/workforce', intraday: '/workforce?tab=intraday', csrs: '/scorecard?tab=agents' }
 
 export default function WorkspacePage() {
   const { view } = useParams()
   const navigate = useNavigate()
+  if (MERGED[view]) return <Navigate to={MERGED[view]} replace />
+  return <WorkspaceView view={view || 'overview'} onView={(v) => { if (v && v !== view) navigate('/w/' + v + window.location.hash, { replace: true }) }} />
+}
+
+// One portal page for the picked workspace. Also used inside merged pages (Scorecard → Agents, 12/2).
+export function WorkspaceView({ view, onView }) {
   const { appRole } = useAuth()
   const { list, current, set, clientId } = useWorkspace()
-
-  if (MERGED[view]) return <Navigate to={MERGED[view]} replace />
   if (list === null) return <p className="page-sub">Loading…</p>
   if (!clientId) {
     return (
@@ -44,8 +48,8 @@ export default function WorkspacePage() {
   return (
     <div className="ws-page">
       <OpsisQAPortal key={clientId} staff embedded clientId={clientId} logo={current?.logo_url || undefined}
-        view={view || 'overview'}
-        onView={(v) => { if (v && v !== view) navigate('/w/' + v + window.location.hash, { replace: true }) }}
+        view={view}
+        onView={onView}
         hasCsrs={canAny(appRole, 'quality_audit.call_reviews')} csrMode="staff" />
     </div>
   )

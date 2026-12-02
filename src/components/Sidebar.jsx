@@ -161,7 +161,7 @@ const NAV_ONE = [
   { group: 'Performance', items: [
     { type: 'link', to: '/w/trends', label: 'Call trends', ic: '📈', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/phone', label: 'Phone stats', ic: '☎️', perm: '__portal', tag: 'p' },
-    { type: 'link', to: '/w/csrs', label: 'Agents', ic: '🧑‍💼', perm: '__portal', tag: 'p' },
+    // /w/csrs (Agents) is now the Agents tab on Scorecard (12/2).
     { type: 'link', to: '/w/calls', label: 'Call reviews', ic: '🎧', perm: '__portal', tag: 'p' },
     { type: 'section', key: 'client-perf', label: 'More client numbers', ic: '📊', tag: 'p', children: [
       { to: '/w/brands', label: 'Brands', perm: '__portal' },
@@ -173,7 +173,7 @@ const NAV_ONE = [
     ] },
     // Scorecard merge (Brittney 12/2, staging): the old Scorecard is gone from this menu. Managers use the newer
     // CSR Scorecards (/w/csrs, "Agents"); agents get their own card here.
-    { type: 'link', to: '/my-scorecard', label: 'My scorecard', ic: '🎯', perm: 'service_performance_scorecard', tag: 'cc' },
+    { type: 'link', to: '/scorecard', label: 'Scorecard', ic: '🎯', perm: 'service_performance_scorecard', tag: 'cc' },
     { type: 'link', to: '/my-call-reviews', label: 'My call reviews', ic: '🎧', perm: 'call_reviews.mine', tag: 'cc' },
   ] },
   { group: 'Quality & coaching', items: [
@@ -333,7 +333,7 @@ export const getNavIndex = () => _navIndex
 // Page → permission keys when the new roles system is on (moved to module scope 11/27 so Admin settings can use it).
 export const NEW_PAGE_PERMS = {
   '/home': 'home.view', '/': ['dashboard.overview', 'dashboard.client'], '/overview': ['dashboard.overview', 'dashboard.client'], '/dashboard': ['dashboard.overview', 'dashboard.client'], '/updates': 'updates.create', '/weekly-sync': 'team.weekly_sync', '/eod': ['team.eod_submit', 'team.eod_view'], '/notes': 'notes.view', '/calendar': 'calendar.view',
-  '/knowledge': 'kb.view', '/chat-support': 'chat.support_manage', '/integrations': 'admin.integrations', '/time': 'schedule.tab_time', '/schedule': ['schedule.tab_schedule', 'schedule.tab_my', 'schedule.tab_trade', 'schedule.tab_staffing', 'schedule.tab_whos_on', 'schedule.tab_time'], '/roles': ['admin.roles', 'admin.assign'], '/sms-consents': 'admin.settings', '/branding': 'admin.settings', '/alerts': 'admin.alerts', '/dashboard-settings': 'admin.dashboard_settings', '/schedule-settings': 'schedule.manage_views', '/schedule-rules': 'schedule.rules_view', '/backend/quotes': 'content.quotes', '/backend/spotlight': 'content.spotlight',
+  '/knowledge': 'kb.view', '/chat-support': 'chat.support_manage', '/integrations': 'admin.integrations', '/time': 'schedule.tab_time', '/scorecard': ['scorecard.tab_mine', 'scorecard.tab_agents'], '/schedule': ['schedule.tab_schedule', 'schedule.tab_my', 'schedule.tab_trade', 'schedule.tab_staffing', 'schedule.tab_whos_on', 'schedule.tab_time'], '/roles': ['admin.roles', 'admin.assign'], '/sms-consents': 'admin.settings', '/branding': 'admin.settings', '/alerts': 'admin.alerts', '/dashboard-settings': 'admin.dashboard_settings', '/schedule-settings': 'schedule.manage_views', '/schedule-rules': 'schedule.rules_view', '/backend/quotes': 'content.quotes', '/backend/spotlight': 'content.spotlight',
   '/service-account': 'admin.settings', '/survey': 'people.edit', '/finance': 'finance.view', '/submit-purchase': 'finance.create',
 }
 
