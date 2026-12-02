@@ -48,6 +48,7 @@ import BusinessReviews from './modules/BusinessReviews'
 import Notifications from './modules/Notifications'
 import KnowledgeBase from './modules/KnowledgeBase'
 import Scorecard from './modules/Scorecard'
+import MyScorecard from './modules/MyScorecard'
 import QualityAudit from './modules/QualityAudit'
 import CallQA from './modules/CallQA'
 // Opsis QA client portal v2 (2026-10-20): new look for garageco.opsiscx.com. Client logins get it
@@ -621,7 +622,10 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/reporting/calls" element={canPlaceCalls(appRole) ? <CallReports /> : <NoAccess />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/knowledge" element={<KnowledgeBase />} />
-              <Route path="/scorecard" element={canAny(appRole, 'service_performance_scorecard') ? <Scorecard /> : <NoAccess />} />
+              {/* Scorecard merge (12/2, staging): with the one-platform menu the old Scorecard is retired — managers go to
+                  the CSR Scorecards, agents to their own card. The classic menu keeps the old page. */}
+              <Route path="/scorecard" element={oneMenu ? <Navigate to={canAny(appRole, 'service_performance_scorecard.view_all_scorecards') ? '/w/csrs' : '/my-scorecard'} replace /> : canAny(appRole, 'service_performance_scorecard') ? <Scorecard /> : <NoAccess />} />
+              <Route path="/my-scorecard" element={<MyScorecard />} />
               <Route path="/help" element={<HelpCenter />} />
               <Route path="/quality" element={(canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews')) ? <QualityAudit /> : <NoAccess />} />
               {/* Internal Call QA (AI) — full manager view incl. Rubric, all campaigns (GarageCo / Lavin / Open Invoices). */}
@@ -693,7 +697,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
 }
 function titleFor(path) {
   const map = {
-    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/overview': 'Overview', '/certifications': 'Certifications',
+    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/overview': 'Overview', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',

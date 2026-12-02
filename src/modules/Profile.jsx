@@ -672,7 +672,7 @@ function PerformanceBody({ sc, isSelf }) {
         {stat('Calls (30 days)', sc.calls_30d != null ? Number(sc.calls_30d).toLocaleString('en-US') : '—', sc.conversion_30d != null ? `${pctOrDash(sc.conversion_30d)} booked` : null)}
       </div>
       {sc.tier && <div style={{ marginTop: 10, fontSize: 13 }}>Tier: <b>{sc.tier}</b>{sc.hold_reason && <span className="page-sub" style={{ margin: '0 0 0 6px', fontSize: 12 }}>{sc.hold_reason}</span>}</div>}
-      {isSelf && <ActionLink href="/scorecard">Open my scorecard</ActionLink>}
+      {isSelf && <ActionLink href="/my-scorecard">Open my scorecard</ActionLink>}
     </>
   )
 }

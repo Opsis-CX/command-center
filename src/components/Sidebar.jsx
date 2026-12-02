@@ -171,7 +171,9 @@ const NAV_ONE = [
       { to: '/w/money', label: 'Revenue', perm: '__portal' },
       { to: '/w/leadtime', label: 'Booking lead time', perm: '__portal' },
     ] },
-    { type: 'link', to: '/scorecard', label: 'Scorecard', ic: '🎯', perm: 'service_performance_scorecard', tag: 'cc' },
+    // Scorecard merge (Brittney 12/2, staging): the old Scorecard is gone from this menu. Managers use the newer
+    // CSR Scorecards (/w/csrs, "Agents"); agents get their own card here.
+    { type: 'link', to: '/my-scorecard', label: 'My scorecard', ic: '🎯', perm: 'service_performance_scorecard', tag: 'cc' },
     { type: 'link', to: '/my-call-reviews', label: 'My call reviews', ic: '🎧', perm: 'call_reviews.mine', tag: 'cc' },
   ] },
   { group: 'Quality & coaching', items: [
