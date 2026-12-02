@@ -4391,7 +4391,7 @@ export function mountOpsisQA(ROOT, cfg) {
       var dl = function (a, b, u) { if (a == null || b == null) return '<span class="fl">first period</span>'; var d = a - b; if (Math.abs(d) < 0.05) return '<span class="fl">no change</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + u + '</span>'; };
       var bf = function (v, isPct) { return v == null ? '—' : isPct ? v.toFixed(1) + '%' : v.toFixed(1); };
       var head = '<div class="cb"><div class="av">' + esc(ini) + '</div><div><div class="n">' + esc(name) + '</div><div class="m">' + esc(D.brand ? short(D.brand) + ' · ' : '') + esc(fdate(S.start) + ' – ' + fdate(S.end)) + ' · compared with the ' + days + ' days before</div></div>' +
-        '<div class="sc"><span>Avg QA score</span><b>' + bf(D.qa) + '</b><span style="text-transform:none;letter-spacing:0;font-weight:700">' + dl(D.qa, D.qaP, '').replace(/class="(up|dn|fl)"/, 'style="color:#fff"') + ' · before ' + bf(D.qaP) + '</span></div></div>';
+        '<div class="sc"><span>Avg QA score</span><b>' + bf(D.qa, true) + '</b><span style="text-transform:none;letter-spacing:0;font-weight:700">' + dl(D.qa, D.qaP, ' pts').replace(/class="(up|dn|fl)"/, 'style="color:#fff"') + ' · before ' + bf(D.qaP, true) + '</span></div></div>';
       var tile = function (cls, cap, big, chg, sub) { return '<div class="' + cls + '"><span>' + cap + '</span><b>' + big + '</b><i>' + chg + '</i><em>' + sub + '</em></div>'; };
       var tiles = '<div class="tl">' +
         tile('c2', 'Booking rate', bf(D.br, true), dl(D.br, D.brP, ' pts'), fmt(D.booked) + ' booked of ' + fmt(D.decided) + ' that reached a decision · before ' + bf(D.brP, true)) +
