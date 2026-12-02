@@ -29,7 +29,9 @@ function toDraft(cfg, catalog) {
   return {
     name: cfg.name || '', people_label: cfg.people_label || 'Agents', period_days: cfg.period_days || 30, min_calls: cfg.min_calls ?? 10,
     metrics: [...catalog.map(row), ...gone],
-    ratings: { enabled: cfg.ratings?.enabled !== false, bands: (cfg.ratings?.bands || []).map(b => ({ label: b.label, min: b.min })) },
+    adjust: { enabled: cfg.adjust?.enabled !== false, calls: cfg.adjust?.calls ?? 15 },
+    ratings: { enabled: cfg.ratings?.enabled !== false, mode: cfg.ratings?.mode === 'rank' ? 'rank' : 'score',
+      bands: (cfg.ratings?.bands || []).map(b => ({ label: b.label, min: b.min ?? 0, upto: b.upto ?? '' })) },
   }
 }
 function fromDraft(d) {
@@ -37,7 +39,11 @@ function fromDraft(d) {
     name: d.name.trim() || null, people_label: d.people_label.trim() || 'Agents', period_days: Number(d.period_days) || 30, min_calls: Math.max(0, Number(d.min_calls) || 0),
     metrics: d.metrics.filter(m => m.on).map(m => ({ key: m.key, weight: Math.max(0, Number(m.weight) || 0), goal: m.goal === '' || m.goal == null ? null : Number(m.goal),
       ...(m.dir ? { dir: m.dir } : {}), ...(m.show === 'count' ? { show: 'count' } : {}) })),
-    ratings: { enabled: d.ratings.enabled, bands: d.ratings.bands.filter(b => b.label.trim()).map(b => ({ label: b.label.trim(), min: Number(b.min) || 0 })).sort((a, b) => b.min - a.min) },
+    adjust: { enabled: !!d.adjust?.enabled, calls: Math.max(0, Number(d.adjust?.calls) || 0) },
+    ratings: { enabled: d.ratings.enabled, mode: d.ratings.mode,
+      bands: d.ratings.bands.filter(b => b.label.trim())
+        .map(b => ({ label: b.label.trim(), min: Number(b.min) || 0, upto: b.upto === '' || b.upto == null ? null : Math.max(1, Number(b.upto) || 1) }))
+        .sort(d.ratings.mode === 'rank' ? ((a, b) => (a.upto ?? 1e9) - (b.upto ?? 1e9)) : ((a, b) => b.min - a.min)) },
   }
 }
 
@@ -156,6 +162,24 @@ export default function ScorecardSetup() {
             <label style={{ fontSize: 13, fontWeight: 700, display: 'grid', gap: 6 }}>Graded calls needed to be rated
               <input style={inp} type="number" min={0} value={draft.min_calls} onChange={e => setDraft(d => ({ ...d, min_calls: e.target.value }))} /></label>
           </div>
+          {!isOverall && (
+            <div style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700 }}>
+                <input type="checkbox" checked={draft.adjust.enabled} onChange={e => setDraft(d => ({ ...d, adjust: { ...d.adjust, enabled: e.target.checked } }))} style={{ width: 18, height: 18 }} />
+                Fair for small samples
+              </label>
+              <p className="page-sub" style={{ margin: '4px 0 0 26px', fontSize: 12.5 }}>
+                People with only a few graded calls are pulled toward the team average, so a couple of lucky (or unlucky) calls can't put them at the top or bottom. It only affects the score; the numbers people see are their real ones.
+              </p>
+              {draft.adjust.enabled && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 0 26px', fontSize: 13 }}>
+                  Fully their own after
+                  <input style={{ ...inp, width: 80 }} type="number" min={1} value={draft.adjust.calls} onChange={e => setDraft(d => ({ ...d, adjust: { ...d.adjust, calls: e.target.value } }))} aria-label="Graded calls before the score is fully their own" />
+                  graded calls (roughly)
+                </label>
+              )}
+            </div>
+          )}
         </section>
 
         <section style={box}>
@@ -215,20 +239,32 @@ export default function ScorecardSetup() {
 
         <section style={box}>
           <h2 style={h2}>Ratings</h2>
-          <p className="page-sub" style={sub}>Name the levels people land in by their score. Turn this off to show only the score and rank.</p>
+          <p className="page-sub" style={sub}>Name the levels people land in, by their score or by their rank. Turn this off to show only the score and rank.</p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 600, marginBottom: 10 }}>
             <input type="checkbox" checked={draft.ratings.enabled} onChange={e => setDraft(d => ({ ...d, ratings: { ...d.ratings, enabled: e.target.checked } }))} style={{ width: 18, height: 18 }} /> Use ratings
           </label>
           {draft.ratings.enabled && <>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }} role="radiogroup" aria-label="Rate by">
+              {[['score', 'By score'], ['rank', 'By rank position']].map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={draft.ratings.mode === k} className={'btn ' + (draft.ratings.mode === k ? 'btn-primary' : 'btn-ghost')}
+                  onClick={() => setDraft(d => ({ ...d, ratings: { ...d.ratings, mode: k } }))}>{l}</button>
+              ))}
+            </div>
+            <p className="page-sub" style={{ margin: '0 0 10px', fontSize: 12.5 }}>
+              {draft.ratings.mode === 'rank' ? 'Like the old Scorecard: #1 is Top performer, the next few are High performer, and so on. Leave the last level blank for everyone else.' : 'Each level has a lowest score. Someone lands in the highest level their score reaches.'}
+            </p>
             {draft.ratings.bands.map((b, i) => (
               <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
                 <input style={{ ...inp, width: 220 }} value={b.label} placeholder="Level name" onChange={e => setB(i, { label: e.target.value })} aria-label="Level name" />
-                <span className="page-sub" style={{ margin: 0, fontSize: 13 }}>when the score is at least</span>
-                <input style={{ ...inp, width: 80 }} type="number" min={0} max={100} value={b.min} onChange={e => setB(i, { min: e.target.value })} aria-label="Lowest score for this level" />
+                {draft.ratings.mode === 'rank'
+                  ? <><span className="page-sub" style={{ margin: 0, fontSize: 13 }}>for ranks up to #</span>
+                      <input style={{ ...inp, width: 80 }} type="number" min={1} value={b.upto ?? ''} placeholder="everyone else" onChange={e => setB(i, { upto: e.target.value })} aria-label="Highest rank number in this level (blank = everyone else)" /></>
+                  : <><span className="page-sub" style={{ margin: 0, fontSize: 13 }}>when the score is at least</span>
+                      <input style={{ ...inp, width: 80 }} type="number" min={0} max={100} value={b.min} onChange={e => setB(i, { min: e.target.value })} aria-label="Lowest score for this level" /></>}
                 <button className="btn btn-ghost" onClick={() => setDraft(d => ({ ...d, ratings: { ...d.ratings, bands: d.ratings.bands.filter((_, j) => j !== i) } }))}>Remove</button>
               </div>
             ))}
-            <button className="btn btn-ghost" onClick={() => setDraft(d => ({ ...d, ratings: { ...d.ratings, bands: [...d.ratings.bands, { label: '', min: 0 }] } }))}>+ Add a level</button>
+            <button className="btn btn-ghost" onClick={() => setDraft(d => ({ ...d, ratings: { ...d.ratings, bands: [...d.ratings.bands, { label: '', min: 0, upto: '' }] } }))}>+ Add a level</button>
           </>}
         </section>
 
