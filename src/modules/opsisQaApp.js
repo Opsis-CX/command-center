@@ -3858,7 +3858,11 @@ export function mountOpsisQA(ROOT, cfg) {
       sheets.forEach(function (s, i) { var n = String(s.sheet || s.title || ('Sheet' + (i + 1))).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31); while (used[n]) n = n.slice(0, 29) + i; used[n] = 1; X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([s.cols].concat(s.rows)), n); });
       X.writeFile(wb, name + '.xlsx'); });
   }
-  function pdfShell(w, title, sub, body) {
+  // opts.onePage (Becky 12/1: "pdfs for csr scorecards need to be a 1 pager"): lay the page out at the printable width of a
+  // letter page and, if it runs long, shrink the whole thing so it always prints on exactly one page.
+  function pdfShell(w, title, sub, body, opts) {
+    var one = !!(opts && opts.onePage);
+    var fit = one ? '<style>html{background:#fff}body{width:748px;margin:0 auto}@media print{body{margin:0}}</style><scr' + 'ipt>(function(){function fit(){var b=document.body;b.style.zoom=1;var h=b.scrollHeight,a=960;if(h>a)b.style.zoom=(Math.floor(a/h*1000)/1000).toString();}addEventListener("load",fit);addEventListener("beforeprint",fit);})();</scr' + 'ipt>' : '';
     var gen = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
     w.document.open();
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>@page{margin:12mm}*{box-sizing:border-box}body{font-family:Montserrat,-apple-system,"Segoe UI",Arial,sans-serif;color:#1C2421;padding:6px 10px;font-size:12px}' +
@@ -3866,7 +3870,7 @@ export function mountOpsisQA(ROOT, cfg) {
       'table{width:100%;border-collapse:collapse;margin-bottom:8px}th{background:#14302A;color:#fff;text-align:center;padding:6px 7px;font-size:10px;text-transform:uppercase;letter-spacing:.04em}th:first-child{text-align:left;border-radius:6px 0 0 0}th:last-child{border-radius:0 6px 0 0}td{padding:5px 7px;border-top:1px solid #ECE8E0;vertical-align:top;text-align:center}td:first-child{text-align:left;font-weight:600}tbody tr:nth-child(even) td{background:#FAF8F4}tr{page-break-inside:avoid}' +
       '.foot{margin-top:14px;border-top:1px solid #E8E4DC;padding-top:6px;color:#8A918D;font-size:10px;display:flex;justify-content:space-between}.np{text-align:center;margin-bottom:10px}.np button{background:#14302A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer}@media print{.np{display:none}body{padding:0}}</style></head><body>' +
       '<div class="np"><button onclick="window.print()">Save as PDF / Print</button></div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) + '</div>' + body +
-      '<div class="foot"><span>Generated ' + esc(gen) + '</span><span>Opsis QA · Opsis CX</span></div><scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr' + 'ipt></body></html>');
+      '<div class="foot"><span>Generated ' + esc(gen) + '</span><span>Opsis QA · Opsis CX</span></div>' + fit + '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr' + 'ipt></body></html>');
     w.document.close(); try { w.focus(); } catch (x) {}
   }
   function sheetsPdf(w, title, sub, sheets) {
@@ -4029,6 +4033,8 @@ export function mountOpsisQA(ROOT, cfg) {
     var filters = Array.prototype.map.call(($('main') || document).querySelectorAll('.chip.on'), function (c) { return (c.innerText || c.textContent || '').replace(/[✕×]/g, '').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     if (EXP.sig === expSig()) EXP.order.forEach(function (k) { var r = EXP.data[k]; if (expIsCallList(k, r)) { if (k === EXP.list) lists.push([k, r]); } else if (!EXP_LISTS[k.split(':')[0]]) expFlat(r, expHum(k.split(':')[0]), data, 0); });
     data = data.filter(function (s) { return !(s.cols[0] === 'Field' && s.rows.every(function (r) { return /^(Total|Can decide|Ok|Allowed)$/i.test(r[0]); })); });
+    // CSR page PDF = the one-page CSR scorecard (Becky 12/1), not a multi-page copy of the whole screen.
+    if (fmt === 'pdf' && S.view === 'csr' && S.agent) { var cw = pdfWin(); if (cw) opCsr(cw, S.agent, null).catch(function (e) { try { cw.close(); } catch (x) {} toast((e && e.message) || 'Couldn’t build the scorecard.'); }); return; }
     if (fmt === 'pdf') { expPdfSnapshot(label, filters); return; }
     var screen = expScreenSheet($('main'));
     var finish = function (callSheets) {
@@ -4399,7 +4405,7 @@ export function mountOpsisQA(ROOT, cfg) {
       var calls = D.good.map(function (c) { return [c, 'Great example', '#1F5A41']; }).concat(D.learn.map(function (c) { return [c, 'Listen and learn', '#A8441A']; })).slice(0, 3);
       var callT = calls.length ? '<div class="sec">Calls to listen to</div><div class="cl">' + calls.map(function (x) { var c = x[0], sc = c.score != null ? Math.round(+c.score) : null, u = csrCallLink(c); return '<div><div class="tag" style="color:' + x[2] + '">' + x[1] + '</div><b class="s" style="background:' + lvl(sc) + '">' + (sc != null ? sc + '%' : '—') + '</b><b>' + esc(fdate(c.date || c.call_date || '')) + '</b> · ' + esc(c.outcome || '') + '<div style="margin-top:4px">' + esc(trim(c.summary, 140)) + '</div>' + (u ? '<div style="margin-top:4px"><a href="' + esc(u) + '">▶ Listen to this call</a></div>' : '') + '</div>'; }).join('') + '</div>' : '';
       pdfShell(w, name + ' — CSR scorecard', rangeLabel() + (D.brand ? ' · ' + D.brand : ''), css + head + tiles + ww + stepT + callT +
-        '<div style="display:flex;justify-content:space-between;gap:12px;font-size:9px;color:#8A918D;margin-top:10px;border-top:1px solid #E8E4DC;padding-top:5px"><span>Done % = calls where you did the step, out of the calls where it applied. Booking rate = booked ÷ calls that reached a decision. Bars: green 80%+ · amber 60–79% · orange under 60%.</span><span style="white-space:nowrap">Opsis QA · Opsis CX</span></div>');
+        '<div style="display:flex;justify-content:space-between;gap:12px;font-size:9px;color:#8A918D;margin-top:10px;border-top:1px solid #E8E4DC;padding-top:5px"><span>Done % = calls where you did the step, out of the calls where it applied. Booking rate = booked ÷ calls that reached a decision. Bars: green 80%+ · amber 60–79% · orange under 60%.</span><span style="white-space:nowrap">Opsis QA · Opsis CX</span></div>', { onePage: true });
     });
   }
   // CSR page Excel / CSV: the same numbers as the screen and the PDF, plus every scored call with a link to hear it.
