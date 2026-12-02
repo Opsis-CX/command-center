@@ -140,9 +140,8 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
             style={{ border: 0, outline: 0, font: 'inherit', fontSize: 14, flex: 1, minWidth: 0, background: 'transparent', color: 'var(--ink)' }} />
         </label>
         <label style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>Show
-          <select className="input" style={sel} value={days ?? ''} onChange={e => setDays(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">{data ? `Last ${data.days} days` : 'Scorecard setting'}</option>
-            {[7, 14, 30, 60, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}
+          <select className="input" style={sel} value={days ?? data?.days ?? 30} onChange={e => setDays(Number(e.target.value))}>
+            {[...new Set([7, 14, 30, 60, 90, data?.days || 30])].sort((a, b) => a - b).map(n => <option key={n} value={n}>Last {n} days</option>)}
           </select>
         </label>
         {scopes.length > 1 && (

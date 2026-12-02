@@ -40,9 +40,8 @@ export default function MyScorecard({ embedded } = {}) {
         ))}
         <span style={{ flex: 1 }} />
         <label style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>Show
-          <select className="input" value={days ?? ''} onChange={e => setDays(e.target.value ? Number(e.target.value) : null)} style={{ width: 'auto' }}>
-            <option value="">Scorecard setting{card ? ` (last ${card.days} days)` : ''}</option>
-            {[7, 14, 30, 60, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}
+          <select className="input" value={days ?? card?.days ?? 30} onChange={e => setDays(Number(e.target.value))} style={{ width: 'auto' }}>
+            {[...new Set([7, 14, 30, 60, 90, card?.days || 30])].sort((a, b) => a - b).map(n => <option key={n} value={n}>Last {n} days</option>)}
           </select>
         </label>
       </div>
