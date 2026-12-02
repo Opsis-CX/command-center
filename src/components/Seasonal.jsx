@@ -1555,6 +1555,18 @@ html.cc-xmas body.cc-christmas .header-wrap {
   background: url(${'/seasonal/christmas/xm_snow_hdr.webp'}) center bottom / cover no-repeat, #E8F2F8 !important;
 }
 html.cc-xmas body.cc-christmas .topbar, html.cc-xmas body.cc-christmas .workbar { background: transparent !important; border-bottom-color: transparent !important; }
+/* The snowy header is always light, so in dark mode its title, icons and buttons must use the light palette
+   (otherwise they are pale-on-pale and vanish — Corinne's phone, 2026-12-02) */
+html.cc-xmas[data-theme="dark"] body.cc-christmas .header-wrap {
+  color-scheme: light; --ink: #0d1518; --ink-soft: #245866; --line: #dfe6e9; --line-soft: #eef2f3; --bg-soft: #f7f7f5;
+  --surface: #FFFFFF; --accent: #0077B6; --accent-bg: #e5f1f8; --accent-ink: #FFFFFF; --needed: #245866; --needed-bg: #e3edf0; color: #0d1518;
+}
+@media (prefers-color-scheme: dark) {
+  html.cc-xmas:not([data-theme="light"]) body.cc-christmas .header-wrap {
+    color-scheme: light; --ink: #0d1518; --ink-soft: #245866; --line: #dfe6e9; --line-soft: #eef2f3; --bg-soft: #f7f7f5;
+    --surface: #FFFFFF; --accent: #0077B6; --accent-bg: #e5f1f8; --accent-ink: #FFFFFF; --needed: #245866; --needed-bg: #e3edf0; color: #0d1518;
+  }
+}
 @keyframes xmTakeoff {
   0% { transform: translate(0, 0) rotate(0deg); opacity: 1 }
   12% { transform: translate(-14px, 2px) rotate(0deg) }
