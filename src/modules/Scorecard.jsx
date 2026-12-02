@@ -203,11 +203,11 @@ export default function Scorecard() {
                     <Td>{r.performance_tier ? <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: ts?.bg, color: ts?.fg }}>{r.performance_tier}</span> : <span style={{ color: 'var(--ink-soft)' }}>—</span>}</Td>
                     {/* These are the sample-size-adjusted values the rank is actually computed from.
                         Showing the raw rates here would contradict the tier beside them. */}
-                    <Td right>{pct(r.adj_conversion_rate)}</Td>
-                    <Td right>{pct(r.adj_quality)}</Td>
-                    <Td right><span style={{ color: badColor(r.acw_pct_last_14_days), fontWeight: 600 }}>{pct(r.acw_pct_last_14_days)}</span></Td>
-                    <Td right><span style={{ color: badColor(r.nr_pct_last_14_days), fontWeight: 600 }}>{pct(r.nr_pct_last_14_days)}</span></Td>
-                    <Td right>{pct(r.schedule_adherence_last_14_days)}</Td>
+                    <Td right>{r.idle_14d ? '—' : pct(r.adj_conversion_rate)}</Td>
+                    <Td right>{r.idle_14d ? '—' : pct(r.adj_quality)}</Td>
+                    <Td right><span style={{ color: badColor(r.acw_pct_last_14_days), fontWeight: 600 }}>{r.idle_14d ? '—' : pct(r.acw_pct_last_14_days)}</span></Td>
+                    <Td right><span style={{ color: badColor(r.nr_pct_last_14_days), fontWeight: 600 }}>{r.idle_14d ? '—' : pct(r.nr_pct_last_14_days)}</span></Td>
+                    <Td right>{r.idle_14d ? '—' : pct(r.schedule_adherence_last_14_days)}</Td>
                     <Td right>{r.serviced_hours_30d ?? '—'}</Td>
                   </tr>
                 )
