@@ -209,7 +209,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // Practice + AI CSR are added after the pilot check (see vPractice access below).
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
   var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
-    .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK ? [] : [['brands', W_BRANDS]])
+    .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [] : [['brands', W_BRANDS]])
     .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
     .concat(!OPSIS && CFG.supervisor && CFG.coachHistory ? [['coach', 'Coach view']] : [])
@@ -236,7 +236,9 @@ export function mountOpsisQA(ROOT, cfg) {
   // Becky 12/2: GM / RM logins no longer get the Tools section (Tasks, AI CSR, AI Speed to Lead, Supervisor, Wallboard,
   // Phone, Dispatch Hub, Workforce, Intraday). Out of the menu and not reachable by link; the pages themselves are unchanged.
   // To bring them back, add them to this list again: 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'
-  var MGR_NAV = ['overview', 'trends', 'callbacks', 'coach', 'hub', 'coachclips'];
+  // Becky 12/2 (later): GM / RM logins get Phone stats, Brands (only their own brand; the server scopes the data),
+  // CSRs, Card capture, Revenue and Booking lead time back in the menu.
+  var MGR_NAV = ['overview', 'trends', 'phone', 'brands', 'csrs', 'callbacks', 'cardcap', 'money', 'leadtime', 'coach', 'hub', 'coachclips'];
   // reachable by drilling down from the dashboard, but not in the sidebar
   // Becky 11/24 (go-live RT-16): RMs get Phone setup for their brand (the server already scopes it); GMs don't.
   if (MGR && CFG.portalRole === 'rm') MGR_NAV.push('phonesetup');
@@ -6403,7 +6405,7 @@ export function mountOpsisQA(ROOT, cfg) {
       var okv = (/^hub/.test(S.view) && HUBON) || ((S.view === 'practice' || S.view === 'redo') && PR.allowed) || (S.view === 'myphone' && CFG.csrPhone) || (S.view === 'csrnone' && !HUBON);
       if (!okv) S.view = CFG.csrPhone && (S.view === 'overview' || !HUBON) ? 'myphone' : HUBON ? 'hub' : PR.allowed ? 'practice' : 'csrnone';
     }
-    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
+    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK && !MGR) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
     var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];
     if (gk && CFG.features && !(FEAT && FEAT[gk])) {
