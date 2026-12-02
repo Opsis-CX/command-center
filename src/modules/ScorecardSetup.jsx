@@ -13,6 +13,7 @@ import { supabase } from '../lib/supabase'
 import { useScorecardWorkspace, fmtMetric, RatingChip } from '../lib/scorecard'
 
 const keyOf = (p) => p ?? 'default'
+const OVERALL = 'overall'   // the Agents page's overall view (all clients & projects combined), 12/2
 const inp = { padding: '7px 9px', border: '1px solid var(--line)', borderRadius: 8, fontFamily: 'inherit', fontSize: 13.5, background: 'var(--surface)', color: 'var(--ink)' }
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: 18, marginBottom: 14 }
 const h2 = { fontSize: 16, fontWeight: 800, margin: '0 0 4px' }
@@ -49,12 +50,13 @@ export default function ScorecardSetup() {
   const [busy, setBusy] = useState(false)
 
   async function load(keep) {
-    const [s, c] = await Promise.all([supabase.rpc('scorecard_scopes', { p_ws: ws }), supabase.from('scorecard_metric_catalog').select('*').order('sort')])
+    const [s, c, o] = await Promise.all([supabase.rpc('scorecard_scopes', { p_ws: ws }), supabase.from('scorecard_metric_catalog').select('*').order('sort'), supabase.rpc('scorecard_overall_get', { p_ws: ws })])
     if (s.error) { setMsg({ kind: 'err', text: s.error.message }); setScopes([]); return }
     const cat = (c.data || []).filter(m => isOpsis || m.source !== 'team')
-    setCatalog(cat); setScopes(s.data || [])
+    const list = [...(o.data && (s.data || []).length > 1 ? [{ project_id: OVERALL, name: 'Overall · all combined', overall: true, config: o.data }] : []), ...(s.data || [])]
+    setCatalog(cat); setScopes(list)
     const want = keep ?? pick
-    const sc = (s.data || []).find(x => keyOf(x.project_id) === want) || (s.data || [])[0]
+    const sc = list.find(x => keyOf(x.project_id) === want) || list.find(x => !x.overall) || list[0]
     if (sc) choose(sc, cat)
   }
   useEffect(() => { setScopes(null); setDraft(null); load() }, [ws]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,7 +68,8 @@ export default function ScorecardSetup() {
     setDraft(d); setSaved(JSON.stringify(fromDraft(d))); setPreview(null); setHistory(null); setMsg(null)
   }
   const scope = (scopes || []).find(x => keyOf(x.project_id) === pick)
-  const projectId = scope?.project_id ?? null
+  const isOverall = !!scope?.overall
+  const projectId = isOverall ? null : (scope?.project_id ?? null)
   const dirty = draft && saved !== JSON.stringify(fromDraft(draft))
   const counted = useMemo(() => (draft?.metrics || []).filter(m => m.on && Number(m.weight) > 0 && m.goal !== '' && m.goal != null), [draft])
   const totalW = counted.reduce((a, m) => a + Number(m.weight), 0)
@@ -83,9 +86,11 @@ export default function ScorecardSetup() {
     setPreview(data)
   }
   async function save() {
-    if (!counted.length) return setMsg({ kind: 'err', text: 'Turn on at least one number with a weight above 0 and a goal, so there is something to score.' })
+    if (!isOverall && !counted.length) return setMsg({ kind: 'err', text: 'Turn on at least one number with a weight above 0 and a goal, so there is something to score.' })
     setBusy(true); setMsg(null)
-    const { error } = await supabase.rpc('scorecard_save', { p_ws: ws, p_project: projectId, p_cfg: fromDraft(draft) })
+    const { error } = isOverall
+      ? await supabase.rpc('scorecard_overall_save', { p_ws: ws, p_cfg: fromDraft(draft) })
+      : await supabase.rpc('scorecard_save', { p_ws: ws, p_project: projectId, p_cfg: fromDraft(draft) })
     setBusy(false)
     if (error) return setMsg({ kind: 'err', text: error.message })
     setMsg({ kind: 'ok', text: 'Saved. Everyone sees the new scorecard the next time they open it.' })
@@ -118,7 +123,12 @@ export default function ScorecardSetup() {
       {msg && <div className="card" style={{ padding: '10px 14px', marginBottom: 14, color: msg.kind === 'err' ? '#8A2A1B' : '#14623F', fontWeight: 600 }}>{msg.text}</div>}
 
       {draft && scope && <>
-        {isOpsis && (
+        {isOverall && (
+          <p className="page-sub" style={{ fontSize: 12.5, marginTop: 0 }}>
+            The first thing people see on Agents: everyone's numbers across every client and project combined. Each person's overall score comes from their project scores, weighted by how many graded calls they had on each, so there are no weights here. Pick the columns and goals, the minimum calls and the rating levels.
+          </p>
+        )}
+        {isOpsis && !isOverall && (
           <p className="page-sub" style={{ fontSize: 12.5, marginTop: 0 }}>
             {scope.project_id
               ? (scope.brands?.length ? <>Calls from: {scope.brands.join(', ')}.</> : <>No brands are assigned to this project yet, so it has no calls. Assign them in <Link to="/cc-clients">Contact center clients</Link>.</>)
@@ -145,11 +155,11 @@ export default function ScorecardSetup() {
 
         <section style={box}>
           <h2 style={h2}>What counts</h2>
-          <p className="page-sub" style={sub}>Turn on the numbers this scorecard shows. Give the ones that count toward the score a weight and a goal; a weight of 0 shows the number without scoring it. Weights are turned into percentages, so 40 / 30 / 30 and 4 / 3 / 3 mean the same thing.</p>
+          <p className="page-sub" style={sub}>{isOverall ? 'Turn on the columns the overall list shows, and the goal for each (numbers that miss it show in orange).' : <>Turn on the numbers this scorecard shows. Give the ones that count toward the score a weight and a goal; a weight of 0 shows the number without scoring it. Weights are turned into percentages, so 40 / 30 / 30 and 4 / 3 / 3 mean the same thing.</>}</p>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
               <thead><tr style={{ textAlign: 'left', fontSize: 11, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>
-                <th style={{ padding: '0 8px 8px' }}>Show</th><th style={{ padding: '0 8px 8px' }}>Number</th><th style={{ padding: '0 8px 8px' }}>Weight</th><th style={{ padding: '0 8px 8px' }}>Share</th><th style={{ padding: '0 8px 8px' }}>Goal</th>
+                <th style={{ padding: '0 8px 8px' }}>Show</th><th style={{ padding: '0 8px 8px' }}>Number</th>{!isOverall && <><th style={{ padding: '0 8px 8px' }}>Weight</th><th style={{ padding: '0 8px 8px' }}>Share</th></>}<th style={{ padding: '0 8px 8px' }}>Goal</th>
               </tr></thead>
               <tbody>
                 {draft.metrics.map(m => {
@@ -162,8 +172,8 @@ export default function ScorecardSetup() {
                         <b style={{ fontWeight: 700 }}>{c.label}</b>{c.source === 'team' && <span style={{ fontSize: 11, fontWeight: 700, marginLeft: 6, color: 'var(--ink-soft)' }}>· whole team, all projects</span>}
                         <div className="page-sub" style={{ fontSize: 12, margin: '2px 0 0' }}>{c.description}{c.higher_better === false ? '' : ''}</div>
                       </td>
-                      <td style={{ padding: '10px 8px' }}><input style={{ ...inp, width: 80 }} type="number" min={0} disabled={!m.on} value={m.weight} onChange={e => setM(m.key, { weight: e.target.value })} aria-label={c.label + ' weight'} /></td>
-                      <td style={{ padding: '10px 8px', fontWeight: 700, minWidth: 54 }}>{share != null ? share + '%' : '—'}</td>
+                      {!isOverall && <td style={{ padding: '10px 8px' }}><input style={{ ...inp, width: 80 }} type="number" min={0} disabled={!m.on} value={m.weight} onChange={e => setM(m.key, { weight: e.target.value })} aria-label={c.label + ' weight'} /></td>}
+                      {!isOverall && <td style={{ padding: '10px 8px', fontWeight: 700, minWidth: 54 }}>{share != null ? share + '%' : '—'}</td>}
                       <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>
                         <span className="page-sub" style={{ fontSize: 12, margin: '0 6px 0 0' }}>{c.higher_better === false ? 'at most' : 'at least'}</span>
                         <input style={{ ...inp, width: 86 }} type="number" min={0} step="any" disabled={!m.on} value={m.goal ?? ''} placeholder="none" onChange={e => setM(m.key, { goal: e.target.value })} aria-label={c.label + ' goal'} />
@@ -175,9 +185,9 @@ export default function ScorecardSetup() {
               </tbody>
             </table>
           </div>
-          <p className="page-sub" style={{ fontSize: 12.5, margin: '10px 0 0' }}>
+          {!isOverall && <p className="page-sub" style={{ fontSize: 12.5, margin: '10px 0 0' }}>
             The score is out of 100: how close each person is to each goal, weighted. Hitting every goal is 100. {counted.length ? `${counted.length} number${counted.length === 1 ? '' : 's'} count toward the score.` : 'Nothing counts toward the score yet.'}
-          </p>
+          </p>}
         </section>
 
         <section style={box}>
@@ -201,9 +211,9 @@ export default function ScorecardSetup() {
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
           <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Working…' : 'Save scorecard'}</button>
-          <button className="btn btn-ghost" disabled={busy} onClick={runPreview}>Preview with these settings</button>
+          {!isOverall && <button className="btn btn-ghost" disabled={busy} onClick={runPreview}>Preview with these settings</button>}
           {dirty && <button className="btn btn-ghost" onClick={() => choose(scope)}>Discard changes</button>}
-          <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={loadHistory}>Change history</button>
+          {!isOverall && <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={loadHistory}>Change history</button>}
         </div>
 
         {preview && (
