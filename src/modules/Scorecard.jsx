@@ -112,7 +112,7 @@ export default function Scorecard() {
   const SORT_VAL = {
     rank: r => r.agent_rank, agent: r => (r.agent_name || '').toLowerCase(), tier: r => (r.performance_tier || '').toLowerCase(),
     conv: r => r.adj_conversion_rate ?? r.conversion_rate_last_30_days, qual: r => r.adj_quality ?? r.avg_clean_qa_score_last_30_days,
-    acw: r => r.acw_pct_last_14_days, nr: r => r.nr_pct_last_14_days, adh: r => r.schedule_adherence_last_14_days, calls: r => r.calls_handled_last_30_days,
+    acw: r => r.acw_pct_last_14_days, nr: r => r.nr_pct_last_14_days, adh: r => r.schedule_adherence_last_14_days, calls: r => r.serviced_hours_30d == null ? null : Number(r.serviced_hours_30d),
   }
   const allTiers = ['Top Performer', 'High Performer', 'Developing Performer', 'Improvement Opportunity', 'Unrated', 'Onboarding', 'Not Working']
   function toggleSort(k) {
@@ -187,7 +187,7 @@ export default function Scorecard() {
                 <Th right k="acw" sort={sort} onSort={toggleSort}>ACW%</Th>
                 <Th right k="nr" sort={sort} onSort={toggleSort}>NR%</Th>
                 <Th right k="adh" sort={sort} onSort={toggleSort}>Adherence</Th>
-                <Th right k="calls" sort={sort} onSort={toggleSort}>Calls 30d</Th>
+                <Th right k="calls" sort={sort} onSort={toggleSort}>Hours 30d</Th>
               </tr>
             </thead>
             <tbody>
@@ -208,7 +208,7 @@ export default function Scorecard() {
                     <Td right><span style={{ color: badColor(r.acw_pct_last_14_days), fontWeight: 600 }}>{pct(r.acw_pct_last_14_days)}</span></Td>
                     <Td right><span style={{ color: badColor(r.nr_pct_last_14_days), fontWeight: 600 }}>{pct(r.nr_pct_last_14_days)}</span></Td>
                     <Td right>{pct(r.schedule_adherence_last_14_days)}</Td>
-                    <Td right>{r.calls_handled_last_30_days ?? '—'}</Td>
+                    <Td right>{r.serviced_hours_30d ?? '—'}</Td>
                   </tr>
                 )
               })}
