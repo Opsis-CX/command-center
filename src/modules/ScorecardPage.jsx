@@ -13,6 +13,7 @@ import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
 import { isPortalStaff } from '../components/PortalMenu'
 import MyScorecard from './MyScorecard'
 import { WorkspaceView } from './WorkspacePage'
+import ScorecardTeam from './ScorecardTeam'
 
 const URL_TAB = { mine: 'mine', agents: 'agents' }
 
@@ -28,11 +29,13 @@ export default function ScorecardPage({ fixedTab } = {}) {
   const [params] = useSearchParams()
   const [tab, setTabState] = useState(() => { const t = fixedTab || URL_TAB[params.get('tab')]; return t && allowed(t) ? t : first })
   // Inside Agents: the list (csrs) or one person's page (csr) stay on this page; anything else opens that portal page.
-  const [agentView, setAgentView] = useState('csrs')
+  // 'board' = the configurable scorecard (12/2); 'csrs' / 'csr' = the portal's call quality list and one person's page.
+  const [agentView, setAgentView] = useState('board')
+  const canSetup = NEW ? hasPerm('scorecard.setup') : !!isAdmin
   useEffect(() => {
-    if (fixedTab) { if (allowed(fixedTab)) { setTabState(fixedTab); if (fixedTab === 'agents') setAgentView('csrs') } return }
+    if (fixedTab) { if (allowed(fixedTab)) { setTabState(fixedTab); if (fixedTab === 'agents') setAgentView('board') } return }
     const t = URL_TAB[params.get('tab')]
-    if (t && allowed(t) && t !== tab) { setTabState(t); if (t === 'agents') setAgentView('csrs') }
+    if (t && allowed(t) && t !== tab) { setTabState(t); if (t === 'agents') setAgentView('board') }
   }, [params, fixedTab]) // eslint-disable-line react-hooks/exhaustive-deps
   // /scorecard on its own → the first sub-tab this person has, so the sidebar shows which one you're on.
   useEffect(() => { if (!fixedTab && tab) navigate('/scorecard/' + tab, { replace: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -48,8 +51,10 @@ export default function ScorecardPage({ fixedTab } = {}) {
 
       {!tab && <div className="card"><p className="page-sub" style={{ margin: 0 }}>None of the Scorecard tabs are part of your access yet. Ask an administrator if you need them.</p></div>}
       {tab === 'mine' && <MyScorecard embedded />}
-      {tab === 'agents' && (
+      {tab === 'agents' && agentView === 'board' && <ScorecardTeam canSetup={canSetup} onCallQuality={() => setAgentView('csrs')} />}
+      {tab === 'agents' && agentView !== 'board' && (
         <div className="ws-page">
+          <button className="btn btn-ghost" style={{ marginBottom: 10 }} onClick={() => setAgentView('board')}>← Back to the scorecard</button>
           <WorkspaceView view={agentView} onView={(v) => {
             if (!v || v === agentView) return
             if (v === 'csrs' || v === 'csr') setAgentView(v)
