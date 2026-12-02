@@ -126,7 +126,22 @@ export function mountOpsisQA(ROOT, cfg) {
   // ---------------- data ----------------
   var cache = {};
   var CACHEABLE = { report: 1, focus: 1, calls: 1, phone: 1, repeat: 1, ai: 1, cardcap: 1, pricetalk: 1, qaextras: 1 };
-  function api(body) { var pr = apiRaw(body); expRec(body, pr); return pr; }
+  // New scoring standard (Becky 12/1): GarageCo's rubric got stricter on 2026-11-23 (approved by Marc Lupinacci). A window that
+  // starts on/after that date but is compared with days before it would show drops that come from the rule change, not the CSRs.
+  // For those windows, QA score and step-rate comparisons are removed and marked as the new baseline. Booking/ask/card rates are unaffected.
+  var STD_RESET = '2026-11-23';
+  function stdStrip(body, r) {
+    if (OPSIS || !r || typeof r !== 'object' || !body || !body.start || !body.end) return r;
+    var n = daysBetween(body.start, body.end), ps = addDays(body.start, -n);
+    if (!(body.start >= STD_RESET && ps < STD_RESET)) return r;
+    var c = JSON.parse(JSON.stringify(r)); c._newStd = true;
+    if (c.kpis && c.kpis.prev) c.kpis.prev.avg = null;
+    if (c.prev && typeof c.prev === 'object') c.prev.avg = null;
+    (c.steps || []).forEach(function (st) { st.prev_rate = null; });
+    (c.agents || []).forEach(function (a) { a.pavg = null; a.prev_avg = null; });
+    return c;
+  }
+  function api(body) { var pr = apiRaw(body); if (body && (body.action === 'focus' || body.action === 'report')) pr = pr.then(function (r) { return stdStrip(body, r); }); expRec(body, pr); return pr; }
   function apiRaw(body) {
     if (CFG.clientId) body = Object.assign({ client_id: CFG.clientId }, body);
     var k = JSON.stringify(body), cacheable = !!CACHEABLE[body.action];
@@ -4323,7 +4338,7 @@ export function mountOpsisQA(ROOT, cfg) {
         var title = onePager ? name + ' — Brand One-Pager' : (one ? name + ' — Executive Summary' : 'Executive Summary');
         pdfShell(w, title, (S.range === 'custom' ? rangeLabel() : rangeLabel() + ' (' + fdate(S.start) + ' – ' + fdate(S.end) + ')') + ' · ' + (one || (brands && brands.length ? brands.map(short).join(', ') : 'All brands')),
           EX_CSS + '<div class="hl">' + hl + '</div>' + tiles + bt + money + csrT + rec + extra +
-          '<p class="note">Changes compare with the ' + days + ' days before (' + fdate(p.start) + ' – ' + fdate(p.end) + '). Booking rate = booked ÷ opportunities that reached a decision. Controllable miss = an opportunity the CSR could have saved. Dollar values use invoices where uploaded, otherwise each brand’s average ticket.</p>');
+          '<p class="note">' + (F._newStd ? 'QA scoring moved to a stricter standard on Nov 23, so this week is the new baseline for QA score and call-flow steps; their changes start next week. ' : '') + 'Changes compare with the ' + days + ' days before (' + fdate(p.start) + ' – ' + fdate(p.end) + '). Booking rate = booked ÷ opportunities that reached a decision. Controllable miss = an opportunity the CSR could have saved. Dollar values use invoices where uploaded, otherwise each brand’s average ticket.</p>');
       });
     });
   }
@@ -4388,9 +4403,10 @@ export function mountOpsisQA(ROOT, cfg) {
         '.two{display:flex;gap:10px}.two>div{flex:1;border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.45}.win{background:#E3F1E8;border:1px solid #BFDCCB}.grow{background:#FFF1E6;border:1px solid #F3CDAE}.two h3{margin:0 0 6px;font-size:12px}.two .it{margin:0 0 6px}.two .it:last-child{margin:0}.two .how{color:#56605B;font-size:10.5px}' +
         '.st{display:grid;grid-template-columns:150px 1fr 46px 58px;gap:4px 10px;align-items:center;font-size:11px}.st .h{font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#56605B}.bar{height:11px;background:#F1EEE8;border-radius:6px;overflow:hidden}.bar div{height:100%;border-radius:6px}.st b{text-align:right}.st i{font-style:normal;font-size:10px;font-weight:700;text-align:right}' +
         '.cl{display:flex;gap:8px}.cl>div{flex:1;border:1px solid #E8E4DC;border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.4}.cl b.s{display:inline-block;color:#fff;border-radius:99px;padding:1px 8px;font-size:10px;margin-right:6px}.cl .tag{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}</style>';
-      var dl = function (a, b, u) { if (a == null || b == null) return '<span class="fl">first period</span>'; var d = a - b; if (Math.abs(d) < 0.05) return '<span class="fl">no change</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + u + '</span>'; };
+      var NS = !!(D.f && D.f._newStd);
+      var dl = function (a, b, u) { if (a == null || b == null) return '<span class="fl">' + (NS ? 'new baseline' : 'first period') + '</span>'; var d = a - b; if (Math.abs(d) < 0.05) return '<span class="fl">no change</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + u + '</span>'; };
       var bf = function (v, isPct) { return v == null ? '—' : isPct ? v.toFixed(1) + '%' : v.toFixed(1); };
-      var head = '<div class="cb"><div class="av">' + esc(ini) + '</div><div><div class="n">' + esc(name) + '</div><div class="m">' + esc(D.brand ? short(D.brand) + ' · ' : '') + esc(fdate(S.start) + ' – ' + fdate(S.end)) + ' · compared with the ' + days + ' days before</div></div>' +
+      var head = '<div class="cb"><div class="av">' + esc(ini) + '</div><div><div class="n">' + esc(name) + '</div><div class="m">' + esc(D.brand ? short(D.brand) + ' · ' : '') + esc(fdate(S.start) + ' – ' + fdate(S.end)) + (NS ? ' · new scoring standard from Nov 23, so this week is your baseline' : ' · compared with the ' + days + ' days before') + '</div></div>' +
         '<div class="sc"><span>Avg QA score</span><b>' + bf(D.qa, true) + '</b><span style="text-transform:none;letter-spacing:0;font-weight:700">' + dl(D.qa, D.qaP, ' pts').replace(/class="(up|dn|fl)"/, 'style="color:#fff"') + ' · before ' + bf(D.qaP, true) + '</span></div></div>';
       var tile = function (cls, cap, big, chg, sub) { return '<div class="' + cls + '"><span>' + cap + '</span><b>' + big + '</b><i>' + chg + '</i><em>' + sub + '</em></div>'; };
       var tiles = '<div class="tl">' +
@@ -4400,7 +4416,7 @@ export function mountOpsisQA(ROOT, cfg) {
       var item = function (s, good) { return '<div class="it"><b>' + esc(nm(s)) + '</b> — ' + (good ? 'done on ' + Math.round(s.rate) + '% of calls' : 'done on ' + Math.round(s.rate) + '% of calls · ' + fmt(s.missed) + ' missed') + (good ? '' : '<div class="how">' + esc(csrStepHow(s)) + '</div>') + '</div>'; };
       var ww = '<div class="two"><div class="win"><h3>⭐ What you’re doing great</h3>' + (D.best.length ? D.best.map(function (s) { return item(s, true); }).join('') : '<div class="it">Shows once a few more of your calls are scored.</div>') + '</div>' +
         '<div class="grow"><h3>🎯 Your focus for next week</h3>' + (D.work.length ? D.work.map(function (s) { return item(s, false); }).join('') : '<div class="it">Every step is at 70% or better. Keep it up!</div>') + '</div></div>';
-      var stepT = '<div class="sec">Your call flow, step by step</div><div class="st"><span class="h">Step</span><span></span><span class="h" style="text-align:right">Done</span><span class="h" style="text-align:right">Change</span>' + D.steps.map(function (s) { var d = s.prev_rate == null || s.applies < 5 ? null : s.rate - s.prev_rate; return '<span>' + esc(nm(s)) + '</span><div class="bar"><div style="width:' + (s.rate || 0) + '%;background:' + lvl(s.rate) + '"></div></div><b>' + (s.rate != null ? Math.round(s.rate) + '%' : '—') + '</b><i class="' + (d == null ? 'fl' : d >= 0 ? 'up' : 'dn') + '">' + (d == null ? (s.prev_rate == null ? 'new step' : s.applies + ' calls') : (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '± ') + Math.abs(d).toFixed(1)) + '</i>'; }).join('') + '</div>';
+      var stepT = '<div class="sec">Your call flow, step by step</div><div class="st"><span class="h">Step</span><span></span><span class="h" style="text-align:right">Done</span><span class="h" style="text-align:right">Change</span>' + D.steps.map(function (s) { var d = s.prev_rate == null || s.applies < 5 ? null : s.rate - s.prev_rate; return '<span>' + esc(nm(s)) + '</span><div class="bar"><div style="width:' + (s.rate || 0) + '%;background:' + lvl(s.rate) + '"></div></div><b>' + (s.rate != null ? Math.round(s.rate) + '%' : '—') + '</b><i class="' + (d == null ? 'fl' : d >= 0 ? 'up' : 'dn') + '">' + (d == null ? (s.prev_rate == null ? (NS ? 'baseline' : 'new step') : s.applies + ' calls') : (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '± ') + Math.abs(d).toFixed(1)) + '</i>'; }).join('') + '</div>';
       var trim = function (t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
       var calls = D.good.map(function (c) { return [c, 'Great example', '#1F5A41']; }).concat(D.learn.map(function (c) { return [c, 'Listen and learn', '#A8441A']; })).slice(0, 3);
       var callT = calls.length ? '<div class="sec">Calls to listen to</div><div class="cl">' + calls.map(function (x) { var c = x[0], sc = c.score != null ? Math.round(+c.score) : null, u = csrCallLink(c); return '<div><div class="tag" style="color:' + x[2] + '">' + x[1] + '</div><b class="s" style="background:' + lvl(sc) + '">' + (sc != null ? sc + '%' : '—') + '</b><b>' + esc(fdate(c.date || c.call_date || '')) + '</b> · ' + esc(c.outcome || '') + '<div style="margin-top:4px">' + esc(trim(c.summary, 140)) + '</div>' + (u ? '<div style="margin-top:4px"><a href="' + esc(u) + '">▶ Listen to this call</a></div>' : '') + '</div>'; }).join('') + '</div>' : '';
