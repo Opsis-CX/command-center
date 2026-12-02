@@ -55,6 +55,7 @@ export default function Scorecard() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [selected, setSelected] = useState(null)   // agent_name to view in detail
+  const [statusFilter, setStatusFilter] = useState('Active')   // 'Active' | 'Inactive' | 'All'
 
   const load = useCallback(async () => {
     setLoading(true); setErr('')
@@ -112,7 +113,21 @@ export default function Scorecard() {
 
       <PastScheduleLookup />
 
-      <div className="card" style={{ padding: 0, overflow: 'hidden', marginTop: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
+        {['Active', 'Inactive', 'All'].map(k => {
+          const n = k === 'All' ? rows.length : rows.filter(r => r.status === k).length
+          const on = statusFilter === k
+          return (
+            <button key={k} type="button" onClick={() => setStatusFilter(k)}
+              style={{ fontSize: 12.5, fontWeight: 600, padding: '6px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
+                border: '1px solid ' + (on ? 'var(--accent)' : 'var(--line)'), background: on ? 'var(--accent)' : 'var(--surface)', color: on ? '#fff' : 'var(--ink-soft)' }}>
+              {k} ({n})
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="card" style={{ padding: 0, overflow: 'hidden', marginTop: 12 }}>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 860 }}>
             <thead>
@@ -121,7 +136,7 @@ export default function Scorecard() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(r => {
+              {rows.filter(r => statusFilter === 'All' || r.status === statusFilter).map(r => {
                 const ts = TIER_STYLE[r.performance_tier] || null
                 return (
                   <tr key={r.agent_name} onClick={() => setSelected(r.agent_name)}
