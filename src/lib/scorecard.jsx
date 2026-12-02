@@ -7,23 +7,46 @@ export function useScorecardWorkspace() {
   return { ws: id || OPSIS_CX, wsName: id ? name : 'Opsis CX', isOpsis: !id || id === OPSIS_CX }
 }
 
-// "86.1%", "4.2 of 5", "57 calls"
-export function fmtMetric(m, v) {
+// A number as this scorecard uses it: its own "which way is better" and "show as a percent or a count" (12/2).
+//   m = the scorecard's entry {key, weight, goal, dir?, show?}; c = the catalog entry (label, unit, higher_better…)
+export function metaOf(c, m) {
+  if (!c) return null
+  const count = m?.show === 'count' && c.countable
+  const higher = m?.dir === 'lower' ? false : m?.dir === 'higher' ? true : c.higher_better !== false
+  return { ...c, unit: count ? 'calls' : c.unit, higher_better: higher, countWord: count ? (c.count_label || 'calls') : null }
+}
+// Where the value lives in a person's numbers: "booking_rate" or, shown as a count, "booking_rate_n".
+export const valKey = (m) => (m?.show === 'count' ? m.key + '_n' : m.key)
+
+// "86.1%", "4.2 of 5", "57", "45 sec", "4.3 min", "1.2 per call"
+export function fmtMetric(c, v) {
   if (v == null || v === '') return '—'
   const n = Number(v)
-  if (!m || m.unit === '%') return (Math.round(n * 10) / 10) + '%'
-  if (m.unit === 'of 5') return n.toFixed(1) + ' of 5'
-  if (m.unit === 'calls') return String(Math.round(n))
+  if (!c || c.unit === '%') return (Math.round(n * 10) / 10) + '%'
+  if (c.unit === 'of 5') return n.toFixed(1) + ' of 5'
+  if (c.unit === 'calls') return String(Math.round(n)) + (c.countWord ? ' ' + c.countWord : '')
+  if (c.unit === 'sec') return n >= 90 ? `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')} min` : Math.round(n) + ' sec'
+  if (c.unit === 'min') return (Math.round(n * 10) / 10) + ' min'
+  if (c.unit === 'per call') return (Math.round(n * 10) / 10) + ' per call'
   return String(n)
 }
-export function fmtGoal(m, g) {
+export function fmtGoal(c, g) {
   if (g == null || g === '') return 'No goal'
-  return (m?.higher_better === false ? 'at most ' : 'at least ') + fmtMetric(m, g)
+  return (c?.higher_better === false ? 'at most ' : 'at least ') + fmtMetric(c, g)
 }
 // Did they hit the goal?
-export function metGoal(m, v, g) {
+export function metGoal(c, v, g) {
   if (v == null || g == null || g === '') return null
-  return m?.higher_better === false ? Number(v) <= Number(g) : Number(v) >= Number(g)
+  return c?.higher_better === false ? Number(v) <= Number(g) : Number(v) >= Number(g)
+}
+// The unit word next to a goal box.
+export function unitWord(c) {
+  if (!c) return ''
+  if (c.unit === '%') return '%'
+  if (c.unit === 'calls') return c.countWord || 'calls'
+  if (c.unit === 'sec') return 'seconds'
+  if (c.unit === 'min') return 'minutes'
+  return c.unit
 }
 
 // Rating colors by position in the list of levels (best first).

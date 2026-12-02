@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { useScorecardWorkspace, fmtMetric, RatingChip } from '../lib/scorecard'
+import { useScorecardWorkspace, fmtMetric, metaOf, valKey, unitWord, RatingChip } from '../lib/scorecard'
 
 const keyOf = (p) => p ?? 'default'
 const OVERALL = 'overall'   // the Agents page's overall view (all clients & projects combined), 12/2
@@ -22,16 +22,21 @@ const sub = { margin: '0 0 12px', fontSize: 13 }
 // Saved/default config → an editable draft with one row per number in the catalog.
 function toDraft(cfg, catalog) {
   const on = Object.fromEntries((cfg.metrics || []).map(m => [m.key, m]))
+  const row = (c) => ({ key: c.key, on: !!on[c.key], weight: on[c.key]?.weight ?? 0, goal: on[c.key] ? (on[c.key].goal ?? '') : (c.default_goal ?? ''),
+    dir: on[c.key]?.dir || '', show: on[c.key]?.show || 'pct' })
+  // a saved step that isn't on recent calls any more still shows, so it can be turned off
+  const gone = (cfg.metrics || []).filter(m => !catalog.some(c => c.key === m.key)).map(m => ({ ...row({ key: m.key }), on: true }))
   return {
     name: cfg.name || '', people_label: cfg.people_label || 'Agents', period_days: cfg.period_days || 30, min_calls: cfg.min_calls ?? 10,
-    metrics: catalog.map(c => ({ key: c.key, on: !!on[c.key], weight: on[c.key]?.weight ?? 0, goal: on[c.key] ? (on[c.key].goal ?? '') : (c.default_goal ?? '') })),
+    metrics: [...catalog.map(row), ...gone],
     ratings: { enabled: cfg.ratings?.enabled !== false, bands: (cfg.ratings?.bands || []).map(b => ({ label: b.label, min: b.min })) },
   }
 }
 function fromDraft(d) {
   return {
     name: d.name.trim() || null, people_label: d.people_label.trim() || 'Agents', period_days: Number(d.period_days) || 30, min_calls: Math.max(0, Number(d.min_calls) || 0),
-    metrics: d.metrics.filter(m => m.on).map(m => ({ key: m.key, weight: Math.max(0, Number(m.weight) || 0), goal: m.goal === '' || m.goal == null ? null : Number(m.goal) })),
+    metrics: d.metrics.filter(m => m.on).map(m => ({ key: m.key, weight: Math.max(0, Number(m.weight) || 0), goal: m.goal === '' || m.goal == null ? null : Number(m.goal),
+      ...(m.dir ? { dir: m.dir } : {}), ...(m.show === 'count' ? { show: 'count' } : {}) })),
     ratings: { enabled: d.ratings.enabled, bands: d.ratings.bands.filter(b => b.label.trim()).map(b => ({ label: b.label.trim(), min: Number(b.min) || 0 })).sort((a, b) => b.min - a.min) },
   }
 }
@@ -50,7 +55,7 @@ export default function ScorecardSetup() {
   const [busy, setBusy] = useState(false)
 
   async function load(keep) {
-    const [s, c, o] = await Promise.all([supabase.rpc('scorecard_scopes', { p_ws: ws }), supabase.from('scorecard_metric_catalog').select('*').order('sort'), supabase.rpc('scorecard_overall_get', { p_ws: ws })])
+    const [s, c, o] = await Promise.all([supabase.rpc('scorecard_scopes', { p_ws: ws }), supabase.rpc('scorecard_metrics', { p_ws: ws }), supabase.rpc('scorecard_overall_get', { p_ws: ws })])
     if (s.error) { setMsg({ kind: 'err', text: s.error.message }); setScopes([]); return }
     const cat = (c.data || []).filter(m => isOpsis || m.source !== 'team')
     const list = [...(o.data && (s.data || []).length > 1 ? [{ project_id: OVERALL, name: 'Overall · all combined', overall: true, config: o.data }] : []), ...(s.data || [])]
@@ -159,13 +164,18 @@ export default function ScorecardSetup() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
               <thead><tr style={{ textAlign: 'left', fontSize: 11, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>
-                <th style={{ padding: '0 8px 8px' }}>Show</th><th style={{ padding: '0 8px 8px' }}>Number</th>{!isOverall && <><th style={{ padding: '0 8px 8px' }}>Weight</th><th style={{ padding: '0 8px 8px' }}>Share</th></>}<th style={{ padding: '0 8px 8px' }}>Goal</th>
+                <th style={{ padding: '0 8px 8px' }}>Show</th><th style={{ padding: '0 8px 8px' }}>Number</th>{!isOverall && <><th style={{ padding: '0 8px 8px' }}>Weight</th><th style={{ padding: '0 8px 8px' }}>Share</th></>}<th style={{ padding: '0 8px 8px' }}>Better when</th><th style={{ padding: '0 8px 8px' }}>Show as</th><th style={{ padding: '0 8px 8px' }}>Goal</th>
               </tr></thead>
               <tbody>
-                {draft.metrics.map(m => {
-                  const c = catBy[m.key] || {}
+                {draft.metrics.map((m, i) => {
+                  const c = catBy[m.key] || { key: m.key, label: m.key.replace(/^(step|section):/, '').replace(/_/g, ' '), description: 'No longer on recent calls.', unit: '%', group: 'No longer used' }
+                  const eff = metaOf(c, m) || c
+                  const grp = c.group || (c.source === 'team' ? 'Opsis CX team data (phone system & schedule)' : 'Built-in numbers')
+                  const prevC = i > 0 ? (catBy[draft.metrics[i - 1].key] || { group: 'No longer used' }) : null
+                  const prevGrp = prevC ? (prevC.group || (prevC.source === 'team' ? 'Opsis CX team data (phone system & schedule)' : 'Built-in numbers')) : null
+                  const head = grp !== prevGrp ? <tr key={'h-' + grp}><td colSpan={isOverall ? 5 : 7} style={{ padding: '16px 8px 6px', fontSize: 12, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink)' }}>{grp}{grp.startsWith('Steps') && <span className="page-sub" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500, marginLeft: 8 }}>From your QA settings: pick any step people should be scored on.</span>}</td></tr> : null
                   const share = m.on && Number(m.weight) > 0 && m.goal !== '' && totalW ? Math.round((100 * Number(m.weight)) / totalW) : null
-                  return (
+                  return [head, (
                     <tr key={m.key} style={{ borderTop: '1px solid var(--line)', opacity: m.on ? 1 : .6 }}>
                       <td style={{ padding: '10px 8px' }}><input type="checkbox" checked={m.on} onChange={e => setM(m.key, { on: e.target.checked })} aria-label={'Show ' + c.label} style={{ width: 18, height: 18 }} /></td>
                       <td style={{ padding: '10px 8px', minWidth: 240 }}>
@@ -174,13 +184,26 @@ export default function ScorecardSetup() {
                       </td>
                       {!isOverall && <td style={{ padding: '10px 8px' }}><input style={{ ...inp, width: 80 }} type="number" min={0} disabled={!m.on} value={m.weight} onChange={e => setM(m.key, { weight: e.target.value })} aria-label={c.label + ' weight'} /></td>}
                       {!isOverall && <td style={{ padding: '10px 8px', fontWeight: 700, minWidth: 54 }}>{share != null ? share + '%' : '—'}</td>}
+                      <td style={{ padding: '10px 8px' }}>
+                        <select style={{ ...inp, width: 'auto' }} disabled={!m.on} value={m.dir || (c.higher_better === false ? 'lower' : 'higher')} aria-label={c.label + ': better when'}
+                          onChange={e => setM(m.key, { dir: e.target.value === (c.higher_better === false ? 'lower' : 'higher') ? '' : e.target.value })}>
+                          <option value="higher">Higher</option><option value="lower">Lower</option>
+                        </select>
+                      </td>
+                      <td style={{ padding: '10px 8px' }}>
+                        {c.countable
+                          ? <select style={{ ...inp, width: 'auto' }} disabled={!m.on} value={m.show || 'pct'} aria-label={c.label + ': show as'} onChange={e => setM(m.key, { show: e.target.value, goal: '' })}>
+                              <option value="pct">Percent</option><option value="count">Count</option>
+                            </select>
+                          : <span className="page-sub" style={{ fontSize: 12, margin: 0 }}>{unitWord(c)}</span>}
+                      </td>
                       <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>
-                        <span className="page-sub" style={{ fontSize: 12, margin: '0 6px 0 0' }}>{c.higher_better === false ? 'at most' : 'at least'}</span>
+                        <span className="page-sub" style={{ fontSize: 12, margin: '0 6px 0 0' }}>{eff.higher_better === false ? 'at most' : 'at least'}</span>
                         <input style={{ ...inp, width: 86 }} type="number" min={0} step="any" disabled={!m.on} value={m.goal ?? ''} placeholder="none" onChange={e => setM(m.key, { goal: e.target.value })} aria-label={c.label + ' goal'} />
-                        <span className="page-sub" style={{ fontSize: 12, margin: '0 0 0 6px' }}>{c.unit === '%' ? '%' : c.unit}</span>
+                        <span className="page-sub" style={{ fontSize: 12, margin: '0 0 0 6px' }}>{unitWord(eff)}</span>
                       </td>
                     </tr>
-                  )
+                  )]
                 })}
               </tbody>
             </table>
@@ -233,7 +256,7 @@ export default function ScorecardSetup() {
                       <td style={{ padding: '8px', fontWeight: 600 }}>{p.name}</td>
                       <td style={{ padding: '8px', fontWeight: 800 }}>{p.score ?? (p.rated ? '—' : 'Not rated')}</td>
                       <td style={{ padding: '8px' }}><RatingChip cfg={fromDraft(draft)} label={p.rating} /></td>
-                      {fromDraft(draft).metrics.map(m => <td key={m.key} style={{ padding: '8px' }}>{fmtMetric(catBy[m.key], p.values?.[m.key])}</td>)}
+                      {fromDraft(draft).metrics.map(m => <td key={m.key} style={{ padding: '8px' }}>{fmtMetric(metaOf(catBy[m.key], m), p.values?.[valKey(m)])}</td>)}
                     </tr>
                   ))}
                 </tbody>

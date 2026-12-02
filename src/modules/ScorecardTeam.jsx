@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { useScorecardWorkspace, fmtMetric, fmtGoal, metGoal, RatingChip } from '../lib/scorecard'
+import { useScorecardWorkspace, fmtMetric, fmtGoal, metGoal, metaOf, valKey, RatingChip } from '../lib/scorecard'
 
 const keyOf = (p) => p ?? 'default'
 const th = { padding: '0 10px 8px', textAlign: 'left', fontSize: 10.5, letterSpacing: '.07em', textTransform: 'uppercase', color: 'var(--ink-soft)', verticalAlign: 'bottom', fontWeight: 700 }
@@ -59,7 +59,7 @@ function Breakdown({ person, data, onClose, onCallQuality, onCalls }) {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
                 {(cfg.metrics || []).filter(m => catBy[m.key] && m.key !== 'graded_calls').map(m => {
-                  const c = catBy[m.key], v = p.values?.[m.key], hit = metGoal(c, v, m.goal)
+                  const c = metaOf(catBy[m.key], m), v = p.values?.[valKey(m)], hit = metGoal(c, v, m.goal)
                   return (
                     <div key={m.key} style={{ background: 'var(--bg-soft)', borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 4 }} title={c.description}>
                       <span className="page-sub" style={{ margin: 0, fontSize: 12 }}>{c.label}</span>
@@ -176,7 +176,7 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
                   {cols.map(m => (
                     <th key={m.key} style={th} title={catBy[m.key]?.description}>
                       {catBy[m.key]?.label}
-                      {(!isAll || m.goal != null) && <div style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600, fontSize: 11 }}>{!isAll && Number(m.weight) > 0 ? `${m.weight} weight · ` : ''}{fmtGoal(catBy[m.key], m.goal)}</div>}
+                      {(!isAll || m.goal != null) && <div style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600, fontSize: 11 }}>{!isAll && Number(m.weight) > 0 ? `${m.weight} weight · ` : ''}{fmtGoal(metaOf(catBy[m.key], m), m.goal)}</div>}
                     </th>
                   ))}
                   {isAll && <th style={th}>Projects</th>}
@@ -191,8 +191,8 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
                       <td style={{ ...td, fontWeight: 800 }}>{p.score ?? 'Not rated'}</td>
                       {cfg.ratings?.enabled !== false && <td style={td}><RatingChip cfg={cfg} label={p.rating} /></td>}
                       {cols.map(m => {
-                        const v = p.values?.[m.key], hit = metGoal(catBy[m.key], v, m.goal)
-                        return <td key={m.key} style={{ ...td, color: hit === false ? '#A8441A' : 'inherit', fontWeight: hit === false ? 700 : 400 }}>{fmtMetric(catBy[m.key], v)}</td>
+                        const c = metaOf(catBy[m.key], m), v = p.values?.[valKey(m)], hit = metGoal(c, v, m.goal)
+                        return <td key={m.key} style={{ ...td, color: hit === false ? '#A8441A' : 'inherit', fontWeight: hit === false ? 700 : 400 }}>{fmtMetric(c, v)}</td>
                       })}
                       {isAll && <td style={{ ...td, fontSize: 12.5, color: 'var(--ink-soft)' }}>{(p.projects || []).map(x => x.name.replace(/^GarageCo: /, '')).join(', ')}</td>}
                     </tr>

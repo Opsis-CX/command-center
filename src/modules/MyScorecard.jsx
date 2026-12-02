@@ -7,7 +7,7 @@
 // ============================================================
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { fmtMetric, fmtGoal, metGoal, RatingChip } from '../lib/scorecard'
+import { fmtMetric, fmtGoal, metGoal, metaOf, valKey, RatingChip } from '../lib/scorecard'
 
 export default function MyScorecard({ embedded } = {}) {
   const [days, setDays] = useState(null)
@@ -66,7 +66,7 @@ export default function MyScorecard({ embedded } = {}) {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 14 }}>
           {(cfg?.metrics || []).filter(m => catBy[m.key]).map(m => {
-            const c = catBy[m.key], v = me.values?.[m.key], hit = metGoal(c, v, m.goal)
+            const c = metaOf(catBy[m.key], m), v = me.values?.[valKey(m)], hit = metGoal(c, v, m.goal)
             return (
               <div key={m.key} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 6 }} title={c.description}>
                 <span className="page-sub" style={{ fontSize: 12.5, margin: 0 }}>{c.label}</span>
