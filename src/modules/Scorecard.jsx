@@ -111,7 +111,7 @@ export default function Scorecard() {
   // Sorting + tier filter for the team table
   const SORT_VAL = {
     rank: r => r.agent_rank, agent: r => (r.agent_name || '').toLowerCase(), tier: r => (r.performance_tier || '').toLowerCase(),
-    conv: r => r.adj_conversion_rate, qual: r => r.adj_quality ?? r.avg_clean_qa_score_last_30_days,
+    conv: r => r.adj_conversion_rate, qual: r => r.adj_quality,
     acw: r => r.acw_pct_last_14_days, nr: r => r.nr_pct_last_14_days, adh: r => r.schedule_adherence_last_14_days, calls: r => r.serviced_hours_30d == null ? null : Number(r.serviced_hours_30d),
   }
   const allTiers = ['Top Performer', 'High Performer', 'Developing Performer', 'Improvement Opportunity', 'Unrated', 'Onboarding', 'Not Working']
@@ -204,7 +204,7 @@ export default function Scorecard() {
                     {/* These are the sample-size-adjusted values the rank is actually computed from.
                         Showing the raw rates here would contradict the tier beside them. */}
                     <Td right>{pct(r.adj_conversion_rate)}</Td>
-                    <Td right>{pct(r.adj_quality ?? r.avg_clean_qa_score_last_30_days)}</Td>
+                    <Td right>{pct(r.adj_quality)}</Td>
                     <Td right><span style={{ color: badColor(r.acw_pct_last_14_days), fontWeight: 600 }}>{pct(r.acw_pct_last_14_days)}</span></Td>
                     <Td right><span style={{ color: badColor(r.nr_pct_last_14_days), fontWeight: 600 }}>{pct(r.nr_pct_last_14_days)}</span></Td>
                     <Td right>{pct(r.schedule_adherence_last_14_days)}</Td>
