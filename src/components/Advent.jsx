@@ -521,6 +521,13 @@ async function dayCardFile(day, emoji, title, extra, result) {
       g.fillStyle = '#DCE6EC'; rr(160, 322, W - 320, 18, 9); g.fill(); g.fillStyle = perfect ? '#E3B23C' : '#17758A'; rr(160, 322, Math.max(18, (W - 320) * result.num / result.den), 18, 9); g.fill()
     }
     if (result.extra || perfect) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#B8860B'; g.fillText(result.extra || (result.den > 1 ? 'Perfect score! 🎉' : ''), W / 2, 376) }
+  } else if (result && result.lines && result.lines.length) {   // "my picks" card (Would You Rather)
+    g.fillStyle = '#4A6B7A'; g.font = '600 20px Montserrat, Poppins, sans-serif'; g.fillText('My picks', W / 2, 218)
+    result.lines.slice(0, 4).forEach((ln, i) => {
+      let px = 26; g.font = `700 ${px}px Montserrat, Poppins, sans-serif`
+      while (g.measureText(ln).width > W - 150 && px > 15) { px -= 1; g.font = `700 ${px}px Montserrat, Poppins, sans-serif` }
+      g.fillStyle = '#B8860B'; g.fillText(ln, W / 2, 262 + i * 40)
+    })
   } else if (result && result.text) {
     g.font = '800 40px Montserrat, Poppins, sans-serif'; g.fillStyle = '#B8860B'; g.fillText(result.text, W / 2, 272)
     g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.extra || '', W / 2, 312)
@@ -868,6 +875,8 @@ function WouldYouRather() {
     ['Build a snowman with Frosty', 'Take a sleigh ride with Santa', ['Frosty approves ⛄', "Hold on tight — Santa drives fast! 🛷"]],
     ['Eat only Christmas cookies for a whole day', 'Drink only hot cocoa for a whole day', ['Sweet choice 🍪', 'Extra marshmallows, please ☕']]]
   const [p, setP] = useState({})
+  const picks = qs.map(([a, b], i) => p[i] == null ? null : [a, b][p[i]]).filter(Boolean)
+  useReport(picks.length ? { lines: picks, text: picks.join(' · '), partial: picks.length < qs.length } : null, [JSON.stringify(p)])
   return qs.map(([a, b, r], i) => (
     <div key={i} className="xcal-box">
       <div className="xcal-q">Would you rather…</div>
@@ -1012,7 +1021,7 @@ export default function Advent({ onClose, userId, canPreview }) {
               )}
               <ResultCtx.Provider value={reportResult}><D.C userId={userId} onClose={onClose} /></ResultCtx.Provider>
               <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}` + (curResult && curResult.den ? ` — I got ${curResult.num} of ${curResult.den}${curResult.label ? ' ' + curResult.label : ''}!` : curResult && curResult.text ? ` — ${curResult.text}` : ''), curResult)}>💬 {curResult ? 'Share my score in team chat' : 'Share in team chat'}</button>
+                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}` + (curResult && curResult.den ? ` — I got ${curResult.num} of ${curResult.den}${curResult.label ? ' ' + curResult.label : ''}!` : curResult && curResult.text ? ` — ${curResult.lines ? 'my picks: ' : ''}${curResult.text}` : ''), curResult)}>💬 {curResult ? (curResult.lines ? 'Share my picks in team chat' : 'Share my score in team chat') : 'Share in team chat'}</button>
                 <span className="xcal-small">Adds a card to the chat you have open. You pick the chat and hit Send.</span>
               </div>
             </div>
