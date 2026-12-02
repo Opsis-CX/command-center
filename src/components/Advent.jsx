@@ -145,8 +145,10 @@ function Quiz({ items, emojiPrompt }) {
     )
   })
 }
-function RevealList({ items, label = 'Reveal', numbered = true }) {
+function RevealList({ items, label = 'Reveal', numbered = true, done }) {
   const [open, setOpen] = useState({})
+  const nOpen = Object.keys(open).length
+  useReport(done && nOpen ? { num: nOpen, den: items.length, label: done, noPerfect: true, partial: nOpen < items.length } : null, [nOpen])
   return items.map((it, i) => (
     <div key={i} className="xcal-box">
       {it.front && <div className="xcal-q">{numbered ? `${i + 1}. ` : ''}{it.front}</div>}
@@ -155,8 +157,9 @@ function RevealList({ items, label = 'Reveal', numbered = true }) {
     </div>
   ))
 }
-function OneAtATime({ items, next = 'Reveal the next one', render }) {
+function OneAtATime({ items, next = 'Reveal the next one', render, done }) {
   const [n, setN] = useState(1)
+  useReport(done ? { num: n, den: items.length, label: done, noPerfect: true, partial: n < items.length } : null, [n])
   return (
     <>
       {items.slice(0, n).map((it, i) => <div key={i} className="xcal-box" style={{ animation: 'adPop .35s ease' }}>{render(it, i)}</div>)}
@@ -165,6 +168,7 @@ function OneAtATime({ items, next = 'Reveal the next one', render }) {
   )
 }
 function Recipe({ title, serves, ingredients, steps, tip, art }) {
+  useReport({ head: "Today's recipe", lines: [title, serves.split(' · ')[0]], text: title, cap: `today's recipe is ${title}!` }, [title])
   return (
     <div className="xcal-box">
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -241,6 +245,7 @@ function MysteryGift() {
   const [n, setN] = useState(1)
   const [pick, setPick] = useState(null)
   const [open, setOpen] = useState(false)
+  useReport(open && pick != null ? { head: 'My guess', lines: [`I guessed: ${opts[pick]}`, 'It was: a Christmas sweater 🧶'], text: pick === 1 ? 'I guessed it right!' : 'it was a Christmas sweater!', extra: pick === 1 ? 'Got it!' : '' } : null, [open, pick])
   return (
     <div className="xcal-box" style={{ textAlign: 'center' }}>
       <div style={{ position: 'relative', width: 150, margin: '4px auto 10px' }}>
@@ -308,6 +313,7 @@ function useCanvas(draw, deps = []) {
   return ref
 }
 function WinterWonderland() {
+  useReport({ text: 'A quiet moment', extra: 'in the Winter Wonderland ❄️', cap: 'I took a quiet moment in the Winter Wonderland ❄️' }, [])
   const ref = useCanvas((ctx, s) => {
     let flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * s.w, y: Math.random() * s.h, r: 1 + Math.random() * 2.4, v: .3 + Math.random() * .7, ph: Math.random() * 6 }))
     let burst = []
@@ -345,6 +351,7 @@ function WinterWonderland() {
 }
 function SnowGlobe() {
   const [shake, setShake] = useState(0)
+  useReport({ text: shake ? `${shake} ${shake === 1 ? 'shake' : 'shakes'}!` : 'Shaken!', extra: shake ? 'I shook the snow globe ❄️' : 'I shook the snow globe ❄️', cap: shake ? `I shook the snow globe ${shake} ${shake === 1 ? 'time' : 'times'}! ❄️` : 'I took a look at the snow globe ❄️' }, [shake])
   const ref = useCanvas((ctx, s) => {
     const N = 90
     let p = Array.from({ length: N }, () => ({ x: Math.random(), y: .55 + Math.random() * .4, vx: 0, vy: 0, r: .8 + Math.random() * 1.8 }))
@@ -389,6 +396,7 @@ function SnowGlobe() {
   )
 }
 function ChristmasEve() {
+  useReport({ text: 'Merry Christmas Eve', extra: '✨ A quiet, starry night', cap: 'Merry Christmas Eve! ✨' }, [])
   const ref = useCanvas((ctx, s) => {
     const stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * .55, r: .4 + Math.random() * 1.3, ph: Math.random() * 6 }))
     const snow = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), r: .8 + Math.random() * 1.6, v: .0008 + Math.random() * .0015 }))
@@ -429,6 +437,7 @@ function ChristmasEve() {
 }
 function GrandSurprise() {
   const [stage, setStage] = useState('wrapped')   // wrapped → opening → open
+  useReport(stage === 'open' ? { text: 'Merry Christmas!', extra: 'I opened the Grand Christmas Surprise 🎁', cap: 'I opened the Grand Christmas Surprise! 🎁 Merry Christmas, everyone!' } : null, [stage])
   const ref = useCanvas((ctx, s) => {
     let parts = []
     return {
@@ -482,6 +491,14 @@ function GrandSurprise() {
 // Turns the picture into a PNG, closes the calendar, goes to Chat and attaches it to the message box of
 // whichever chat is open, with a little caption typed in. Nothing is sent until the person clicks Send,
 // so they can pick the chat and change the words first. Chat.jsx is untouched: we use its own file input.
+async function svgToImage(svg, W) {
+  const vb = svg.viewBox.baseVal, H = Math.round(W * vb.height / vb.width)
+  const clone = svg.cloneNode(true)
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', W); clone.setAttribute('height', H)
+  clone.querySelectorAll('[style]').forEach(el => { el.style.animation = 'none' })
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone))
+  return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url })
+}
 async function svgToPngFile(svg, name, caption) {
   const vb = svg.viewBox.baseVal, W = 720, H = Math.round(W * vb.height / vb.width) + 70
   const clone = svg.cloneNode(true)
@@ -499,7 +516,20 @@ async function svgToPngFile(svg, name, caption) {
 }
 // A simple picture card for any day ("Day 7 · Christmas Movie Trivia"), for sharing in team chat.
 async function dayCardFile(day, emoji, title, extra, result) {
-  const W = 720, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H
+  const W = 720, FONT = 'Montserrat, Poppins, sans-serif'
+  // long text (Mad Libs story, jokes): wrap it and make the card as tall as it needs to be
+  const paras = (result && result.wrap) ? [].concat(result.wrap) : null
+  let wrapped = null
+  if (paras) {
+    const m = document.createElement('canvas').getContext('2d'); m.font = `600 22px ${FONT}`
+    wrapped = paras.map(t => { const out = []; let ln = ''; for (const w of String(t).split(/\s+/)) { const tryLn = ln ? ln + ' ' + w : w; if (m.measureText(tryLn).width > W - 170 && ln) { out.push(ln); ln = w } else ln = tryLn } if (ln) out.push(ln); return out })
+  }
+  const wrapRows = wrapped ? wrapped.reduce((n, a) => n + a.length, 0) : 0
+  // a picture the person made (tree, snowman) → turn the live SVG into an image first
+  let pic = null
+  if (result && result.svg) { try { const el = typeof result.svg === 'function' ? result.svg() : result.svg; pic = el ? await svgToImage(el, 640) : null } catch { pic = null } }
+  const H = pic ? 590 : wrapped ? Math.max(400, 236 + wrapRows * 30 + (wrapped.length - 1) * 16 + 70) : (result && result.den) ? 440 : 400
+  const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0F6E7A'); bg.addColorStop(1, '#2C8FD6'); g.fillStyle = bg; g.fillRect(0, 0, W, H)
   for (let i = 0; i < 110; i++) { g.fillStyle = `rgba(255,255,255,${.12 + ((i * 37) % 60) / 100})`; g.beginPath(); g.arc((i * 211) % W, (i * 97) % H, 1 + (i % 3), 0, 7); g.fill() }
@@ -520,9 +550,17 @@ async function dayCardFile(day, emoji, title, extra, result) {
     } else {         // progress bar
       g.fillStyle = '#DCE6EC'; rr(160, 322, W - 320, 18, 9); g.fill(); g.fillStyle = perfect ? '#E3B23C' : '#17758A'; rr(160, 322, Math.max(18, (W - 320) * result.num / result.den), 18, 9); g.fill()
     }
-    if (result.extra || perfect) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.extra || (result.den > 1 ? 'Perfect score! 🎉' : ''), W / 2, 376) }
-  } else if (result && result.lines && result.lines.length) {   // "my picks" card (Would You Rather)
-    g.fillStyle = '#4A6B7A'; g.font = '600 20px Montserrat, Poppins, sans-serif'; g.fillText('My picks', W / 2, 218)
+    if (result.extra || (perfect && !result.noPerfect)) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.extra || (result.den > 1 && !result.noPerfect ? 'Perfect score! 🎉' : ''), W / 2, 376) }
+  } else if (pic) {   // the finished picture
+    const ph = H - 190 - 70, pw = Math.min(W - 170, Math.round(ph * pic.width / pic.height)), phh = Math.round(pw * pic.height / pic.width)
+    g.drawImage(pic, (W - pw) / 2, 196 + (ph - phh) / 2, pw, phh)
+    if (result.extra) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.extra, W / 2, H - 76 + 22) }
+  } else if (wrapped) {   // "my story" / "my joke" card
+    g.fillStyle = '#4A6B7A'; g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillText(result.head || 'My result', W / 2, 214)
+    let y = 252
+    wrapped.forEach((rows, pi) => { rows.forEach((ln) => { g.font = `${pi === 0 && wrapped.length > 1 ? 700 : 600} 22px ${FONT}`; g.fillStyle = pi === 0 && wrapped.length > 1 ? '#0B3F5C' : '#0F6E7A'; g.fillText(ln, W / 2, y); y += 30 }); y += 16 })
+  } else if (result && result.lines && result.lines.length) {   // list card (Would You Rather picks, recipe, guess)
+    g.fillStyle = '#4A6B7A'; g.font = '600 20px Montserrat, Poppins, sans-serif'; g.fillText(result.head || 'My picks', W / 2, 218)
     result.lines.slice(0, 4).forEach((ln, i) => {
       let px = 26; g.font = `700 ${px}px Montserrat, Poppins, sans-serif`
       while (g.measureText(ln).width > W - 150 && px > 15) { px -= 1; g.font = `700 ${px}px Montserrat, Poppins, sans-serif` }
@@ -532,8 +570,8 @@ async function dayCardFile(day, emoji, title, extra, result) {
     g.font = '800 40px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.text, W / 2, 272)
     g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.extra || '', W / 2, 312)
   } else {
-    g.font = '600 24px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(extra, W / 2, 285)
-    g.font = '64px sans-serif'; g.fillText(emoji, W / 2, 350)
+    g.font = '600 24px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(extra, W / 2, 268)
+    g.font = '56px sans-serif'; g.fillText(emoji, W / 2, 336)
   }
   const blob = await new Promise(res => c.toBlob(res, 'image/png'))
   return new File([blob], day ? `christmas-day-${day}.png` : 'christmas-calendar.png', { type: 'image/png' })
@@ -616,6 +654,7 @@ function DecorateTree({ userId, onClose }) {
   const [state, setState] = useSaved(userId, 'tree', { orn: [], lights: false, topper: 'star' })
   const [tool, setTool] = useState('red')
   const ref = useRef(null)
+  useReport((state.orn.length || state.lights) ? { svg: () => ref.current, extra: 'My Christmas tree 🎄', cap: 'here is the tree I decorated! 🎄' } : null, [state.orn.length, state.lights, state.topper])
   const place = (e) => {
     const r = ref.current.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 200, y = (e.clientY - r.top) / r.height * 220
     if (!TREE_TRIS.some(t => inTri([x, y], t))) return
@@ -700,6 +739,7 @@ function BuildSnowman({ userId, onClose }) {
   const svgRef = useRef(null)
   const [o, setO] = useSaved(userId, 'snowman', { hat: 'top', scarf: 'teal', face: 'happy', extra: 'none' })
   const set = (k, v) => setO(s => ({ ...s, [k]: v }))
+  useReport({ svg: () => svgRef.current, extra: 'My snowman ☃️', cap: 'here is the snowman I built! ☃️' }, [o.hat, o.scarf, o.face, o.extra])
   const scarfC = { teal: '#1FA6B0', red: '#E5484D', striped: 'url(#smStripe)', none: null }[o.scarf]
   const Row = ({ label, k, opts }) => (
     <div><b>{label}</b><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>{opts.map(([v, l]) => <button key={v} className={'xcal-opt' + (o[k] === v ? ' picked' : '')} style={{ padding: '6px 10px' }} onClick={() => set(k, v)}>{l}</button>)}</div></div>
@@ -743,6 +783,8 @@ const MADLIB_FIELDS = [['adj', 'An adjective (like "sparkly")'], ['animal', 'An 
 function MadLibs() {
   const [v, setV] = useState({}), [show, setShow] = useState(false)
   const ready = MADLIB_FIELDS.every(([k]) => (v[k] || '').trim())
+  const story = `It was a ${v.adj} Christmas Eve when Santa realized his reindeer had been replaced by a very confused ${v.animal}. Instead of carrots, it would only eat ${v.food}, and every time the sleigh took off it shouted "${v.sound}!" They visited ${v.number} houses, delivering nothing but ${v.plural}, and the elves spent all night ${v.verb} to fix the mess. By morning, everyone agreed it was the most ${v.adj} Christmas ever. 🎅`
+  useReport(show ? { head: 'The Night Santa Got Lost', wrap: story, text: 'my Mad Libs story', cap: 'here is my Mad Libs story! 📜' } : null, [show])
   const B = ({ k }) => <b style={{ color: TEAL, background: '#E3F4F6', borderRadius: 6, padding: '0 5px' }}>{v[k]}</b>
   return (
     <div className="xcal-box">
@@ -780,6 +822,7 @@ const JOKES = [['What do you call Santa when he takes a break?', 'Santa Pause.']
 function JokeGenerator() {
   const [i, setI] = useState(() => Math.floor(Math.random() * JOKES.length))
   const [show, setShow] = useState(false)
+  useReport(show ? { head: 'My joke', wrap: [JOKES[i][0], JOKES[i][1] + ' 😂'], text: JOKES[i][1], cap: `${JOKES[i][0]} ${JOKES[i][1]} 😂` } : null, [show, i])
   const next = () => { let n; do { n = Math.floor(Math.random() * JOKES.length) } while (n === i); setI(n); setShow(false) }
   return (
     <div className="xcal-box" style={{ textAlign: 'center', padding: '22px 16px' }}>
@@ -814,7 +857,7 @@ const DAYS = [
     { q: "According to Buddy in 'Elf,' what's the best way to spread Christmas cheer?", options: ['Baking cookies', 'Decorating the tree', 'Singing loud for all to hear', 'Giving big hugs'], a: 2, note: '"The best way to spread Christmas cheer is singing loud for all to hear!"' },
     { q: "In 'How the Grinch Stole Christmas,' what is the name of the Grinch's loyal dog?", options: ['Max', 'Rudolph', 'Buddy', 'Scout'], a: 0, note: 'Max wears a single antler while pulling the Grinch\'s sleigh.' }]} /> },
   { e: '🎄', t: 'Holiday Would You Rather', i: 'No wrong answers here — just pick the one you like best!', C: () => <WouldYouRather /> },
-  { e: '✨', t: 'Fun Christmas Facts', i: 'Three surprising bits of Christmas history.', C: () => <OneAtATime items={[
+  { e: '✨', t: 'Fun Christmas Facts', i: 'Three surprising bits of Christmas history.', C: () => <OneAtATime done="facts learned" items={[
     ['🔔', '"Jingle Bells" was originally written for Thanksgiving, not Christmas! It was first published in 1857 under the title "One Horse Open Sleigh."'],
     ['🦌', 'Rudolph the Red-Nosed Reindeer was created in 1939 for a coloring book handed out by the Montgomery Ward department store.'],
     ['✨', 'Tinsel was first made in the 1600s in Germany from real, thin strands of silver.']]} next="Reveal the next fact" render={([e, f], i) => <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>{e}</span><div><b>Fact {i + 1}</b><div style={{ fontSize: 14.5, marginTop: 2 }}>{f}</div></div></div>} /> },
@@ -828,15 +871,15 @@ const DAYS = [
       'Melt the white chocolate the same way, stir in the peppermint extract, and spread it over the dark layer.', 'Sprinkle the crushed candy canes on top and press them in lightly.', 'Chill for 30 minutes, then break into pieces.']}
     tip="Put the candy canes in a zip-top bag and crush them with a rolling pin — it's very satisfying!" /> },
   { e: '🔎', t: 'Spot the Difference', i: 'Two snowy scenes that look the same… almost.', C: () => <SpotDifference /> },
-  { e: '😂', t: 'A Little Holiday Humor', i: 'Groan-worthy Christmas jokes. Read the question, then reveal the punchline!', C: () => <RevealList label="Show the punchline" items={[
+  { e: '😂', t: 'A Little Holiday Humor', i: 'Groan-worthy Christmas jokes. Read the question, then reveal the punchline!', C: () => <RevealList done="punchlines revealed" label="Show the punchline" items={[
     { front: 'What do you call an elf who sings?', back: <b>A wrapper! 🎤</b> }, { front: 'Why did the Christmas tree go to the barber?', back: <b>It needed to be trimmed. ✂️</b> },
     { front: 'What do snowmen eat for breakfast?', back: <b>Frosted Flakes! ⛄</b> }, { front: 'How does a sheep say Merry Christmas?', back: <b>Fleece Navidad! 🐑</b> },
     { front: 'What do you get when you cross a snowman with a vampire?', back: <b>Frostbite. 🧛</b> }]} /> },
-  { e: '🧩', t: 'Christmas Brain Teasers', i: 'Three holiday riddles. Think it over before you peek!', C: () => <RevealList label="Show the answer" items={[
+  { e: '🧩', t: 'Christmas Brain Teasers', i: 'Three holiday riddles. Think it over before you peek!', C: () => <RevealList done="riddles solved" label="Show the answer" items={[
     { front: "I'm tall when I'm young and short when I'm old, and I glow on cozy winter nights. What am I?", back: <b>A candle 🕯️</b> },
     { front: 'What falls all winter long but never gets hurt?', back: <b>Snow ❄️</b> },
     { front: 'What can travel all around the world on a holiday card while staying in the corner?', back: <b>A stamp 💌</b> }]} /> },
-  { e: '🌎', t: 'Christmas Around the World', i: 'Three holiday traditions from around the globe.', C: () => <OneAtATime next="Visit the next country" items={[
+  { e: '🌎', t: 'Christmas Around the World', i: 'Three holiday traditions from around the globe.', C: () => <OneAtATime done="countries visited" next="Visit the next country" items={[
     ['🇯🇵', 'Japan', 'Many families in Japan celebrate with a bucket of KFC! It started with a 1974 "Kentucky for Christmas" campaign, and people often order their Christmas chicken weeks ahead.'],
     ['🇮🇸', 'Iceland', 'Iceland has the "Jólabókaflóð" — the Christmas Book Flood. People give each other books on Christmas Eve and spend the night reading, often with hot chocolate.'],
     ['🇳🇴', 'Norway', 'On Christmas Eve, some Norwegians hide their brooms! Legend says witches and mischievous spirits come out that night looking for something to ride.']]}
@@ -844,11 +887,11 @@ const DAYS = [
   { e: '🎁', t: 'Mystery Christmas Gift', i: 'Read the clues, make your guess, then open the present!', C: () => <MysteryGift /> },
   { e: '🔤', t: 'Holiday Word Scramble', i: 'Unscramble these five Christmas words. Hints are there if you need them!', C: () => <Scramble /> },
   { e: '❄️', t: 'Winter Wonderland Surprise', i: 'Take a moment in a peaceful snowy scene.', C: () => <WinterWonderland /> },
-  { e: '🎅', t: 'Christmas Emoji Challenge', i: 'Movies, songs and holiday phrases in emoji form. Guess, then reveal!', C: () => <RevealList label="Reveal" items={[
+  { e: '🎅', t: 'Christmas Emoji Challenge', i: 'Movies, songs and holiday phrases in emoji form. Guess, then reveal!', C: () => <RevealList done="emoji puzzles revealed" label="Reveal" items={[
     { front: <span style={{ fontSize: 28 }}>🏠 👦 😱 🧳 ✈️</span>, back: <span><b>Home Alone</b> (movie)</span> }, { front: <span style={{ fontSize: 28 }}>🧝 🍝 🍬 🗽</span>, back: <span><b>Elf</b> (movie)</span> },
     { front: <span style={{ fontSize: 28 }}>🔔 🔔 🎸 🤘</span>, back: <span><b>Jingle Bell Rock</b> (song)</span> }, { front: <span style={{ fontSize: 28 }}>👀 👩 💋 🎅</span>, back: <span><b>I Saw Mommy Kissing Santa Claus</b> (song)</span> },
     { front: <span style={{ fontSize: 28 }}>🚂 ❄️ 🎅 🔔</span>, back: <span><b>The Polar Express</b> (movie)</span> }]} /> },
-  { e: '🎄', t: 'Holiday Fun Facts', i: 'A few unexpected facts about our favorite traditions.', C: () => <OneAtATime next="Reveal the next fact" items={[
+  { e: '🎄', t: 'Holiday Fun Facts', i: 'A few unexpected facts about our favorite traditions.', C: () => <OneAtATime done="facts learned" next="Reveal the next fact" items={[
     ['🚀', 'The first song ever played in space was "Jingle Bells"! Astronauts on Gemini 6 played it on a tiny harmonica and bells in December 1965.'],
     ['✖️', 'The "X" in "Xmas" comes from the Greek letter chi (X), the first letter of the word for Christ in Greek. It\'s been used for centuries.'],
     ['🌲', 'The Rockefeller Center Christmas tree tradition began in 1931, when construction workers decorated a small tree at the building site.'],
@@ -937,7 +980,8 @@ export default function Advent({ onClose, userId, canPreview }) {
   // Some days hide token surprises. The server decides (and pays) — only for opening TODAY's door, once per person.
   const claimBonus = (d) => {
     if (preview || d !== today || !userId) return
-    supabase.rpc('advent_claim_tokens', { p_day: d }).then(({ data }) => { if (data && data.tokens > 0) setBonus({ day: d, tokens: data.tokens }) }, () => {})
+    // pop up only the FIRST time (the server says `already` on later visits), after the door has finished opening
+    supabase.rpc('advent_claim_tokens', { p_day: d }).then(({ data }) => { if (data && data.tokens > 0 && !data.already) setTimeout(() => setBonus({ day: d, tokens: data.tokens }), still ? 200 : 1000) }, () => {})
   }
   const openDoor = (d) => {
     if (d > unlockedTo || opening) return
@@ -965,6 +1009,21 @@ export default function Advent({ onClose, userId, canPreview }) {
       <style>{CSS}</style>
       <div className="xcal-card" onClick={e => e.stopPropagation()}>
         <button className="xcal-close" onClick={onClose} aria-label="Close">✕</button>
+        {bonus && (
+          <div role="alertdialog" aria-label={`Surprise! ${bonus.tokens} tokens`} style={{ position: 'absolute', inset: 0, zIndex: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(8,40,72,.62)', borderRadius: 'inherit' }}>
+            <div style={{ position: 'relative', width: 'min(440px, 100%)', textAlign: 'center', padding: '26px 22px 22px', borderRadius: 22, background: 'linear-gradient(160deg, #FFFDF0, #FFE9A6)', border: '3px solid #E3B23C', boxShadow: '0 24px 60px rgba(0,0,0,.4)', animation: 'adPop .5s ease', overflow: 'hidden' }}>
+              <Sparkles n={22} spread={190} />
+              <div style={{ fontSize: 54, lineHeight: 1 }}>🎁✨🎉</div>
+              <div className="xcal-script" style={{ fontSize: 'clamp(30px, 8vw, 44px)', color: '#B5640A', margin: '8px 0 2px', textShadow: '0 2px 0 rgba(255,255,255,.7)' }}>SURPRISE!!!!</div>
+              <div style={{ fontSize: 'clamp(20px, 5.4vw, 26px)', fontWeight: 800, color: NAVY, margin: '4px 0 6px' }}>Here are {bonus.tokens} tokens!</div>
+              <div className="xcal-small" style={{ marginBottom: 14 }}>That's ${(bonus.tokens / 10).toFixed(2)} to spend on a gift card. They're already in your wallet. 💚</div>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button className="xcal-btn" onClick={() => { setBonus(null); onClose(); if (!/^\/tokens/.test(window.location.pathname)) { window.history.pushState({}, '', '/tokens'); window.dispatchEvent(new PopStateEvent('popstate')) } }}>See my tokens</button>
+                <button className="xcal-btn ghost" onClick={() => setBonus(null)}>Yay, thank you! 🎄</button>
+              </div>
+            </div>
+          </div>
+        )}
         <div style={{ position: 'relative', textAlign: 'center', padding: '20px 70px 8px', color: '#fff' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18 }}>
             <Flake size={52} />
@@ -1011,17 +1070,9 @@ export default function Advent({ onClose, userId, canPreview }) {
               <span className="xcal-small" style={{ flex: 1, minWidth: 180 }}>{D.i}</span>
             </div>
             <div className="xcal-panel-body">
-              {bonus && bonus.day === day && (
-                <div className="xcal-box" role="status" style={{ background: 'linear-gradient(135deg, #FFF8DA, #FFE9A6)', borderColor: '#E3B23C', textAlign: 'center', animation: 'adPop .4s ease' }}>
-                  <div style={{ fontSize: 26 }}>🎁✨</div>
-                  <div className="xcal-q" style={{ margin: '4px 0' }}>Surprise! You found {bonus.tokens} tokens!</div>
-                  <div className="xcal-small" style={{ marginBottom: 8 }}>That's ${(bonus.tokens / 10).toFixed(2)} to spend on a gift card. They're already in your wallet.</div>
-                  <button className="xcal-btn" onClick={() => { onClose(); if (!/^\/tokens/.test(window.location.pathname)) { window.history.pushState({}, '', '/tokens'); window.dispatchEvent(new PopStateEvent('popstate')) } }}>See my tokens</button>
-                </div>
-              )}
               <ResultCtx.Provider value={reportResult}><D.C userId={userId} onClose={onClose} /></ResultCtx.Provider>
               <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}` + (curResult && curResult.den ? ` — I got ${curResult.num} of ${curResult.den}${curResult.label ? ' ' + curResult.label : ''}!` : curResult && curResult.text ? ` — ${curResult.lines ? 'my picks: ' : ''}${curResult.text}` : ''), curResult)}>💬 {curResult ? (curResult.lines ? 'Share my picks in team chat' : 'Share my score in team chat') : 'Share in team chat'}</button>
+                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}` + (curResult && curResult.den ? ` — I got ${curResult.num} of ${curResult.den}${curResult.label ? ' ' + curResult.label : ''}!` : curResult && curResult.cap ? ` — ${curResult.cap}` : curResult && curResult.text ? ` — ${curResult.lines ? 'my picks: ' : ''}${curResult.text}` : ''), curResult)}>💬 {curResult ? (curResult.den ? 'Share my score in team chat' : curResult.svg ? 'Share my creation in team chat' : curResult.lines && !curResult.head ? 'Share my picks in team chat' : 'Share my result in team chat') : 'Share in team chat'}</button>
                 <span className="xcal-small">Adds a card to the chat you have open. You pick the chat and hit Send.</span>
               </div>
             </div>
