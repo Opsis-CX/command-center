@@ -70,9 +70,12 @@ export default function HeaderShiftControls({ tickMs = 30000 }) {
   async function checkIn() {
     if (busy) return
     setBusy(true)
-    const { error } = await supabase.from('shift_claims').update({ checked_in_at: new Date().toISOString(), status: 'checked_in' }).eq('id', activeClaim.c.id)
+    const at = new Date().toISOString()
+    const { error } = await supabase.from('shift_claims').update({ checked_in_at: at, status: 'checked_in' }).eq('id', activeClaim.c.id)
     setBusy(false)
     if (error) { window.alert('Could not check in: ' + error.message); return }
+    // hide the Check in button right away (don't wait for the reload)
+    setClaims(cs => cs.map(c => c.id === activeClaim.c.id ? { ...c, checked_in_at: at, status: 'checked_in' } : c))
     load()
   }
   async function checkOut() {
@@ -88,6 +91,7 @@ export default function HeaderShiftControls({ tickMs = 30000 }) {
     const { error } = await supabase.from('shift_claims').update(payload).eq('id', activeClaim.c.id)
     setBusy(false)
     if (error) { window.alert('Could not check out: ' + error.message); return }
+    setClaims(cs => cs.map(c => c.id === activeClaim.c.id ? { ...c, checked_out_at: payload.checked_out_at } : c))
     load()
   }
 
