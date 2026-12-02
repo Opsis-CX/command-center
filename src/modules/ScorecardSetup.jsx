@@ -30,6 +30,7 @@ function toDraft(cfg, catalog) {
     name: cfg.name || '', people_label: cfg.people_label || 'Agents', period_days: cfg.period_days || 30, min_calls: cfg.min_calls ?? 10,
     metrics: [...catalog.map(row), ...gone],
     adjust: { enabled: cfg.adjust?.enabled !== false, calls: cfg.adjust?.calls ?? 15 },
+    include_manual: cfg.include_manual !== false,
     ratings: { enabled: cfg.ratings?.enabled !== false, mode: cfg.ratings?.mode === 'rank' ? 'rank' : 'score',
       bands: (cfg.ratings?.bands || []).map(b => ({ label: b.label, min: b.min ?? 0, upto: b.upto ?? '' })) },
   }
@@ -40,6 +41,7 @@ function fromDraft(d) {
     metrics: d.metrics.filter(m => m.on).map(m => ({ key: m.key, weight: Math.max(0, Number(m.weight) || 0), goal: m.goal === '' || m.goal == null ? null : Number(m.goal),
       ...(m.dir ? { dir: m.dir } : {}), ...(m.show === 'count' ? { show: 'count' } : {}) })),
     adjust: { enabled: !!d.adjust?.enabled, calls: Math.max(0, Number(d.adjust?.calls) || 0) },
+    include_manual: d.include_manual !== false,
     ratings: { enabled: d.ratings.enabled, mode: d.ratings.mode,
       bands: d.ratings.bands.filter(b => b.label.trim())
         .map(b => ({ label: b.label.trim(), min: Number(b.min) || 0, upto: b.upto === '' || b.upto == null ? null : Math.max(1, Number(b.upto) || 1) }))
@@ -162,6 +164,17 @@ export default function ScorecardSetup() {
             <label style={{ fontSize: 13, fontWeight: 700, display: 'grid', gap: 6 }}>Graded calls needed to be rated
               <input style={inp} type="number" min={0} value={draft.min_calls} onChange={e => setDraft(d => ({ ...d, min_calls: e.target.value }))} /></label>
           </div>
+          {isOpsis && (
+            <div style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700 }}>
+                <input type="checkbox" checked={draft.include_manual} onChange={e => setDraft(d => ({ ...d, include_manual: e.target.checked }))} style={{ width: 18, height: 18 }} />
+                Count manual audits from the QA team
+              </label>
+              <p className="page-sub" style={{ margin: '4px 0 0 26px', fontSize: 12.5 }}>
+                Calls the QA team audited by hand count toward the QA score, auto-fails and graded calls, alongside the calls the AI grades. Turn this off to score on AI-graded calls only.
+              </p>
+            </div>
+          )}
           {!isOverall && (
             <div style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700 }}>
