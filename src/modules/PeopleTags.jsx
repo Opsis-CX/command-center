@@ -393,7 +393,7 @@ export default function PeopleTags() {
             ) : (
               <div className="tag-picker">
                 {tags.map(t => (
-                  <span key={t.id} className="tag-opt on"
+                  <span key={t.id} className={'tag-opt on' + (t.key === 'inactive' ? ' tag-red' : '')}
                     style={{ cursor: 'default', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     {t.name}
                     {canDelete && (
@@ -626,7 +626,7 @@ export default function PeopleTags() {
                   <div className="tag-picker">
                     {tags.map(t => (
                       <button type="button" key={t.id}
-                        className={'tag-opt' + (personHasTag(p.id, t.id) ? ' on' : '')}
+                        className={'tag-opt' + (personHasTag(p.id, t.id) ? ' on' : '') + (t.key === 'inactive' ? ' tag-red' : '')}
                         onClick={() => toggleTag(p.id, t.id)}>
                         {t.name}
                       </button>
