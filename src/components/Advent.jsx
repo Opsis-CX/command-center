@@ -512,7 +512,7 @@ async function dayCardFile(day, emoji, title, extra, result) {
   g.font = '600 26px Montserrat, Poppins, sans-serif'; g.fillStyle = '#12506B'; g.fillText(`${emoji} ${title}`.slice(0, 42), W / 2, 178)
   if (result && result.den) {
     const perfect = result.num === result.den
-    g.font = '800 84px Montserrat, Poppins, sans-serif'; g.fillStyle = perfect ? '#B8860B' : '#0F6E7A'; g.fillText(`${result.num} / ${result.den}`, W / 2, 262)
+    g.font = '800 84px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(`${result.num} / ${result.den}`, W / 2, 262)
     g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.label || '', W / 2, 306)
     if (result.den <= 5) {   // gold stars
       const sx = W / 2 - (result.den * 44) / 2 + 22
@@ -520,16 +520,16 @@ async function dayCardFile(day, emoji, title, extra, result) {
     } else {         // progress bar
       g.fillStyle = '#DCE6EC'; rr(160, 322, W - 320, 18, 9); g.fill(); g.fillStyle = perfect ? '#E3B23C' : '#17758A'; rr(160, 322, Math.max(18, (W - 320) * result.num / result.den), 18, 9); g.fill()
     }
-    if (result.extra || perfect) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#B8860B'; g.fillText(result.extra || (result.den > 1 ? 'Perfect score! 🎉' : ''), W / 2, 376) }
+    if (result.extra || perfect) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.extra || (result.den > 1 ? 'Perfect score! 🎉' : ''), W / 2, 376) }
   } else if (result && result.lines && result.lines.length) {   // "my picks" card (Would You Rather)
     g.fillStyle = '#4A6B7A'; g.font = '600 20px Montserrat, Poppins, sans-serif'; g.fillText('My picks', W / 2, 218)
     result.lines.slice(0, 4).forEach((ln, i) => {
       let px = 26; g.font = `700 ${px}px Montserrat, Poppins, sans-serif`
       while (g.measureText(ln).width > W - 150 && px > 15) { px -= 1; g.font = `700 ${px}px Montserrat, Poppins, sans-serif` }
-      g.fillStyle = '#B8860B'; g.fillText(ln, W / 2, 262 + i * 40)
+      g.fillStyle = '#0F6E7A'; g.fillText(ln, W / 2, 262 + i * 40)
     })
   } else if (result && result.text) {
-    g.font = '800 40px Montserrat, Poppins, sans-serif'; g.fillStyle = '#B8860B'; g.fillText(result.text, W / 2, 272)
+    g.font = '800 40px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.text, W / 2, 272)
     g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.extra || '', W / 2, 312)
   } else {
     g.font = '600 24px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(extra, W / 2, 285)
