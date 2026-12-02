@@ -32,7 +32,7 @@ function Breakdown({ person, data, onClose, onCallQuality, onCalls }) {
           <div aria-hidden="true" style={{ width: 56, height: 56, borderRadius: 999, background: 'var(--accent)', color: 'var(--accent-ink, #fff)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 20 }}>{(person.name || '?')[0]}</div>
           <div style={{ flex: 1, minWidth: 220 }}>
             <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{person.name}</h2>
-            <p className="page-sub" style={{ margin: '4px 0 0', fontSize: 13 }}>Last {data.days} days · {person.graded} graded calls · works on {projects.length} {projects.length === 1 ? 'project' : 'projects'}</p>
+            <p className="page-sub" style={{ margin: '4px 0 0', fontSize: 13 }}>Last {data.days} days · {person.graded} graded calls{person.values?.manual_audits ? ` (${person.values.ai_graded || 0} by AI, ${person.values.manual_audits} manual ${person.values.manual_audits === 1 ? 'audit' : 'audits'})` : ''} · works on {projects.length} {projects.length === 1 ? 'project' : 'projects'}</p>
           </div>
           <button className="btn btn-ghost" aria-label="Close" onClick={onClose} style={{ width: 44, height: 44, padding: 0, fontSize: 18 }}>✕</button>
         </header>

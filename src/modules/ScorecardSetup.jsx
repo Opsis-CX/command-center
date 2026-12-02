@@ -170,16 +170,16 @@ export default function ScorecardSetup() {
                 {draft.metrics.map((m, i) => {
                   const c = catBy[m.key] || { key: m.key, label: m.key.replace(/^(step|section):/, '').replace(/_/g, ' '), description: 'No longer on recent calls.', unit: '%', group: 'No longer used' }
                   const eff = metaOf(c, m) || c
-                  const grp = c.group || (c.source === 'team' ? 'Opsis CX team data (phone system & schedule)' : 'Built-in numbers')
+                  const grp = c.group || 'Standard numbers'
                   const prevC = i > 0 ? (catBy[draft.metrics[i - 1].key] || { group: 'No longer used' }) : null
-                  const prevGrp = prevC ? (prevC.group || (prevC.source === 'team' ? 'Opsis CX team data (phone system & schedule)' : 'Built-in numbers')) : null
-                  const head = grp !== prevGrp ? <tr key={'h-' + grp}><td colSpan={isOverall ? 5 : 7} style={{ padding: '16px 8px 6px', fontSize: 12, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink)' }}>{grp}{grp.startsWith('Steps') && <span className="page-sub" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500, marginLeft: 8 }}>From your QA settings: pick any step people should be scored on.</span>}</td></tr> : null
+                  const prevGrp = prevC ? (prevC.group || 'Standard numbers') : null
+                  const head = grp !== prevGrp ? <tr key={'h-' + grp}><td colSpan={isOverall ? 5 : 7} style={{ padding: '16px 8px 6px', fontSize: 12, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink)' }}>{grp}{grp !== 'Standard numbers' && grp !== 'No longer used' && <span className="page-sub" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500, marginLeft: 8 }}>From the QA form the AI grades calls with (QA settings).</span>}</td></tr> : null
                   const share = m.on && Number(m.weight) > 0 && m.goal !== '' && totalW ? Math.round((100 * Number(m.weight)) / totalW) : null
                   return [head, (
                     <tr key={m.key} style={{ borderTop: '1px solid var(--line)', opacity: m.on ? 1 : .6 }}>
                       <td style={{ padding: '10px 8px' }}><input type="checkbox" checked={m.on} onChange={e => setM(m.key, { on: e.target.checked })} aria-label={'Show ' + c.label} style={{ width: 18, height: 18 }} /></td>
                       <td style={{ padding: '10px 8px', minWidth: 240 }}>
-                        <b style={{ fontWeight: 700 }}>{c.label}</b>{c.source === 'team' && <span style={{ fontSize: 11, fontWeight: 700, marginLeft: 6, color: 'var(--ink-soft)' }}>· whole team, all projects</span>}
+                        <b style={{ fontWeight: 700 }}>{c.label}</b>{c.source === 'team' && <span style={{ fontSize: 11, fontWeight: 700, marginLeft: 6, color: 'var(--ink-soft)' }}>· all projects</span>}
                         <div className="page-sub" style={{ fontSize: 12, margin: '2px 0 0' }}>{c.description}{c.higher_better === false ? '' : ''}</div>
                       </td>
                       {!isOverall && <td style={{ padding: '10px 8px' }}><input style={{ ...inp, width: 80 }} type="number" min={0} disabled={!m.on} value={m.weight} onChange={e => setM(m.key, { weight: e.target.value })} aria-label={c.label + ' weight'} /></td>}
