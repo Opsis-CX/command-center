@@ -135,7 +135,7 @@ export default function Scorecard() {
   return (
     <div>
       <h1 className="page-title">Service Performance Scorecard</h1>
-      <p className="page-sub">Team performance. Tiers are assigned by rank — #1 is Top Performer. Rank comes from a weighted score of Conversion 25% · Quality 35% · Adherence 25% · ACW% 15%. Conversion and Quality are adjusted for sample size, so a couple of lucky calls can&rsquo;t outrank a long track record. Agents need at least 4 hours serviced in the last 30 days to be ranked; below that they show as Unrated with their numbers still visible. ACW% is measured against login time — higher is worse. NR% is shown for context and is not scored.</p>
+      <p className="page-sub">Team performance. Tiers are assigned by rank — #1 is Top Performer. Rank comes from a weighted score of Conversion 25% · Quality 40% · Adherence 20% · ACW% 15%. Conversion and Quality are adjusted for sample size, so a couple of lucky calls can&rsquo;t outrank a long track record. Agents need at least 4 hours serviced in the last 30 days to be ranked; below that they show as Unrated with their numbers still visible. ACW% is measured against login time — higher is worse. NR% is shown for context and is not scored.</p>
 
       <PastScheduleLookup />
 
