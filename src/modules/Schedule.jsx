@@ -7,6 +7,7 @@ import { TIERED_RELEASE, ALL_AGENTS_RELEASE } from '../lib/releasePolicy'
 import { createPoliteReloader } from '../lib/politePoll'
 import { loadMyWave, isReleasedForMe, opensForMeAt, myWaveName, etDateDaysAgo, claimsFromQuery, stripJoin } from '../lib/releaseWave'
 import { COMPANY_TZ, wallTimeToViewer } from '../lib/tz'
+import { checkOutOfPreviousFirst } from '../lib/shiftCheckIn'
 // Click-to-call (2026-10-15): a 📞 next to each person in the interval popover's
 // Claimants list (e.g. call a no-show). useVoice() is null for agents, so
 // nothing renders for them. Numbers never reach the browser.
@@ -522,6 +523,11 @@ export default function Schedule() {
   }
 
   async function checkIn(claimId, block) {
+    // only one interval at a time: if still checked in to an earlier one, ask to check out of it first
+    const mineClaim = claims.find(c => c.id === claimId)
+    const guard = await checkOutOfPreviousFirst(mineClaim?.profile_id, claimId)
+    if (!guard.ok) return
+    if (guard.prevId) load(true)
     const { error } = await supabase.from('shift_claims').update({ checked_in_at: new Date().toISOString(), status: 'checked_in' }).eq('id', claimId)
     if (error) { flash('Error checking in'); return }
     if (block) logActivity('checked_in', block)
