@@ -233,7 +233,10 @@ export function mountOpsisQA(ROOT, cfg) {
   if (COACH_ROLE && CFG.myBrands) CFG.myBrands().then(function (b) { if (b && b.length > 1) { MYBR = b; try { render(); } catch (e) {} } }).catch(function () {});
   // Becky 11/18 (S2L-12): RMs/GMs also see AI Speed to Lead — read-only for their brand (opsis-portal-ops: can_edit is admin only,
   // dialer campaigns hidden for non-staff).
-  var MGR_NAV = ['overview', 'trends', 'callbacks', 'coach', 'hub', 'coachclips', 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'];
+  // Becky 12/2: GM / RM logins no longer get the Tools section (Tasks, AI CSR, AI Speed to Lead, Supervisor, Wallboard,
+  // Phone, Dispatch Hub, Workforce, Intraday). Out of the menu and not reachable by link; the pages themselves are unchanged.
+  // To bring them back, add them to this list again: 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'
+  var MGR_NAV = ['overview', 'trends', 'callbacks', 'coach', 'hub', 'coachclips'];
   // reachable by drilling down from the dashboard, but not in the sidebar
   // Becky 11/24 (go-live RT-16): RMs get Phone setup for their brand (the server already scopes it); GMs don't.
   if (MGR && CFG.portalRole === 'rm') MGR_NAV.push('phonesetup');
