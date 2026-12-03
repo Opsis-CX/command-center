@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { opsPerm } from '../lib/permissions'
 import {
   useClientDash, cfgFor, fullCatalog, fmtVal, fmtGoal, fmtChange, statusOf, overallOf, isNa, STATUS, SECTION_INFO, stepName,
 } from '../lib/clientDash'
@@ -70,7 +71,12 @@ export default function ClientDashboard() {
   const dayKeys = Object.keys(detail?.days || {}).sort()
   const series = (k) => dayKeys.map(d => detail.days[d]?.[k]?.v ?? null)
   const judge = (c2, data) => overallOf(c2.metrics.filter(m => m.show && cat[m.key] && !isNa(cat[m.key], data[m.key])).map(m => statusOf(cat[m.key], m, data[m.key]?.v)), c2.overall)
-  const toCalls = (h) => navigate('/w/calls#v=calls&' + h)
+  // boxes (12/3): each section, the Project dropdown, the time period and clicking through to calls have their own
+  const canCalls = opsPerm('client_dash.open_calls'), canProjects = opsPerm('client_dash.projects'), canPeriod = opsPerm('client_dash.period')
+  const SEC_PERM = { projects: 'client_dash.sec_projects', brands: 'client_dash.sec_brands', steps: 'client_dash.sec_steps', mood: 'client_dash.sec_mood', trend: 'client_dash.sec_trend',
+    fcr: 'client_dash.sec_fcr', reviews: 'client_dash.sec_reviews', coach: 'client_dash.sec_coach', highlights: 'client_dash.sec_highlights' }
+  const toCalls = (h) => { if (canCalls) navigate('/w/calls#v=calls&' + h) }
+  const cbtn = { ...linkBtn, cursor: canCalls ? 'pointer' : 'default', color: canCalls ? 'var(--accent)' : 'inherit' }
 
   const S = {}
   S.cards = live.length > 0 && (
@@ -123,7 +129,7 @@ export default function ClientDashboard() {
                 const pd = info.data?.[p.key]?.cur || {}, has = (pd.calls?.n || 0) > 0
                 return (
                   <tr key={p.key}>
-                    <td style={td}><button type="button" style={linkBtn} onClick={() => setPick(p.key)}>{shortName(p.name)}</button></td>
+                    <td style={td}>{canProjects ? <button type="button" style={linkBtn} onClick={() => setPick(p.key)}>{shortName(p.name)}</button> : <b>{shortName(p.name)}</b>}</td>
                     {pk.map(k => <td key={k} style={td}>{has ? fmtVal(cat[k], pd[k]?.v) : '—'}</td>)}
                     <td style={td}>{has ? <StatusChip s={judge(cfgFor(info, p.key), pd)} /> : <span className="page-sub" style={{ margin: 0, fontSize: 12.5 }}>No calls</span>}</td>
                   </tr>
@@ -154,7 +160,7 @@ export default function ClientDashboard() {
                 const bp = detail.brands_prev?.[b] || {}, pj = detail.brand_proj?.[b]
                 return (
                   <tr key={b}>
-                    <td style={td}><button type="button" style={linkBtn} onClick={() => toCalls('b=' + encodeURIComponent(b))}>{b}</button></td>
+                    <td style={td}><button type="button" style={cbtn} disabled={!canCalls} onClick={() => toCalls('b=' + encodeURIComponent(b))}>{b}</button></td>
                     {info.opsis && pick === 'overall' && <td style={{ ...td, color: 'var(--ink-soft)' }}>{projName[pj] || 'Not assigned'}</td>}
                     {tableKeys.filter(k => k !== 'speed_to_lead').map(k => {
                       const ch = cfg.compare ? fmtChange(cat[k], bd[k]?.v, bp[k]?.v) : null
@@ -175,7 +181,7 @@ export default function ClientDashboard() {
         <p className="page-sub" style={{ margin: '0 0 12px', fontSize: 13 }}>How often agents did each step, out of calls where it applied · click one to hear the misses</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {detail.steps.map(s => (
-            <button key={s.key} type="button" onClick={() => toCalls('step=' + encodeURIComponent(s.key))} style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+            <button key={s.key} type="button" disabled={!canCalls} onClick={() => toCalls('step=' + encodeURIComponent(s.key))} style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: canCalls ? 'pointer' : 'default', textAlign: 'left' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 4 }}><span>{stepName(s.key)}</span><b>{Number(s.pct).toFixed(0)}%</b></div>
               <div style={{ height: 8, borderRadius: 99, background: 'var(--line)' }}><div style={{ height: 8, borderRadius: 99, width: s.pct + '%', background: s.pct < 80 ? '#C26A1A' : 'var(--accent)' }} /></div>
             </button>
@@ -229,7 +235,7 @@ export default function ClientDashboard() {
         <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800 }}>Calls to review</h2>
         {detail.reviews.map(r => (
           <button key={r.call_id} type="button" onClick={() => toCalls('q=' + encodeURIComponent(r.agent || '') + '&b=' + encodeURIComponent(r.brand || '') + '&out=Not%20Booked')}
-            style={{ display: 'block', width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--line)', padding: '10px 0', font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left', fontSize: 13.5 }}>
+            disabled={!canCalls} style={{ display: 'block', width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--line)', padding: '10px 0', font: 'inherit', color: 'inherit', cursor: canCalls ? 'pointer' : 'default', textAlign: 'left', fontSize: 13.5 }}>
             <b>{r.agent || 'Unknown agent'}</b> · {r.brand} · {fmtDay(r.call_date)}
             <div className="page-sub" style={{ margin: 0, fontSize: 12.5 }}>Winnable, didn't book{r.not_booked_reason ? ': ' + r.not_booked_reason : ''}{r.score_pct != null ? ` · QA ${Number(r.score_pct).toFixed(0)}` : ''}</div>
           </button>
@@ -241,7 +247,7 @@ export default function ClientDashboard() {
         <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800 }}>Agents to coach</h2>
         {detail.coach.map(a => (
           <button key={a.agent} type="button" onClick={() => toCalls('q=' + encodeURIComponent(a.agent))}
-            style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--line)', padding: '10px 0', font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left', fontSize: 13.5 }}>
+            disabled={!canCalls} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--line)', padding: '10px 0', font: 'inherit', color: 'inherit', cursor: canCalls ? 'pointer' : 'default', textAlign: 'left', fontSize: 13.5 }}>
             <b>{a.agent}</b><span className="page-sub" style={{ margin: 0, fontSize: 12.5 }}>QA {a.qa ?? '—'} · asks {a.asked == null ? '—' : Math.round(a.asked) + '%'} · {a.calls} calls</span>
           </button>
         ))}
@@ -260,7 +266,7 @@ export default function ClientDashboard() {
   // (up to 2 of the bigger panels per row; the three small lists can sit 3 across)
   const SMALL = new Set(['reviews', 'coach', 'highlights'])
   const PAIR = new Set(['steps', 'mood', 'trend', 'fcr', ...SMALL])
-  const order = cfg.sections.filter(s => s.on && S[s.key]).map(s => s.key)
+  const order = cfg.sections.filter(s => s.on && S[s.key] && (!SEC_PERM[s.key] || opsPerm(SEC_PERM[s.key]))).map(s => s.key)
   const blocks = []
   order.forEach(k => {
     const last = blocks[blocks.length - 1]
@@ -278,7 +284,7 @@ export default function ClientDashboard() {
           <p className="page-sub" style={{ margin: 0 }}>Last {period} day{period === 1 ? '' : 's'}{cfg.compare ? ` vs the ${period} days before` : ''}. Numbers, goals and sections come from Setup.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          {info.opsis && projects.length > 0 && (
+          {info.opsis && projects.length > 0 && canProjects && (
             <label style={{ fontSize: 13, color: 'var(--ink-soft)', display: 'flex', alignItems: 'center', gap: 6 }}>Project
               <select value={pick} onChange={e => setPick(e.target.value)} style={{ height: 40, borderRadius: 8, padding: '0 10px', minWidth: 180 }}>
                 <option value="overall">All projects</option>
@@ -286,11 +292,11 @@ export default function ClientDashboard() {
               </select>
             </label>
           )}
-          <label style={{ fontSize: 13, color: 'var(--ink-soft)', display: 'flex', alignItems: 'center', gap: 6 }}>Show
+          {canPeriod && <label style={{ fontSize: 13, color: 'var(--ink-soft)', display: 'flex', alignItems: 'center', gap: 6 }}>Show
             <select value={period} onChange={e => setDays(Number(e.target.value))} style={{ height: 40, borderRadius: 8, padding: '0 10px' }}>
               {[...new Set([1, 7, 14, 30, 60, 90, info.days])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{d === 1 ? 'Today' : `Last ${d} days`}</option>)}
             </select>
-          </label>
+          </label>}
           {info.can_setup && <Link to="/client-dashboard/setup" className="btn btn-ghost" style={{ height: 40, display: 'inline-flex', alignItems: 'center' }}>Setup</Link>}
         </div>
       </div>

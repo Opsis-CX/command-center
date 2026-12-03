@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { opsPerm } from '../lib/permissions'
 import {
   useClientDash, cfgFor, fullCatalog, SECTION_INFO, CUSTOM_FIELDS, CUSTOM_BASES, stepName,
 } from '../lib/clientDash'
@@ -27,6 +28,14 @@ function Switch({ on, disabled, onChange, label }) {
     </button>
   )
 }
+// a part of the page someone can see but has no box to change (12/3): everything inside is disabled
+function Lock({ can, children }) {
+  return <fieldset disabled={!can} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, opacity: can ? 1 : .75 }}>
+    {!can && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 8px' }}>You can see this but don't have the box to change it.</div>}
+    {children}
+  </fieldset>
+}
+const PART_OF = { name: 'basics', period_days: 'basics', compare: 'basics', overall: 'basics', metrics: 'numbers', sections: 'sections', trend: 'sections' }
 const toDraft = (c) => ({ name: c.name || '', period_days: c.period_days || 7, overall: c.overall, compare: c.compare, trend: [...(c.trend || [])], sections: c.sections.map(s => ({ ...s })), metrics: c.metrics.map(m => ({ ...m })) })
 const numOrNull = (v) => (blank(v) ? null : Number(v))
 function watchText(c, m) {
@@ -44,15 +53,17 @@ export default function ClientDashboardSetup() {
   const [msg, setMsg] = useState(null)
   const [hist, setHist] = useState([])
   const [adding, setAdding] = useState(false)
+  const [parts, setParts] = useState(() => new Set())
 
   const cat = useMemo(() => fullCatalog(info), [info])
   const catBy = useMemo(() => Object.fromEntries(cat.map(c => [c.key, c])), [cat])
   const cfg = useMemo(() => (info ? cfgFor(info, scope) : null), [info, scope])
   const usesOverall = scope !== 'overall' && cfg && !cfg.own
 
-  useEffect(() => { if (cfg) { setDraft(toDraft(cfg)); setDirty(false) } }, [cfg])
+  useEffect(() => { if (cfg) { setDraft(toDraft(cfg)); setDirty(false); setParts(new Set()) } }, [cfg])
   useEffect(() => {
     if (!info) return
+    if (!opsPerm('client_dash.setup_history')) { setHist([]); return }
     supabase.rpc('client_dash_history', { p_ws: ws, p_scope: scope }).then(({ data }) => setHist(data || []))
   }, [ws, scope, info])
 
@@ -60,7 +71,9 @@ export default function ClientDashboardSetup() {
   if (!info || !draft) return <div className="page"><p className="page-sub">Loading Client dashboard setup…</p></div>
   if (!info.can_setup) return <div className="page"><div className="card" style={{ padding: 18 }}>You don't have permission to set up the Client dashboard. An administrator can check "Set up the Client dashboard" for your role in Access &amp; permissions.</div></div>
 
-  const set = (patch) => { setDraft(d => ({ ...d, ...patch })); setDirty(true) }
+  const set = (patch) => { setDraft(d => ({ ...d, ...patch })); setDirty(true); setParts(p => new Set([...p, ...Object.keys(patch).map(k => PART_OF[k]).filter(Boolean)])) }
+  const can = { basics: opsPerm('client_dash.setup_basics'), numbers: opsPerm('client_dash.setup_numbers'), sections: opsPerm('client_dash.setup_sections'),
+    add: opsPerm('client_dash.custom_add'), remove: opsPerm('client_dash.custom_remove'), projects: opsPerm('client_dash.setup_projects'), history: opsPerm('client_dash.setup_history') }
   const setM = (key, patch) => set({ metrics: draft.metrics.map(m => (m.key === key ? { ...m, ...patch } : m)) })
   const moveSec = (i, d) => { const s = draft.sections.slice(), j = i + d; if (j < 0 || j >= s.length) return; [s[i], s[j]] = [s[j], s[i]]; set({ sections: s }) }
   const pickScope = (k) => { if (k === scope) return; if (dirty && !window.confirm('You have changes that are not saved. Leave them?')) return; setScope(k); setMsg(null); setAdding(false) }
@@ -72,11 +85,11 @@ export default function ClientDashboardSetup() {
       trend: draft.trend, sections: draft.sections,
       metrics: draft.metrics.map(m => ({ key: m.key, show: !!m.show, goal: numOrNull(m.goal), ok: numOrNull(m.ok), bad: numOrNull(m.bad) })),
     }
-    const { error } = await supabase.rpc('client_dash_save', { p_ws: ws, p_scope: scope, p_cfg: payload })
+    const { error } = await supabase.rpc('client_dash_save', { p_ws: ws, p_scope: scope, p_cfg: payload, p_parts: useOverall ? null : [...parts] })
     setBusy(false)
     if (error) return setMsg({ kind: 'err', text: error.message })
     setMsg({ kind: 'ok', text: useOverall ? 'This project now uses the Overall settings.' : 'Saved. The Client dashboard uses these settings now.' })
-    setDirty(false); reload()
+    setDirty(false); setParts(new Set()); reload()
   }
   async function removeCustom(c) {
     if (!window.confirm(`Remove “${c.label}”? It leaves every project's dashboard.`)) return
@@ -99,7 +112,7 @@ export default function ClientDashboardSetup() {
         </div>
         {!usesOverall && (
           <div style={{ display: 'flex', gap: 10 }}>
-            <button type="button" className="btn btn-ghost" disabled={!dirty || busy} onClick={() => { setDraft(toDraft(cfg)); setDirty(false) }}>Discard</button>
+            <button type="button" className="btn btn-ghost" disabled={!dirty || busy} onClick={() => { setDraft(toDraft(cfg)); setDirty(false); setParts(new Set()) }}>Discard</button>
             <button type="button" className="btn btn-primary" disabled={!dirty || busy} onClick={() => save(false)}>{busy ? 'Saving…' : 'Save'}</button>
           </div>
         )}
@@ -127,16 +140,18 @@ export default function ClientDashboardSetup() {
             <section className="card" style={{ padding: 18, margin: 0 }}>
               <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800 }}>{info.scopes.find(s => s.key === scope)?.name}</h2>
               <p className="page-sub" style={{ margin: '0 0 12px' }}>This uses the Overall settings. Give it its own if its goals or numbers should be different.</p>
-              <button type="button" className="btn btn-primary" onClick={() => save(false)} disabled={busy}>Give it its own settings</button>
+              {can.projects ? <button type="button" className="btn btn-primary" onClick={() => save(false)} disabled={busy}>Give it its own settings</button>
+                : <p className="page-sub" style={{ margin: 0, fontSize: 12.5 }}>You don't have the box to give a project its own settings.</p>}
             </section>
           ) : (
             <>
               <section className="card" style={{ padding: 18, margin: 0 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
                   <h2 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 800 }}>Basics · {info.scopes.find(s => s.key === scope)?.name}</h2>
-                  {scope !== 'overall' && <button type="button" className="btn btn-ghost" onClick={() => { if (window.confirm('Remove this project’s own settings and use Overall?')) save(true) }}>Use Overall instead</button>}
+                  {scope !== 'overall' && can.projects && <button type="button" className="btn btn-ghost" onClick={() => { if (window.confirm('Remove this project’s own settings and use Overall?')) save(true) }}>Use Overall instead</button>}
                 </div>
                 <p className="page-sub" style={{ margin: '0 0 14px', fontSize: 13 }}>{scopeHelp}</p>
+                <Lock can={can.basics}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>Dashboard name
                     <input style={input} value={draft.name} onChange={e => set({ name: e.target.value })} /></label>
@@ -153,6 +168,7 @@ export default function ClientDashboardSetup() {
                       <option value="worst">The worst of the numbers</option><option value="most">Most of the numbers</option>
                     </select></label>
                 </div>
+                </Lock>
               </section>
 
               <section className="card" style={{ padding: 18, margin: 0 }}>
@@ -161,9 +177,10 @@ export default function ClientDashboardSetup() {
                     <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Numbers</h2>
                     <p className="page-sub" style={{ margin: '2px 0 0', fontSize: 13 }}>Turn each on or off and set where the status changes. The brand and project tables use the same numbers.</p>
                   </div>
-                  <button type="button" className="btn btn-ghost" onClick={() => setAdding(a => !a)} style={{ minHeight: 44 }}>{adding ? 'Close' : '+ Add a number'}</button>
+                  {can.add && <button type="button" className="btn btn-ghost" onClick={() => setAdding(a => !a)} style={{ minHeight: 44 }}>{adding ? 'Close' : '+ Add a number'}</button>}
                 </div>
                 {adding && <AddNumber ws={ws} days={draft.period_days} onDone={(t) => { setAdding(false); setMsg({ kind: 'ok', text: t }); reload() }} />}
+                <Lock can={can.numbers}>
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', minWidth: 860, borderCollapse: 'collapse', fontSize: 14 }}>
                     <thead><tr style={{ textAlign: 'left', color: 'var(--ink-soft)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.05em' }}>
@@ -191,18 +208,20 @@ export default function ClientDashboardSetup() {
                                 <td style={td}><span style={{ marginRight: 4 }}>{bsign}</span><input aria-label={c.label + ' needs attention at'} type="number" step="any" style={{ ...input, width: 84 }} value={m.bad ?? ''} onChange={e => setM(m.key, { bad: e.target.value })} /></td>
                               </>
                             ) : <td style={{ ...td, color: 'var(--ink-soft)' }} colSpan={4}>Count only, no status</td>}
-                            <td style={td}>{c.custom && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => removeCustom(c)} aria-label={'Remove ' + c.label}>Remove</button>}</td>
+                            <td style={td}>{c.custom && can.remove && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => removeCustom(c)} aria-label={'Remove ' + c.label}>Remove</button>}</td>
                           </tr>
                         )
                       })}
                     </tbody>
                   </table>
                 </div>
+                </Lock>
               </section>
 
               <section className="card" style={{ padding: 18, margin: 0 }}>
                 <h2 style={{ margin: '0 0 2px', fontSize: 17, fontWeight: 800 }}>Daily trend lines</h2>
                 <p className="page-sub" style={{ margin: '0 0 10px', fontSize: 13 }}>Which numbers the Daily trend section charts.</p>
+                <Lock can={can.sections}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 18px' }}>
                   {cat.filter(c => !c.needs).map(c => (
                     <label key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, minHeight: 32 }}>
@@ -210,11 +229,13 @@ export default function ClientDashboardSetup() {
                     </label>
                   ))}
                 </div>
+                </Lock>
               </section>
 
               <section className="card" style={{ padding: 18, margin: 0 }}>
                 <h2 style={{ margin: '0 0 2px', fontSize: 17, fontWeight: 800 }}>Sections</h2>
                 <p className="page-sub" style={{ margin: '0 0 8px', fontSize: 13 }}>Turn parts of the page on or off and move them up or down.</p>
+                <Lock can={can.sections}>
                 {draft.sections.map((s, i) => {
                   const [nm, sub] = SECTION_INFO[s.key]
                   return (
@@ -226,15 +247,16 @@ export default function ClientDashboardSetup() {
                     </div>
                   )
                 })}
+                </Lock>
               </section>
             </>
           )}
 
-          <section className="card" style={{ padding: 18, margin: 0 }}>
+          {can.history && <section className="card" style={{ padding: 18, margin: 0 }}>
             <h2 style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 800 }}>Change history</h2>
             {hist.length === 0 ? <p className="page-sub" style={{ margin: 0, fontSize: 13 }}>No changes yet. Every save is logged here with who made it.</p>
               : hist.map((h, i) => <div key={i} style={{ fontSize: 13, padding: '6px 0', borderTop: i ? '1px solid var(--line)' : 0 }}><b>{h.by_name}</b> · {h.action === 'save' ? 'saved settings' : h.action} · {new Date(h.changed_at).toLocaleString()}</div>)}
-          </section>
+          </section>}
         </div>
       </div>
     </div>

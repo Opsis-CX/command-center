@@ -114,7 +114,10 @@ export function BrandPreview({ name, logo, primary, sidebar, b = {} }) {
 
 export default function Branding() {
   const { isAdmin } = useAuth()
-  const canEdit = usingNewPermissions() ? hasPerm('admin.settings') : isAdmin
+  // 12/3: colors & logo and the sidebar look are separate boxes (Branding → Change colors and logo / Change the sidebar look)
+  const canColors = usingNewPermissions() ? hasPerm('branding.colors') : isAdmin
+  const canSidebar = usingNewPermissions() ? hasPerm('branding.sidebar') : isAdmin
+  const canEdit = canColors || canSidebar
   const [b, setB] = useState(null)
   const [saved, setSaved] = useState(null)
   const [msg, setMsg] = useState(null)
@@ -148,6 +151,8 @@ export default function Branding() {
       nav_group_color: b.nav_group_color || null, nav_group_size: b.nav_group_size ? Number(b.nav_group_size) : null,
       nav_dividers: b.nav_dividers === false ? false : null, nav_divider_color: b.nav_divider_color || null, nav_active_color: b.nav_active_color || null,
       updated_at: new Date().toISOString() }
+    const NAV = ['nav_font', 'nav_font_size', 'nav_text_color', 'nav_icon_style', 'nav_group_color', 'nav_group_size', 'nav_dividers', 'nav_divider_color', 'nav_active_color']
+    Object.keys(patch).forEach(k => { if (k === 'updated_at') return; if (NAV.includes(k) ? !canSidebar : !canColors) delete patch[k] })
     const { error } = await supabase.from('org_branding').update(patch).eq('id', true)
     setBusy(false)
     if (error) return setMsg({ kind: 'err', text: /row-level|permission/i.test(error.message) ? "You don't have permission to change branding." : error.message })
@@ -166,18 +171,18 @@ export default function Branding() {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(320px, 1fr)', gap: 16, alignItems: 'start' }}>
         <div className="card" style={{ padding: 18 }}>
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Company name</div>
-          <input className="br-in" maxLength={60} disabled={!canEdit} value={b.company_name || ''} placeholder="e.g. Opsis CX" onChange={e => setB(x => ({ ...x, company_name: e.target.value }))} />
+          <input className="br-in" maxLength={60} disabled={!canColors} value={b.company_name || ''} placeholder="e.g. Opsis CX" onChange={e => setB(x => ({ ...x, company_name: e.target.value }))} />
           <div className="page-sub" style={{ fontSize: 12, margin: '4px 0 16px' }}>Shown in the browser tab and anywhere your company is named.</div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
-            <LogoField label="Logo" hint="For light backgrounds." url={b.logo_url} disabled={!canEdit} onFile={f => upload('logo_url', f)} onRemove={() => setB(x => ({ ...x, logo_url: null }))} />
-            <LogoField label="Logo for dark" hint="Used on the sidebar. Optional." url={b.logo_dark_url} dark disabled={!canEdit} onFile={f => upload('logo_dark_url', f)} onRemove={() => setB(x => ({ ...x, logo_dark_url: null }))} />
-            <LogoField label="Square icon" hint="Browser tab & app icon." url={b.icon_url} disabled={!canEdit} onFile={f => upload('icon_url', f)} onRemove={() => setB(x => ({ ...x, icon_url: null }))} />
+            <LogoField label="Logo" hint="For light backgrounds." url={b.logo_url} disabled={!canColors} onFile={f => upload('logo_url', f)} onRemove={() => setB(x => ({ ...x, logo_url: null }))} />
+            <LogoField label="Logo for dark" hint="Used on the sidebar. Optional." url={b.logo_dark_url} dark disabled={!canColors} onFile={f => upload('logo_dark_url', f)} onRemove={() => setB(x => ({ ...x, logo_dark_url: null }))} />
+            <LogoField label="Square icon" hint="Browser tab & app icon." url={b.icon_url} disabled={!canColors} onFile={f => upload('icon_url', f)} onRemove={() => setB(x => ({ ...x, icon_url: null }))} />
           </div>
 
-          <ColorField label="Brand color" value={b.primary_color} presets={PRESETS} disabled={!canEdit} onChange={v => setB(x => ({ ...x, primary_color: v }))}
+          <ColorField label="Brand color" value={b.primary_color} presets={PRESETS} disabled={!canColors} onChange={v => setB(x => ({ ...x, primary_color: v }))}
             hint="Buttons, links and highlights. Text on top switches to dark or light automatically so it stays readable." />
-          <ColorField label="Sidebar color" value={b.sidebar_color} presets={SIDEBAR_PRESETS} disabled={!canEdit} onChange={v => setB(x => ({ ...x, sidebar_color: v }))}
+          <ColorField label="Sidebar color" value={b.sidebar_color} presets={SIDEBAR_PRESETS} disabled={!canColors} onChange={v => setB(x => ({ ...x, sidebar_color: v }))}
             hint={hexOk(b.sidebar_color) && inkOn(b.sidebar_color) !== '#ffffff' ? '⚠️ This color is quite light — the menu text is white, so a darker color will be easier to read.' : 'The menu text is white, so darker colors work best.'} />
 
           {/* ---- logo size + shape ---- */}
@@ -185,7 +190,7 @@ export default function Branding() {
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Logo size</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <span className="page-sub" style={{ fontSize: 12 }}>Small</span>
-            <input type="range" min={24} max={140} step={2} disabled={!canEdit} value={b.logo_size || 64} onChange={e => setB(x => ({ ...x, logo_size: Number(e.target.value) }))} style={{ flex: 1, accentColor: 'var(--accent)' }} aria-label="Logo size" />
+            <input type="range" min={24} max={140} step={2} disabled={!canColors} value={b.logo_size || 64} onChange={e => setB(x => ({ ...x, logo_size: Number(e.target.value) }))} style={{ flex: 1, accentColor: 'var(--accent)' }} aria-label="Logo size" />
             <span className="page-sub" style={{ fontSize: 12 }}>Large</span>
             <span style={{ fontSize: 12.5, fontWeight: 700, minWidth: 44 }}>{b.logo_size || 64}px</span>
           </div>
@@ -194,7 +199,7 @@ export default function Branding() {
             {[['original', 'Original', '0', 40, 24], ['square', 'Square', '3px', 30, 30], ['rounded', 'Rounded', '8px', 30, 30], ['circle', 'Circle', '50%', 30, 30], ['wide', 'Wide rectangle', '6px', 52, 22]].map(([k, l, r, w, h]) => {
               const on = (b.logo_shape || 'original') === k
               return (
-                <button key={k} type="button" disabled={!canEdit} onClick={() => setB(x => ({ ...x, logo_shape: k }))}
+                <button key={k} type="button" disabled={!canColors} onClick={() => setB(x => ({ ...x, logo_shape: k }))}
                   style={{ border: '2px solid ' + (on ? 'var(--accent)' : 'var(--line)'), background: on ? 'var(--accent-bg)' : 'var(--surface)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer', display: 'grid', justifyItems: 'center', gap: 5, fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', minWidth: 74 }}>
                   <span style={{ width: w, height: h, borderRadius: r, background: k === 'original' ? 'transparent' : '#CBD5E1', border: k === 'original' ? '2px dashed #94A3B8' : 0 }} />{l}
                 </button>
@@ -202,7 +207,7 @@ export default function Branding() {
             })}
           </div>
           {b.logo_shape && b.logo_shape !== 'original' && (
-            <ColorField label="Logo frame color" value={b.logo_frame_color} presets={['#FFFFFF', '#F1F5F9', '#111827', '#015974', '#00E6E6']} disabled={!canEdit}
+            <ColorField label="Logo frame color" value={b.logo_frame_color} presets={['#FFFFFF', '#F1F5F9', '#111827', '#015974', '#00E6E6']} disabled={!canColors}
               onChange={v => setB(x => ({ ...x, logo_frame_color: v }))} hint="The background behind your logo inside the shape. White works for most logos." />
           )}
 
@@ -210,27 +215,27 @@ export default function Branding() {
           <div style={{ borderTop: '1px solid var(--line)', margin: '6px 0 14px' }} />
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 12, marginBottom: 14 }}>
             <label style={{ fontSize: 13, fontWeight: 700 }}>Menu font
-              <select className="br-in" style={{ marginTop: 6, fontFamily: fontStack(b.nav_font) || 'inherit' }} disabled={!canEdit} value={b.nav_font || ''}
+              <select className="br-in" style={{ marginTop: 6, fontFamily: fontStack(b.nav_font) || 'inherit' }} disabled={!canSidebar} value={b.nav_font || ''}
                 onChange={e => { loadFont(e.target.value); setB(x => ({ ...x, nav_font: e.target.value })) }}>
                 {FONTS.map(f => { if (f) loadFont(f); return <option key={f} value={f} style={{ fontFamily: fontStack(f) || 'inherit' }}>{f || 'Command Center default'}</option> })}
               </select></label>
             <label style={{ fontSize: 13, fontWeight: 700 }}>Menu text size
-              <select className="br-in" style={{ marginTop: 6 }} disabled={!canEdit} value={b.nav_font_size || ''} onChange={e => setB(x => ({ ...x, nav_font_size: e.target.value ? Number(e.target.value) : null }))}>
+              <select className="br-in" style={{ marginTop: 6 }} disabled={!canSidebar} value={b.nav_font_size || ''} onChange={e => setB(x => ({ ...x, nav_font_size: e.target.value ? Number(e.target.value) : null }))}>
                 <option value="">Default (14px)</option>
                 {[12, 13, 14, 15, 16, 17, 18].map(n => <option key={n} value={n}>{n}px{n <= 12 ? ' · small' : n >= 17 ? ' · large' : ''}</option>)}
               </select></label>
           </div>
-          <ColorField label="Menu text color" value={b.nav_text_color} presets={['#C7D2D6', '#FFFFFF', '#E2E8F0', '#00E6E6', '#FDE68A', '#111827']} disabled={!canEdit}
+          <ColorField label="Menu text color" value={b.nav_text_color} presets={['#C7D2D6', '#FFFFFF', '#E2E8F0', '#00E6E6', '#FDE68A', '#111827']} disabled={!canSidebar}
             onChange={v => setB(x => ({ ...x, nav_text_color: v }))} hint="The tab names in the sidebar. The selected tab keeps its highlight so you always know where you are." />
-          <ColorField label="Selected tab highlight" value={b.nav_active_color} presets={['#22E3E3', '#FFFFFF', '#38BDF8', '#A78BFA', '#F59E0B', '#22C55E']} disabled={!canEdit}
+          <ColorField label="Selected tab highlight" value={b.nav_active_color} presets={['#22E3E3', '#FFFFFF', '#38BDF8', '#A78BFA', '#F59E0B', '#22C55E']} disabled={!canSidebar}
             onChange={v => setB(x => ({ ...x, nav_active_color: v }))} hint="The glow and side bar on the tab you're on." />
 
           {/* ---- menu group names + lines between groups (12/1) ---- */}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
-            <ColorField label="Group name color" value={b.nav_group_color} presets={['#FFFFFF', '#E2E8F0', '#94A3B8', '#22E3E3', '#FDE68A', '#111827']} disabled={!canEdit}
+            <ColorField label="Group name color" value={b.nav_group_color} presets={['#FFFFFF', '#E2E8F0', '#94A3B8', '#22E3E3', '#FDE68A', '#111827']} disabled={!canSidebar}
               onChange={v => setB(x => ({ ...x, nav_group_color: v }))} hint="The section names in the sidebar, like HOME or PERFORMANCE." />
             <label style={{ fontSize: 13, fontWeight: 700 }}>Group name size
-              <select className="br-in" style={{ marginTop: 6 }} disabled={!canEdit} value={b.nav_group_size || ''} onChange={e => setB(x => ({ ...x, nav_group_size: e.target.value ? Number(e.target.value) : null }))}>
+              <select className="br-in" style={{ marginTop: 6 }} disabled={!canSidebar} value={b.nav_group_size || ''} onChange={e => setB(x => ({ ...x, nav_group_size: e.target.value ? Number(e.target.value) : null }))}>
                 <option value="">Default (11.5px)</option>
                 {[10, 11, 12, 13, 14, 15, 16].map(n => <option key={n} value={n}>{n}px</option>)}
               </select></label>
@@ -239,12 +244,12 @@ export default function Branding() {
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             {[[true, 'Show lines'], [false, 'No lines']].map(([v, l]) => {
               const on = (b.nav_dividers !== false) === v
-              return <button key={l} type="button" disabled={!canEdit} onClick={() => setB(x => ({ ...x, nav_dividers: v ? null : false }))}
+              return <button key={l} type="button" disabled={!canSidebar} onClick={() => setB(x => ({ ...x, nav_dividers: v ? null : false }))}
                 style={{ border: '2px solid ' + (on ? 'var(--accent)' : 'var(--line)'), background: on ? 'var(--accent-bg)' : 'var(--surface)', borderRadius: 10, padding: '7px 14px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>{l}</button>
             })}
           </div>
           {b.nav_dividers !== false && (
-            <ColorField label="Line color" value={b.nav_divider_color} presets={['#FFFFFF', '#94A3B8', '#22E3E3', '#334155', '#000000']} disabled={!canEdit}
+            <ColorField label="Line color" value={b.nav_divider_color} presets={['#FFFFFF', '#94A3B8', '#22E3E3', '#334155', '#000000']} disabled={!canSidebar}
               onChange={v => setB(x => ({ ...x, nav_divider_color: v }))} hint="Leave empty for a soft, see-through line." />
           )}
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Menu icons</div>
@@ -252,7 +257,7 @@ export default function Branding() {
             {[['color', 'Color'], ['bw', 'Line icons'], ['white', 'All white'], ['black', 'All black']].map(([k, l]) => {
               const on = (b.nav_icon_style || 'color') === k
               return (
-                <button key={k} type="button" disabled={!canEdit} onClick={() => setB(x => ({ ...x, nav_icon_style: k }))}
+                <button key={k} type="button" disabled={!canSidebar} onClick={() => setB(x => ({ ...x, nav_icon_style: k }))}
                   style={{ border: '2px solid ' + (on ? 'var(--accent)' : 'var(--line)'), background: k === 'white' ? '#1F2937' : on ? 'var(--accent-bg)' : 'var(--surface)', borderRadius: 10, padding: '7px 12px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: k === 'white' ? '#fff' : 'var(--ink)', display: 'grid', justifyItems: 'center', gap: 4 }}>
                   {k === 'bw'
                     ? <span style={{ display: 'flex', gap: 6 }}>{['📊', '💬', '🗂️'].map(ic => <NavIcon key={ic} ic={ic} line size={16} />)}</span>
@@ -266,9 +271,9 @@ export default function Branding() {
             <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
               <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Saving…' : 'Save branding'}</button>
               {dirty && <button className="btn btn-ghost" onClick={() => { setB(saved); setMsg(null) }}>Discard changes</button>}
-              <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setB(x => ({ ...x, logo_url: null, logo_dark_url: null, icon_url: null, primary_color: null, sidebar_color: null,
+              {canColors && canSidebar && <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setB(x => ({ ...x, logo_url: null, logo_dark_url: null, icon_url: null, primary_color: null, sidebar_color: null,
                 logo_size: null, logo_shape: null, logo_frame_color: null, nav_font: null, nav_font_size: null, nav_text_color: null, nav_icon_style: null,
-                nav_group_color: null, nav_group_size: null, nav_dividers: null, nav_divider_color: null, nav_active_color: null }))}>Reset to Command Center default</button>
+                nav_group_color: null, nav_group_size: null, nav_dividers: null, nav_divider_color: null, nav_active_color: null }))}>Reset to Command Center default</button>}
             </div>
           )}
         </div>

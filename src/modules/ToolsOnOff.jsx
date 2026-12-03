@@ -8,6 +8,7 @@
 // ============================================================
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { opsPerm } from '../lib/permissions'
 import { useWorkspace } from '../lib/workspace'
 import { useWorkspaceTabs, setWorkspaceTabsCache } from '../lib/workspaceTabs'
 import { layoutToNav, useNavLayout } from '../components/Sidebar'
@@ -29,6 +30,7 @@ export default function ToolsOnOff() {
   const navLayout = useNavLayout()
   const [busy, setBusy] = useState(null)
   const [msg, setMsg] = useState(null)
+  const canToggle = opsPerm('settings.tools_toggle')   // 12/3: seeing the page and turning tools on/off are separate boxes
   // every tab we've built, in the sidebar's groups (pages hidden in the Sidebar menu editor are listed too)
   const groups = layoutToNav(navLayout.layout ? { ...navLayout.layout, hidden: [] } : null, [])
   const offCount = groups.reduce((n, g) => n + g.items.reduce((m, it) => m + (it.type === 'section' ? it.children.filter(c => tabs.off.has(c.to)).length : (tabs.off.has(it.to) ? 1 : 0)), 0), 0)
@@ -53,7 +55,7 @@ export default function ToolsOnOff() {
             ? <div style={{ fontSize: 12, fontWeight: 700, color: '#7A4B00' }}>Not in your plan · Upgrade to add it</div>
             : !on && <div className="page-sub" style={{ fontSize: 12, margin: 0 }}>Hidden for everyone in this workspace</div>}
         </div>
-        <Switch on={on && !locked} disabled={busy === it.to || (locked && !on) || !tabs.loaded} label={(on ? 'Turn off ' : 'Turn on ') + it.label}
+        <Switch on={on && !locked} disabled={busy === it.to || (locked && !on) || !tabs.loaded || !canToggle} label={(on ? 'Turn off ' : 'Turn on ') + it.label}
           onChange={(v) => flip(it.to, it.label, v)} />
       </div>
     )
@@ -66,6 +68,7 @@ export default function ToolsOnOff() {
         Show or hide the tools for <b>{name || 'Opsis CX'}</b>. A tool that's off disappears from the sidebar for everyone in this workspace and can't be opened, but nothing is deleted. Turn it back on any time. Change the workspace from your picture (top right) → Workspace.
       </p>
       <p className="page-sub" style={{ fontSize: 12.5 }}>{offCount ? `${offCount} turned off.` : 'Everything is on.'} People still only see the tools their role allows.</p>
+      {!canToggle && <p className="page-sub" style={{ fontSize: 12.5 }}>You can see which tools are on, but you don't have the box to turn them on or off.</p>}
       {msg && <div className="card" style={{ padding: '10px 14px', marginBottom: 14, color: msg.kind === 'err' ? '#8A2A1B' : '#14623F', fontWeight: 600 }} role="status">{msg.text}</div>}
 
       {groups.map(g => (

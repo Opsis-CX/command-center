@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useWorkspace, OPSIS_CX } from '../lib/workspace'
-import { hasPerm, isAccessOwner, usingNewPermissions } from '../lib/permissions'
+import { hasPerm, isAccessOwner, usingNewPermissions, opsPerm } from '../lib/permissions'
 
 const TABS = [['wbr', 'WBR', 'Weekly business review'], ['mbr', 'MBR', 'Monthly business review'], ['qbr', 'QBR', 'Quarterly business review'], ['annual', 'Annual', 'Year in review'],
   ['scorecard', 'Scorecard', 'Brand & location table'], ['booking', 'Booking rate', 'Why calls didn’t book'], ['contain', 'Containment rate', 'Transfers and repeat callers']]
@@ -64,6 +64,8 @@ function merge(saved, wsName) {
   }
 }
 
+const FS = { border: 0, padding: 0, margin: 0, minWidth: 0 }
+const PART_OF = { name: 'basics', report_name: 'basics', default_tab: 'basics', review_minutes: 'basics', print: 'basics', roles: 'roles', tabs: 'tabs', sections: 'sections', kpis: 'numbers', custom_keys: 'numbers', cards: 'cards', cols: 'cards', trend: 'cards', rules: 'rules', services: 'services' }
 const input = { height: 40, border: '1px solid var(--line)', borderRadius: 8, padding: '0 10px', font: 'inherit', fontSize: 14, background: 'var(--card)', color: 'var(--ink)' }
 const lab = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }
 const card = { padding: 18, margin: 0 }
@@ -101,6 +103,10 @@ export default function BizReviewSetup() {
   const [custom, setCustom] = useState([])
   const [editSvc, setEditSvc] = useState(null)
   const [tick, setTick] = useState(0)
+  const [parts, setParts] = useState(() => new Set())
+  const can = { basics: opsPerm('biz_review.setup_basics'), roles: opsPerm('biz_review.setup_roles'), tabs: opsPerm('biz_review.setup_tabs'), sections: opsPerm('biz_review.setup_sections'),
+    numbers: opsPerm('biz_review.setup_numbers'), cards: opsPerm('biz_review.setup_cards'), rules: opsPerm('biz_review.setup_rules'), services: opsPerm('biz_review.setup_services'),
+    reset: opsPerm('biz_review.setup_reset'), history: opsPerm('biz_review.setup_history') }
 
   useEffect(() => {
     let live = true
@@ -108,9 +114,9 @@ export default function BizReviewSetup() {
     supabase.rpc('biz_review_cfg_get', { p_ws: ws }).then(({ data, error }) => {
       if (!live) return
       if (error) { setMsg({ kind: 'err', text: error.message }); setSaved(null); return }
-      setSaved(data || null); setDraft(merge(data || null, wsName)); setDirty(false)
+      setSaved(data || null); setDraft(merge(data || null, wsName)); setDirty(false); setParts(new Set())
     })
-    supabase.rpc('biz_review_history', { p_ws: ws }).then(({ data }) => { if (live) setHist(data || []) })
+    if (opsPerm('biz_review.setup_history')) supabase.rpc('biz_review_history', { p_ws: ws }).then(({ data }) => { if (live) setHist(data || []) }); else setHist([])
     supabase.rpc('client_dash_get', { p_ws: ws, p_days: 7 }).then(({ data }) => { if (live) setCustom(data?.custom || []) })
     return () => { live = false }
   }, [ws, tick]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,7 +124,7 @@ export default function BizReviewSetup() {
   if (!canSetup) return <div className="page"><div className="card" style={{ padding: 18 }}>You don't have permission to set up Business reviews. An administrator can check "Set up Business reviews" for your role in Access &amp; permissions.</div></div>
   if (saved === undefined || !draft) return <div className="page"><p className="page-sub">Loading Business reviews setup…</p></div>
 
-  const upd = (patch) => { setDraft(d => ({ ...d, ...patch })); setDirty(true) }
+  const upd = (patch) => { setDraft(d => ({ ...d, ...patch })); setDirty(true); setParts(p => new Set([...p, ...Object.keys(patch).map(k => PART_OF[k]).filter(Boolean)])) }
   const updList = (key, k, patch) => upd({ [key]: draft[key].map(x => (x.key === k ? { ...x, ...patch } : x)) })
   const move = (key) => (i, dlt) => { const a = draft[key].slice(), j = i + dlt; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; upd({ [key]: a }) }
 
@@ -128,7 +134,7 @@ export default function BizReviewSetup() {
     const { _ws, ...cfg } = draft // eslint-disable-line no-unused-vars
     cfg.review_minutes = Number(cfg.review_minutes) || 4
     cfg.services = cfg.services.filter(x => !x.custom || (x.name || '').trim())
-    const { error } = await supabase.rpc('biz_review_cfg_save', { p_ws: ws, p_cfg: reset ? null : cfg })
+    const { error } = await supabase.rpc('biz_review_cfg_save', { p_ws: ws, p_cfg: reset ? null : cfg, p_parts: reset ? null : [...parts] })
     setBusy(false)
     if (error) return setMsg({ kind: 'err', text: error.message })
     setMsg({ kind: 'ok', text: reset ? `Back to today's layout for ${wsName}.` : `Saved for ${wsName}. People see it the next time they open Business reviews.` })
@@ -152,7 +158,7 @@ export default function BizReviewSetup() {
             </select>
           </label>
           <a className="btn btn-ghost" href="/w/reviews" target="_blank" rel="noreferrer" style={{ height: 44, display: 'inline-flex', alignItems: 'center' }}>Preview</a>
-          <button type="button" className="btn btn-ghost" disabled={!dirty || busy} onClick={() => { setDraft(merge(saved, wsName)); setDirty(false) }}>Discard</button>
+          <button type="button" className="btn btn-ghost" disabled={!dirty || busy} onClick={() => { setDraft(merge(saved, wsName)); setDirty(false); setParts(new Set()) }}>Discard</button>
           <button type="button" className="btn btn-primary" disabled={!dirty || busy} onClick={() => save(false)}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
       </div>
@@ -160,7 +166,7 @@ export default function BizReviewSetup() {
       <div className="card" style={{ padding: '12px 16px', marginBottom: 14, background: '#FFF7E6', borderColor: '#F1D9A6', color: '#5C3D00', fontSize: 13.5 }}>
         <b>Nothing changes until you save.</b> Every setting starts at how the page works today{saved ? '' : `, and ${wsName} has no saved settings yet`}.
         {' '}{wsName}'s portal looks exactly the same unless someone saves a change for {wsName} here.
-        {saved && <> <button type="button" className="btn btn-ghost" style={{ marginLeft: 8, minHeight: 32 }} onClick={() => save(true)} disabled={busy}>Back to today's layout</button></>}
+        {saved && can.reset && <> <button type="button" className="btn btn-ghost" style={{ marginLeft: 8, minHeight: 32 }} onClick={() => save(true)} disabled={busy}>Back to today's layout</button></>}
       </div>
       {msg && <div className="card" role="status" style={{ padding: '10px 14px', marginBottom: 14, fontWeight: 600, color: msg.kind === 'err' ? '#8A2A1B' : '#14623F' }}>{msg.text}</div>}
 
@@ -168,23 +174,23 @@ export default function BizReviewSetup() {
         <section className="card" style={card}>
           <h2 style={h2}>Basics</h2>
           <p className="page-sub" style={sub}>Names and who can open it.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+          <fieldset disabled={!can.basics} style={FS}><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             <label style={lab}>Page name<input style={input} value={draft.name} onChange={e => upd({ name: e.target.value })} placeholder="Business reviews" /></label>
             <label style={lab}>Name on the report<input style={input} value={draft.report_name} onChange={e => upd({ report_name: e.target.value })} placeholder={wsName} /></label>
             <label style={lab}>Opens on<select style={input} value={draft.default_tab} onChange={e => upd({ default_tab: e.target.value })}>{TABS.map(t => <option key={t[0]} value={t[0]}>{t[1]}</option>)}</select></label>
             <label style={lab}>Minutes per manual call review<input style={input} type="number" min="1" value={draft.review_minutes} onChange={e => upd({ review_minutes: e.target.value })} /></label>
-          </div>
+          </div></fieldset>
           <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600 }}>Who can see it in the client portal</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 18px', marginTop: 6 }}>
             {[['admin', 'Account admins'], ['rm', 'Regional managers'], ['gm', 'General managers']].map(([k, l]) => (
-              <label key={k} style={chk}><input type="checkbox" checked={!!draft.roles[k]} onChange={e => upd({ roles: { ...draft.roles, [k]: e.target.checked } })} />{l}</label>
+              <label key={k} style={chk}><input type="checkbox" disabled={!can.roles} checked={!!draft.roles[k]} onChange={e => upd({ roles: { ...draft.roles, [k]: e.target.checked } })} />{l}</label>
             ))}
-            <label style={chk}><input type="checkbox" checked={draft.print !== false} onChange={e => upd({ print: e.target.checked })} />Print / PDF button</label>
+            <label style={chk}><input type="checkbox" disabled={!can.basics} checked={draft.print !== false} onChange={e => upd({ print: e.target.checked })} />Print / PDF button</label>
           </div>
           <p className="page-sub" style={{ margin: '6px 0 0', fontSize: 12 }}>Opsis staff can always open it. Regional and general managers only see their own brand.</p>
         </section>
 
-        <section className="card" style={card}>
+        <section className="card" style={card}><fieldset disabled={!can.tabs} style={FS}>{!can.tabs && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
           <h2 style={h2}>Tabs</h2>
           <p className="page-sub" style={sub}>Turn tabs on or off and change their order.</p>
           {draft.tabs.map((t, i) => {
@@ -197,10 +203,10 @@ export default function BizReviewSetup() {
               </div>
             )
           })}
-        </section>
+        </fieldset></section>
       </div>
 
-      <section className="card" style={{ ...card, marginTop: 16 }}>
+      <section className="card" style={{ ...card, marginTop: 16 }}><fieldset disabled={!can.sections} style={FS}>{!can.sections && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
         <h2 style={h2}>Report sections <span className="page-sub" style={{ fontSize: 13, fontWeight: 600 }}>· WBR, MBR, QBR and Annual</span></h2>
         <p className="page-sub" style={sub}>Turn sections on or off, rename them, and move them up or down. Numbers (01, 02…) follow the order.</p>
         {draft.sections.map((s, i) => {
@@ -216,10 +222,10 @@ export default function BizReviewSetup() {
             </div>
           )
         })}
-      </section>
+      </fieldset></section>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 520px), 1fr))', gap: 16, alignItems: 'start', marginTop: 16 }}>
-        <section className="card" style={card}>
+        <section className="card" style={card}><fieldset disabled={!can.numbers} style={FS}>{!can.numbers && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
           <h2 style={h2}>Key numbers</h2>
           <p className="page-sub" style={sub}>The row under the headline cards. A goal shows as "/ goal" next to the number; the card ask goal is also used in "What changed".</p>
           {draft.kpis.map((k, i) => {
@@ -243,9 +249,9 @@ export default function BizReviewSetup() {
                   onChange={e => upd({ custom_keys: e.target.checked ? [...draft.custom_keys, c.key] : draft.custom_keys.filter(k => k !== c.key) })} />{c.label}</label>
               ))}
             </div>}
-        </section>
+        </fieldset></section>
 
-        <section className="card" style={card}>
+        <section className="card" style={card}><fieldset disabled={!can.cards} style={FS}>{!can.cards && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
           <h2 style={h2}>Headline cards, brand table &amp; trend chart</h2>
           <div style={{ fontSize: 13, fontWeight: 700, margin: '10px 0 4px' }}>Headline cards</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 18px' }}>
@@ -259,11 +265,11 @@ export default function BizReviewSetup() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 18px' }}>
             {TREND.map(([k, l]) => <label key={k} style={chk}><input type="checkbox" checked={draft.trend.includes(k)} onChange={e => upd({ trend: e.target.checked ? TREND.map(t => t[0]).filter(x => x === k || draft.trend.includes(x)) : draft.trend.filter(x => x !== k) })} />{l}</label>)}
           </div>
-        </section>
+        </fieldset></section>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 520px), 1fr))', gap: 16, alignItems: 'start', marginTop: 16 }}>
-        <section className="card" style={card}>
+        <section className="card" style={card}><fieldset disabled={!can.rules} style={FS}>{!can.rules && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
           <h2 style={h2}>"What changed" rules</h2>
           <p className="page-sub" style={sub}>When something is worth calling out.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
@@ -275,9 +281,9 @@ export default function BizReviewSetup() {
               </label>
             ))}
           </div>
-        </section>
+        </fieldset></section>
 
-        <section className="card" style={card}>
+        <section className="card" style={card}><fieldset disabled={!can.services} style={FS}>{!can.services && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div><h2 style={h2}>Services in use</h2><p className="page-sub" style={{ ...sub, marginBottom: 6 }}>Rename them, edit the description, or add your own.</p></div>
             <button type="button" className="btn btn-ghost" style={{ minHeight: 44 }} onClick={() => { const k = 'x_' + Math.random().toString(36).slice(2, 8); upd({ services: [...draft.services, { key: k, custom: true, on: true, name: '', desc: '', live: true, status: '' }] }); setEditSvc(k) }}>+ Add a service</button>
@@ -304,14 +310,14 @@ export default function BizReviewSetup() {
             </div>
           ))}
           <p className="page-sub" style={{ margin: '8px 0 0', fontSize: 12 }}>Built-in services show Live or Not live yet from the data. Your own services use the Live box.</p>
-        </section>
+        </fieldset></section>
       </div>
 
-      <section className="card" style={{ ...card, marginTop: 16 }}>
+      {can.history && <section className="card" style={{ ...card, marginTop: 16 }}>
         <h2 style={{ ...h2, fontSize: 15 }}>Change history · {wsName}</h2>
         {hist.length === 0 ? <p className="page-sub" style={{ margin: 0, fontSize: 13 }}>No changes yet. Every save is logged here with who made it.</p>
           : hist.map((h, i) => <div key={i} style={{ fontSize: 13, padding: '6px 0', borderTop: i ? '1px solid var(--line)' : 0 }}><b>{h.by_name}</b> · {h.action === 'save' ? 'saved settings' : h.action} · {new Date(h.changed_at).toLocaleString()}</div>)}
-      </section>
+      </section>}
     </div>
   )
 }

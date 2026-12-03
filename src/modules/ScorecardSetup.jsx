@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { opsPerm } from '../lib/permissions'
 import { useScorecardWorkspace, fmtMetric, metaOf, valKey, unitWord, RatingChip } from '../lib/scorecard'
 
 const keyOf = (p) => p ?? 'default'
@@ -35,6 +36,12 @@ function toDraft(cfg, catalog) {
       bands: (cfg.ratings?.bands || []).map(b => ({ label: b.label, min: b.min ?? 0, upto: b.upto ?? '' })) },
   }
 }
+// which parts of the scorecard changed (12/3): each part needs its own box, and only changed parts are sent
+const SC_PARTS = { basics: ['name', 'people_label', 'period_days', 'min_calls'], counts: ['metrics'], ratings: ['ratings'], fairness: ['adjust', 'include_manual'] }
+function changedParts(before, after) {
+  return Object.keys(SC_PARTS).filter(p => SC_PARTS[p].some(k => JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after?.[k] ?? null)))
+}
+const FS = { border: 0, padding: 0, margin: 0, minWidth: 0 }
 function fromDraft(d) {
   return {
     name: d.name.trim() || null, people_label: d.people_label.trim() || 'Agents', period_days: Number(d.period_days) || 30, min_calls: Math.max(0, Number(d.min_calls) || 0),
@@ -87,6 +94,9 @@ export default function ScorecardSetup() {
   const counted = useMemo(() => (draft?.metrics || []).filter(m => m.on && Number(m.weight) > 0 && m.goal !== '' && m.goal != null), [draft])
   const totalW = counted.reduce((a, m) => a + Number(m.weight), 0)
   const catBy = Object.fromEntries(catalog.map(c => [c.key, c]))
+  const can = { basics: opsPerm('scorecard.setup_basics'), counts: opsPerm('scorecard.setup_counts'), ratings: opsPerm('scorecard.setup_ratings'),
+    fairness: opsPerm('scorecard.setup_fairness'), projects: opsPerm('scorecard.setup_projects'), history: opsPerm('scorecard.setup_history') }
+  const needsOwn = !!scope && !isOverall && scope.project_id != null && !scope.config?.saved
 
   const setM = (key, patch) => setDraft(d => ({ ...d, metrics: d.metrics.map(m => (m.key === key ? { ...m, ...patch } : m)) }))
   const setB = (i, patch) => setDraft(d => ({ ...d, ratings: { ...d.ratings, bands: d.ratings.bands.map((b, j) => (j === i ? { ...b, ...patch } : b)) } }))
@@ -101,9 +111,10 @@ export default function ScorecardSetup() {
   async function save() {
     if (!isOverall && !counted.length) return setMsg({ kind: 'err', text: 'Turn on at least one number with a weight above 0 and a goal, so there is something to score.' })
     setBusy(true); setMsg(null)
+    const parts = changedParts(JSON.parse(saved || '{}'), fromDraft(draft))
     const { error } = isOverall
-      ? await supabase.rpc('scorecard_overall_save', { p_ws: ws, p_cfg: fromDraft(draft) })
-      : await supabase.rpc('scorecard_save', { p_ws: ws, p_project: projectId, p_cfg: fromDraft(draft) })
+      ? await supabase.rpc('scorecard_overall_save', { p_ws: ws, p_cfg: fromDraft(draft), p_parts: parts })
+      : await supabase.rpc('scorecard_save', { p_ws: ws, p_project: projectId, p_cfg: fromDraft(draft), p_parts: parts })
     setBusy(false)
     if (error) return setMsg({ kind: 'err', text: error.message })
     setMsg({ kind: 'ok', text: 'Saved. Everyone sees the new scorecard the next time they open it.' })
@@ -152,7 +163,8 @@ export default function ScorecardSetup() {
         <section style={box}>
           <h2 style={h2}>Basics</h2>
           <p className="page-sub" style={sub}>{scope.config?.saved ? `Last saved ${new Date(scope.config.updated_at).toLocaleString()}${scope.config.updated_by_name ? ' by ' + scope.config.updated_by_name : ''}.` : 'Not set up yet. These are the starting settings until you save.'}</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+          {!can.basics && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see the basics but don't have the box to change them.</div>}
+          <fieldset disabled={!can.basics} style={FS}><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
             <label style={{ fontSize: 13, fontWeight: 700, display: 'grid', gap: 6 }}>Scorecard name
               <input style={inp} value={draft.name} placeholder={scope.name} onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} /></label>
             <label style={{ fontSize: 13, fontWeight: 700, display: 'grid', gap: 6 }}>What to call the people
@@ -163,7 +175,8 @@ export default function ScorecardSetup() {
               </select></label>
             <label style={{ fontSize: 13, fontWeight: 700, display: 'grid', gap: 6 }}>Graded calls needed to be rated
               <input style={inp} type="number" min={0} value={draft.min_calls} onChange={e => setDraft(d => ({ ...d, min_calls: e.target.value }))} /></label>
-          </div>
+          </div></fieldset>
+          <fieldset disabled={!can.fairness} style={FS}>
           {isOpsis && (
             <div style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700 }}>
@@ -193,9 +206,10 @@ export default function ScorecardSetup() {
               )}
             </div>
           )}
+          </fieldset>
         </section>
 
-        <section style={box}>
+        <section style={box}><fieldset disabled={!can.counts} style={FS}>{!can.counts && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
           <h2 style={h2}>What counts</h2>
           <p className="page-sub" style={sub}>{isOverall ? 'Turn on the columns the overall list shows, and the goal for each (numbers that miss it show in orange).' : <>Turn on the numbers this scorecard shows. Give the ones that count toward the score a weight and a goal; a weight of 0 shows the number without scoring it. Weights are turned into percentages, so 40 / 30 / 30 and 4 / 3 / 3 mean the same thing.</>}</p>
           <div style={{ overflowX: 'auto' }}>
@@ -248,9 +262,9 @@ export default function ScorecardSetup() {
           {!isOverall && <p className="page-sub" style={{ fontSize: 12.5, margin: '10px 0 0' }}>
             The score is out of 100: how close each person is to each goal, weighted. Hitting every goal is 100. {counted.length ? `${counted.length} number${counted.length === 1 ? '' : 's'} count toward the score.` : 'Nothing counts toward the score yet.'}
           </p>}
-        </section>
+        </fieldset></section>
 
-        <section style={box}>
+        <section style={box}><fieldset disabled={!can.ratings} style={FS}>{!can.ratings && <div className="page-sub" style={{ fontSize: 12, margin: '0 0 6px' }}>You can see this but don't have the box to change it.</div>}
           <h2 style={h2}>Ratings</h2>
           <p className="page-sub" style={sub}>Name the levels people land in, by their score or by their rank. Turn this off to show only the score and rank.</p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 600, marginBottom: 10 }}>
@@ -279,13 +293,15 @@ export default function ScorecardSetup() {
             ))}
             <button className="btn btn-ghost" onClick={() => setDraft(d => ({ ...d, ratings: { ...d.ratings, bands: [...d.ratings.bands, { label: '', min: 0, upto: '' }] } }))}>+ Add a level</button>
           </>}
-        </section>
+        </fieldset></section>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-          <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Working…' : 'Save scorecard'}</button>
+          {needsOwn && !can.projects
+            ? <span className="page-sub" style={{ margin: 0, fontSize: 12.5, alignSelf: 'center' }}>This project uses the shared scorecard. You don't have the box to give a project its own.</span>
+            : <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Working…' : 'Save scorecard'}</button>}
           {!isOverall && <button className="btn btn-ghost" disabled={busy} onClick={runPreview}>Preview with these settings</button>}
           {dirty && <button className="btn btn-ghost" onClick={() => choose(scope)}>Discard changes</button>}
-          {!isOverall && <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={loadHistory}>Change history</button>}
+          {!isOverall && can.history && <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={loadHistory}>Change history</button>}
         </div>
 
         {preview && (

@@ -34,7 +34,7 @@ const soundPref = () => { try { return localStorage.getItem('cx_alert_sound') !=
 // controls=false (Becky 11/20): the wallboard is informational only — no Listen / Whisper / Barge or TV-link controls.
 // Those live on the Supervisor page.
 // monitor / links (Brittney 12/3, Wallboard setup): turn Listen·Whisper·Barge and TV links on separately; both follow controls when not given.
-export default function CxLiveBoard({ clientId = null, controls = true, monitor, links: linksOn }) {
+export default function CxLiveBoard({ clientId = null, controls = true, monitor, links: linksOn, modes = ['listen', 'whisper', 'barge'] }) {
   const canMon = monitor ?? controls, canLinks = linksOn ?? controls
   const voice = useVoice()
   const [m, setM] = useState(null)
@@ -148,8 +148,8 @@ export default function CxLiveBoard({ clientId = null, controls = true, monitor,
               <span>{a.level === 'high' ? '🔴' : a.level === 'medium' ? '🟠' : '🟡'} {a.text}</span>
               {canMon && a.interaction_id && calls.some(c => c.id === a.interaction_id && c.status !== 'queued') && (
                 <span style={{ display: 'flex', gap: 4 }}>
-                  <button style={S.small} onClick={() => join(a.interaction_id, 'listen', a.text)}>Listen</button>
-                  <button style={S.small} onClick={() => join(a.interaction_id, 'whisper', a.text)}>Whisper</button>
+                  {modes.includes('listen') && <button style={S.small} onClick={() => join(a.interaction_id, 'listen', a.text)}>Listen</button>}
+                  {modes.includes('whisper') && <button style={S.small} onClick={() => join(a.interaction_id, 'whisper', a.text)}>Whisper</button>}
                   {mon?.id === a.interaction_id && <button style={{ ...S.small, background: 'light-dark(#fee2e2, #391313)', borderColor: 'light-dark(#fecaca, #642b2b)' }} onClick={leave}>Stop</button>}
                 </span>
               )}
@@ -193,7 +193,7 @@ export default function CxLiveBoard({ clientId = null, controls = true, monitor,
                       <td style={S.td}>{c.sentiment == null ? '—' : c.sentiment >= 0.3 ? '🙂' : c.sentiment <= -0.3 ? '🙁' : '😐'}</td>
                       <td style={{ ...S.td, maxWidth: 280, color: 'light-dark(#475569, #b3c1c7)' }}>{c.alert ? <span style={{ color: 'light-dark(#9a3412, #e56f48)' }}>⚠ {c.alert}</span> : c.last_line || '—'}</td>
                       <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
-                        {canMon && c.status !== 'queued' && (['listen', 'whisper', 'barge']).map(md => (
+                        {canMon && c.status !== 'queued' && (['listen', 'whisper', 'barge']).filter(md => modes.includes(md)).map(md => (
                           <button key={md} onClick={() => join(c.id, md, c.customer)} style={{ ...S.small, marginRight: 4, ...(on && mon.mode === md ? { background: G, color: '#fff', borderColor: G } : {}) }}>
                             {md === 'listen' ? 'Listen' : md === 'whisper' ? 'Whisper' : 'Barge'}
                           </button>

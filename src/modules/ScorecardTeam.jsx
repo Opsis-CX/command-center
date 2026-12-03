@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { opsPerm } from '../lib/permissions'
 import { useScorecardWorkspace, fmtMetric, fmtGoal, metGoal, metaOf, valKey, RatingChip } from '../lib/scorecard'
 
 const keyOf = (p) => p ?? 'default'
@@ -76,7 +77,7 @@ function Breakdown({ person, data, onClose, onCallQuality, onCalls }) {
         })}
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" onClick={() => onCalls(person.name)}>Hear their calls</button>
+          {opsPerm('scorecard.agents_calls') && <button className="btn btn-primary" onClick={() => onCalls(person.name)}>Hear their calls</button>}
           <button className="btn btn-ghost" onClick={() => onCallQuality(person.name)}>Open their call quality page</button>
           <button className="btn btn-ghost" onClick={() => onCallQuality(person.name)}>Coaching notes</button>
         </div>
@@ -144,7 +145,7 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
             {[...new Set([7, 14, 30, 60, 90, data?.days || 30])].sort((a, b) => a - b).map(n => <option key={n} value={n}>Last {n} days</option>)}
           </select>
         </label>
-        {scopes.length > 1 && (
+        {scopes.length > 1 && opsPerm('scorecard.agents_filter') && (
           <label style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>Client / project
             <select className="input" style={sel} value={scope} onChange={e => setScope(e.target.value)}>
               <option value="all">All combined</option>
@@ -186,7 +187,7 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
                     <tr key={p.name} style={{ opacity: p.score == null ? .55 : 1 }}>
                       <td style={{ ...td, fontWeight: 700 }}>{p.rank ?? '—'}</td>
                       <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                        <button onClick={() => setOpen(p.name)} style={{ all: 'unset', cursor: 'pointer', fontWeight: 700, textDecoration: 'underline', textDecorationColor: 'color-mix(in srgb, var(--accent) 45%, transparent)', textUnderlineOffset: 3 }}>{p.name}</button>
+                        {opsPerm('scorecard.agents_breakdown') ? <button onClick={() => setOpen(p.name)} style={{ all: 'unset', cursor: 'pointer', fontWeight: 700, textDecoration: 'underline', textDecorationColor: 'color-mix(in srgb, var(--accent) 45%, transparent)', textUnderlineOffset: 3 }}>{p.name}</button> : <b>{p.name}</b>}
                       </td>
                       <td style={{ ...td, fontWeight: 800 }}>{p.score ?? 'Not rated'}</td>
                       {cfg.ratings?.enabled !== false && <td style={td}><RatingChip cfg={cfg} label={p.rating} /></td>}

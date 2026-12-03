@@ -200,7 +200,15 @@ export async function loadPermissions(supabase) {
     return true
   } catch { _perms = null; return false }
 }
-export function clearPermissions() { _perms = null; _isOwner = false }
+export function clearPermissions() { _perms = null; _isOwner = false; _clientViewer = false }
+// Opsis-side boxes (Brittney 12/3): client logins in their own portal aren't governed by Opsis CX's checkboxes
+// (their portal has its own "who can see it" settings), so for them these always pass. Old system on → pass.
+let _clientViewer = false
+export function setPermClientViewer(v) { _clientViewer = !!v }
+export function opsPerm(key) {
+  if (_perms === null || _isOwner || _clientViewer) return true
+  return hasPerm(key)
+}
 export const usingNewPermissions = () => _perms !== null
 export const isAccessOwner = () => _isOwner
 

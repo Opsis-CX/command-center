@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import CxLiveBoard from '../components/CxLiveBoard'
+import { opsPerm } from '../lib/permissions'
 
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago' } catch { return 'America/Chicago' } })()
 const LS = 'sup-wallboard-tiles'
@@ -215,7 +216,10 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
   // settings (board only); every default = today's Wallboard
   const W = section === 'board' && C ? C : {}
   const tileCfg = (k) => (Array.isArray(W.tiles) ? W.tiles.find(x => x && x.key === k) : null)
-  const personal = W.personal !== false
+  // Access & Permissions boxes (12/3) — board only; client logins in their portal aren't governed by these (opsPerm passes)
+  const P = (k) => section !== 'board' || opsPerm(k)
+  const personal = W.personal !== false && P('wallboard.customize')
+  const monModes = ['listen', 'whisper', 'barge'].filter(m => P('wallboard.' + m))
   const colOn = (k) => !(section === 'board' && W.cols && W.cols[k] === false)
   const wrapLimit = section === 'board' && Number(W.wrap_secs) > 0 ? Number(W.wrap_secs) : Number(d.wrap_limit || 60)
   const notReadyLimit = section === 'board' && Number(W.notready_secs) > 0 ? Number(W.notready_secs) : null
@@ -266,7 +270,7 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <select value={range} onChange={e => setRange(e.target.value)} style={S.sel} aria-label="Dates">{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             {range === 'custom' && (<><input type="date" value={cs} onChange={e => setCs(e.target.value)} style={S.sel} aria-label="Start" /><input type="date" value={ce} onChange={e => setCe(e.target.value)} style={S.sel} aria-label="End" /></>)}
-            <button onClick={exportCsv} style={S.btn}>Export CSV</button>
+            {P('wallboard.export') && <button onClick={exportCsv} style={S.btn}>Export CSV</button>}
           </div>
         </div>
         {actErr && <div style={{ padding: '0 16px 8px', color: 'light-dark(#b91c1c, #e86464)', fontSize: 13 }}>{actErr}</div>}
@@ -355,8 +359,8 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
           <select value={range} onChange={e => setRange(e.target.value)} style={S.sel}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           {range === 'custom' && (<><input type="date" value={cs} onChange={e => setCs(e.target.value)} style={S.sel} /><input type="date" value={ce} onChange={e => setCe(e.target.value)} style={S.sel} /></>)}
           {personal && <button onClick={() => setCustom(c => !c)} style={S.btn}>{custom ? 'Done' : 'Customize'}</button>}
-          <button onClick={exportCsv} style={S.btn}>Export CSV</button>
-          {(W.tv !== false || tv) && <button onClick={() => setTv(t => !t)} style={{ ...S.btn, background: '#14302A', color: '#fff', borderColor: '#14302A' }}>{tv ? 'Exit TV mode' : 'TV mode'}</button>}
+          {P('wallboard.export') && <button onClick={exportCsv} style={S.btn}>Export CSV</button>}
+          {(W.tv !== false || tv) && P('wallboard.tv_mode') && <button onClick={() => setTv(t => !t)} style={{ ...S.btn, background: '#14302A', color: '#fff', borderColor: '#14302A' }}>{tv ? 'Exit TV mode' : 'TV mode'}</button>}
         </div>
       </div>
 
@@ -383,7 +387,7 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
         const order = Array.isArray(W.sections)
           ? [...W.sections.filter(x => x && SEC_DEF.some(y => y[0] === x.key)).map(x => [x.key, x.on !== false]), ...SEC_DEF.filter(y => !W.sections.some(x => x?.key === y[0]))]
           : SEC_DEF
-        const on = order.filter(x => x[1]).map(x => x[0]).filter(k => k !== 'leaders' || leadersOn).filter(k => k !== 'live' || !tv)
+        const on = order.filter(x => x[1]).map(x => x[0]).filter(k => k !== 'leaders' || (leadersOn && P('wallboard.leaderboard'))).filter(k => k !== 'agents' || P('wallboard.agents')).filter(k => k !== 'live' || !tv)
         const tilesBlock = (
           <div style={{ display: 'grid', gap: 14 }}>
             {groups.map(g => (
@@ -416,7 +420,7 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
               </div>)
             i++; continue
           }
-          if (k === 'live') out.push(<CxLiveBoard key="live" clientId={clientId} controls={false} monitor={!!W.monitor} links={!!W.links} />)
+          if (k === 'live') out.push(<CxLiveBoard key="live" clientId={clientId} controls={false} monitor={!!W.monitor && monModes.length > 0} modes={monModes} links={!!W.links && P('wallboard.tv_links')} />)
           else if (k === 'tiles') out.push(<div key="tiles">{tilesBlock}</div>)
           else if (k === 'leaders') out.push(<div key="leaders">{leadBlock}</div>)
           else if (k === 'agents') out.push(<div key="agents">{csrCard}</div>)

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { supabase, readRoleFromSession } from './supabase'
-import { loadPermissions, clearPermissions } from './permissions'
+import { loadPermissions, clearPermissions, setPermClientViewer } from './permissions'
 
 const AuthContext = createContext(null)
 
@@ -49,6 +49,7 @@ export function AuthProvider({ children }) {
     // Self-service permissions (roles + checkboxes + project/client scopes) load at the same
     // moment as the role, so menus and pages are right from the first screen.
     await loadPermissions(supabase)
+    setPermClientViewer(!!data?.client_id)
     setAppRole(data?.role || 'agent')
     // Admin flag normally comes from the sign-in token (access-token hook). If an environment's hook
     // isn't switched on (e.g. staging), fall back to the account's own is_admin so admin-only menus

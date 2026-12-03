@@ -95,7 +95,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var BZC = CFG.bizCfg || null;
   var BZ_NAME = (BZC && BZC.name) || 'Business reviews';
   // who gets the tab: account admins (unless turned off), RMs / GMs only if turned on, Opsis staff always (same as before by default)
-  function bzNav() { var pr = CFG.portalRole, R = (BZC && BZC.roles) || {}; if (pr === 'rm') return R.rm === true; if (pr === 'gm') return R.gm === true; return (ROLE === 'admin' && R.admin !== false) || !!CFG.staff; }
+  function bzNav() { if (CFG.bizPerm && !CFG.bizPerm('biz_review.view')) return false; var pr = CFG.portalRole, R = (BZC && BZC.roles) || {}; if (pr === 'rm') return R.rm === true; if (pr === 'gm') return R.gm === true; return (ROLE === 'admin' && R.admin !== false) || !!CFG.staff; }
   var LISTENERS = [];
   function on(target, type, fn) { target.addEventListener(type, fn); LISTENERS.push([target, type, fn]); }
   var $ = function (id) { return document.getElementById(id); };
@@ -1544,9 +1544,11 @@ export function mountOpsisQA(ROOT, cfg) {
     BZ_TABS.forEach(function (t) { if (!BZC.tabs.some(function (x) { return x && x.key === t[0]; })) _nt.push(t); });
     if (_nt.length) BZ_TABS = _nt;
   }
-  if (BZC) { BZ.tab = BZ_TABS.some(function (t) { return t[0] === BZC.default_tab; }) ? BZC.default_tab : BZ_TABS[0][0]; }
+  // Opsis staff in Command Center: each tab has its own box (12/3); client logins aren't affected (CFG.bizPerm is null for them)
+  if (CFG.bizPerm) BZ_TABS = BZ_TABS.filter(function (t) { return CFG.bizPerm('biz_review.tab_' + t[0]); });
+  if (BZC && BZ_TABS.length) { BZ.tab = BZ_TABS.some(function (t) { return t[0] === BZC.default_tab; }) ? BZC.default_tab : BZ_TABS[0][0]; }
   var BZ_MIN_MIN = BZC && +BZC.review_minutes > 0 ? +BZC.review_minutes : 4; // minutes a manual QA review takes (estimate shown on the page)
-  var BZ_PRINT = !(BZC && BZC.print === false);
+  var BZ_PRINT = !(BZC && BZC.print === false) && (!CFG.bizPerm || CFG.bizPerm('biz_review.print'));
   var BZ_RULES = { move: 2, min_decided: 20, rev: 3, abandon: 8, max: 6 };
   if (BZC && BZC.rules) Object.keys(BZ_RULES).forEach(function (k) { var v = BZC.rules[k]; if (v !== '' && v != null && !isNaN(+v)) BZ_RULES[k] = +v; });
   function bzGoal(k) { var e = BZC && Array.isArray(BZC.kpis) ? BZC.kpis.filter(function (x) { return x && x.key === k; })[0] : null; if (e) return e.goal === '' || e.goal == null || isNaN(+e.goal) ? null : +e.goal; return k === 'card_rate' ? 75 : null; }
@@ -1621,6 +1623,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   function vReviews(tok) {
     if (!(CFG.bizReview && (BZC ? bzNav() : (IS_ADMIN || CFG.staff)))) { S.view = 'overview'; return vOverview(tok); }
+    if (!BZ_TABS.length) { setMain(crumb([[BZ_NAME]]) + '<div class="oq-card"><b>No Business reviews tabs are turned on for you.</b><p class="mut" style="margin:6px 0 0">An administrator can turn them on for your role in Access &amp; Permissions.</p></div>'); return; }
     if (!BZ_TABS.some(function (t) { return t[0] === BZ.tab; })) BZ.tab = BZ_TABS[0][0];
     var p = bzPeriod(), rev = BZ_REV_TABS.indexOf(BZ.tab) >= 0;
     var tabs = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div class="row" style="gap:4px;background:#EFECE6;padding:4px;border-radius:12px">' + BZ_TABS.map(function (t) { return '<button class="sel' + (BZ.tab === t[0] ? ' btnd' : '') + '" data-bztab="' + t[0] + '" style="min-height:34px;padding:6px 14px;border:none' + (BZ.tab === t[0] ? '' : ';background:transparent') + '">' + t[1] + '</button>'; }).join('') + '</div>' +

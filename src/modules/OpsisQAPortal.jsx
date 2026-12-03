@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
+import { opsPerm } from '../lib/permissions'
 import CsrScorecard from './CsrScorecard'
 import { mountOpsisQA } from './opsisQaApp'
 import Workforce, { portalWfmData } from './Workforce'
@@ -268,6 +269,8 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       },
       // Business reviews (Becky 11/19): WBR/MBR/QBR/Annual + Scorecard/Booking/Containment. Admins + Opsis staff (checked in the RPCs).
       bizCfg,
+      // Opsis staff: Business reviews tabs and Print / PDF follow their Access & Permissions boxes (12/3). Client logins: null = unchanged.
+      bizPerm: staff ? (k) => opsPerm(k) : null,
       // custom key numbers turned on in Business reviews setup (from AI call tags)
       bizCustom: csrSelf ? null : async ({ keys, start, end, prevStart, prevEnd, brands }) => {
         const { data, error } = await supabase.rpc('biz_review_custom', { p_ws: clientId || me.client, p_keys: keys, p_start: start, p_end: end, p_prev_start: prevStart || null, p_prev_end: prevEnd || null, p_brands: brands && brands.length ? brands : null })
