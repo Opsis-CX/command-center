@@ -129,6 +129,18 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   }, [me, clientId, csrSelf])
   const needsSetup = !!(setup?.needs_setup && setup?.can_edit)
 
+  // Business reviews settings (12/3, STAGING): saved per workspace in Admin settings → Business reviews.
+  // null = nothing saved = the page works exactly as before. Loaded before the portal mounts so the menu is right.
+  const [bizCfg, setBizCfg] = useState(undefined)
+  useEffect(() => {
+    let active = true
+    if (!me) return
+    const cid = clientId || me.client
+    if (csrSelf || !cid) { setBizCfg(null); return }
+    supabase.rpc('biz_review_cfg_get', { p_ws: cid }).then(({ data, error }) => { if (active) setBizCfg(error ? null : (data || null)) })
+    return () => { active = false }
+  }, [me, clientId, csrSelf])
+
   // The phone lives for the whole portal visit, not just the Phone page (Becky 11/22): a Ready CSR / RM / GM
   // stays Ready and keeps ringing whatever page they click to, and a ringing call jumps them to the Phone page
   // (guided call screen + script). CsrPhone renders into phoneEl, which is parked off-screen and moved into the
@@ -166,7 +178,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   }, [sup, csrSelf, csrPhone, setup === null, needsSetup]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup) return
+    if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup || bizCfg === undefined) return
     if (embedded && view) { try { history.replaceState(history.state, '', location.pathname + location.search + '#v=' + encodeURIComponent(view)) } catch { /* ignore */ } }
     const destroy = mountOpsisQA(ref.current, {
       embedded,
@@ -255,6 +267,13 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) throw new Error(error.message || 'Could not delete the note.')
       },
       // Business reviews (Becky 11/19): WBR/MBR/QBR/Annual + Scorecard/Booking/Containment. Admins + Opsis staff (checked in the RPCs).
+      bizCfg,
+      // custom key numbers turned on in Business reviews setup (from AI call tags)
+      bizCustom: csrSelf ? null : async ({ keys, start, end, prevStart, prevEnd, brands }) => {
+        const { data, error } = await supabase.rpc('biz_review_custom', { p_ws: clientId || me.client, p_keys: keys, p_start: start, p_end: end, p_prev_start: prevStart || null, p_prev_end: prevEnd || null, p_brands: brands && brands.length ? brands : null })
+        if (error) throw new Error(error.message || 'Could not load custom numbers.')
+        return data
+      },
       bizReview: csrSelf ? null : async ({ start, end, grain, trend, brands, prevStart, prevEnd }) => {
         const { data, error } = await supabase.rpc('qa_biz_review', { p_client: clientId || me.client, p_start: start, p_end: end, p_grain: grain, p_trend_start: trend, p_brands: brands && brands.length ? brands : null, p_prev_start: prevStart || null, p_prev_end: prevEnd || null })
         if (error) { const e = new Error(error.message || 'Could not load the review.'); e.status = 400; throw e }
@@ -432,7 +451,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       },
     })
     return destroy
-  }, [me, sup, accounts, setup]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [me, sup, accounts, setup, bizCfg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) {
     return (

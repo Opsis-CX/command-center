@@ -90,6 +90,12 @@ export function mountOpsisQA(ROOT, cfg) {
   var MYBR = [];
   var ROLE = CFG.role || 'manager', LOCK = CFG.brandLock || null, CAN_EDIT = ROLE !== 'viewer', IS_ADMIN = ROLE === 'admin';
   var CLIENT = CFG.clientName || 'GarageCo';
+  // Business reviews settings (Brittney 12/3, STAGING): saved per workspace in Admin settings → Configuration → Business reviews.
+  // null = nothing saved = the page works exactly as before (GarageCo's portal is unchanged until someone saves settings for it).
+  var BZC = CFG.bizCfg || null;
+  var BZ_NAME = (BZC && BZC.name) || 'Business reviews';
+  // who gets the tab: account admins (unless turned off), RMs / GMs only if turned on, Opsis staff always (same as before by default)
+  function bzNav() { var pr = CFG.portalRole, R = (BZC && BZC.roles) || {}; if (pr === 'rm') return R.rm === true; if (pr === 'gm') return R.gm === true; return (ROLE === 'admin' && R.admin !== false) || !!CFG.staff; }
   var LISTENERS = [];
   function on(target, type, fn) { target.addEventListener(type, fn); LISTENERS.push([target, type, fn]); }
   var $ = function (id) { return document.getElementById(id); };
@@ -206,7 +212,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // Wallboard + Phone sit under AI Speed to Lead until the CCaaS phone system is finished and ready for use.
   // Practice + AI CSR are added after the pilot check (see vPractice access below).
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
-  var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
+  var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && bzNav() ? [['reviews', BZ_NAME]] : [])
     .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK ? [] : [['brands', W_BRANDS]])
     .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
@@ -235,6 +241,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // reachable by drilling down from the dashboard, but not in the sidebar
   // Becky 11/24 (go-live RT-16): RMs get Phone setup for their brand (the server already scopes it); GMs don't.
   if (MGR && CFG.portalRole === 'rm') MGR_NAV.push('phonesetup');
+  if (MGR && CFG.bizReview && bzNav()) MGR_NAV.splice(1, 0, 'reviews');   // only if Business reviews setup turns RMs / GMs on
   var MGR_OK = MGR_NAV.concat(['brand', 'csr', 'calls', 'hubqs', 'repeat', 'kpi']).concat(TILE_VIEWS);
   function mgrNav() { if (!MGR) return; NAV = [['', [].concat.apply([], NAV.map(function (sec) { return sec[1]; })).filter(function (n) { return MGR_NAV.indexOf(n[0]) >= 0; })]]; }
   mgrNav();
@@ -1531,7 +1538,33 @@ export function mountOpsisQA(ROOT, cfg) {
   var BZ = { tab: 'wbr', pick: {}, cache: {}, metric: 'revenue', sort: { k: 'answered', dir: -1 }, q: '', open: {}, view: 'location' };
   var BZ_TABS = [['wbr', 'WBR'], ['mbr', 'MBR'], ['qbr', 'QBR'], ['annual', 'Annual'], ['scorecard', 'Scorecard'], ['booking', 'Booking rate'], ['contain', 'Containment rate']];
   var BZ_REV_TABS = ['wbr', 'mbr', 'qbr', 'annual'];
-  var BZ_MIN_MIN = 4; // minutes a manual QA review takes (estimate shown on the page)
+  if (BZC && Array.isArray(BZC.tabs)) {
+    var _bt = {}; BZ_TABS.forEach(function (t) { _bt[t[0]] = t; });
+    var _nt = BZC.tabs.filter(function (t) { return t && t.on !== false && _bt[t.key]; }).map(function (t) { return _bt[t.key]; });
+    BZ_TABS.forEach(function (t) { if (!BZC.tabs.some(function (x) { return x && x.key === t[0]; })) _nt.push(t); });
+    if (_nt.length) BZ_TABS = _nt;
+  }
+  if (BZC) { BZ.tab = BZ_TABS.some(function (t) { return t[0] === BZC.default_tab; }) ? BZC.default_tab : BZ_TABS[0][0]; }
+  var BZ_MIN_MIN = BZC && +BZC.review_minutes > 0 ? +BZC.review_minutes : 4; // minutes a manual QA review takes (estimate shown on the page)
+  var BZ_PRINT = !(BZC && BZC.print === false);
+  var BZ_RULES = { move: 2, min_decided: 20, rev: 3, abandon: 8, max: 6 };
+  if (BZC && BZC.rules) Object.keys(BZ_RULES).forEach(function (k) { var v = BZC.rules[k]; if (v !== '' && v != null && !isNaN(+v)) BZ_RULES[k] = +v; });
+  function bzGoal(k) { var e = BZC && Array.isArray(BZC.kpis) ? BZC.kpis.filter(function (x) { return x && x.key === k; })[0] : null; if (e) return e.goal === '' || e.goal == null || isNaN(+e.goal) ? null : +e.goal; return k === 'card_rate' ? 75 : null; }
+  function bzGoalTxt(k) { var g = bzGoal(k); return k === 'tta' ? g + 's' : k === 'qa' ? String(g) : g + '%'; }
+  var CARD_GOAL = bzGoal('card_rate');
+  function bzSecLabel(k, t) { var e = BZC && Array.isArray(BZC.sections) ? BZC.sections.filter(function (x) { return x && x.key === k; })[0] : null; return e && e.label ? e.label : t; }
+  function bzCard(k) { return !(BZC && BZC.cards && BZC.cards[k] === false); }
+  function bzCol(k) { return !(BZC && BZC.cols && BZC.cols[k] === false); }
+  // custom key numbers (built from AI call tags in Client dashboard setup), only when Business reviews setup turns them on
+  function bzCustomKpis(X) {
+    if (!BZC || !Array.isArray(BZC.custom_keys) || !X) return '';
+    return BZC.custom_keys.filter(function (k) { return X[k]; }).map(function (k) {
+      var x = X[k], f = function (v) { return v == null ? '—' : x.pct ? (+v).toFixed(1) + '%' : fmt(v); }, dd = x.cur != null && x.prev != null ? +x.cur - +x.prev : null;
+      var dl = dd == null ? '<span class="mut" style="font-size:11.5px">no comparison yet</span>' : Math.abs(dd) < 0.05 ? '<span class="mut" style="font-size:11.5px">flat</span>'
+        : '<span style="font-size:11.5px;font-weight:600;color:' + ((x.lower ? dd < 0 : dd > 0) ? '#1F8A5B' : '#B4432F') + '">' + (dd > 0 ? '▲ ' : '▼ ') + (x.pct ? Math.abs(dd).toFixed(1) + ' pts' : fmt(Math.abs(dd))) + '</span>';
+      return '<div style="padding:4px 0"><div class="cap">' + esc(x.label) + '</div><div class="num" style="font-size:22px;font-weight:700;margin:2px 0">' + f(x.cur) + '</div>' + dl + '</div>';
+    }).join('');
+  }
   function bzToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()); }
   function bzAdd(ds, n) { var d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function bzDays(a, b) { return Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5); }
@@ -1568,7 +1601,8 @@ export function mountOpsisQA(ROOT, cfg) {
   function bzLoad(p, detail) {
     var brands = LOCK ? [LOCK] : S.brands, key = [p.start, p.end, p.ps, p.pe, p.grain, p.trend, brands.join('|'), detail ? 'd' : ''].join(',');
     if (!BZ.cache[key]) BZ.cache[key] = Promise.all([CFG.bizReview({ start: p.start, end: p.end, grain: p.grain, trend: p.trend, brands: brands, prevStart: p.ps, prevEnd: p.pe }),
-      detail ? CFG.bizDetail({ start: p.start, end: p.end, trend: p.trend, brands: brands }) : Promise.resolve(null)]).catch(function (e) { delete BZ.cache[key]; throw e; });
+      detail ? CFG.bizDetail({ start: p.start, end: p.end, trend: p.trend, brands: brands }) : Promise.resolve(null),
+      BZC && Array.isArray(BZC.custom_keys) && BZC.custom_keys.length && CFG.bizCustom ? CFG.bizCustom({ keys: BZC.custom_keys, start: p.start, end: p.end, prevStart: p.ps, prevEnd: p.pe, brands: brands }).catch(function () { return null; }) : Promise.resolve(null)]).catch(function (e) { delete BZ.cache[key]; throw e; });
     return BZ.cache[key];
   }
   // a comparison is only fair if the earlier period starts after that kind of data began
@@ -1586,89 +1620,127 @@ export function mountOpsisQA(ROOT, cfg) {
     return '<span style="font-size:11.5px;font-weight:600;color:' + (good ? '#1F8A5B' : '#B4432F') + '">' + (up ? '▲ ' : '▼ ') + (pts ? Math.abs(dd).toFixed(1) + ' pts' : k === 'qa' ? Math.abs(cur - prev).toFixed(1) + ' pts' : Math.abs(dd).toFixed(0) + '%') + '</span>';
   }
   function vReviews(tok) {
-    if (!(CFG.bizReview && (IS_ADMIN || CFG.staff))) { S.view = 'overview'; return vOverview(tok); }
+    if (!(CFG.bizReview && (BZC ? bzNav() : (IS_ADMIN || CFG.staff)))) { S.view = 'overview'; return vOverview(tok); }
+    if (!BZ_TABS.some(function (t) { return t[0] === BZ.tab; })) BZ.tab = BZ_TABS[0][0];
     var p = bzPeriod(), rev = BZ_REV_TABS.indexOf(BZ.tab) >= 0;
     var tabs = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div class="row" style="gap:4px;background:#EFECE6;padding:4px;border-radius:12px">' + BZ_TABS.map(function (t) { return '<button class="sel' + (BZ.tab === t[0] ? ' btnd' : '') + '" data-bztab="' + t[0] + '" style="min-height:34px;padding:6px 14px;border:none' + (BZ.tab === t[0] ? '' : ';background:transparent') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      (rev ? '<label class="mut" style="font-size:12px;display:flex;align-items:center;gap:8px">Period<select id="bzper" class="oq-field" style="width:auto;min-width:200px">' + bzPeriods(BZ.tab).map(function (x) { return '<option value="' + x.k + '"' + (x.k === p.k ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></label>' : '<span class="row" style="gap:10px;align-items:center"><span class="mut" style="font-size:12.5px">Uses the date range and brands at the top · ' + esc(rangeLabel()) + '</span><button class="sel" data-bzprint="1" data-noprint="1">Print / PDF</button></span>') + '</div>';
-    setMain(crumb([['Business reviews']]) + tabs + '<div id="bzbody"><div class="oq-card">' + skel(120, 1) + '</div><div class="oq-card">' + skel(30, 8) + '</div></div>');
+      (rev ? '<label class="mut" style="font-size:12px;display:flex;align-items:center;gap:8px">Period<select id="bzper" class="oq-field" style="width:auto;min-width:200px">' + bzPeriods(BZ.tab).map(function (x) { return '<option value="' + x.k + '"' + (x.k === p.k ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></label>' : '<span class="row" style="gap:10px;align-items:center"><span class="mut" style="font-size:12.5px">Uses the date range and brands at the top · ' + esc(rangeLabel()) + '</span>' + (BZ_PRINT ? '<button class="sel" data-bzprint="1" data-noprint="1">Print / PDF</button>' : '') + '</span>') + '</div>';
+    setMain(crumb([[BZ_NAME]]) + tabs + '<div id="bzbody"><div class="oq-card">' + skel(120, 1) + '</div><div class="oq-card">' + skel(30, 8) + '</div></div>');
     var ps = $('bzper'); if (ps) ps.addEventListener('change', function () { BZ.pick[BZ.tab] = ps.value; render(); });
     [].forEach.call(document.querySelectorAll('[data-bztab]'), function (b) { b.addEventListener('click', function () { BZ.tab = b.getAttribute('data-bztab'); BZ.q = ''; render(); }); });
     bzLoad(p, !rev).then(function (r) { if (tok !== T) return; var el = $('bzbody'); if (!el) return;
-      el.innerHTML = rev ? bzReview(r[0], p) : BZ.tab === 'scorecard' ? bzScorecard(r[0], p) : BZ.tab === 'booking' ? bzBooking(r[0], r[1], p) : bzContain(r[0], r[1], p); bzWire(el, r, p); })
+      el.innerHTML = rev ? bzReview(r[0], p, r[2]) : BZ.tab === 'scorecard' ? bzScorecard(r[0], p) : BZ.tab === 'booking' ? bzBooking(r[0], r[1], p) : bzContain(r[0], r[1], p); bzWire(el, r, p); })
       .catch(function (e) { if (tok === T && $('bzbody')) $('bzbody').innerHTML = errBox(e); });
   }
   function bzSec(n, t, h) { return '<div style="display:flex;align-items:center;gap:12px;margin:26px 0 4px"><span style="font-size:11.5px;font-weight:700;letter-spacing:.12em;color:#1F5A41">' + n + ' ' + esc(t.toUpperCase()) + '</span><span style="flex:1;height:1px;background:var(--line)"></span></div><h2 style="font-size:21px;font-weight:650;margin:4px 0 12px;color:#14302A;letter-spacing:-.01em">' + h + '</h2>'; }
   function bzBar(lbl, v, mx, txt, col) { return '<div style="display:grid;grid-template-columns:110px minmax(0,1fr) 78px;gap:10px;align-items:center;font-size:12.5px;padding:5px 0"><span class="mut">' + esc(lbl) + '</span><span style="height:6px;background:#F1EEE8;border-radius:3px"><span style="display:block;height:6px;border-radius:3px;background:' + (col || '#2F7D5B') + ';width:' + (mx ? Math.max(v ? 2 : 0, 100 * v / mx) : 0).toFixed(1) + '%"></span></span><span class="num" style="text-align:right;font-weight:600">' + txt + '</span></div>'; }
   function bzHero(icon, cap, big, sub, rows, foot) { return '<div class="oq-card" style="margin:0;display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:10px"><span style="width:34px;height:34px;border-radius:10px;background:#E6F0EA;display:inline-flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F5A41" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + icon + '"/></svg></span><span class="cap" style="font-size:11.5px">' + cap + '</span></div><div class="num" style="font-size:44px;font-weight:700;color:#14302A;margin:10px 0 2px;letter-spacing:-.02em">' + big + '</div><div style="margin-bottom:10px">' + sub + '</div><div style="border-top:1px solid var(--line2);padding-top:8px;flex:1">' + rows + '</div>' + (foot ? '<div style="margin-top:8px">' + foot + '</div>' : '') + '</div>'; }
-  function bzReview(d, p) {
+  function bzReview(d, p, X) {
+    // sections are built in order, then laid out in Business reviews setup's order (renumbered); nothing saved = 01–06 as before
+    var PARTS = {}, CUR = '', HEAD = '';
+    function cut(k) { if (CUR) PARTS[CUR] = h; else HEAD = h; h = ''; CUR = k; }
+    function bzAssemble() {
+      var order = ['headline', 'changed', 'brands', 'trend', 'services', 'aivscsr', 'notes'];
+      if (BZC && Array.isArray(BZC.sections)) {
+        var o2 = BZC.sections.filter(function (x) { return x && x.on !== false && order.indexOf(x.key) >= 0; }).map(function (x) { return x.key; });
+        order.forEach(function (k) { if (!BZC.sections.some(function (x) { return x && x.key === k; })) o2.push(k); });
+        order = o2;
+      }
+      var n = 0;
+      return HEAD + order.map(function (k) { var x = PARTS[k] || ''; if (x.indexOf('\u00a7') >= 0) { n++; x = x.replace('\u00a7', (n < 10 ? '0' : '') + n); } return x; }).join('');
+    }
     var c = d.cur || {}, pv = d.prev || {}, ds = d.data_since || {}, B = (d.by_brand || []).filter(function (b) { return b.cur; }), isAdminView = CFG.staff;
     var periodName = { wbr: 'week', mbr: 'month', qbr: 'quarter', annual: 'year' }[BZ.tab], DELT = function (k) { return bzDelta(d, k, c[k], pv[k]); };
-    var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><div class="mut" style="font-size:12.5px;font-weight:600;letter-spacing:.06em">' + ({ wbr: 'WEEKLY', mbr: 'MONTHLY', qbr: 'QUARTERLY', annual: 'ANNUAL' }[BZ.tab]) + ' BUSINESS REVIEW</div><h1 style="font-size:30px;margin:2px 0 6px;color:#14302A;letter-spacing:-.02em">' + esc(CLIENT) + ' · ' + esc(p.label) + '</h1><span class="pill" style="background:#F3F1EC;color:#5F6763">' + bzLong(p.start) + ' – ' + bzLong(p.end) + '</span> <span class="pill" style="background:#F3F1EC;color:#5F6763">' + B.length + ' brands · compared with ' + esc(p.cmp) + '</span></div>' +
-      '<button class="sel" data-bzprint="1" data-noprint="1" title="Print or save this review as a PDF">Print / PDF</button></div>';
+    var h = '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><div class="mut" style="font-size:12.5px;font-weight:600;letter-spacing:.06em">' + ({ wbr: 'WEEKLY', mbr: 'MONTHLY', qbr: 'QUARTERLY', annual: 'ANNUAL' }[BZ.tab]) + ' BUSINESS REVIEW</div><h1 style="font-size:30px;margin:2px 0 6px;color:#14302A;letter-spacing:-.02em">' + esc((BZC && BZC.report_name) || CLIENT) + ' · ' + esc(p.label) + '</h1><span class="pill" style="background:#F3F1EC;color:#5F6763">' + bzLong(p.start) + ' – ' + bzLong(p.end) + '</span> <span class="pill" style="background:#F3F1EC;color:#5F6763">' + B.length + ' brands · compared with ' + esc(p.cmp) + '</span></div>' +
+      (BZ_PRINT ? '<button class="sel" data-bzprint="1" data-noprint="1" title="Print or save this review as a PDF">Print / PDF</button>' : '') + '</div>';
     // 01 headline
+    cut('headline');
     var hrsQa = (c.scored || 0) * BZ_MIN_MIN / 60, hrsAi = (c.ai_min || 0) / 60, weeks = Math.max(1, (bzDays(p.start, p.end) + 1) / 7), fte = (hrsQa + hrsAi) / (40 * weeks);
     var topB = B.slice().sort(function (a, b) { return (b.cur.revenue || 0) - (a.cur.revenue || 0); }).slice(0, 4), revMx = topB.length ? topB[0].cur.revenue : 0;
-    h += bzSec('01', 'Headline metrics', 'Here’s what your call center delivered this ' + periodName);
+    h += bzSec('\u00a7', bzSecLabel('headline', 'Headline metrics'), 'Here’s what your call center delivered this ' + periodName);
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">' +
-      bzHero('M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', 'Jobs booked', fmt(c.booked), DELT('booked') + ' <span class="mut" style="font-size:11.5px">vs ' + esc(p.cmp) + '</span>',
+      (bzCard('booked') ? bzHero('M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', 'Jobs booked', fmt(c.booked), DELT('booked') + ' <span class="mut" style="font-size:11.5px">vs ' + esc(p.cmp) + '</span>',
         bzBar('By your CSRs', c.booked || 0, Math.max(c.booked || 0, c.ai_requests || 0), fmt(c.booked)) + bzBar('AI CSR requests', c.ai_requests || 0, Math.max(c.booked || 0, c.ai_requests || 0), fmt(c.ai_requests || 0), '#3474C9') + bzBar('Cards on file', c.card_cap || 0, Math.max(c.booked || 0, 1), fmt(c.card_cap || 0), '#9B59C9'),
-        '<span class="pill" style="background:#E6F0EA;color:#1F5A41">' + bzVal('conv', c.conv) + ' booking rate</span> ' + DELT('conv')) +
-      bzHero('M4 20V10M10 20V4M16 20v-7M22 20H2', 'Revenue from booked calls', bzMoney(c.revenue), DELT('revenue') + ' <span class="mut" style="font-size:11.5px">' + (ds.revenue ? 'Switchboard invoices since ' + fdate(ds.revenue) : '') + '</span>',
+        '<span class="pill" style="background:#E6F0EA;color:#1F5A41">' + bzVal('conv', c.conv) + ' booking rate</span> ' + DELT('conv')) : '') +
+      (bzCard('revenue') ? bzHero('M4 20V10M10 20V4M16 20v-7M22 20H2', 'Revenue from booked calls', bzMoney(c.revenue), DELT('revenue') + ' <span class="mut" style="font-size:11.5px">' + (ds.revenue ? 'Switchboard invoices since ' + fdate(ds.revenue) : '') + '</span>',
         topB.map(function (b) { return bzBar(short(b.brand), b.cur.revenue || 0, revMx, bzMoney(b.cur.revenue)); }).join('') || '<p class="mut" style="font-size:12.5px">No invoices matched to calls yet.</p>',
-        '<span class="pill" style="background:#E6F0EA;color:#1F5A41">' + fmt(c.rev_jobs) + ' invoiced jobs · ' + bzMoney(c.rev_jobs ? c.revenue / c.rev_jobs : null) + ' average</span>') +
-      bzHero('M12 3a9 9 0 1 0 9 9M12 7v5l3 3', 'Hours of work done for you', fmt(Math.round(hrsQa + hrsAi)), '<span class="mut" style="font-size:11.5px">Estimate · ' + BZ_MIN_MIN + ' minutes per manual call review</span>',
+        '<span class="pill" style="background:#E6F0EA;color:#1F5A41">' + fmt(c.rev_jobs) + ' invoiced jobs · ' + bzMoney(c.rev_jobs ? c.revenue / c.rev_jobs : null) + ' average</span>') : '') +
+      (bzCard('hours') ? bzHero('M12 3a9 9 0 1 0 9 9M12 7v5l3 3', 'Hours of work done for you', fmt(Math.round(hrsQa + hrsAi)), '<span class="mut" style="font-size:11.5px">Estimate · ' + BZ_MIN_MIN + ' minutes per manual call review</span>',
         bzBar('Calls QA’d', hrsQa, Math.max(hrsQa, hrsAi), fmt(c.scored) + ' calls') + bzBar('QA review time', hrsQa, Math.max(hrsQa, hrsAi), fmt(Math.round(hrsQa)) + ' hrs') + bzBar('AI CSR talk time', hrsAi, Math.max(hrsQa, hrsAi), fmt(Math.round(hrsAi)) + ' hrs', '#3474C9'),
-        '<span class="pill" style="background:#E6F0EA;color:#1F5A41">≈ ' + fte.toFixed(1) + ' full-time staff equivalent</span>') + '</div>';
-    var kp = [['conv', 'Booking rate', KDEF['Booking rate']], ['ask_bk', 'Asked for the booking', KDEF['Booking ask rate']], ['card_rate', 'Card ask rate', KDEF['Card ask rate'] + ' Goal 75%.'], ['qa', 'QA score', KDEF['Avg QA score']], ['abandon_pct', 'Abandon rate', 'Calls to the brand lines that hung up before anyone answered (LightSpeed phone system).'], ['tta', 'Avg time to answer', 'Seconds from ring to a person answering (LightSpeed phone system).']];
-    h += '<div class="oq-card" style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 14px">' + kp.map(function (k) { return '<div style="padding:4px 0"><div class="cap" style="display:flex;align-items:center">' + k[1] + itip(k[2]) + '</div><div class="num" style="font-size:22px;font-weight:700;margin:2px 0">' + bzVal(k[0], c[k[0]]) + (k[0] === 'card_rate' && c.card_rate != null ? '<span class="mut" style="font-size:12px;font-weight:500"> / 75%</span>' : '') + '</div>' + DELT(k[0]) + '</div>'; }).join('') + '</div>';
+        '<span class="pill" style="background:#E6F0EA;color:#1F5A41">≈ ' + fte.toFixed(1) + ' full-time staff equivalent</span>') : '') + '</div>';
+    var kp = [['conv', 'Booking rate', KDEF['Booking rate']], ['ask_bk', 'Asked for the booking', KDEF['Booking ask rate']], ['card_rate', 'Card ask rate', KDEF['Card ask rate'] + (CARD_GOAL != null ? ' Goal ' + CARD_GOAL + '%.' : '')], ['qa', 'QA score', KDEF['Avg QA score']], ['abandon_pct', 'Abandon rate', 'Calls to the brand lines that hung up before anyone answered (LightSpeed phone system).'], ['tta', 'Avg time to answer', 'Seconds from ring to a person answering (LightSpeed phone system).']];
+    if (BZC && Array.isArray(BZC.kpis)) {
+      var _kb = {}; kp.forEach(function (k) { _kb[k[0]] = k; });
+      var _nk = BZC.kpis.filter(function (x) { return x && x.on !== false && _kb[x.key]; }).map(function (x) { return _kb[x.key]; });
+      kp.forEach(function (k) { if (!BZC.kpis.some(function (x) { return x && x.key === k[0]; })) _nk.push(k); });
+      kp = _nk;
+    }
+    var kpx = bzCustomKpis(X);
+    if (kp.length || kpx) h += '<div class="oq-card" style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 14px">' + kp.map(function (k) { return '<div style="padding:4px 0"><div class="cap" style="display:flex;align-items:center">' + k[1] + itip(k[2]) + '</div><div class="num" style="font-size:22px;font-weight:700;margin:2px 0">' + bzVal(k[0], c[k[0]]) + (bzGoal(k[0]) != null && c[k[0]] != null ? '<span class="mut" style="font-size:12px;font-weight:500"> / ' + bzGoalTxt(k[0]) + '</span>' : '') + '</div>' + DELT(k[0]) + '</div>'; }).join('') + kpx + '</div>';
     // 02 what changed
+    cut('changed');
     var notes = [], fair = function (g) { return bzFair(d, g); };
-    var mv = B.filter(function (b) { return b.prev && b.cur.decided >= 20 && b.prev.decided >= 20 && b.cur.conv != null && b.prev.conv != null; }).map(function (b) { return [b, b.cur.conv - b.prev.conv]; }).sort(function (a, b) { return b[1] - a[1]; });
-    if (fair('calls') && mv.length && mv[0][1] >= 2) notes.push(['good', '<b>' + esc(short(mv[0][0].brand)) + '</b> booking rate up ' + mv[0][1].toFixed(1) + ' pts to ' + mv[0][0].cur.conv.toFixed(1) + '%.']);
-    if (fair('calls') && mv.length > 1 && mv[mv.length - 1][1] <= -2) notes.push(['bad', '<b>' + esc(short(mv[mv.length - 1][0].brand)) + '</b> booking rate down ' + Math.abs(mv[mv.length - 1][1]).toFixed(1) + ' pts to ' + mv[mv.length - 1][0].cur.conv.toFixed(1) + '%.']);
+    var mv = B.filter(function (b) { return b.prev && b.cur.decided >= BZ_RULES.min_decided && b.prev.decided >= BZ_RULES.min_decided && b.cur.conv != null && b.prev.conv != null; }).map(function (b) { return [b, b.cur.conv - b.prev.conv]; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (fair('calls') && mv.length && mv[0][1] >= BZ_RULES.move) notes.push(['good', '<b>' + esc(short(mv[0][0].brand)) + '</b> booking rate up ' + mv[0][1].toFixed(1) + ' pts to ' + mv[0][0].cur.conv.toFixed(1) + '%.']);
+    if (fair('calls') && mv.length > 1 && mv[mv.length - 1][1] <= -BZ_RULES.move) notes.push(['bad', '<b>' + esc(short(mv[mv.length - 1][0].brand)) + '</b> booking rate down ' + Math.abs(mv[mv.length - 1][1]).toFixed(1) + ' pts to ' + mv[mv.length - 1][0].cur.conv.toFixed(1) + '%.']);
     var cg = B.filter(function (b) { return b.cur.card_bk >= 15 && b.cur.card_rate != null; });
-    if (cg.length) { var at = cg.filter(function (b) { return b.cur.card_rate >= 75; }); notes.push([at.length ? 'good' : 'watch', at.length ? '<b>' + at.map(function (b) { return esc(short(b.brand)); }).join(', ') + '</b> at or above the 75% card ask goal; ' + (cg.length - at.length) + ' of ' + cg.length + ' brands still below.' : 'No brand at the 75% card ask goal yet; company-wide <b>' + bzVal('card_rate', c.card_rate) + '</b>.']); }
-    if (fair('revenue') && pv.revenue) { var rd = 100 * (c.revenue - pv.revenue) / pv.revenue; if (Math.abs(rd) >= 3) notes.push([rd > 0 ? 'good' : 'bad', 'Revenue from booked calls <b>' + (rd > 0 ? 'up ' : 'down ') + Math.abs(rd).toFixed(0) + '%</b> to ' + bzMoney(c.revenue) + '.']); }
+    if (cg.length && CARD_GOAL != null) { var at = cg.filter(function (b) { return b.cur.card_rate >= CARD_GOAL; }); notes.push([at.length ? 'good' : 'watch', at.length ? '<b>' + at.map(function (b) { return esc(short(b.brand)); }).join(', ') + '</b> at or above the ' + CARD_GOAL + '% card ask goal; ' + (cg.length - at.length) + ' of ' + cg.length + ' brands still below.' : 'No brand at the ' + CARD_GOAL + '% card ask goal yet; company-wide <b>' + bzVal('card_rate', c.card_rate) + '</b>.']); }
+    if (fair('revenue') && pv.revenue) { var rd = 100 * (c.revenue - pv.revenue) / pv.revenue; if (Math.abs(rd) >= BZ_RULES.rev) notes.push([rd > 0 ? 'good' : 'bad', 'Revenue from booked calls <b>' + (rd > 0 ? 'up ' : 'down ') + Math.abs(rd).toFixed(0) + '%</b> to ' + bzMoney(c.revenue) + '.']); }
     var ab = B.filter(function (b) { return b.cur.offered >= 100 && b.cur.abandon_pct != null; }).sort(function (a, b) { return b.cur.abandon_pct - a.cur.abandon_pct; });
-    if (ab.length && ab[0].cur.abandon_pct >= 8) notes.push(['watch', '<b>' + esc(short(ab[0].brand)) + '</b> had the highest abandon rate: ' + ab[0].cur.abandon_pct.toFixed(1) + '% of ' + fmt(ab[0].cur.offered) + ' calls.']);
+    if (ab.length && ab[0].cur.abandon_pct >= BZ_RULES.abandon) notes.push(['watch', '<b>' + esc(short(ab[0].brand)) + '</b> had the highest abandon rate: ' + ab[0].cur.abandon_pct.toFixed(1) + '% of ' + fmt(ab[0].cur.offered) + ' calls.']);
     var qq = B.filter(function (b) { return b.cur.scored >= 50 && b.cur.qa != null; }).sort(function (a, b) { return b.cur.qa - a.cur.qa; });
     if (qq.length > 1) notes.push(['good', 'Highest QA score: <b>' + esc(short(qq[0].brand)) + '</b> at ' + qq[0].cur.qa.toFixed(1) + '. Lowest: ' + esc(short(qq[qq.length - 1].brand)) + ' at ' + qq[qq.length - 1].cur.qa.toFixed(1) + '.']);
     if (c.ai_calls) notes.push(['good', 'The AI CSR answered <b>' + fmt(c.ai_calls) + '</b> calls and captured <b>' + bzVal('ai_capture', c.ai_capture) + '</b> of the leads it talked to.']);
     var IC = { good: ['#1F8A5B', '▲'], bad: ['#B4432F', '▼'], watch: ['#B7791F', '!'] };
-    h += bzSec('02', 'What changed', notes.length ? 'The ' + Math.min(notes.length, 6) + ' things worth knowing' : 'Nothing unusual this ' + periodName);
-    if (notes.length) h += '<div class="oq-card" style="margin:0"><ul style="list-style:none;margin:0;padding:0">' + notes.slice(0, 6).map(function (n) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line2);font-size:14px;line-height:1.5"><span style="flex:none;width:20px;height:20px;border-radius:10px;background:' + IC[n[0]][0] + '1F;color:' + IC[n[0]][0] + ';font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px">' + IC[n[0]][1] + '</span><span>' + n[1] + '</span></li>'; }).join('') + '</ul></div>';
+    h += bzSec('\u00a7', bzSecLabel('changed', 'What changed'), notes.length ? 'The ' + Math.min(notes.length, BZ_RULES.max) + ' things worth knowing' : 'Nothing unusual this ' + periodName);
+    if (notes.length) h += '<div class="oq-card" style="margin:0"><ul style="list-style:none;margin:0;padding:0">' + notes.slice(0, BZ_RULES.max).map(function (n) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line2);font-size:14px;line-height:1.5"><span style="flex:none;width:20px;height:20px;border-radius:10px;background:' + IC[n[0]][0] + '1F;color:' + IC[n[0]][0] + ';font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px">' + IC[n[0]][1] + '</span><span>' + n[1] + '</span></li>'; }).join('') + '</ul></div>';
     // 03 by brand
+    cut('brands');
+    var BCOLS = [['answered', 'Calls handled'], ['conv', 'Booking rate'], ['card_rate', 'Card ask rate'], ['qa', 'QA score'], ['abandon_pct', 'Abandon rate'], ['revenue', 'Revenue'], ['ai_calls', 'AI CSR calls']].filter(function (x) { return bzCol(x[0]); });
     var L = d.by_location || [];
-    h += bzSec('03', 'Brand & location breakdown', 'How each brand did · click a brand for its locations');
-    h += '<div class="oq-card" style="margin:0;padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="tbl" style="font-size:13px"><thead><tr><th>Brand</th><th>Calls handled</th><th>Booking rate</th><th>Card ask rate</th><th>QA score</th><th>Abandon rate</th><th>Revenue</th><th>AI CSR calls</th></tr></thead><tbody>' +
+    h += bzSec('\u00a7', bzSecLabel('brands', 'Brand & location breakdown'), 'How each brand did · click a brand for its locations');
+    h += '<div class="oq-card" style="margin:0;padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="tbl" style="font-size:13px"><thead><tr><th>Brand</th>' + BCOLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
       B.slice().sort(function (a, b) { return (b.cur.revenue || 0) - (a.cur.revenue || 0) || (b.cur.answered || 0) - (a.cur.answered || 0); }).map(function (b) {
         var cell = function (k) { return '<td><div class="num" style="font-weight:600">' + bzVal(k, b.cur[k]) + '</div><div>' + (b.prev ? bzDelta(d, k, b.cur[k], b.prev[k]) : '') + '</div></td>'; }, op = BZ.open[b.brand];
         var locs = L.filter(function (x) { return x.brand === b.brand && x.cur && x.location; });
-        return '<tr class="click" data-bzbrand="' + esc(b.brand) + '"><td style="text-align:left!important"><span style="display:inline-flex;align-items:center;gap:8px">' + (locs.length ? '<span class="mut" style="width:10px">' + (op ? '▾' : '▸') + '</span>' : '<span style="width:10px"></span>') + bbadge(b.brand) + '<b style="font-weight:600">' + esc(short(b.brand)) + '</b></span></td>' + cell('answered') + cell('conv') + cell('card_rate') + cell('qa') + cell('abandon_pct') + cell('revenue') + '<td class="num">' + (b.cur.ai_calls ? fmt(b.cur.ai_calls) : '—') + '</td></tr>' +
-          (op ? locs.map(function (x) { var lc = function (k) { return '<td class="num" style="font-size:12.5px">' + bzVal(k, x.cur[k]) + '</td>'; }; return '<tr style="background:#FAF9F6"><td style="text-align:left!important;padding-left:58px" class="mut">' + esc(x.location) + '</td>' + lc('answered') + lc('conv') + lc('card_rate') + lc('qa') + lc('abandon_pct') + lc('revenue') + '<td class="num">' + (x.cur.ai_calls ? fmt(x.cur.ai_calls) : '—') + '</td></tr>'; }).join('') : '');
+        return '<tr class="click" data-bzbrand="' + esc(b.brand) + '"><td style="text-align:left!important"><span style="display:inline-flex;align-items:center;gap:8px">' + (locs.length ? '<span class="mut" style="width:10px">' + (op ? '▾' : '▸') + '</span>' : '<span style="width:10px"></span>') + bbadge(b.brand) + '<b style="font-weight:600">' + esc(short(b.brand)) + '</b></span></td>' + BCOLS.map(function (x) { return x[0] === 'ai_calls' ? '<td class="num">' + (b.cur.ai_calls ? fmt(b.cur.ai_calls) : '—') + '</td>' : cell(x[0]); }).join('') + '</tr>' +
+          (op ? locs.map(function (x) { var lc = function (k) { return '<td class="num" style="font-size:12.5px">' + bzVal(k, x.cur[k]) + '</td>'; }; return '<tr style="background:#FAF9F6"><td style="text-align:left!important;padding-left:58px" class="mut">' + esc(x.location) + '</td>' + BCOLS.map(function (y) { return y[0] === 'ai_calls' ? '<td class="num">' + (x.cur.ai_calls ? fmt(x.cur.ai_calls) : '—') + '</td>' : lc(y[0]); }).join('') + '</tr>'; }).join('') : '');
       }).join('') + '</tbody></table></div></div>';
     // 04 trend
+    cut('trend');
     var MET = [['revenue', 'Revenue'], ['booked', 'Jobs booked'], ['conv', 'Booking rate'], ['card_rate', 'Card ask rate'], ['qa', 'QA score'], ['answered', 'Calls handled'], ['abandon_pct', 'Abandon rate']];
+    if (BZC && Array.isArray(BZC.trend) && BZC.trend.length) { var _mt = MET.filter(function (m) { return BZC.trend.indexOf(m[0]) >= 0; }); if (_mt.length) MET = _mt; }
+    if (!MET.some(function (m) { return m[0] === BZ.metric; })) BZ.metric = MET[0][0];
     var mk = BZ.metric, since = ds[BZ_GRP[mk] || 'calls'], bk = (d.buckets || []).filter(function (b) { return since && bzAdd(b.k, { week: 6, month: 31, quarter: 92 }[d.range.grain] || 31) >= since; });
     var today = bzToday(), full = bk.filter(function (b) { return bzAdd(b.k, d.range.grain === 'week' ? 6 : 0) < today && (d.range.grain === 'week' || bzMonAdd(b.k, d.range.grain === 'quarter' ? 3 : 1) <= today); }), vals = full.map(function (b) { return bzBv(b, mk); }), first = vals.filter(function (v) { return v != null; })[0], last = vals.filter(function (v) { return v != null; }).slice(-1)[0], nFull = vals.filter(function (v) { return v != null; }).length;
     var unitName = d.range.grain === 'week' ? 'week' : 'month', mName = (MET.filter(function (m) { return m[0] === mk; })[0] || [])[1];
     var head = first == null || nFull < 2 ? mName + ' over time' : mName + (last > first ? (BZ_LOWER[mk] ? ' rose' : ' grew') : last < first ? (BZ_LOWER[mk] ? ' fell' : ' dropped') : ' held') + ' from ' + bzVal(mk, first) + ' to ' + bzVal(mk, last) + ' per ' + unitName + ' over ' + nFull + ' full ' + unitName + 's';
-    h += bzSec('04', 'Performance over time', esc(head));
+    h += bzSec('\u00a7', bzSecLabel('trend', 'Performance over time'), esc(head));
     h += '<div class="oq-card" style="margin:0"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>' + esc(mName) + ' by ' + unitName + '</b><div class="mut" style="font-size:12px">' + (d.range.grain === 'week' ? 'Weeks start Monday' : 'Calendar months') + ' · the current ' + unitName + ' is partial</div></div><div class="row" data-noprint="1" style="gap:4px;background:#EFECE6;padding:3px;border-radius:10px">' + MET.map(function (m) { return '<button class="sel' + (mk === m[0] ? ' btnd' : '') + '" data-bzmet="' + m[0] + '" style="min-height:30px;padding:4px 10px;font-size:12px;border:none' + (mk === m[0] ? '' : ';background:transparent') + '">' + m[1] + '</button>'; }).join('') + '</div></div>' + bzChart(bk, mk, d.range.grain, p) + '</div>';
     // 05 services
+    cut('services');
     var svc = [
       ['Call QA & coaching', c.scored > 0, fmt(c.scored) + ' calls scored · QA ' + bzVal('qa', c.qa), 'Every customer call scored on the 5-step call flow, with CSR coaching.'],
-      ['Card capture program', c.card_bk > 0, bzVal('card_rate', c.card_rate) + ' card ask rate · ' + fmt(c.card_cap) + ' cards on file', 'CSRs ask for a card to hold service appointments (goal 75%).'],
+      ['Card capture program', c.card_bk > 0, bzVal('card_rate', c.card_rate) + ' card ask rate · ' + fmt(c.card_cap) + ' cards on file', 'CSRs ask for a card to hold service appointments' + (CARD_GOAL != null ? ' (goal ' + CARD_GOAL + '%)' : '') + '.'],
       ['Revenue matching', c.rev_jobs > 0, fmt(c.rev_jobs) + ' invoices matched to calls', 'Switchboard invoices tied back to the call that booked the job.'],
       ['Phone system reporting', c.offered > 0, fmt(c.offered) + ' calls · ' + bzVal('abandon_pct', c.abandon_pct) + ' abandoned', 'Answer times and abandons from the LightSpeed phone system.'],
       ['AI CSR', c.ai_calls > 0, c.ai_calls ? fmt(c.ai_calls) + ' calls · ' + bzVal('ai_capture', c.ai_capture) + ' of leads captured' : 'Ready to launch', 'Answers overflow and after-hours calls and sends the team a ready-to-book request.'],
       ['AI Speed to Lead', false, 'Ready to launch', 'Calls new web leads within a minute, any hour.']];
+    if (BZC && Array.isArray(BZC.services)) {
+      var SK = ['qa', 'card', 'revenue', 'phone', 'aicsr', 'stl'], _sb = {}; svc.forEach(function (x, i) { _sb[SK[i]] = x; });
+      svc = BZC.services.filter(function (x) { return x && x.on !== false; }).map(function (x) {
+        var b0 = _sb[x.key]; if (b0) return [x.name || b0[0], b0[1], b0[2], x.desc || b0[3]];
+        if (!x.custom || !x.name) return null;
+        return [x.name, !!x.live, esc(x.status || (x.live ? 'Live' : 'Not live yet')), x.desc || ''];
+      }).filter(Boolean).concat(SK.filter(function (k) { return !BZC.services.some(function (x) { return x && x.key === k; }); }).map(function (k) { return _sb[k]; }));
+    }
     var live = svc.filter(function (s) { return s[1]; }).length, off = svc.filter(function (s) { return !s[1]; }).map(function (s) { return s[0]; });
-    h += bzSec('05', 'Opsis services in use', live + ' of ' + svc.length + ' services live' + (off.length ? ', room to add ' + off.join(' and ') : ''));
+    h += bzSec('\u00a7', bzSecLabel('services', 'Opsis services in use'), live + ' of ' + svc.length + ' services live' + (off.length ? ', room to add ' + off.join(' and ') : ''));
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px">' + svc.map(function (s) { return '<div class="oq-card" style="margin:0;' + (s[1] ? '' : 'background:#FAF9F6;border-style:dashed') + '"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>' + esc(s[0]) + '</b><span class="pill" style="background:' + (s[1] ? '#E6F0EA;color:#1F5A41' : '#F3F1EC;color:#5F6763') + '">' + (s[1] ? 'Live' : 'Not live yet') + '</span></div><div class="num" style="font-size:14px;font-weight:600;margin:8px 0 4px">' + s[2] + '</div><div class="mut" style="font-size:12.5px;line-height:1.5">' + esc(s[3]) + '</div></div>'; }).join('') + '</div>';
+    cut('aivscsr');
     // 06 AI vs CSR — plain language (Becky 11/20: "I have no idea what any of this means")
     var cmp = L.filter(function (x) { return x.cur && x.cur.ai_leads >= 5; });
-    h += bzSec('06', 'AI CSR vs CSRs', cmp.length ? 'What happened when someone called needing service' : 'The AI CSR isn’t live at enough locations to compare yet');
+    h += bzSec('\u00a7', bzSecLabel('aivscsr', 'AI CSR vs CSRs'), cmp.length ? 'What happened when someone called needing service' : 'The AI CSR isn’t live at enough locations to compare yet');
     if (cmp.length) h += '<p class="mut" style="font-size:13px;margin:-4px 0 12px;line-height:1.5">The two numbers aren’t the same step yet: the AI CSR takes down the caller’s details and hands them to your team, while a CSR books the appointment on the call.</p>' + cmp.map(function (x) {
       var csr = x.cur.decided >= 20 ? x.cur : ((B.filter(function (b) { return b.brand === x.brand; })[0] || {}).cur || {}), where = esc(short(x.brand)) + (x.location ? ' · ' + esc(x.location) : '');
       var box = function (who, n, of, pctv, what, note, col) { return '<div style="flex:1;min-width:240px;padding:14px 16px;border-radius:12px;background:#FAF9F6;border:1px solid #EEEBE4"><div class="cap" style="color:' + col + '">' + who + '</div>' +
@@ -1677,8 +1749,10 @@ export function mountOpsisQA(ROOT, cfg) {
       return '<div class="oq-card" style="margin:0 0 12px"><b style="font-size:15px">' + where + '</b><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">' +
         box('AI CSR', x.cur.ai_captured, x.cur.ai_leads, x.cur.ai_capture, 'the AI CSR took down the request for', 'your team still calls them back to book', '#3474C9') +
         box('Your CSRs', csr.booked, csr.decided, csr.conv, 'your CSRs booked the job for', 'booked on the call', '#1F5A41') + '</div></div>'; }).join('');
+    cut('notes');
     h += '<p class="mut" style="font-size:11.5px;margin:18px 0 0;line-height:1.6">Data starts: calls ' + (ds.calls ? fdate(ds.calls) : '—') + ' · card capture ' + (ds.card ? fdate(ds.card) : '—') + ' · revenue ' + (ds.revenue ? fdate(ds.revenue) : '—') + ' · phone system ' + (ds.phone ? fdate(ds.phone) : '—') + ' · AI CSR ' + (ds.ai ? fdate(ds.ai) : '—') + '. Changes are only shown when the earlier period has full data. Phone system data runs through ' + (ds.phone_thru ? fdate(ds.phone_thru) : '—') + '.</p>';
-    return h;
+    cut(null);
+    return bzAssemble();
   }
   var BZ_BASE = { card_rate: ['card_bk', 30], conv: ['decided', 30], qa: ['scored', 30], abandon_pct: ['offered', 100] };
   function bzBv(b, mk) { var r = BZ_BASE[mk]; if (b[mk] == null) return null; if (r && (+b[r[0]] || 0) < r[1]) return null; return +b[mk]; }
@@ -1791,7 +1865,7 @@ export function mountOpsisQA(ROOT, cfg) {
     return h;
   }
   function bzWire(el, r, p) {
-    var re = function () { var x = $('bzbody'); if (!x) return; var rev = BZ_REV_TABS.indexOf(BZ.tab) >= 0; x.innerHTML = rev ? bzReview(r[0], p) : BZ.tab === 'scorecard' ? bzScorecard(r[0], p) : BZ.tab === 'booking' ? bzBooking(r[0], r[1], p) : bzContain(r[0], r[1], p); bzWire(x, r, p); };
+    var re = function () { var x = $('bzbody'); if (!x) return; var rev = BZ_REV_TABS.indexOf(BZ.tab) >= 0; x.innerHTML = rev ? bzReview(r[0], p, r[2]) : BZ.tab === 'scorecard' ? bzScorecard(r[0], p) : BZ.tab === 'booking' ? bzBooking(r[0], r[1], p) : bzContain(r[0], r[1], p); bzWire(x, r, p); };
     [].forEach.call(el.querySelectorAll('[data-bzmet]'), function (b) { b.addEventListener('click', function () { BZ.metric = b.getAttribute('data-bzmet'); re(); }); });
     [].forEach.call(el.querySelectorAll('[data-bzbrand]'), function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-bzbrand'); BZ.open[k] = !BZ.open[k]; re(); }); });
     [].forEach.call(el.querySelectorAll('[data-bzsort]'), function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-bzsort'); BZ.sort = { k: k, dir: BZ.sort.k === k ? -BZ.sort.dir : (k === 'name' ? 1 : -1) }; re(); }); });

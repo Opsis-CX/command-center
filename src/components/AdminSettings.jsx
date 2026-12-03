@@ -27,6 +27,7 @@ export const ADMIN_NAV = [
     { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', perm: '__admin' },
     { to: '/scorecard/setup', key: 'scorecard.setup', label: 'Scorecards', perm: '__admin' },
     { to: '/client-dashboard/setup', key: 'client_dash.setup', label: 'Client dashboard', perm: '__admin' },
+    { to: '/business-reviews/setup', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin' },
     { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only' },
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only' },
