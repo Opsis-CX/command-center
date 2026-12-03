@@ -38,7 +38,8 @@ const CSS = `
 .rm-grid tr.grp td { background: var(--canvas); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); padding: 8px 14px; }
 .rm-grid tr:hover td:not(.na) { background: rgba(0,119,182,.03); }
 .rm-grid tr.sub-head td { border-bottom: 0; padding-top: 12px; padding-bottom: 4px; }
-.rm-grid tr.sub-head td:last-child { text-align: center; }
+.rm-grid tr.sub-head td { font-weight: 700; }
+.rm-grid tr.sub-head td:last-child { text-align: right; width: 70px; padding-right: 14px; }
 .rm-grid tr.sub-item td { text-align: left; padding: 5px 14px 5px 30px; border-bottom: 0; font-weight: 400; }
 .rm-grid tr.sub-item.last td { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .rm-grid tr.sub-item label { display: grid; grid-template-columns: 17px 1fr auto; align-items: start; gap: 10px; font-size: 13px; line-height: 1.35; }
@@ -352,65 +353,42 @@ function RolesTab({ initialRoleId = null }) {
               <span>· People only get what their access level allows, even if it's checked here.</span>
             </div>
             <div style={{ maxHeight: 'calc(100vh - 360px)', minHeight: 300, overflow: 'auto' }}>
-              <table className="rm-grid">
-                <thead><tr><th style={{ width: '32%' }}>What this role can do</th>{ACTIONS.map(([a, l]) => <th key={a}>{l}</th>)}<th style={{ width: 60 }}></th></tr></thead>
+              <table className="rm-grid rm-list-grid">
                 <tbody>
-                  {groups.filter(g => g.name !== 'Administration').map(g => (
-                    <React.Fragment key={g.name}>
-                      <tr className="grp"><td colSpan={ACTIONS.length + 2}>{g.name}</td></tr>
-                      {g.modules.map(m => {
-                        const keys = m.items.map(i => i.key)
-                        const allOn = keys.every(has)
-                        // one permission per row (12/3): every checkbox lines up in one straight column, whatever the label length
-                        if (m.list) return (
-                          <React.Fragment key={m.module}>
-                            <tr className="sub-head">
-                              <td colSpan={ACTIONS.length + 1}>{m.label}</td>
-                              <td>{!locked && <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>}</td>
-                            </tr>
-                            {m.items.map((c, i) => (
-                              <tr key={c.key} className={'sub-item' + (i === m.items.length - 1 ? ' last' : '')}>
-                                <td colSpan={ACTIONS.length + 2}>
-                                  <label title={c.label + (c.scopeable ? ' · can be limited to projects/clients' : '')} style={{ cursor: locked ? 'default' : 'pointer' }}>
-                                    <input type="checkbox" className="rm-cb" checked={!!has(c.key)} disabled={locked} onChange={() => toggle(c.key)} />
-                                    <span>{c.label}</span>
-                                    {c.min_level && c.min_level !== 'user' ? <span className="rm-lvdot" style={{ background: LEVEL_STYLE[c.min_level][1] }} title={`${LEVEL_LABEL[c.min_level]} level and up`} /> : <span />}
-                                  </label>
-                                </td>
+                  {groups.map(g => {
+                    const admin = g.name === 'Administration'
+                    // 12/3: one permission per row everywhere — checkbox in one straight column, the full description beside it
+                    const mods = admin ? [{ module: '_admin', label: 'Company-wide settings', items: g.modules.flatMap(m => m.items) }] : g.modules
+                    return (
+                      <React.Fragment key={g.name}>
+                        <tr className="grp"><td colSpan={2}>{admin ? 'Administration — company-wide settings' : g.name}</td></tr>
+                        {mods.map(m => {
+                          const items = m.list || admin ? m.items : ACTIONS.map(([a]) => m.cells[a]).filter(Boolean)
+                          const keys = items.map(i => i.key)
+                          const allOn = keys.every(has)
+                          return (
+                            <React.Fragment key={m.module}>
+                              <tr className="sub-head">
+                                <td>{m.label}</td>
+                                <td>{!locked && <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>}</td>
                               </tr>
-                            ))}
-                          </React.Fragment>
-                        )
-                        return (
-                          <tr key={m.module}>
-                            <td>{m.label}</td>
-                            {ACTIONS.map(([a]) => {
-                              const c = m.cells[a]
-                              if (!c) return <td key={a} className="na"><span className="rm-na">—</span></td>
-                              return <td key={a} title={c.label + (c.min_level && c.min_level !== 'user' ? ` · ${LEVEL_LABEL[c.min_level]} level and up` : '') + (c.scopeable ? ' · can be limited to projects/clients' : '')}>
-                                <input type="checkbox" className="rm-cb" checked={!!has(c.key)} disabled={locked} onChange={() => toggle(c.key)} aria-label={`${m.label}: ${c.label}`} />
-                                {c.min_level && c.min_level !== 'user' && <span className="rm-lvdot" style={{ background: LEVEL_STYLE[c.min_level][1] }} />}
-                              </td>
-                            })}
-                            <td>{!locked && <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>}</td>
-                          </tr>
-                        )
-                      })}
-                    </React.Fragment>
-                  ))}
-                  {groups.filter(g => g.name === 'Administration').map(g => (
-                    <React.Fragment key={g.name}>
-                      <tr className="grp"><td colSpan={ACTIONS.length + 2}>Administration — company-wide settings</td></tr>
-                      <tr><td colSpan={ACTIONS.length + 2} style={{ padding: 0 }}>
-                        <div className="rm-admin">
-                          {g.modules.flatMap(m => m.items).map(c => (
-                            <label key={c.key}><input type="checkbox" className="rm-cb" checked={!!has(c.key)} disabled={locked} onChange={() => toggle(c.key)} /> {c.label}
-                              {c.min_level && c.min_level !== 'user' && <span className="rm-lvdot" style={{ background: LEVEL_STYLE[c.min_level][1] }} title={`${LEVEL_LABEL[c.min_level]} level and up`} />}</label>
-                          ))}
-                        </div>
-                      </td></tr>
-                    </React.Fragment>
-                  ))}
+                              {items.map((c, i) => (
+                                <tr key={c.key} className={'sub-item' + (i === items.length - 1 ? ' last' : '')}>
+                                  <td colSpan={2}>
+                                    <label title={c.label + (c.scopeable ? ' · can be limited to projects/clients' : '')} style={{ cursor: locked ? 'default' : 'pointer' }}>
+                                      <input type="checkbox" className="rm-cb" checked={!!has(c.key)} disabled={locked} onChange={() => toggle(c.key)} />
+                                      <span>{c.label}</span>
+                                      {c.min_level && c.min_level !== 'user' ? <span className="rm-lvdot" style={{ background: LEVEL_STYLE[c.min_level][1] }} title={`${LEVEL_LABEL[c.min_level]} level and up`} /> : <span />}
+                                    </label>
+                                  </td>
+                                </tr>
+                              ))}
+                            </React.Fragment>
+                          )
+                        })}
+                      </React.Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
