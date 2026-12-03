@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { useWorkspaceTabs, offMatch } from './lib/workspaceTabs'
+import ToolsOnOff, { TabOff } from './modules/ToolsOnOff'
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { initTheme } from './lib/theme'
 import { supabase } from './lib/supabase'
@@ -519,6 +521,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   // Dashboard (redesign 2026-11-04): Overview or Client/Project access (new permissions), else the old rule.
   // One-platform menu (11/24): Overview is the home page; the staffing Dashboard moves to /dashboard.
   const [oneMenu] = useOneMenu()
+  const wsTabs = useWorkspaceTabs()   // Tools on/off (12/3): pages turned off for this workspace
   const { level, roles } = useAuth()   // Admin settings pages check their own checkbox (12/1)
   const canSeeDashboard = usingNewPermissions() ? (hasPerm('dashboard.overview') || hasPerm('dashboard.client')) : canAny(appRole, 'dashboard')
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
@@ -569,9 +572,11 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
             <RefreshBoundary>
             <AdminFrame path={location.pathname}>
             {isAdminPath(location.pathname) && !canOpenSetting(location.pathname, { isAdmin, isOwner: (level >= 100 || (roles || []).includes('owner')), appRole }) ? <NoAccess /> :
+             oneMenu && offMatch(wsTabs.off, location.pathname) ? <TabOff path={offMatch(wsTabs.off, location.pathname)} /> :
             <Routes>
               <Route path="/admin" element={<AdminHome />} />
               <Route path="/sidebar-menu" element={<SidebarMenuEditor />} />
+              <Route path="/tools" element={<ToolsOnOff />} />
               <Route path="/cc-clients" element={(isAdmin || canAny(appRole, 'clients.view_only')) ? <CcClients /> : <NoAccess />} />
               <Route path="/" element={canSeeDashboard ? (oneMenu ? <Overview /> : <Dashboard />) : <Profile />} />
               {/* Schedule cleanup (12/1): with the one-platform menu these pages are tabs on Schedule. */}
@@ -703,7 +708,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
 }
 function titleFor(path) {
   const map = {
-    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
+    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',

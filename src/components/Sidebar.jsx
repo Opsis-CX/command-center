@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useWorkspaceTabs } from '../lib/workspaceTabs'
 import { useBranding, logoFor } from '../lib/branding'
 import NavIcon from './NavIcon'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -261,9 +262,10 @@ export const NAV_DEFAULT_LAYOUT = {
   })),
   hidden: [],
 }
-export function layoutToNav(layout) {
+// off (12/3): tabs turned off for the workspace (Admin settings → Tools on/off) — hidden like layout-hidden pages.
+export function layoutToNav(layout, off) {
   const L = layout && Array.isArray(layout.groups) ? layout : NAV_DEFAULT_LAYOUT
-  const hidden = new Set(L.hidden || [])
+  const hidden = new Set([...(L.hidden || []), ...(off || [])])
   const used = new Set()
   const leaf = (x) => {
     const c = NAV_CATALOG[x.id]
@@ -393,7 +395,8 @@ export default function Sidebar({ open, onNavigate }) {
   // One shared ordering now; both names resolve to the same array.
   const [oneMenu, setOneMenu] = useOneMenu()
   const navLayout = useNavLayout()
-  const NAV = oneMenu ? layoutToNav(navLayout.layout) : (isAdmin || level >= 100 || (roles || []).includes('owner')) ? NAV_ADMIN : NAV_DEFAULT
+  const wsTabs = useWorkspaceTabs()
+  const NAV = oneMenu ? layoutToNav(navLayout.layout, wsTabs.off) : (isAdmin || level >= 100 || (roles || []).includes('owner')) ? NAV_ADMIN : NAV_DEFAULT
   const [showTags, setShowTags] = useState(() => { try { return localStorage.getItem('cc_nav_tags') !== '0' } catch { return true } })
   const flipTags = () => setShowTags(v => { try { localStorage.setItem('cc_nav_tags', v ? '0' : '1') } catch { /* ignore */ } return !v })
   // the account menu (top right) can turn the labels back on

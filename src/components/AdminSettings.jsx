@@ -19,6 +19,7 @@ import { useWorkspace } from '../lib/workspace'
 export const ADMIN_NAV = [
   { group: 'Configuration', items: [
     { to: '/sidebar-menu', key: 'settings.sidebar', label: 'Sidebar menu', perm: '__admin' },
+    { to: '/tools', key: 'settings.tools', label: 'Tools on/off', perm: '__admin' },
     { to: '/branding', key: 'settings.branding', label: 'Branding', perm: '__admin' },
     { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin' },
     { to: '/alerts', key: 'settings.alerts', label: 'Alerts', perm: '__admin' },
