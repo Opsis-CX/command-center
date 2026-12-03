@@ -37,6 +37,12 @@ const CSS = `
 .rm-grid td:first-child { text-align: left; padding-left: 14px; font-weight: 600; }
 .rm-grid tr.grp td { background: var(--canvas); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); padding: 8px 14px; }
 .rm-grid tr:hover td:not(.na) { background: rgba(0,119,182,.03); }
+.rm-grid tr.sub-head td { border-bottom: 0; padding-top: 12px; padding-bottom: 4px; }
+.rm-grid tr.sub-head td:last-child { text-align: center; }
+.rm-grid tr.sub-item td { text-align: left; padding: 5px 14px 5px 30px; border-bottom: 0; font-weight: 400; }
+.rm-grid tr.sub-item.last td { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.rm-grid tr.sub-item label { display: grid; grid-template-columns: 17px 1fr auto; align-items: start; gap: 10px; font-size: 13px; line-height: 1.35; }
+.rm-grid tr.sub-item .rm-cb { margin: 1px 0 0; }
 .rm-cb { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
 .rm-cb:disabled { cursor: not-allowed; }
 .rm-na { color: var(--line); }
@@ -281,7 +287,7 @@ function RolesTab({ initialRoleId = null }) {
             const n = peopleOf(r.id).length
             return (
               <button key={r.id} className={'rm-role' + (r.id === selId ? ' on' : '')} onClick={() => pick(r.id)}>
-                <span className="rm-dot" style={{ background: (r.color || '#0F766E') + '22' }}>{r.icon || '👤'}</span>
+                <span className="rm-dot" style={{ background: 'var(--canvas)' }}>{r.icon || '👤'}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{r.name}</span>
                   <span className="page-sub" style={{ fontSize: 12 }}>{n} {n === 1 ? 'person' : 'people'}</span>
@@ -335,8 +341,6 @@ function RolesTab({ initialRoleId = null }) {
                 <div style={{ display: 'flex', gap: 18, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}><span className="page-sub" style={{ fontSize: 12, marginRight: 4 }}>Icon</span>
                     {ICONS.map(i => <button key={i} className={'rm-icon' + (draft.icon === i ? ' on' : '')} onClick={() => setDraft(d => ({ ...d, icon: i }))} aria-label={'Icon ' + i}>{i}</button>)}</div>
-                  <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}><span className="page-sub" style={{ fontSize: 12, marginRight: 4 }}>Color</span>
-                    {COLORS.map(c => <button key={c} className={'rm-swatch' + (draft.color === c ? ' on' : '')} style={{ background: c }} onClick={() => setDraft(d => ({ ...d, color: c }))} aria-label={'Color ' + c} />)}</div>
                 </div>
               )}
               {draft.is_owner && <div className="rm-msg" style={{ background: '#FFFBEB', color: '#92400E', margin: '12px 0 0' }}>👑 Owners always have every permission. You can rename this role, but it can't lose access or be deleted — so nobody gets locked out of their own company.</div>}
@@ -357,23 +361,25 @@ function RolesTab({ initialRoleId = null }) {
                       {g.modules.map(m => {
                         const keys = m.items.map(i => i.key)
                         const allOn = keys.every(has)
+                        // one permission per row (12/3): every checkbox lines up in one straight column, whatever the label length
                         if (m.list) return (
-                          <tr key={m.module}>
-                            <td style={{ verticalAlign: 'top', paddingTop: 12 }}>{m.label}</td>
-                            <td colSpan={ACTIONS.length} style={{ textAlign: 'left', padding: '8px 10px' }}>
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '4px 14px' }}>
-                                {m.items.map(c => (
-                                  <label key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, cursor: locked ? 'default' : 'pointer' }}
-                                    title={c.label + (c.scopeable ? ' · can be limited to projects/clients' : '')}>
+                          <React.Fragment key={m.module}>
+                            <tr className="sub-head">
+                              <td colSpan={ACTIONS.length + 1}>{m.label}</td>
+                              <td>{!locked && <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>}</td>
+                            </tr>
+                            {m.items.map((c, i) => (
+                              <tr key={c.key} className={'sub-item' + (i === m.items.length - 1 ? ' last' : '')}>
+                                <td colSpan={ACTIONS.length + 2}>
+                                  <label title={c.label + (c.scopeable ? ' · can be limited to projects/clients' : '')} style={{ cursor: locked ? 'default' : 'pointer' }}>
                                     <input type="checkbox" className="rm-cb" checked={!!has(c.key)} disabled={locked} onChange={() => toggle(c.key)} />
                                     <span>{c.label}</span>
-                                    {c.min_level && c.min_level !== 'user' && <span className="rm-lvdot" style={{ background: LEVEL_STYLE[c.min_level][1] }} title={`${LEVEL_LABEL[c.min_level]} level and up`} />}
+                                    {c.min_level && c.min_level !== 'user' ? <span className="rm-lvdot" style={{ background: LEVEL_STYLE[c.min_level][1] }} title={`${LEVEL_LABEL[c.min_level]} level and up`} /> : <span />}
                                   </label>
-                                ))}
-                              </div>
-                            </td>
-                            <td style={{ verticalAlign: 'top', paddingTop: 10 }}>{!locked && <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>}</td>
-                          </tr>
+                                </td>
+                              </tr>
+                            ))}
+                          </React.Fragment>
                         )
                         return (
                           <tr key={m.module}>
@@ -983,7 +989,7 @@ function AssignmentRow({ a, role, clients, projects, canEdit, inMyScope, myAll, 
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span className="rm-dot" style={{ background: (role.color || '#0F766E') + '22', width: 28, height: 28 }}>{role.icon}</span>
+        <span className="rm-dot" style={{ background: 'var(--canvas)', width: 28, height: 28 }}>{role.icon}</span>
         <div style={{ flex: 1, minWidth: 160 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>{role.name}</div>
           <div className="page-sub" style={{ fontSize: 12.5 }}>Applies to: <b>{role.is_owner ? 'Everything (Owner)' : scopeLabel(a, clients, projects)}</b></div>
