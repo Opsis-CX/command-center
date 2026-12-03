@@ -8,6 +8,8 @@
 //    Booking to all calls = booked ÷ calls handled
 //  Widgets: every tile can be shown or hidden (Customize), remembered on this device.
 //  TV mode: full screen, refreshes every 10 seconds.
+//  Wallboard setup (Brittney 12/3, STAGING): Admin settings → Configuration → Wallboard saves per-workspace settings
+//  (wallboard_cfg_get). Nothing saved = the Wallboard works exactly as before. The Supervisor page is not affected.
 // ============================================================
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -50,18 +52,47 @@ const TILES = [
   ['avg_acw', 'Avg after-call work', 'Handling', d => mmss(n(d.totals.wrap_secs) / (n(d.totals.handled) || 1))],
 ]
 function n(v) { return Number(v || 0) }
+// numbers behind each tile, for the orange / red alert levels set in Wallboard setup
+const TNUM = {
+  ready: d => n(d.live.ready), on_call: d => n(d.live.on_call), wrap: d => n(d.live.wrap), not_ready: d => n(d.live.not_ready), offline: d => n(d.live.offline),
+  calls_in: d => n(d.totals.calls_in), calls_out: d => n(d.totals.calls_out), handled: d => n(d.totals.handled), missed: d => n(d.missed), callbacks: d => n(d.callbacks_pending),
+  intent_rate: d => (n(d.totals.handled) ? 100 * n(d.totals.intent) / n(d.totals.handled) : null), book_decision: d => (n(d.totals.intent) ? 100 * n(d.totals.booked) / n(d.totals.intent) : null),
+  book_all: d => (n(d.totals.handled) ? 100 * n(d.totals.booked) / n(d.totals.handled) : null), booked: d => n(d.totals.booked),
+  avg_talk: d => n(d.totals.talk) / (n(d.totals.handled) || 1), avg_acw: d => n(d.totals.wrap_secs) / (n(d.totals.handled) || 1),
+}
+export const TILE_LOW = ['ready', 'handled', 'intent_rate', 'book_decision', 'book_all', 'booked']   // alert when AT OR BELOW the level
+export const TILE_TIME = ['avg_talk', 'avg_acw']                                                      // levels in m:ss or seconds
+export function parseLevel(v, time) {
+  if (v === '' || v == null) return null
+  const t = String(v).trim()
+  if (time && /^\d+:\d{1,2}$/.test(t)) { const [m, sec] = t.split(':').map(Number); return m * 60 + sec }
+  const x = Number(t.replace('%', '')); return isNaN(x) ? null : x
+}
+function alertOf(key, v, cfgTile) {
+  if (!cfgTile || v == null) return null
+  const time = TILE_TIME.includes(key), low = TILE_LOW.includes(key)
+  const warn = parseLevel(cfgTile.warn, time), bad = parseLevel(cfgTile.bad, time)
+  const hit = (lvl) => lvl != null && (low ? v <= lvl : v >= lvl)
+  return hit(bad) ? 'bad' : hit(warn) ? 'warn' : null
+}
+const ALERT = { warn: { border: '2px solid light-dark(#d97706, #e0a040)', background: 'light-dark(#fff7e6, #2b2414)' }, bad: { border: '2px solid light-dark(#b91c1c, #e86464)', background: 'light-dark(#fee2e2, #391313)' } }
+export { TILES, BOARDS_LIST }
 function loadTiles() { try { const v = JSON.parse(localStorage.getItem(LS) || 'null'); if (Array.isArray(v)) return v.includes('leaders') || localStorage.getItem(LS + '-lb') ? v : [...v, 'leaders'] } catch { /* ignore */ } return [...TILES.map(t => t[0]), 'leaders'] }
 
 // ---------- Leaderboard (2026-11-10, Becky): 2 x 2 boards, top 3 each, "First L." ----------
-const BOARDS = [
+const BOARDS_LIST = [
   ['bookings', 'Most bookings', 'appointments booked'],
   ['cards', 'Most cards asked', 'asked for a card on file'],
   ['book_rate', 'Best booking rate', 'booked ÷ decided · min. 10'],
   ['qa', 'Top QA score', 'average score · min. 10 calls'],
 ]
-const MEDAL = ['#D4A017', '#A8B0B8', '#C08552']
+const BOARDS = BOARDS_LIST
+const MEDAL = ['#D4A017', '#A8B0B8', '#C08552', '#8a918d']
 const shortName = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : (p[0] || '') }
-function Leaderboard({ data, failed, tv }) {
+const nameAs = (n, how) => (how === 'full' ? String(n || '').trim() : how === 'first' ? String(n || '').trim().split(/\s+/)[0] : shortName(n))
+function Leaderboard({ data, failed, tv, opts }) {
+  const o = opts || {}, top = Number(o.top) || 3, min = Number(o.min) || 10
+  const boards = BOARDS.filter(b => !(o.boards && o.boards[b[0]] === false)).map(b => [b[0], b[1], b[2].replace('min. 10', 'min. ' + min)])
   return (
     <div style={{ ...S.card, height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
@@ -70,8 +101,8 @@ function Leaderboard({ data, failed, tv }) {
       </div>
       {!data ? <div style={S.mut}>{failed ? 'Couldn’t load the leaderboard.' : 'Loading…'}</div> : (
         <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridAutoRows: '1fr', gap: 12 }}>
-          {BOARDS.map(([k, label, hint]) => {
-            const rows = (data[k] || []).slice(0, 3)
+          {boards.map(([k, label, hint]) => {
+            const rows = (data[k] || []).slice(0, top)
             return (
               <div key={k} style={{ background: 'light-dark(#FAF8F4, #1b2327)', border: '1px solid light-dark(#EEEAE2, #2a3439)', borderRadius: 12, padding: '12px 14px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', color: 'light-dark(#2F7D5B, #3fa779)' }}>{label}</div>
@@ -82,10 +113,10 @@ function Leaderboard({ data, failed, tv }) {
                   return (
                     <div key={r.name} title={r.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: lead ? '10px 12px' : '8px 12px', borderRadius: 10,
                       background: lead ? 'light-dark(#fff, #161d21)' : 'transparent', border: lead ? '1px solid #E8E4DC' : '1px solid transparent', boxShadow: lead ? '0 1px 3px rgba(20,48,42,0.06)' : 'none' }}>
-                      <span style={{ width: lead ? 26 : 20, height: lead ? 26 : 20, flex: 'none', borderRadius: 999, background: MEDAL[i], color: '#fff',
+                      <span style={{ width: lead ? 26 : 20, height: lead ? 26 : 20, flex: 'none', borderRadius: 999, background: MEDAL[Math.min(i, 3)], color: '#fff',
                         fontSize: lead ? 12.5 : 10.5, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: 'block', fontWeight: lead ? 800 : 700, fontSize: lead ? (tv ? 17 : 14.5) : (tv ? 15 : 13), color: 'light-dark(#1C2421, #e8eef0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortName(r.name)}</span>
+                        <span style={{ display: 'block', fontWeight: lead ? 800 : 700, fontSize: lead ? (tv ? 17 : 14.5) : (tv ? 15 : 13), color: 'light-dark(#1C2421, #e8eef0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nameAs(r.name, o.names)}</span>
                         <span style={{ display: 'block', fontSize: 11, color: '#8a918d', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.sub}</span>
                       </span>
                       <span style={{ flex: 'none', fontWeight: 800, fontSize: lead ? (tv ? 24 : 20) : (tv ? 18 : 15), color: lead ? 'light-dark(#14302A, #e8eef0)' : 'light-dark(#33403A, #e8eef0)', fontVariantNumeric: 'tabular-nums' }}>{r.value}</span>
@@ -106,6 +137,9 @@ function Leaderboard({ data, failed, tv }) {
 // 'supervisor' = the CSR table with Not ready / Log out actions, plus phone lines + latest calls, on the Supervisor page
 // (Becky 11/20: the wallboard is just stats and calls in queue).
 export default function SupervisorWallboard({ clientId = null, brands = null, locations = null, section = 'board' }) {
+  // Wallboard setup (12/3): undefined = loading, null = nothing saved (today's Wallboard)
+  const [C, setC] = useState(section === 'board' ? undefined : null)
+  const [cust, setCust] = useState(null)
   // brand / location picks from the GarageCo portal's top bar (Becky 11/20); empty = everything this login can see
   const pickB = (brands || []).join('|'), pickL = (locations || []).join('|')
   const [range, setRange] = useState('today')
@@ -133,15 +167,32 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
     return [ymd(now), ymd(now)]
   }, [range, cs, ce])
 
+  useEffect(() => {
+    if (section !== 'board') return
+    let live = true
+    supabase.rpc('wallboard_cfg_get', { p_client: clientId || null }).then(({ data, error }) => {
+      if (!live) return
+      const c = error ? null : (data || null)
+      setC(c)
+      if (c && c.default_range && RANGES.some(r => r[0] === c.default_range)) setRange(c.default_range)
+    })
+    return () => { live = false }
+  }, [clientId, section])
+  const customKeys = (C && Array.isArray(C.custom_keys) ? C.custom_keys : []).join('|')
   const load = useCallback(async () => {
+    if (customKeys) {
+      supabase.rpc('wallboard_custom', { p_client: clientId || null, p_keys: customKeys.split('|'), p_start: dates[0], p_end: dates[1], p_brands: pickB ? pickB.split('|') : null })
+        .then(({ data, error }) => { if (!error) setCust(data || {}) })
+    }
     const args = { p_start: dates[0], p_end: dates[1], p_tz: TZ }
     if (clientId) args.p_client = clientId
     if (pickB) args.p_brands = pickB.split('|')
     if (pickL) args.p_locations = pickL.split('|')
     const { data, error } = await supabase.rpc('sup_wallboard', args)
     if (error) setErr(error.message); else { setD(data); setErr('') }
-  }, [dates, clientId, pickB, pickL])
-  useEffect(() => { load(); const t = setInterval(load, tv ? 10000 : 20000); return () => clearInterval(t) }, [load, tv])
+  }, [dates, clientId, pickB, pickL, customKeys])
+  const refreshSecs = tv ? (Number(C?.refresh_tv) || 10) : (Number(C?.refresh) || 20)
+  useEffect(() => { if (C === undefined) return; load(); const t = setInterval(load, refreshSecs * 1000); return () => clearInterval(t) }, [load, refreshSecs, C])
   // Leaderboards (2026-11-10, Becky): from reviewed calls, refreshed every minute.
   const loadLeaders = useCallback(async () => {
     const args = { p_start: dates[0], p_end: dates[1], p_tz: TZ }
@@ -160,7 +211,14 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
   }, [])
 
   if (err && !d) return <div style={S.card}><b>Couldn’t load the wallboard.</b><p style={S.mut}>{err}</p></div>
-  if (!d) return <div style={S.card}>Loading the wallboard…</div>
+  if (!d || C === undefined) return <div style={S.card}>Loading the wallboard…</div>
+  // settings (board only); every default = today's Wallboard
+  const W = section === 'board' && C ? C : {}
+  const tileCfg = (k) => (Array.isArray(W.tiles) ? W.tiles.find(x => x && x.key === k) : null)
+  const personal = W.personal !== false
+  const colOn = (k) => !(section === 'board' && W.cols && W.cols[k] === false)
+  const wrapLimit = section === 'board' && Number(W.wrap_secs) > 0 ? Number(W.wrap_secs) : Number(d.wrap_limit || 60)
+  const notReadyLimit = section === 'board' && Number(W.notready_secs) > 0 ? Number(W.notready_secs) : null
 
   const scopeLabel = pickB || pickL ? [pickB.split('|').filter(Boolean).join(', ') || d.scope.brand || 'All brands', pickL.split('|').filter(Boolean).join(', ')].filter(Boolean).join(' · ')
     : d.scope.location ? `${d.scope.brand} · ${d.scope.location}` : d.scope.brand || 'All brands'
@@ -182,8 +240,17 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `wallboard_${dates[0]}_${dates[1]}.csv`; a.click()
   }
 
-  const shown = TILES.filter(t => tiles.includes(t[0]))
+  // tiles: Wallboard setup decides order, names and which are on; people may still hide some for themselves (if allowed)
+  const ordered = Array.isArray(W.tiles)
+    ? [...W.tiles.map(x => TILES.find(t => t[0] === x?.key)).filter(Boolean), ...TILES.filter(t => !W.tiles.some(x => x?.key === t[0]))]
+    : TILES
+  const custTiles = (Array.isArray(W.custom_keys) ? W.custom_keys : []).filter(k => cust && cust[k]).map(k => [k, cust[k].label, 'Your numbers',
+    () => (cust[k].v == null ? '—' : cust[k].pct ? Number(cust[k].v).toFixed(1) + '%' : n(cust[k].v).toLocaleString()), '', () => (cust[k].v == null ? null : Number(cust[k].v))])
+  const allowed = [...ordered.filter(t => tileCfg(t[0])?.on !== false), ...custTiles]
+  const shown = allowed.filter(t => !personal || t[2] === 'Your numbers' || tiles.includes(t[0]))
   const groups = [...new Set(shown.map(t => t[2]))]
+  const tileLabel = (t) => (tileCfg(t[0])?.label || '').trim() || t[1]
+  const leadersOn = !personal || tiles.includes('leaders')
 
   async function setAgent(r, state) {
     if (state === 'offline' && !window.confirm(`Log ${r.full_name} out for the day?`)) return
@@ -206,38 +273,39 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
         <div style={{ overflowX: 'auto' }}>
           <table style={S.tbl}>
             <thead><tr>
-              {th('full_name', 'CSR')}{th('state', 'Status')}{th('calls_in', 'In')}{th('calls_out', 'Out')}{th('handled', 'Handled')}
-              {th('intent', 'Intent', 'Wanted service or a new door')}{th('booked', 'Booked')}
-              {th('intent_rate', 'Intent rate')}{th('book_decision', 'Book / decision')}{th('book_all', 'Book / all')}
-              {th('avg_talk', 'Avg talk')}{th('avg_acw', 'Avg ACW', 'After-call work per handled call')}{th('logged_secs', 'Logged in')}<th style={S.th}></th>
+              {th('full_name', 'CSR')}{colOn('state') && th('state', 'Status')}{colOn('calls_in') && th('calls_in', 'In')}{colOn('calls_out') && th('calls_out', 'Out')}{colOn('handled') && th('handled', 'Handled')}
+              {colOn('intent') && th('intent', 'Intent', 'Wanted service or a new door')}{colOn('booked') && th('booked', 'Booked')}
+              {colOn('intent_rate') && th('intent_rate', 'Intent rate')}{colOn('book_decision') && th('book_decision', 'Book / decision')}{colOn('book_all') && th('book_all', 'Book / all')}
+              {colOn('avg_talk') && th('avg_talk', 'Avg talk')}{colOn('avg_acw') && th('avg_acw', 'Avg ACW', 'After-call work per handled call')}{colOn('logged_secs') && th('logged_secs', 'Logged in')}{section !== 'board' && <th style={S.th}></th>}
             </tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={14} style={{ ...S.td, textAlign: 'center', color: 'light-dark(#5F6763, #b3c1c7)' }}>No CSRs in your view yet.</td></tr>}
               {rows.map(r => {
                 const since = r.since ? Math.floor((Date.now() - new Date(r.since).getTime()) / 1000) : 0
                 // wrap-up over the location's target shows red (Blending → wrap-up time)
-                const wrapOver = r.state === 'wrap' && since > Number(d.wrap_limit || 60)
-                const st = wrapOver ? { label: 'Wrap-up over', color: 'light-dark(#b91c1c, #e86464)', bg: 'light-dark(#fee2e2, #391313)' } : (STATE[r.state] || STATE.offline)
+                const wrapOver = r.state === 'wrap' && since > wrapLimit
+                const nrOver = notReadyLimit != null && r.state === 'not_ready' && since > notReadyLimit
+                const st = wrapOver ? { label: 'Wrap-up over', color: 'light-dark(#b91c1c, #e86464)', bg: 'light-dark(#fee2e2, #391313)' } : nrOver ? { label: 'Not ready too long', color: 'light-dark(#b91c1c, #e86464)', bg: 'light-dark(#fee2e2, #391313)' } : (STATE[r.state] || STATE.offline)
                 const inOnly = (d.inbound_only || []).includes(r.id)
                 return (
                   <tr key={r.id}>
                     <td style={{ ...S.td, fontWeight: 700 }}>{r.full_name}<div style={{ fontWeight: 400, fontSize: 11.5, color: '#8a918d' }}>{[r.brand, r.location].filter(Boolean).join(' · ')}</div></td>
-                    <td style={S.td}>
+                    {colOn('state') && <td style={S.td}>
                       <span style={{ ...S.pill, color: st.color, background: st.bg }}>{st.label}{r.state === 'not_ready' && r.reason ? ` · ${r.reason}` : ''}</span>
                       {r.state !== 'offline' && <div style={{ fontSize: 11.5, color: 'light-dark(#5F6763, #b3c1c7)', marginTop: 3 }}>{mmss(since)}{r.on_call_src ? ` · ${r.on_call_src}` : ''}</div>}
                       {inOnly && <div style={{ fontSize: 11, fontWeight: 700, color: 'light-dark(#a16207, #c9821d)', marginTop: 2 }}>Inbound only</div>}
-                    </td>
-                    <td style={S.tdn}>{r.calls_in}</td><td style={S.tdn}>{r.calls_out}</td><td style={S.tdn}>{r.handled}</td>
-                    <td style={S.tdn}>{r.intent}</td><td style={{ ...S.tdn, fontWeight: 800, color: 'light-dark(#15803d, #20c55e)' }}>{r.booked}</td>
-                    <td style={S.tdn}>{pct(r.intent, r.handled)}</td><td style={S.tdn}>{pct(r.booked, r.intent)}</td><td style={S.tdn}>{pct(r.booked, r.handled)}</td>
-                    <td style={S.tdn}>{r.handled ? mmss(r.talk / r.handled) : '—'}</td><td style={S.tdn}>{r.handled ? mmss(r.wrap_secs / r.handled) : '—'}</td>
-                    <td style={S.tdn}>{hm(r.logged_secs)}</td>
-                    <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
+                    </td>}
+                    {colOn('calls_in') && <td style={S.tdn}>{r.calls_in}</td>}{colOn('calls_out') && <td style={S.tdn}>{r.calls_out}</td>}{colOn('handled') && <td style={S.tdn}>{r.handled}</td>}
+                    {colOn('intent') && <td style={S.tdn}>{r.intent}</td>}{colOn('booked') && <td style={{ ...S.tdn, fontWeight: 800, color: 'light-dark(#15803d, #20c55e)' }}>{r.booked}</td>}
+                    {colOn('intent_rate') && <td style={S.tdn}>{pct(r.intent, r.handled)}</td>}{colOn('book_decision') && <td style={S.tdn}>{pct(r.booked, r.intent)}</td>}{colOn('book_all') && <td style={S.tdn}>{pct(r.booked, r.handled)}</td>}
+                    {colOn('avg_talk') && <td style={S.tdn}>{r.handled ? mmss(r.talk / r.handled) : '—'}</td>}{colOn('avg_acw') && <td style={S.tdn}>{r.handled ? mmss(r.wrap_secs / r.handled) : '—'}</td>}
+                    {colOn('logged_secs') && <td style={S.tdn}>{hm(r.logged_secs)}</td>}
+                    {section !== 'board' && <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
                       {r.state !== 'offline' && r.state !== 'on_call' && (<>
                         {r.state !== 'not_ready' && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'not_ready')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Not ready</button>}{' '}
                         <button disabled={busyId === r.id} onClick={() => setAgent(r, 'offline')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Log out</button>
                       </>)}
-                    </td>
+                    </td>}
                   </tr>
                 )
               })}
@@ -280,25 +348,25 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
       {/* header */}
       <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: 'light-dark(#14302A, #e8eef0)' }}>Wallboard <span style={{ fontWeight: 600, color: 'light-dark(#5F6763, #b3c1c7)', fontSize: 14 }}>· {scopeLabel}</span></div>
-          <div style={S.mut}>{isToday ? 'Live · updates every ' + (tv ? 10 : 20) + ' seconds' : `${dates[0]} to ${dates[1]}`} · last update {tme(d.now)}{err ? ' · reconnecting…' : ''}</div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: 'light-dark(#14302A, #e8eef0)' }}>{(W.name || '').trim() || 'Wallboard'} <span style={{ fontWeight: 600, color: 'light-dark(#5F6763, #b3c1c7)', fontSize: 14 }}>· {scopeLabel}</span></div>
+          <div style={S.mut}>{isToday ? 'Live · updates every ' + refreshSecs + ' seconds' : `${dates[0]} to ${dates[1]}`} · last update {tme(d.now)}{err ? ' · reconnecting…' : ''}</div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <select value={range} onChange={e => setRange(e.target.value)} style={S.sel}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           {range === 'custom' && (<><input type="date" value={cs} onChange={e => setCs(e.target.value)} style={S.sel} /><input type="date" value={ce} onChange={e => setCe(e.target.value)} style={S.sel} /></>)}
-          <button onClick={() => setCustom(c => !c)} style={S.btn}>{custom ? 'Done' : 'Customize'}</button>
+          {personal && <button onClick={() => setCustom(c => !c)} style={S.btn}>{custom ? 'Done' : 'Customize'}</button>}
           <button onClick={exportCsv} style={S.btn}>Export CSV</button>
-          <button onClick={() => setTv(t => !t)} style={{ ...S.btn, background: '#14302A', color: '#fff', borderColor: '#14302A' }}>{tv ? 'Exit TV mode' : 'TV mode'}</button>
+          {(W.tv !== false || tv) && <button onClick={() => setTv(t => !t)} style={{ ...S.btn, background: '#14302A', color: '#fff', borderColor: '#14302A' }}>{tv ? 'Exit TV mode' : 'TV mode'}</button>}
         </div>
       </div>
 
-      {custom && (
+      {custom && personal && (
         <div style={S.card}>
           <div style={{ fontWeight: 700, marginBottom: 8 }}>Choose your widgets</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {TILES.map(t => (
+            {allowed.filter(t => t[2] !== 'Your numbers').map(t => (
               <label key={t[0]} style={{ ...S.chip, background: tiles.includes(t[0]) ? 'light-dark(#E6F0EA, #222c31)' : 'light-dark(#fff, #161d21)' }}>
-                <input type="checkbox" checked={tiles.includes(t[0])} onChange={() => setTiles(x => x.includes(t[0]) ? x.filter(y => y !== t[0]) : [...x, t[0]])} /> {t[1]}
+                <input type="checkbox" checked={tiles.includes(t[0])} onChange={() => setTiles(x => x.includes(t[0]) ? x.filter(y => y !== t[0]) : [...x, t[0]])} /> {tileLabel(t)}
               </label>
             ))}
           </div>
@@ -309,30 +377,56 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
         </div>
       )}
 
-      {/* Advanced engine: live calls, monitoring, service level, TV links (2026-11-13) */}
-      {!tv && <CxLiveBoard clientId={clientId} controls={false} />}
-
-      {/* widgets (left) + leaderboard (right) */}
-      <style>{'@media (max-width: 1000px){.wb-split{grid-template-columns:minmax(0,1fr) !important}}'}</style>
-      <div className="wb-split" style={{ display: 'grid', gridTemplateColumns: tiles.includes('leaders') ? 'minmax(0,1.35fr) minmax(300px,1fr)' : 'minmax(0,1fr)', gap: 14, alignItems: 'stretch' }}>
-      <div style={{ display: 'grid', gap: 14 }}>
-      {groups.map(g => (
-        <div key={g}>
-          <div style={S.cap}>{g}</div>
-          <div style={S.tiles}>
-            {shown.filter(t => t[2] === g).map(t => (
-              <div key={t[0]} style={{ ...S.tile, ...(g === 'Live' && STATE[t[0]] ? { borderTop: `4px solid ${STATE[t[0]].color}` } : {}) }} title={t[4] || ''}>
-                <div style={{ fontSize: tv ? 40 : 30, fontWeight: 800, lineHeight: 1.1 }}>{t[3](d)}</div>
-                <div style={{ fontSize: 12.5, color: 'light-dark(#5F6763, #b3c1c7)', marginTop: 4 }}>{t[1]}</div>
-                {t[4] && !tv && <div style={{ fontSize: 11, color: '#8a918d', marginTop: 2 }}>{t[4]}</div>}
+      {/* sections in Wallboard setup's order (nothing saved: live calls, then tiles + leaderboard side by side) */}
+      {(() => {
+        const SEC_DEF = [['live', true], ['tiles', true], ['leaders', true], ['agents', false], ['activity', false]]
+        const order = Array.isArray(W.sections)
+          ? [...W.sections.filter(x => x && SEC_DEF.some(y => y[0] === x.key)).map(x => [x.key, x.on !== false]), ...SEC_DEF.filter(y => !W.sections.some(x => x?.key === y[0]))]
+          : SEC_DEF
+        const on = order.filter(x => x[1]).map(x => x[0]).filter(k => k !== 'leaders' || leadersOn).filter(k => k !== 'live' || !tv)
+        const tilesBlock = (
+          <div style={{ display: 'grid', gap: 14 }}>
+            {groups.map(g => (
+              <div key={g}>
+                <div style={S.cap}>{g}</div>
+                <div style={S.tiles}>
+                  {shown.filter(t => t[2] === g).map(t => {
+                    const al = alertOf(t[0], t[5] ? t[5](d) : TNUM[t[0]] ? TNUM[t[0]](d) : null, tileCfg(t[0]))
+                    return (
+                      <div key={t[0]} style={{ ...S.tile, ...(g === 'Live' && STATE[t[0]] ? { borderTop: `4px solid ${STATE[t[0]].color}` } : {}), ...(al ? ALERT[al] : {}) }} title={t[4] || ''}>
+                        <div style={{ fontSize: tv ? 40 : 30, fontWeight: 800, lineHeight: 1.1 }}>{t[3](d)}</div>
+                        <div style={{ fontSize: 12.5, color: 'light-dark(#5F6763, #b3c1c7)', marginTop: 4 }}>{tileLabel(t)}</div>
+                        {t[4] && !tv && <div style={{ fontSize: 11, color: '#8a918d', marginTop: 2 }}>{t[4]}</div>}
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             ))}
           </div>
-        </div>
-      ))}
-      </div>
-      {tiles.includes('leaders') && <Leaderboard data={leaders} failed={leadersFailed} tv={tv} />}
-      </div>
+        )
+        const leadBlock = <Leaderboard data={leaders} failed={leadersFailed} tv={tv} opts={W.leaders} />
+        const out = []
+        for (let i = 0; i < on.length; i++) {
+          const k = on[i], nx = on[i + 1]
+          if ((k === 'tiles' && nx === 'leaders') || (k === 'leaders' && nx === 'tiles')) {
+            out.push(
+              <div key="split" className="wb-split" style={{ display: 'grid', gridTemplateColumns: k === 'tiles' ? 'minmax(0,1.35fr) minmax(300px,1fr)' : 'minmax(300px,1fr) minmax(0,1.35fr)', gap: 14, alignItems: 'stretch' }}>
+                {k === 'tiles' ? tilesBlock : leadBlock}{k === 'tiles' ? leadBlock : tilesBlock}
+              </div>)
+            i++; continue
+          }
+          if (k === 'live') out.push(<CxLiveBoard key="live" clientId={clientId} controls={false} monitor={!!W.monitor} links={!!W.links} />)
+          else if (k === 'tiles') out.push(<div key="tiles">{tilesBlock}</div>)
+          else if (k === 'leaders') out.push(<div key="leaders">{leadBlock}</div>)
+          else if (k === 'agents') out.push(<div key="agents">{csrCard}</div>)
+          else if (k === 'activity') out.push(<div key="activity">{activity}</div>)
+        }
+        return <>
+          <style>{'@media (max-width: 1000px){.wb-split{grid-template-columns:minmax(0,1fr) !important}}'}</style>
+          {out}
+        </>
+      })()}
 
     </div>
   )
