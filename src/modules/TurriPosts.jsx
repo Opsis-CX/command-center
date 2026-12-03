@@ -10,7 +10,7 @@
 //  Rules (Brittney 12/3) — what you'd tell Claude when setting up an automation, per post:
 //   reporting period (exact ET dates), this post's rules, checks before posting (Turri skips and tells
 //   you if one fails), an example to copy, To/Cc lines, who gets notified, and failure/skip alerts.
-//   "Rules for every post" (turri_settings.post_rules) apply to all of them.
+//   Rules are per post only (Brittney 12/3: rules vary by post). "Copy rules from…" reuses another post's.
 //  Who: admins + anyone given "Create and change Turri scheduled posts" (turri.scheduled_posts).
 //  Server: tables turri_scheduled_posts / turri_post_runs; the `turri` edge function does the
 //  writing and posting; cron 'turri-scheduled-posts' checks every 5 minutes.
@@ -60,8 +60,6 @@ export default function TurriPosts() {
   const [channels, setChannels] = useState([])
   const [builtin, setBuiltin] = useState([])
   const [people, setPeople] = useState([])
-  const [globalRules, setGlobalRules] = useState(null)   // turri_settings.post_rules
-  const [savedRules, setSavedRules] = useState('')
   const [editing, setEditing] = useState(null)   // draft object (with id when editing)
   const [historyFor, setHistoryFor] = useState(null)
   const [runs, setRuns] = useState([])
@@ -70,15 +68,13 @@ export default function TurriPosts() {
 
   useEffect(() => { load() }, [])
   async function load() {
-    const [a, b, c, d, e] = await Promise.all([
+    const [a, b, c, d] = await Promise.all([
       supabase.from('turri_scheduled_posts').select('*, creator:profiles!turri_scheduled_posts_created_by_fkey(full_name)').order('created_at', { ascending: false }),
       supabase.rpc('turri_post_channels'),
       supabase.rpc('turri_builtin_list'),
       supabase.rpc('turri_post_people'),
-      supabase.from('turri_settings').select('post_rules').maybeSingle(),
     ])
     setPeople(d.data || [])
-    if (globalRules === null) { setGlobalRules(e.data?.post_rules || ''); setSavedRules(e.data?.post_rules || '') }
     if (a.error) setMsg({ ok: false, text: a.error.message })
     setPosts(a.data || [])
     setChannels(b.data || [])
@@ -112,10 +108,6 @@ export default function TurriPosts() {
     const { data } = await supabase.from('turri_post_runs').select('*').eq('post_id', p.id).order('ran_at', { ascending: false }).limit(30)
     setRuns(data || [])
   }
-  async function saveGlobalRules() {
-    const { error } = await supabase.from('turri_settings').update({ post_rules: globalRules || '' }).eq('id', true)
-    if (error) setMsg({ ok: false, text: error.message }); else { setSavedRules(globalRules || ''); setMsg({ ok: true, text: 'Saved the rules for every post.' }) }
-  }
   async function setBuiltinActive(b) {
     setBusy(b.jobid)
     const { error } = await supabase.rpc('turri_builtin_set_active', { p_jobid: b.jobid, p_active: !b.active })
@@ -132,14 +124,6 @@ export default function TurriPosts() {
         <button className="btn btn-primary" onClick={() => { setMsg(null); setEditing(blank()) }}>+ New scheduled post</button>
       </div>
       {msg && <div className="card" style={{ marginBottom: 12, padding: '10px 14px', color: msg.ok ? 'var(--ink)' : '#b42318' }}>{msg.ok ? '✓ ' : ''}{msg.text}</div>}
-
-      <div className="card" style={{ marginBottom: 14 }}>
-        <div style={{ fontWeight: 700, marginBottom: 4 }}>📋 Rules for every post</div>
-        <div style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 8 }}>Turri follows these on every scheduled post she writes, on top of each post's own rules.</div>
-        <textarea style={{ ...inp, width: '100%', boxSizing: 'border-box', minHeight: 70, resize: 'vertical' }} value={globalRules || ''} onChange={(e) => setGlobalRules(e.target.value)}
-          placeholder={"e.g. Use brand short names (Apple, Cedar Park, TVG…). Leave out CSRs who aren't on the roster. Percentages with no decimals. Never name a customer."} />
-        <button className="btn btn-primary" style={{ marginTop: 8 }} disabled={(globalRules || '') === savedRules} onClick={saveGlobalRules}>Save rules</button>
-      </div>
 
       <div className="card" style={{ marginBottom: 14, padding: 0 }}>
         {!posts.length && <div style={{ padding: 18, fontSize: 14, color: 'var(--ink-soft)' }}>No scheduled posts yet. Click <b>+ New scheduled post</b> to set one up.</div>}
@@ -186,7 +170,7 @@ export default function TurriPosts() {
         ))}
       </div>
 
-      {editing && <Editor draft={editing} channels={channels} people={people} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); setMsg({ ok: true, text: t }); load() }} />}
+      {editing && <Editor draft={editing} channels={channels} people={people} others={posts.filter((x) => x.id !== editing.id)} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); setMsg({ ok: true, text: t }); load() }} />}
 
       {historyFor && (
         <Modal title={`History · ${historyFor.name}`} onClose={() => setHistoryFor(null)}>
@@ -239,7 +223,7 @@ function Modal({ title, onClose, children, footer }) {
   )
 }
 
-function Editor({ draft, channels, people, onClose, onSaved }) {
+function Editor({ draft, channels, people, others = [], onClose, onSaved }) {
   const [d, setD] = useState({ ...blank(), ...draft, time_et: String(draft.time_et || '08:00').slice(0, 5) })
   const [q, setQ] = useState('')
   const [saving, setSaving] = useState(false)
@@ -361,6 +345,22 @@ function Editor({ draft, channels, people, onClose, onSaved }) {
         <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 2 }}>Everything you'd tell Claude when setting up an automation: dates, what to include, checks, who it's addressed to.</div>
       </div>
       {showRules && <>
+        {others.length > 0 && (
+          <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13 }}>Start from another post's rules:</span>
+            <select style={inp} value="" onChange={(e) => {
+              const o = others.find((x) => x.id === e.target.value)
+              if (!o) return
+              if ((d.rules || d.checks || d.example || d.email_to || d.email_cc) && !window.confirm(`Replace this post's rules with the rules from "${o.name}"?`)) return
+              setD((x) => ({ ...x, period: o.period || 'none', rules: o.rules || '', checks: o.checks || '', example: o.example || '', email_to: o.email_to || '', email_cc: o.email_cc || '',
+                notify_mode: o.notify_mode || 'channel', notify_ids: o.notify_ids || [], at_here: !!o.at_here, notify_owner: o.notify_owner !== false }))
+              setPreview(null)
+            }}>
+              <option value="">Copy rules from…</option>
+              {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          </div>
+        )}
         {d.kind === 'turri' && <>
           <label style={lbl}>Reporting period</label>
           <select style={inp} value={d.period} onChange={(e) => { set('period', e.target.value); setPreview(null) }}>
