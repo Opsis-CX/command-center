@@ -1,0 +1,303 @@
+// ============================================================
+//  Turri settings → Scheduled posts (staging, 12/3, Brittney)
+//  Set up posts Turri makes in chat on a schedule, without a developer:
+//   - "Turri writes it": a plain-English instruction; each time it runs she looks up fresh
+//     data and writes the post (e.g. "Every Monday 8am, last week's LSA bookings by brand").
+//   - "My message": posted word for word.
+//  Once / daily / weekdays / weekly (pick days) / monthly (day 1-28), at a time in Eastern.
+//  Preview (nothing is posted), Post now (posts for real), on/off, history of every run.
+//  Also lists the reports that were built by hand (cron jobs) so they can be paused/resumed.
+//  Who: admins + anyone given "Create and change Turri scheduled posts" (turri.scheduled_posts).
+//  Server: tables turri_scheduled_posts / turri_post_runs; the `turri` edge function does the
+//  writing and posting; cron 'turri-scheduled-posts' checks every 5 minutes.
+// ============================================================
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { mdToHtml } from '../components/Turri'
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const FREQS = [['once', 'Once'], ['daily', 'Every day'], ['weekdays', 'Weekdays (Mon–Fri)'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]
+const EXAMPLES = [
+  "Post last week's LSA chat leads by brand: how many came in and how many were booked. Call out the brand with the best booking rate.",
+  'Post a reminder of overdue tasks: how many per person, and the 5 oldest ones.',
+  "Post yesterday's Call QA results by brand: calls scored and average score. Highlight the top 3 CSRs by score.",
+  'Post who is scheduled tomorrow and any intervals that still have open spots.',
+]
+const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+const blank = () => ({ name: '', channel_ids: [], kind: 'turri', body: '', at_here: false, freq: 'weekly', time_et: '08:00', weekdays: [1], month_day: 1, once_date: todayET(), enabled: true })
+
+function fmt12(t) {
+  if (!t) return ''
+  const [h, m] = String(t).split(':').map(Number)
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+function scheduleText(p) {
+  const at = `at ${fmt12(p.time_et)} ET`
+  if (p.freq === 'once') return `Once on ${new Date(p.once_date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${at}`
+  if (p.freq === 'daily') return `Every day ${at}`
+  if (p.freq === 'weekdays') return `Weekdays ${at}`
+  if (p.freq === 'weekly') return `Every ${(p.weekdays || []).slice().sort().map((d) => DAYS[d]).join(', ')} ${at}`
+  return `Monthly on the ${p.month_day}${['th', 'st', 'nd', 'rd'][(p.month_day % 10 > 3 || [11, 12, 13].includes(p.month_day)) ? 0 : p.month_day % 10]} ${at}`
+}
+const when = (iso) => iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'
+async function fnError(data, error) {
+  let m = data?.error
+  if (!m && error?.context?.json) { try { m = (await error.context.json())?.error } catch { /* ignore */ } }
+  return m || error?.message || 'Something went wrong.'
+}
+
+const inp = { padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit', fontSize: 14 }
+const lbl = { display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)', margin: '14px 0 6px' }
+
+export default function TurriPosts() {
+  const [posts, setPosts] = useState(null)
+  const [channels, setChannels] = useState([])
+  const [builtin, setBuiltin] = useState([])
+  const [editing, setEditing] = useState(null)   // draft object (with id when editing)
+  const [historyFor, setHistoryFor] = useState(null)
+  const [runs, setRuns] = useState([])
+  const [busy, setBusy] = useState(null)
+  const [msg, setMsg] = useState(null)
+
+  useEffect(() => { load() }, [])
+  async function load() {
+    const [a, b, c] = await Promise.all([
+      supabase.from('turri_scheduled_posts').select('*, creator:profiles!turri_scheduled_posts_created_by_fkey(full_name)').order('created_at', { ascending: false }),
+      supabase.rpc('turri_post_channels'),
+      supabase.rpc('turri_builtin_list'),
+    ])
+    if (a.error) setMsg({ ok: false, text: a.error.message })
+    setPosts(a.data || [])
+    setChannels(b.data || [])
+    setBuiltin(c.data || [])
+  }
+  const chanName = useMemo(() => Object.fromEntries(channels.map((c) => [c.id, c.name])), [channels])
+
+  async function toggle(p) {
+    setBusy(p.id)
+    const { error } = await supabase.from('turri_scheduled_posts').update({ enabled: !p.enabled }).eq('id', p.id)
+    setBusy(null)
+    if (error) setMsg({ ok: false, text: error.message }); else load()
+  }
+  async function remove(p) {
+    if (!window.confirm(`Delete "${p.name}"? Its history goes too.`)) return
+    const { error } = await supabase.from('turri_scheduled_posts').delete().eq('id', p.id)
+    if (error) setMsg({ ok: false, text: error.message }); else { setMsg({ ok: true, text: 'Deleted.' }); load() }
+  }
+  async function postNow(p) {
+    if (!window.confirm(`Post "${p.name}" now in ${p.channel_ids.map((c) => '#' + (chanName[c] || 'channel')).join(', ')}? This posts for real.`)) return
+    setBusy(p.id); setMsg(null)
+    const { data, error } = await supabase.functions.invoke('turri', { body: { action: 'post_now', post_id: p.id } })
+    setBusy(null)
+    if (data?.ok) setMsg({ ok: true, text: `Posted "${p.name}".` })
+    else setMsg({ ok: false, text: await fnError(data, error) })
+    load()
+  }
+  async function openHistory(p) {
+    setHistoryFor(p)
+    const { data } = await supabase.from('turri_post_runs').select('*').eq('post_id', p.id).order('ran_at', { ascending: false }).limit(30)
+    setRuns(data || [])
+  }
+  async function setBuiltinActive(b) {
+    setBusy(b.jobid)
+    const { error } = await supabase.rpc('turri_builtin_set_active', { p_jobid: b.jobid, p_active: !b.active })
+    setBusy(null)
+    if (error) setMsg({ ok: false, text: error.message }); else load()
+  }
+
+  if (!posts) return <div className="card">Loading scheduled posts…</div>
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+        <p className="page-sub" style={{ margin: 0, flex: 1 }}>Posts Turri makes in chat on a schedule. Write a message, or tell Turri what to report and she'll look up fresh numbers every time it runs.</p>
+        <button className="btn btn-primary" onClick={() => { setMsg(null); setEditing(blank()) }}>+ New scheduled post</button>
+      </div>
+      {msg && <div className="card" style={{ marginBottom: 12, padding: '10px 14px', color: msg.ok ? 'var(--ink)' : '#b42318' }}>{msg.ok ? '✓ ' : ''}{msg.text}</div>}
+
+      <div className="card" style={{ marginBottom: 14, padding: 0 }}>
+        {!posts.length && <div style={{ padding: 18, fontSize: 14, color: 'var(--ink-soft)' }}>No scheduled posts yet. Click <b>+ New scheduled post</b> to set one up.</div>}
+        {posts.map((p) => (
+          <div key={p.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 16px', borderTop: '1px solid var(--line-soft)', opacity: p.enabled ? 1 : 0.6, flexWrap: 'wrap' }}>
+            <label title={p.enabled ? 'On' : 'Off'} style={{ display: 'flex', alignItems: 'center' }}>
+              <input type="checkbox" checked={!!p.enabled} disabled={busy === p.id} onChange={() => toggle(p)} />
+            </label>
+            <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>{p.name} <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, background: 'var(--canvas)', border: '1px solid var(--line)', color: 'var(--ink-soft)', marginLeft: 4 }}>{p.kind === 'turri' ? '🪼 Turri writes it' : '✍️ Message'}</span>{p.at_here && <span style={{ fontSize: 11, marginLeft: 6, color: 'var(--accent)' }}>@here</span>}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 2 }}>
+                {p.channel_ids.map((c) => '#' + (chanName[c] || 'channel')).join(', ')} · {scheduleText(p)}
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 2 }}>
+                Next: {p.enabled && p.next_run_at ? when(p.next_run_at) : p.freq === 'once' && p.last_run_at ? 'done' : 'off'}
+                {p.last_run_at && <> · Last: {when(p.last_run_at)} {p.last_status === 'error' ? <span style={{ color: '#b42318', fontWeight: 600 }} title={p.last_error || ''}>failed</span> : '✓'}</>}
+                {p.creator?.full_name && <> · by {p.creator.full_name}</>}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button className="btn btn-ghost" onClick={() => { setMsg(null); setEditing({ ...p }) }}>Edit</button>
+              <button className="btn btn-ghost" disabled={busy === p.id} onClick={() => postNow(p)}>{busy === p.id ? 'Posting…' : 'Post now'}</button>
+              <button className="btn btn-ghost" onClick={() => openHistory(p)}>History</button>
+              <button className="btn btn-ghost" onClick={() => remove(p)} title="Delete">🗑</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <div style={{ fontWeight: 700, marginBottom: 4 }}>Built-in reports</div>
+        <div style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 10 }}>Reports that were built by hand and post as Turri. You can pause or resume them here; changing what they say still needs a developer (or recreate one above as a scheduled post).</div>
+        {builtin.map((b) => (
+          <div key={b.match} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: '1px solid var(--line-soft)', fontSize: 13.5 }}>
+            <div style={{ flex: 1 }}><b>{b.label}</b> <span style={{ color: 'var(--ink-soft)' }}>· {b.description}</span></div>
+            {b.jobid
+              ? <>
+                  <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{b.schedule} (UTC)</span>
+                  <button className="btn btn-ghost" disabled={busy === b.jobid} onClick={() => setBuiltinActive(b)}>{b.active ? '⏸ Pause' : '▶ Resume'}</button>
+                </>
+              : <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Not scheduled here</span>}
+          </div>
+        ))}
+      </div>
+
+      {editing && <Editor draft={editing} channels={channels} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); setMsg({ ok: true, text: t }); load() }} />}
+
+      {historyFor && (
+        <Modal title={`History · ${historyFor.name}`} onClose={() => setHistoryFor(null)}>
+          {!runs.length && <div style={{ color: 'var(--ink-soft)', fontSize: 14 }}>It hasn't run yet.</div>}
+          {runs.map((r) => (
+            <details key={r.id} style={{ borderTop: '1px solid var(--line-soft)', padding: '8px 0' }}>
+              <summary style={{ cursor: 'pointer', fontSize: 13.5 }}>
+                {r.status === 'posted' ? '✓' : '✗'} {when(r.ran_at)} · {r.trigger === 'manual' ? 'Post now' : 'On schedule'}
+                {r.status === 'error' && <span style={{ color: '#b42318' }}> · {r.error}</span>}
+              </summary>
+              {r.content && <div className="tu-bub" style={{ marginTop: 6, background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', fontSize: 13.5 }} dangerouslySetInnerHTML={{ __html: mdToHtml(r.content) }} />}
+            </details>
+          ))}
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function Modal({ title, onClose, children, footer }) {
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(10,20,24,.35)', zIndex: 9995, display: 'grid', placeItems: 'center', padding: 16 }} onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, width: 'min(720px, 100%)', maxHeight: 'calc(100vh - 32px)', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,.3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid var(--line)' }}>
+          <div style={{ fontWeight: 700, fontSize: 16, flex: 1 }}>{title}</div>
+          <button onClick={onClose} aria-label="Close" style={{ border: 0, background: 'transparent', fontSize: 22, cursor: 'pointer', color: 'var(--ink-soft)' }}>×</button>
+        </div>
+        <div style={{ padding: '6px 18px 16px', overflowY: 'auto' }}>{children}</div>
+        {footer && <div style={{ padding: '12px 18px', borderTop: '1px solid var(--line)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+function Editor({ draft, channels, onClose, onSaved }) {
+  const [d, setD] = useState({ ...blank(), ...draft, time_et: String(draft.time_et || '08:00').slice(0, 5) })
+  const [q, setQ] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState(null)
+  const [preview, setPreview] = useState(null)   // { loading } | { content } | { error }
+  const set = (k, v) => setD((x) => ({ ...x, [k]: v }))
+  const shown = channels.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()))
+  const valid = d.name.trim() && d.body.trim() && d.channel_ids.length && (d.freq !== 'weekly' || d.weekdays.length)
+
+  async function doPreview() {
+    setPreview({ loading: true })
+    const { data, error } = await supabase.functions.invoke('turri', { body: { action: 'preview', draft: { name: d.name, kind: d.kind, body: d.body, channel_ids: d.channel_ids } } })
+    if (data?.ok) setPreview({ content: data.content })
+    else setPreview({ error: await fnError(data, error) })
+  }
+  async function save() {
+    setSaving(true); setErr(null)
+    const row = { name: d.name.trim(), channel_ids: d.channel_ids, kind: d.kind, body: d.body.trim(), at_here: !!d.at_here, freq: d.freq, time_et: d.time_et, weekdays: d.weekdays, month_day: Number(d.month_day) || 1, once_date: d.freq === 'once' ? d.once_date : null, enabled: d.enabled !== false }
+    const { error } = d.id
+      ? await supabase.from('turri_scheduled_posts').update(row).eq('id', d.id)
+      : await supabase.from('turri_scheduled_posts').insert(row)
+    setSaving(false)
+    if (error) setErr(error.message)
+    else onSaved(d.id ? `Saved "${row.name}".` : `"${row.name}" is scheduled.`)
+  }
+
+  return (
+    <Modal title={d.id ? 'Edit scheduled post' : 'New scheduled post'} onClose={onClose}
+      footer={<>
+        <button className="btn btn-primary" disabled={!valid || saving} onClick={save}>{saving ? 'Saving…' : d.id ? 'Save' : 'Schedule it'}</button>
+        <button className="btn btn-ghost" disabled={!d.body.trim() || preview?.loading} onClick={doPreview}>{preview?.loading ? 'Turri is writing…' : 'Preview'}</button>
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        {err && <span style={{ color: '#b42318', fontSize: 13 }}>{err}</span>}
+      </>}>
+      <label style={lbl}>Name (only you see this)</label>
+      <input style={{ ...inp, width: '100%', boxSizing: 'border-box' }} value={d.name} maxLength={120} placeholder="e.g. Monday LSA recap" onChange={(e) => set('name', e.target.value)} />
+
+      <label style={lbl}>What gets posted</label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {[['turri', '🪼 Turri writes it from fresh data'], ['message', '✍️ Post my message as written']].map(([k, l]) => (
+          <button key={k} type="button" onClick={() => { set('kind', k); setPreview(null) }}
+            style={{ ...inp, cursor: 'pointer', fontWeight: d.kind === k ? 700 : 500, border: d.kind === k ? '2px solid var(--accent)' : '1px solid var(--line)' }}>{l}</button>
+        ))}
+      </div>
+      <textarea style={{ ...inp, width: '100%', boxSizing: 'border-box', marginTop: 8, minHeight: 110, resize: 'vertical' }} value={d.body} maxLength={8000}
+        placeholder={d.kind === 'turri' ? 'Tell Turri what to post, in plain words. She looks up fresh numbers each time.' : 'Your message. **bold** and - bullets work.'}
+        onChange={(e) => { set('body', e.target.value); setPreview(null) }} />
+      {d.kind === 'turri' && !d.body && (
+        <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 6 }}>
+          Ideas: {EXAMPLES.map((x, i) => <button key={i} type="button" onClick={() => set('body', x)} style={{ border: 0, background: 'transparent', color: 'var(--accent)', cursor: 'pointer', padding: '2px 4px', fontSize: 12.5, textAlign: 'left' }}>“{x.slice(0, 48)}…”</button>)}
+        </div>
+      )}
+      {preview && !preview.loading && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)', marginBottom: 6 }}>Preview (not posted)</div>
+          {preview.error
+            ? <div style={{ color: '#b42318', fontSize: 13 }}>{preview.error}</div>
+            : <div style={{ display: 'flex', gap: 10, padding: 12, border: '1px dashed var(--line)', borderRadius: 10, background: 'var(--canvas)' }}>
+                <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#0891B2', display: 'grid', placeItems: 'center', fontSize: 18, flex: 'none' }}>🪼</span>
+                <div className="tu-bub" style={{ fontSize: 13.5, minWidth: 0 }} dangerouslySetInnerHTML={{ __html: mdToHtml(preview.content) }} />
+              </div>}
+        </div>
+      )}
+
+      <label style={lbl}>Channels ({d.channel_ids.length} picked)</label>
+      <input style={{ ...inp, width: '100%', boxSizing: 'border-box', marginBottom: 6 }} value={q} placeholder="Search channels…" onChange={(e) => setQ(e.target.value)} />
+      <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 8px' }}>
+        {shown.map((c) => (
+          <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0', fontSize: 13.5 }}>
+            <input type="checkbox" checked={d.channel_ids.includes(c.id)}
+              onChange={(e) => set('channel_ids', e.target.checked ? [...d.channel_ids, c.id] : d.channel_ids.filter((x) => x !== c.id))} />
+            # {c.name}
+          </label>
+        ))}
+        {!shown.length && <div style={{ fontSize: 13, color: 'var(--ink-soft)', padding: 4 }}>No channels match.</div>}
+      </div>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, fontSize: 13.5 }}>
+        <input type="checkbox" checked={!!d.at_here} onChange={(e) => set('at_here', e.target.checked)} /> Notify everyone in the channel (@here)
+      </label>
+
+      <label style={lbl}>When (Eastern time)</label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <select style={inp} value={d.freq} onChange={(e) => set('freq', e.target.value)}>
+          {FREQS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        {d.freq === 'once' && <input type="date" style={inp} value={d.once_date || todayET()} min={todayET()} onChange={(e) => set('once_date', e.target.value)} />}
+        {d.freq === 'monthly' && (
+          <select style={inp} value={d.month_day} onChange={(e) => set('month_day', Number(e.target.value))}>
+            {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>Day {n}</option>)}
+          </select>
+        )}
+        <span style={{ fontSize: 13.5 }}>at</span>
+        <input type="time" style={inp} value={d.time_et} step={300} onChange={(e) => set('time_et', e.target.value)} />
+      </div>
+      {d.freq === 'weekly' && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+          {DAYS.map((n, i) => (
+            <button key={n} type="button" onClick={() => set('weekdays', d.weekdays.includes(i) ? d.weekdays.filter((x) => x !== i) : [...d.weekdays, i])}
+              style={{ ...inp, padding: '6px 10px', cursor: 'pointer', fontWeight: d.weekdays.includes(i) ? 700 : 500, border: d.weekdays.includes(i) ? '2px solid var(--accent)' : '1px solid var(--line)' }}>{n}</button>
+          ))}
+        </div>
+      )}
+      <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 8 }}>{scheduleText(d)}. Posts can arrive up to 5 minutes after the time.</div>
+    </Modal>
+  )
+}

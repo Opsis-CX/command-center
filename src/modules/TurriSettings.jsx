@@ -14,6 +14,7 @@ import { supabase } from '../lib/supabase'
 import { useSearchParams } from 'react-router-dom'
 import { mdToHtml } from '../components/Turri'
 import ServiceAccount from './ServiceAccount'
+import TurriPosts from './TurriPosts'
 
 const ENGINES = [
   { provider: 'anthropic', model: 'claude-sonnet-4-6', label: 'Claude Sonnet (Anthropic, direct)' },
@@ -24,10 +25,11 @@ const ENGINES = [
 
 // Two tabs (12/3, Brittney): everything about Turri in one place, opened from the account menu → Turri settings.
 //  - Assistant: what she answers and who can ask
-//  - Service account: her name/emoji and the automated reports and alerts she posts (was /service-account)
+//  - Scheduled posts: posts Turri makes in chat on a schedule (TurriPosts.jsx)
+//  - Service account: her name/emoji and recent automated posts (was /service-account)
 export default function TurriSettings() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'account' ? 'account' : 'assistant'
+  const tab = ['account', 'posts'].includes(params.get('tab')) ? params.get('tab') : 'assistant'
   const tabBtn = (k, label) => (
     <button key={k} onClick={() => setParams(k === 'assistant' ? {} : { tab: k }, { replace: true })}
       style={{ padding: '8px 14px', border: 0, borderBottom: `2px solid ${tab === k ? 'var(--accent)' : 'transparent'}`, background: 'transparent', color: tab === k ? 'var(--ink)' : 'var(--ink-soft)', fontWeight: tab === k ? 700 : 500, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>{label}</button>
@@ -40,9 +42,10 @@ export default function TurriSettings() {
       </div>
       <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 16 }}>
         {tabBtn('assistant', 'Assistant')}
-        {tabBtn('account', 'Service account & posts')}
+        {tabBtn('posts', 'Scheduled posts')}
+        {tabBtn('account', 'Service account')}
       </div>
-      {tab === 'account' ? <ServiceAccount /> : <AssistantSettings />}
+      {tab === 'account' ? <ServiceAccount /> : tab === 'posts' ? <TurriPosts /> : <AssistantSettings />}
     </div>
   )
 }
