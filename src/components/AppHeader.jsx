@@ -7,6 +7,7 @@ import ProfileMenu from './ProfileMenu'
 import HeaderShiftControls from './HeaderShiftControls'
 import HeaderTaskTimer from './HeaderTaskTimer'
 import { MyStatusButton } from './Presence'
+import Turri from './Turri'
 
 // ============================================================
 // APP HEADER (2026-11-02): two rows.
@@ -26,6 +27,8 @@ export default function AppHeader({ title, onToggleNav, showChat }) {
         <div className="tb-right">
           <GlobalSearch />
           <RefreshButton />
+          {/* Turri 🪼 (12/3): Command Center's own assistant; shows only for people she's turned on for */}
+          <Turri />
           {showChat && <ChatPopButton />}
           <NotificationBell />
           <ProfileMenu />

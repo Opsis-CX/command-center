@@ -31,6 +31,7 @@ export const ADMIN_NAV = [
     { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only' },
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only' },
     { to: '/service-account', key: 'settings.service_account', label: 'Service account', perm: '__admin' },
+    { to: '/turri', key: 'settings.turri', label: 'Turri (AI assistant)', perm: '__admin' },
   ] },
   { group: 'Backend', items: [
     { to: '/updates', key: 'settings.updates', label: 'Updates', perm: '__updates_post' },
