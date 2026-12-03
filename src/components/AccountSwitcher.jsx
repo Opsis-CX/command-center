@@ -3,8 +3,11 @@
 // Shows nothing when you only have one login.
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { opsPerm } from '../lib/permissions'
 
 export async function loadAccounts() {
+  // 12/3: staff need the "Switch between their own logins" box; client logins (portal) are unchanged
+  if (!opsPerm('viewas.own_logins')) return []
   try {
     const { data, error } = await supabase.functions.invoke('account-switch', { body: { op: 'list' } })
     if (error) return []

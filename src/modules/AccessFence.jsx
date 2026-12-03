@@ -1,0 +1,253 @@
+import React, { useEffect, useMemo, useState, useCallback } from 'react'
+import { supabase } from '../lib/supabase'
+import { hasPerm } from '../lib/permissions'
+import { useAuth } from '../lib/auth'
+
+// ============================================================
+// CLIENT & PROJECT ACCESS — "the fence" (Brittney, 12/3)
+// Whatever someone's role or boxes allow, they only ever see data for the clients and projects checked here.
+// Boxes decide WHAT they can do; this decides WHOSE data. Enforced in the database (access_fence +
+// _fence_* helpers on every client/project table and function); this screen only edits it.
+// Everyone new starts with nothing picked. People who existed on 12/3 started at "Every client and project".
+// Owners always see everything. You can only hand out clients/projects you can see yourself.
+// ============================================================
+
+const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12 }
+
+export default function AccessFence() {
+  const { user } = useAuth()
+  const canEdit = hasPerm('admin.fence_edit')
+  const [people, setPeople] = useState([])
+  const [owners, setOwners] = useState(new Set())
+  const [fences, setFences] = useState({})
+  const [clients, setClients] = useState([])
+  const [projects, setProjects] = useState([])
+  const [mine, setMine] = useState({ all: false })
+  const [sel, setSel] = useState(null)
+  const [q, setQ] = useState('')
+  const [draft, setDraft] = useState(null)
+  const [open, setOpen] = useState({})
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [hist, setHist] = useState([])
+
+  const load = useCallback(async () => {
+    const [p, a, f, c, pr, m] = await Promise.all([
+      supabase.from('profiles').select('id, full_name, job_title').eq('is_active', true).is('client_id', null).order('full_name'),
+      supabase.from('access_assignments').select('profile_id, access_roles(is_owner, archived_at)'),
+      supabase.from('access_fence').select('*'),
+      supabase.from('clients').select('id, name').order('name'),
+      supabase.from('projects').select('id, name, client_id').is('deleted_at', null).order('name'),
+      supabase.rpc('my_fence'),
+    ])
+    setPeople(p.data || [])
+    setOwners(new Set((a.data || []).filter(x => x.access_roles?.is_owner && !x.access_roles?.archived_at).map(x => x.profile_id)))
+    setFences(Object.fromEntries((f.data || []).map(x => [x.profile_id, x])))
+    setClients(c.data || [])
+    setProjects(pr.data || [])
+    setMine(m.data || { all: false })
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const projOf = useMemo(() => {
+    const m = {}
+    projects.forEach(p => { (m[p.client_id || '_none'] = m[p.client_id || '_none'] || []).push(p) })
+    return m
+  }, [projects])
+  const cName = useMemo(() => Object.fromEntries(clients.map(c => [c.id, c.name])), [clients])
+
+  const toDraft = (f) => f ? { mode: f.mode, client_ids: [...(f.client_ids || [])], project_ids: [...(f.project_ids || [])], internal_all: !!f.internal_all }
+    : { mode: 'some', client_ids: [], project_ids: [], internal_all: false }
+
+  const pick = async (p) => {
+    setSel(p); setMsg(null); setOpen({})
+    setDraft(toDraft(fences[p.id]))
+    const { data } = await supabase.from('access_fence_history').select('changed_at, changed_by, after').eq('profile_id', p.id).order('changed_at', { ascending: false }).limit(5)
+    setHist(data || [])
+  }
+
+  const summary = (pid) => {
+    if (owners.has(pid)) return 'Owner · sees everything'
+    const f = fences[pid]
+    if (!f) return 'Nothing picked yet'
+    if (f.mode === 'all') return 'Every client and project'
+    const names = []
+    ;(f.client_ids || []).forEach(id => names.push(cName[id] || 'Client'))
+    const byClient = {}
+    ;(f.project_ids || []).forEach(id => { const pr = projects.find(x => x.id === id); if (pr) { const k = pr.client_id || '_none'; byClient[k] = (byClient[k] || 0) + 1 } })
+    Object.entries(byClient).forEach(([k, n]) => { if (!(f.client_ids || []).includes(k)) names.push(`${k === '_none' ? 'Internal' : (cName[k] || 'Client')} (${n} project${n === 1 ? '' : 's'})`) })
+    if (f.internal_all) names.push('All internal projects')
+    return names.length ? names.join(' · ') : 'Nothing picked yet'
+  }
+
+  // ---- editing helpers ----
+  const set = (patch) => setDraft(d => ({ ...d, ...patch }))
+  const stateOf = (cid) => {
+    if (cid === '_none') return draft.internal_all ? 'all' : ((projOf._none || []).some(p => draft.project_ids.includes(p.id)) ? 'some' : 'off')
+    if (draft.client_ids.includes(cid)) return 'all'
+    return (projOf[cid] || []).some(p => draft.project_ids.includes(p.id)) ? 'some' : 'off'
+  }
+  const theirs = (cid) => (projOf[cid] || []).map(p => p.id)
+  const setClient = (cid, to) => {
+    const ids = theirs(cid)
+    const rest = draft.project_ids.filter(id => !ids.includes(id))
+    if (cid === '_none') return set({ internal_all: to === 'all', project_ids: rest })
+    set({ client_ids: to === 'all' ? [...new Set([...draft.client_ids, cid])] : draft.client_ids.filter(x => x !== cid), project_ids: rest })
+  }
+  const toggleProject = (cid, pid) => {
+    let { client_ids, project_ids, internal_all } = draft
+    // turning one project off while the whole client is on: switch to "some" with every other project still on
+    if (stateOf(cid) === 'all') {
+      project_ids = [...new Set([...project_ids, ...theirs(cid)])]
+      if (cid === '_none') internal_all = false; else client_ids = client_ids.filter(x => x !== cid)
+    }
+    project_ids = project_ids.includes(pid) ? project_ids.filter(x => x !== pid) : [...project_ids, pid]
+    set({ client_ids, project_ids, internal_all })
+  }
+  const copyFrom = (pid) => {
+    if (!pid) return
+    if (owners.has(pid)) return set({ mode: 'all', client_ids: [], project_ids: [], internal_all: false })
+    setDraft(toDraft(fences[pid]))
+  }
+
+  const save = async () => {
+    if (draft.mode === 'some' && !draft.client_ids.length && !draft.project_ids.length && !draft.internal_all) {
+      if (!window.confirm(`${sel.full_name} will see no client or project data at all. Save anyway?`)) return
+    }
+    setBusy(true); setMsg(null)
+    const { error } = await supabase.rpc('access_fence_set', { p_profile: sel.id, p_mode: draft.mode, p_clients: draft.client_ids, p_projects: draft.project_ids, p_internal_all: draft.internal_all })
+    setBusy(false)
+    if (error) return setMsg({ kind: 'err', text: error.message })
+    setMsg({ kind: 'ok', text: `Saved what ${sel.full_name.split(' ')[0]} can see.` })
+    await load()
+    const { data } = await supabase.from('access_fence_history').select('changed_at, changed_by, after').eq('profile_id', sel.id).order('changed_at', { ascending: false }).limit(5)
+    setHist(data || [])
+  }
+
+  const shown = people.filter(p => !q || (p.full_name || '').toLowerCase().includes(q.toLowerCase()))
+  const isOwner = sel && owners.has(sel.id)
+  const isMe = sel && sel.id === user?.id
+  const locked = !canEdit || isOwner || (isMe && !isOwnerSelf(owners, user))
+  const dirty = sel && draft && JSON.stringify(toDraft(fences[sel.id])) !== JSON.stringify(draft)
+  const groups = [...clients.map(c => ({ id: c.id, name: c.name })), ...((projOf._none || []).length ? [{ id: '_none', name: 'Internal projects (no client)' }] : [])]
+  const pickedCount = draft ? groups.filter(g => stateOf(g.id) !== 'off').length : 0
+  const first = sel ? (sel.full_name || '').split(' ')[0] : ''
+  const scopeText = !draft ? '' : draft.mode === 'all' ? 'every client' : pickedCount ? `the ${pickedCount} checked` : 'nothing yet'
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div style={{ background: 'var(--accent-bg, rgba(0,119,182,.08))', border: '1px solid var(--line)', borderRadius: 10, padding: '11px 15px', fontSize: 13.5, lineHeight: 1.5 }}>
+        <b>This is the fence around everything else.</b> Whatever a person's role or boxes allow, they only ever see data for the clients and projects checked here: the workspace switcher, dashboards, reports, calls, scorecards, the wallboard, tasks and exports. Boxes decide <i>what</i> they can do; this decides <i>whose data</i> they can do it on. Owners always see everything. Everyone new starts with nothing.
+      </div>
+
+      <div className="rm">
+        <div className="rm-list" style={box}>
+          <div className="rm-list-head"><input className="rm-search" placeholder="Search people…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search people" /></div>
+          <div style={{ maxHeight: 'calc(100vh - 300px)', overflow: 'auto' }}>
+            {shown.map(p => (
+              <button key={p.id} className={'rm-role' + (sel?.id === p.id ? ' on' : '')} onClick={() => pick(p)} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                <b style={{ fontSize: 13.5 }}>{p.full_name}</b>
+                <span className="page-sub" style={{ fontSize: 12, textAlign: 'left' }}>{summary(p.id)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {!sel || !draft ? (
+          <div style={{ ...box, padding: 28, textAlign: 'center' }} className="page-sub">Pick someone on the left to see and change which clients and projects they can see.</div>
+        ) : (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <div style={{ ...box, padding: 18, display: 'grid', gap: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                <h2 style={{ margin: 0, fontSize: 18 }}>What {first} can see</h2>
+                {isOwner && <span className="rm-badge">Owner</span>}
+              </div>
+              {isOwner && <div className="rm-msg" style={{ background: '#FFFBEB', color: '#92400E', margin: 0 }}>👑 Owners always see every client and project.</div>}
+              {isMe && !isOwner && <div className="rm-msg" style={{ background: '#FFFBEB', color: '#92400E', margin: 0 }}>You can't change your own Client & project access. Ask an owner.</div>}
+              {!canEdit && !isOwner && <div className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to change Client & project access.</div>}
+
+              {!isOwner && (
+                <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 14 }}>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <label style={{ display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'start', fontSize: 14, cursor: 'pointer' }}>
+                      <input type="radio" name="fence" checked={draft.mode === 'all'} disabled={!mine.all} onChange={() => set({ mode: 'all' })} style={{ margin: '3px 0 0' }} />
+                      <span><b>Every client and project</b><br /><span className="page-sub" style={{ fontSize: 12.5 }}>{mine.all ? 'Including new clients and projects added later.' : "Only someone who can see every client can give this."}</span></span>
+                    </label>
+                    <label style={{ display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'start', fontSize: 14, cursor: 'pointer' }}>
+                      <input type="radio" name="fence" checked={draft.mode === 'some'} onChange={() => set({ mode: 'some' })} style={{ margin: '3px 0 0' }} />
+                      <span><b>Only the ones checked below</b><br /><span className="page-sub" style={{ fontSize: 12.5 }}>Nothing new is added unless you check it.</span></span>
+                    </label>
+                  </div>
+
+                  {draft.mode === 'some' && (
+                    <div style={{ border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 14px', background: 'var(--canvas)', fontSize: 11.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>
+                        <span>Clients & projects</span><span>{pickedCount} of {groups.length}</span>
+                      </div>
+                      {groups.map(g => {
+                        const st = stateOf(g.id), list = projOf[g.id] || [], n = list.filter(p => draft.project_ids.includes(p.id)).length
+                        return (
+                          <div key={g.id} style={{ borderTop: '1px solid var(--line)' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: '17px 1fr auto', gap: 10, alignItems: 'center', padding: '9px 14px' }}>
+                              <input type="checkbox" className="rm-cb" checked={st !== 'off'} ref={el => { if (el) el.indeterminate = st === 'some' }} onChange={() => setClient(g.id, st === 'off' ? 'all' : 'off')} aria-label={g.name} />
+                              <span style={{ fontSize: 13.5, fontWeight: 700 }}>{g.name} <span className="page-sub" style={{ fontWeight: 400, fontSize: 12.5 }}>· {st === 'all' ? (list.length ? 'all projects, including new ones' : 'everything for this client') : st === 'some' ? `${n} of ${list.length} projects` : 'not visible'}</span></span>
+                              {list.length > 0 && <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5, padding: '4px 10px' }} onClick={() => setOpen(o => ({ ...o, [g.id]: !o[g.id] }))}>{open[g.id] ? 'Hide projects' : 'Pick projects'}</button>}
+                            </div>
+                            {open[g.id] && (
+                              <div style={{ padding: '0 14px 10px 41px', display: 'grid', gap: 6 }}>
+                                {list.map(p => (
+                                  <label key={p.id} style={{ display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'center', fontSize: 13.5, cursor: 'pointer' }}>
+                                    <input type="checkbox" className="rm-cb" checked={st === 'all' || draft.project_ids.includes(p.id)} onChange={() => toggleProject(g.id, p.id)} />
+                                    <span>{p.name}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+                    {dirty && <button className="btn btn-ghost" onClick={() => setDraft(toDraft(fences[sel.id]))}>Undo changes</button>}
+                    <select value="" onChange={e => copyFrom(e.target.value)} aria-label="Copy from another person"
+                      style={{ padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 9, font: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)' }}>
+                      <option value="">Copy from another person…</option>
+                      {people.filter(p => p.id !== sel.id).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                    </select>
+                  </div>
+                </fieldset>
+              )}
+              {msg && <div className="rm-msg" style={{ margin: 0, background: msg.kind === 'ok' ? '#ECFDF5' : '#FEF2F2', color: msg.kind === 'ok' ? '#065F46' : '#991B1B' }}>{msg.text}</div>}
+            </div>
+
+            {!isOwner && (
+              <div style={{ ...box, padding: 18, display: 'grid', gap: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 15 }}>What this means for {first}</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, fontSize: 13.5, lineHeight: 1.45 }}>
+                  <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>Workspace switcher</b><br />Only {scopeText === 'every client' ? 'every client workspace' : `workspaces for ${scopeText}`}</div>
+                  <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>Dashboards, calls & scorecards</b><br />Only data for {scopeText}</div>
+                  <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>Tasks & projects</b><br />Only projects checked above</div>
+                  <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>All-client pages</b><br />{draft.mode === 'all' ? 'Allowed (if their boxes allow)' : 'Finance, call QA overview, WFM and billing reports cover every client, so they stay closed'}</div>
+                </div>
+                <p className="page-sub" style={{ margin: 0, fontSize: 12.5 }}>Their boxes still apply on top: if they can't export, they can't export — even for a client they can see.</p>
+                {hist.length > 0 && (
+                  <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10, fontSize: 12.5 }} className="page-sub">
+                    <b style={{ color: 'var(--ink)' }}>Recent changes</b>
+                    {hist.map((h, i) => (
+                      <div key={i}>{new Date(h.changed_at).toLocaleString()} · {(people.find(p => p.id === h.changed_by)?.full_name) || 'Someone'} set it to {h.after?.mode === 'all' ? 'every client and project' : 'only some'}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function isOwnerSelf(owners, user) { return !!user && owners.has(user.id) }

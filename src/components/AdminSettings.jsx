@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
+import { canAny, hasPerm, usingNewPermissions, isAccessOwner } from '../lib/permissions'
 import { isPortalStaff } from './PortalMenu'
 import { useWorkspace } from '../lib/workspace'
 
@@ -21,42 +21,42 @@ export const ADMIN_NAV = [
     { to: '/sidebar-menu', key: 'settings.sidebar', label: 'Sidebar menu', perm: '__admin' },
     { to: '/tools', key: 'settings.tools', label: 'Tools on/off', perm: '__admin' },
     { to: '/branding', key: 'settings.branding', label: 'Branding', perm: '__admin' },
-    { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin' },
-    { to: '/alerts', key: 'settings.alerts', label: 'Alerts', perm: '__admin' },
-    { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', perm: '__admin' },
+    { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin', edit: ['admin.dashboard_settings'] },
+    { to: '/alerts', key: 'settings.alerts', label: 'Alerts', perm: '__admin', edit: ['admin.alerts'] },
+    { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', perm: '__admin', edit: ['schedule.manage_views'] },
     { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', perm: '__admin' },
     { to: '/scorecard/setup', key: 'scorecard.setup', label: 'Scorecards', perm: '__admin' },
     { to: '/client-dashboard/setup', key: 'client_dash.setup', label: 'Client dashboard', perm: '__admin' },
     { to: '/business-reviews/setup', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
     { to: '/wallboard/setup', key: 'wallboard.setup', label: 'Wallboard', perm: '__admin' },
-    { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin' },
-    { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only' },
-    { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only' },
-    { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', perm: '__admin' },
+    { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
+    { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only', edit: ['clients.edit', 'clients.manage', 'workspace.create', 'workspace.brand', 'workspace.hide'] },
+    { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
+    { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', perm: '__admin', edit: ['settings.turri_edit', 'turri.scheduled_posts'] },
   ] },
   { group: 'Backend', items: [
     { to: '/updates', key: 'settings.updates', label: 'Updates', perm: '__updates_post' },
-    { to: '/backend/quotes', key: 'settings.quotes', label: 'Daily quotes', perm: '__admin' },
-    { to: '/backend/spotlight', key: 'settings.spotlight', label: 'Spotlight', perm: '__admin' },
-    { to: '/sms-consents', key: 'settings.sms_consent', label: 'SMS consent', perm: '__admin' },
+    { to: '/backend/quotes', key: 'settings.quotes', label: 'Daily quotes', perm: '__admin', edit: ['content.quotes'] },
+    { to: '/backend/spotlight', key: 'settings.spotlight', label: 'Spotlight', perm: '__admin', edit: ['content.spotlight'] },
+    { to: '/sms-consents', key: 'settings.sms_consent', label: 'SMS consent', perm: '__admin', edit: ['settings.sms_export'] },
     { to: '/survey', key: 'settings.survey', label: 'New hire survey', perm: '__admin' },
   ] },
   { group: 'Integrations', items: [
-    { to: '/integrations', key: 'settings.integrations', label: 'Integrations', perm: '__admin' },
+    { to: '/integrations', key: 'settings.integrations', label: 'Integrations', perm: '__admin', edit: ['admin.integrations'] },
     { to: '/w/connect', key: 'settings.connect', label: 'Connect your calls', perm: '__portal', ws: true },
   ] },
   { group: 'Access & Permissions', items: [
     { to: '/roles', key: 'settings.roles', label: 'Access & Permissions', perm: '__admin' },
-    { to: '/people', key: 'settings.people', label: 'People & tags', perm: 'people_and_tags.view_only' },
-    { to: '/positions', key: 'settings.positions', label: 'Positions', perm: 'positions.view_only' },
+    { to: '/people', key: 'settings.people', label: 'People & tags', perm: 'people_and_tags.view_only', edit: ['people.create', 'people.edit', 'people.delete'] },
+    { to: '/positions', key: 'settings.positions', label: 'Positions', perm: 'positions.view_only', edit: ['positions.edit'] },
   ] },
   { group: 'Portal', ws: true, items: [
-    { to: '/w/qasettings', key: 'settings.qa_settings', label: 'QA settings', perm: '__portal', ws: true },
-    { to: '/w/kb', key: 'settings.kb', label: 'Knowledge base (what the AI knows)', perm: '__portal', ws: true },
-    { to: '/w/phonesetup', key: 'settings.phone_setup', label: 'Phone setup', perm: '__portal', ws: true },
-    { to: '/w/callflow', key: 'settings.call_flow', label: 'Call flow', perm: '__portal', ws: true },
-    { to: '/w/team', key: 'settings.team', label: 'Team & access', perm: '__portal', ws: true },
-    { to: '/w/brandset', key: 'settings.portal_settings', label: 'Portal settings', perm: '__portal', ws: true },
+    { to: '/w/qasettings', key: 'settings.qa_settings', label: 'QA settings', perm: '__portal', ws: true, edit: ['portal.qa_settings_edit'] },
+    { to: '/w/kb', key: 'settings.kb', label: 'Knowledge base (what the AI knows)', perm: '__portal', ws: true, edit: ['portal.kb_edit'] },
+    { to: '/w/phonesetup', key: 'settings.phone_setup', label: 'Phone setup', perm: '__portal', ws: true, edit: ['portal.phone_edit'] },
+    { to: '/w/callflow', key: 'settings.call_flow', label: 'Call flow', perm: '__portal', ws: true, edit: ['portal.callflow_edit'] },
+    { to: '/w/team', key: 'settings.team', label: 'Team & access', perm: '__portal', ws: true, edit: ['portal.team_edit'] },
+    { to: '/w/brandset', key: 'settings.portal_settings', label: 'Portal settings', perm: '__portal', ws: true, edit: ['portal.settings_edit'] },
   ] },
 ]
 const ADMIN_PATHS = new Set(ADMIN_NAV.flatMap(g => g.items.map(i => i.to)))
@@ -68,12 +68,19 @@ const BY_PATH = Object.fromEntries(ADMIN_NAV.flatMap(g => g.items.map(i => [i.to
 export function canOpenSetting(path, { isAdmin, isOwner, appRole }) {
   const i = BY_PATH[path]
   if (!i) return true
-  if (usingNewPermissions()) return hasPerm(i.key)
+  // 12/3: the "Open Admin Settings" box comes first; each page then needs its own Open box (or its Change box)
+  if (usingNewPermissions()) return hasPerm('settings.open') && (hasPerm(i.key) || (i.edit || []).some(k => hasPerm(k)))
   const p = i.perm
   if (p === '__admin') return !!(isAdmin || isOwner)
   if (p === '__portal') return isPortalStaff(isAdmin, appRole)
   if (p === '__updates_post') return !!(isAdmin || isOwner || String(appRole || '').toLowerCase().split(',').map(r => r.trim()).some(r => ['admin', 'asc', 'certification'].includes(r)))
   return !p || canAny(appRole, p)
+}
+// 12/3: a page you can open but not change shows read-only. Each page's Change box is listed on its item (edit: [...]).
+export function canChangeSetting(path) {
+  const i = BY_PATH[path]
+  if (!i || !i.edit || !usingNewPermissions() || isAccessOwner()) return true
+  return i.edit.some(k => hasPerm(k))
 }
 export function useAdminNav() {
   const { isAdmin, level, roles, appRole } = useAuth()
@@ -117,7 +124,14 @@ export function AdminFrame({ path, children }) {
           )
         })}
       </nav>
-      <div className="adm-page">{children}</div>
+      <div className="adm-page">{canChangeSetting(path) ? children : (
+        <>
+          <div role="status" style={{ background: '#FFFBEB', color: '#92400E', border: '1px solid #FDE68A', borderRadius: 10, padding: '9px 14px', fontSize: 13.5, marginBottom: 12 }}>
+            👁️ View only. You can look at this page, but you don't have the box to change it.
+          </div>
+          <fieldset disabled style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{children}</fieldset>
+        </>
+      )}</div>
     </div>
   )
 }

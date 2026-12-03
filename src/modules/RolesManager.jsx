@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import PersonAccess from './PersonAccess'
+import AccessFence from './AccessFence'
 import { supabase } from '../lib/supabase'
 import { hasPerm, loadPermissions, permScope, isAccessOwner } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
@@ -470,7 +471,10 @@ export default function AccessPermissions() {
   const canPeople = hasPerm('admin.assign') || hasPerm('admin.roles')
   const [tab, setTab] = useState('roles')
   // Clients & projects are set up on the Clients page; this section only reads them.
-  const tabs = [['roles', '🛡️ Roles'], ...(canPeople ? [['people', '👥 People']] : []), ...(hasPerm('admin.audit') ? [['history', '📜 History']] : [])]
+  // 12/3: "Client & project access" (the fence) sits between Roles and People; View as history has its own box
+  const canFence = hasPerm('admin.fence_view') || hasPerm('admin.fence_edit')
+  const tabs = [['roles', '🛡️ Roles'], ...(canFence ? [['fence', '🏢 Client & project access']] : []), ...(canPeople ? [['people', '👥 People']] : []),
+    ...(hasPerm('admin.audit') ? [['history', '📜 History']] : []), ...(hasPerm('viewas.history') ? [['viewas', '👁️ View as history']] : [])]
   return (
     <div>
       <style>{CSS}</style>
@@ -484,6 +488,8 @@ export default function AccessPermissions() {
       {tab === 'roles' && <RolesTab key={focusRole || 'roles'} initialRoleId={focusRole} />}
       {tab === 'people' && <PeopleTab onOpenRole={(id) => { setFocusRole(id); setTab('roles') }} />}
       {tab === 'history' && <HistoryTab />}
+      {tab === 'fence' && <AccessFence />}
+      {tab === 'viewas' && <ViewAsHistory />}
     </div>
   )
 }
@@ -1036,6 +1042,35 @@ function HistoryTab() {
           <span>{say(x)}</span>
         </div>
       ))}
+    </div>
+  )
+}
+
+
+// ---------- 👁️ View as history (12/3): who switched into which test account, and when ----------
+function ViewAsHistory() {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    Promise.all([
+      supabase.from('role_preview_log').select('admin_id, target_id, role_key, action, created_at').order('created_at', { ascending: false }).limit(200),
+      supabase.from('profiles').select('id, full_name'),
+    ]).then(([l, p]) => {
+      const n = Object.fromEntries((p.data || []).map(x => [x.id, x.full_name]))
+      setRows((l.data || []).map(r => ({ ...r, who: n[r.admin_id] || 'Someone', as: n[r.target_id] || r.role_key || '' })))
+    })
+  }, [])
+  if (!rows) return <p className="page-sub">Loading…</p>
+  if (!rows.length) return <p className="page-sub">Nobody has used View as yet.</p>
+  return (
+    <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+      <table className="rm-grid">
+        <thead><tr><th>When</th><th style={{ textAlign: 'left' }}>Who</th><th style={{ textAlign: 'left' }}>What</th></tr></thead>
+        <tbody>{rows.map((r, i) => (
+          <tr key={i}><td style={{ whiteSpace: 'nowrap', fontWeight: 400 }}>{new Date(r.created_at).toLocaleString()}</td>
+            <td style={{ textAlign: 'left' }}>{r.who}</td>
+            <td style={{ textAlign: 'left' }}>{r.action === 'enter' ? `Switched into ${r.as}` : 'Came back to their own account'}</td></tr>
+        ))}</tbody>
+      </table>
     </div>
   )
 }

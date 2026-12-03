@@ -597,7 +597,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/profile/:id" element={<ProfileRoute />} />
               {/* Self-service roles (new permissions system) — falls back to the old page where it isn't switched on yet */}
               <Route path="/roles" element={usingNewPermissions()
-                ? ((hasPerm('admin.roles') || hasPerm('admin.assign')) ? <RolesManager /> : <NoAccess />)
+                ? ((hasPerm('admin.roles') || hasPerm('admin.assign') || hasPerm('admin.fence_view') || hasPerm('admin.fence_edit')) ? <RolesManager /> : <NoAccess />)
                 : (isAdmin ? <RolesPermissions /> : <NoAccess />)} />
               {/* Service account now lives on the Turri settings page (12/3) */}
               <Route path="/service-account" element={<Navigate to="/turri?tab=account" replace />} />
@@ -606,15 +606,15 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                   sms_consents / sms_consent_status are readable only by is_app_admin(). */}
               <Route path="/sms-consents" element={isAdmin ? <SmsConsentReport /> : <NoAccess />} />
               {/* Backend (2026-11-04): content that powers Command Center */}
-              <Route path="/chat-support" element={(usingNewPermissions() ? hasPerm('chat.support_manage') : isAdmin) ? <ChatSupportLines /> : <NoAccess />} />
-              <Route path="/integrations" element={(usingNewPermissions() ? hasPerm('admin.integrations') : isAdmin) ? <Integrations /> : <NoAccess />} />
-              <Route path="/schedule-rules" element={(usingNewPermissions() ? hasPerm('schedule.rules_view') : isAdmin) ? <ScheduleRules /> : <NoAccess />} />
-              <Route path="/schedule-settings" element={(usingNewPermissions() ? hasPerm('schedule.manage_views') : isAdmin) ? <ScheduleSettings /> : <NoAccess />} />
-              <Route path="/dashboard-settings" element={(usingNewPermissions() ? hasPerm('admin.dashboard_settings') : isAdmin) ? <DashboardSettings /> : <NoAccess />} />
-              <Route path="/alerts" element={(usingNewPermissions() ? hasPerm('admin.alerts') : isAdmin) ? <AlertSettings /> : <NoAccess />} />
+              <Route path="/chat-support" element={(usingNewPermissions() ? (hasPerm('settings.chat_support') || hasPerm('chat.support_manage')) : isAdmin) ? <ChatSupportLines /> : <NoAccess />} />
+              <Route path="/integrations" element={(usingNewPermissions() ? (hasPerm('settings.integrations') || hasPerm('admin.integrations')) : isAdmin) ? <Integrations /> : <NoAccess />} />
+              <Route path="/schedule-rules" element={(usingNewPermissions() ? (hasPerm('settings.schedule_rules') || hasPerm('schedule.rules_view')) : isAdmin) ? <ScheduleRules /> : <NoAccess />} />
+              <Route path="/schedule-settings" element={(usingNewPermissions() ? (hasPerm('settings.schedule_settings') || hasPerm('schedule.manage_views')) : isAdmin) ? <ScheduleSettings /> : <NoAccess />} />
+              <Route path="/dashboard-settings" element={(usingNewPermissions() ? (hasPerm('settings.dashboard') || hasPerm('admin.dashboard_settings')) : isAdmin) ? <DashboardSettings /> : <NoAccess />} />
+              <Route path="/alerts" element={(usingNewPermissions() ? (hasPerm('settings.alerts') || hasPerm('admin.alerts')) : isAdmin) ? <AlertSettings /> : <NoAccess />} />
               <Route path="/branding" element={(usingNewPermissions() ? hasPerm('admin.settings') : isAdmin) ? <Branding /> : <NoAccess />} />
-              <Route path="/backend/quotes" element={(usingNewPermissions() ? hasPerm('content.quotes') : isAdmin) ? <DailyQuotes /> : <NoAccess />} />
-              <Route path="/backend/spotlight" element={(usingNewPermissions() ? hasPerm('content.spotlight') : isAdmin) ? <Spotlight /> : <NoAccess />} />
+              <Route path="/backend/quotes" element={(usingNewPermissions() ? (hasPerm('settings.quotes') || hasPerm('content.quotes')) : isAdmin) ? <DailyQuotes /> : <NoAccess />} />
+              <Route path="/backend/spotlight" element={(usingNewPermissions() ? (hasPerm('settings.spotlight') || hasPerm('content.spotlight')) : isAdmin) ? <Spotlight /> : <NoAccess />} />
               {/* Phone — click-to-call directory + call history. Everyone except agents/clients/CSRs
                   (matches can_place_calls() on the server). */}
               <Route path="/phone" element={canPlaceCalls(appRole) ? <Phone /> : <NoAccess />} />

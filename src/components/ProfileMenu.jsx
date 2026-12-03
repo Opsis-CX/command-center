@@ -72,8 +72,10 @@ export default function ProfileMenu() {
   const close = useCallback(() => { setOpen(false); setSub(null) }, [])
   useDismiss(wrapRef, open, close)
 
-  const canViewAs = !!isAdmin && !isPreviewing(userId)
-  const canPortals = isPortalStaff(isAdmin, appRole) && !inTraining
+  // 12/3: with Access & Permissions on, View as and the Workspace switcher each have their own boxes
+  const canViewAs = (usingNewPermissions() ? hasPerm('viewas.use') : !!isAdmin) && !isPreviewing(userId)
+  const canPortals = (usingNewPermissions() ? hasPerm('workspace.switcher') : isPortalStaff(isAdmin, appRole)) && !inTraining
+  const canOpsisWs = !usingNewPermissions() || hasPerm('workspace.opsis')
 
   useEffect(() => {
     if (sub === 'viewas' && !accounts) loadPreviewAccounts().then(setAccounts)
@@ -135,7 +137,7 @@ export default function ProfileMenu() {
       {canPortals && ws.current && (
         <span className="hd-ws-chip" title={`You're working in ${ws.current.name}`}>
           <button type="button" onClick={() => { setOpen(true); setSub('portals') }} aria-label={`Workspace: ${ws.current.name}. Switch workspace`}>{ws.current.name}</button>
-          <button type="button" onClick={() => switchTo('')} aria-label="Back to Opsis CX" title="Back to Opsis CX">✕</button>
+          {canOpsisWs && <button type="button" onClick={() => switchTo('')} aria-label="Back to Opsis CX" title="Back to Opsis CX">✕</button>}
         </span>
       )}
       <button ref={btnRef} type="button" className="hd-avatar-btn" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open}
@@ -185,12 +187,12 @@ export default function ProfileMenu() {
               {sub === 'portals' && (
                 <div className="hd-sub" role="group" aria-label="Workspace">
                   <div className="hd-sub-note">Pick a company to switch Command Center over to it, or ⤢ to open a client's portal in a pop-up. Changes you make are real.</div>
-                  <div className="hd-portal-row">
+                  {canOpsisWs && <div className="hd-portal-row">
                     <button type="button" role="menuitemradio" aria-checked={!ws.id} className={'hd-mi hd-mi-sub hd-portal' + (!ws.id ? ' hd-ws-on' : '')} onClick={() => switchTo('')} title="Switch to Opsis CX">
                       <span className="hd-portal-logo hd-portal-init" style={{ background: '#13D9E8', color: '#021116' }}>O</span>
                       <span className="hd-portal-name">Opsis CX</span>{!ws.id && <span aria-hidden="true" className="hd-portal-go">✓</span>}
                     </button>
-                  </div>
+                  </div>}
                   {portals === null && <div className="hd-sub-note">Loading…</div>}
                   {portals && portals.length === 0 && <div className="hd-sub-note">No client workspaces you can open yet.</div>}
                   {(portals || []).map(p => (
