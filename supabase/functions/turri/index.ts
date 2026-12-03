@@ -11,6 +11,10 @@
 //     action "post_now" — a manager tests one post right away
 //     action "preview"  — a manager sees what Turri would write, nothing is posted
 //   A post is either a fixed message, or an instruction Turri follows with fresh data each time.
+//   Each post has rules (Brittney 12/3): reporting period (exact ET dates), its own rules, checks
+//   before posting (Turri calls skip_post if one fails), an example to copy, To/Cc lines, who gets
+//   notified (nobody / channel / picked people), and whether the owner hears about failures/skips.
+//   turri_settings.post_rules apply to every post.
 //   Posts made by the schedule read data with the server's access, limited to the same sources and
 //   columns; only people allowed to manage scheduled posts (admins + turri.scheduled_posts) can set them up.
 // - The AI engine is a setting (public.turri_settings): 'anthropic' calls Anthropic directly with
@@ -92,6 +96,30 @@ function etNow() {
   const time = d.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
   const weekday = d.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long" });
   return { date, time, weekday };
+}
+
+// Reporting periods for scheduled posts, worked out in Eastern time so Turri gets exact dates.
+const PERIOD_LABEL: Record<string, string> = {
+  today: "Today so far", yesterday: "Yesterday (on Mondays: the previous Friday)", last_7: "The last 7 days (not counting today)",
+  week_to_date: "This week so far (Monday to today)", last_week: "Last full week (Monday to Sunday)",
+  month_to_date: "This month so far", last_month: "Last full month",
+};
+function periodDates(period: string) {
+  if (!period || period === "none" || !PERIOD_LABEL[period]) return null;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const d = (iso: string) => new Date(iso + "T12:00:00Z");
+  const iso = (x: Date) => x.toISOString().slice(0, 10);
+  const add = (s: string, n: number) => { const x = d(s); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
+  const dow = d(today).getUTCDay(); // 0 Sun … 6 Sat
+  const monday = add(today, -((dow + 6) % 7));
+  let start = today, end = today;
+  if (period === "yesterday") { start = end = add(today, dow === 1 ? -3 : -1); }
+  else if (period === "last_7") { start = add(today, -7); end = add(today, -1); }
+  else if (period === "week_to_date") { start = monday; }
+  else if (period === "last_week") { start = add(monday, -7); end = add(monday, -1); }
+  else if (period === "month_to_date") { start = today.slice(0, 8) + "01"; }
+  else if (period === "last_month") { const first = today.slice(0, 8) + "01"; end = add(first, -1); start = end.slice(0, 8) + "01"; }
+  return { label: PERIOD_LABEL[period], start, end };
 }
 
 type Source = { key: string; kind: string; label: string; description: string; columns: string[]; rpc_args: any };
@@ -309,6 +337,11 @@ function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources:
       description: "Read the full text of one Knowledge Base article by id (from search_knowledge).",
       input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     },
+    ...(mode === "post" ? [{
+      name: "skip_post",
+      description: "Do NOT post this time. Use only when a check in the post's rules fails (e.g. the data looks incomplete). Give a short reason; the person who set up the post is told.",
+      input_schema: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
+    }] : []),
     ...(mode === "chat" ? [{
       name: "file_support_ticket",
       description: "File a Help Center ticket for this person to report a bug or a problem you can't solve. ONLY after they agree. Include what happened, where, and expected vs actual.",
@@ -353,7 +386,9 @@ HOW YOU WRITE THE POST
 - Start with a short bold title line that says what the post is and the dates it covers (Eastern).
 - Then the key numbers: short bullets or a small markdown table. Use people's and brands' names, never ids.
 - Keep it tight enough to read in chat (usually under 200 words). Friendly, upbeat, clear.
-- If the data needed isn't available, write a short post saying what couldn't be found instead of making something up.
+- Follow every rule in RULES FOR EVERY POST and THIS POST'S RULES. If the post has an example, match its layout and style (with today's numbers).
+- If the post has checks and one doesn't pass, call skip_post with the reason instead of writing the post.
+- If the data needed isn't available and there are no checks, write a short post saying what couldn't be found instead of making something up.
 - Never include secrets, keys, internal ids, phone numbers or other sensitive personal details.`;
 
   const system = `${intro}
@@ -390,6 +425,8 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
       outTok += resp?.usage?.output_tokens || 0;
       const uses = (resp.content || []).filter((b: any) => b.type === "tool_use");
       if (resp.stop_reason === "tool_use" && uses.length) {
+        const skip = uses.find((b: any) => b.name === "skip_post" && mode === "post");
+        if (skip) return { final: "", skipped: String(skip.input?.reason || "A check in the rules didn't pass.").slice(0, 500), toolsUsed, inTok, outTok };
         const results: any[] = [];
         for (const b of uses) {
           let out: any;
@@ -411,7 +448,7 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
       final = (resp.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
       break;
     }
-    return { final, toolsUsed, inTok, outTok };
+    return { final, skipped: null as string | null, toolsUsed, inTok, outTok };
   }
   return { run };
 }
@@ -426,25 +463,51 @@ function cleanPost(t: string) {
   return lines.join("\n").trim();
 }
 
+class Skipped extends Error {}
+
+function emailLines(post: any) {
+  const to = String(post.email_to || "").trim(), cc = String(post.email_cc || "").trim();
+  return [to ? `**To:** ${to}` : "", cc ? `**Cc:** ${cc}` : ""].filter(Boolean).join("\n");
+}
+
 async function makePost(post: any, settings: any, sources: Record<string, Source>) {
+  const lines = emailLines(post);
   // A written message is posted as you wrote it (markdown-style **bold** and - bullets work; any HTML is shown as text).
-  if (post.kind === "message") return { text: post.body, html: mdToChatHtml(post.body), toolsUsed: [] };
+  if (post.kind === "message") {
+    const text = [lines, post.body].filter(Boolean).join("\n\n");
+    return { text, html: mdToChatHtml(text), toolsUsed: [] };
+  }
   const { data: creator } = await admin.from("profiles").select("id, full_name, role, is_admin, job_title").eq("id", post.created_by).maybeSingle();
   const { data: chans } = await admin.from("channels").select("name").in("id", post.channel_ids || []);
   const brain = makeBrain({
     db: admin, who: creator || { id: post.created_by }, settings, sources, mode: "post",
     postNote: `It goes to #${(chans || []).map((c: any) => c.name).join(", #")}. It was set up by ${creator?.full_name || "an admin"} as "${post.name}".`,
   });
-  const r = await brain.run([{ role: "user", content: `Instruction for this post:\n${post.body}\n\n(Your final reply is published to the channel exactly as written. Start directly with the bold title line.)` }]);
-  const text = cleanPost(r.final);
-  if (!text) throw new Error("Turri couldn't write this post.");
+  const per = periodDates(post.period);
+  const parts = [
+    `WHAT TO POST\n${post.body}`,
+    per ? `REPORTING PERIOD\n${per.label}: ${per.start === per.end ? per.start : `${per.start} to ${per.end}`} (Eastern). Use exactly these dates and say them in the title.` : "",
+    String(settings.post_rules || "").trim() ? `RULES FOR EVERY POST\n${settings.post_rules.trim()}` : "",
+    String(post.rules || "").trim() ? `THIS POST'S RULES\n${post.rules.trim()}` : "",
+    String(post.checks || "").trim() ? `CHECKS BEFORE POSTING (if any fails, call skip_post)\n${post.checks.trim()}` : "",
+    String(post.example || "").trim() ? `EXAMPLE OF HOW IT SHOULD LOOK (match the layout, use fresh numbers)\n${post.example.trim()}` : "",
+    "(Your final reply is published to the channel exactly as written. Start directly with the bold title line. Don't add To/Cc lines; they're added for you.)",
+  ].filter(Boolean).join("\n\n");
+  const r = await brain.run([{ role: "user", content: parts }]);
+  if (r.skipped) throw new Skipped(r.skipped);
+  const body = cleanPost(r.final);
+  if (!body) throw new Error("Turri couldn't write this post.");
+  const text = [lines, body].filter(Boolean).join("\n\n");
   return { text, html: mdToChatHtml(text), toolsUsed: r.toolsUsed };
 }
 
 async function publish(post: any, html: string) {
   const ids: string[] = [];
   for (const ch of post.channel_ids || []) {
-    const { data, error } = await admin.rpc("turri_post_message", { p_channel: ch, p_body: html, p_here: !!post.at_here });
+    const { data, error } = await admin.rpc("turri_post_message", {
+      p_channel: ch, p_body: html, p_here: post.notify_mode === "channel" && !!post.at_here,
+      p_notify: post.notify_mode || "channel", p_people: post.notify_ids || [], p_title: null,
+    });
     if (error) throw new Error(error.message);
     ids.push(data as string);
   }
@@ -460,10 +523,13 @@ async function runOne(post: any, trigger: "schedule" | "manual", settings: any, 
     await admin.rpc("turri_post_finish", { p_id: post.id, p_status: "posted", p_error: null, p_scheduled: trigger === "schedule" });
     return { ok: true, content: made.text };
   } catch (e) {
+    const skipped = e instanceof Skipped;
+    const status = skipped ? "skipped" : "error";
     const msg = String((e as Error).message || e).slice(0, 1000);
-    await admin.from("turri_post_runs").insert({ post_id: post.id, trigger, status: "error", error: msg, ms: Date.now() - t0 });
-    await admin.rpc("turri_post_finish", { p_id: post.id, p_status: "error", p_error: msg, p_scheduled: trigger === "schedule" });
-    return { ok: false, error: msg };
+    await admin.from("turri_post_runs").insert({ post_id: post.id, trigger, status, error: msg, ms: Date.now() - t0 });
+    await admin.rpc("turri_post_finish", { p_id: post.id, p_status: status, p_error: msg, p_scheduled: trigger === "schedule" });
+    if (trigger === "schedule") await admin.rpc("turri_post_problem", { p_post: post.id, p_status: status, p_reason: msg });
+    return { ok: false, skipped, error: skipped ? `Turri skipped it: ${msg}` : msg };
   }
 }
 
@@ -506,12 +572,20 @@ Deno.serve(async (req: Request) => {
     const [settings, sources] = await Promise.all([loadSettings(), loadSources()]);
     if (payload.action === "preview") {
       const d = payload?.draft || {};
-      const draft = { id: null, name: String(d.name || "Preview").slice(0, 120), kind: d.kind === "message" ? "message" : "turri", body: String(d.body || "").slice(0, 8000), channel_ids: Array.isArray(d.channel_ids) ? d.channel_ids.slice(0, 20) : [], created_by: user.id };
+      const str = (v: any, n = 8000) => String(v || "").slice(0, n);
+      const draft = {
+        id: null, name: str(d.name || "Preview", 120), kind: d.kind === "message" ? "message" : "turri", body: str(d.body),
+        channel_ids: Array.isArray(d.channel_ids) ? d.channel_ids.slice(0, 20) : [], created_by: user.id,
+        period: str(d.period, 20), rules: str(d.rules), checks: str(d.checks), example: str(d.example), email_to: str(d.email_to, 1000), email_cc: str(d.email_cc, 1000),
+      };
       if (!draft.body.trim()) return json({ error: "Write the message or instruction first." }, 400);
       try {
         const made = await makePost(draft, settings, sources);
         return json({ ok: true, content: made.text, html: made.html });
-      } catch (e) { return json({ error: String((e as Error).message || e) }, 500); }
+      } catch (e) {
+        if (e instanceof Skipped) return json({ ok: true, skipped: true, reason: e.message });
+        return json({ error: String((e as Error).message || e) }, 500);
+      }
     }
     const { data: post } = await admin.from("turri_scheduled_posts").select("*").eq("id", String(payload?.post_id || "")).maybeSingle();
     if (!post) return json({ error: "That scheduled post wasn't found." }, 404);

@@ -7,6 +7,10 @@
 //  Once / daily / weekdays / weekly (pick days) / monthly (day 1-28), at a time in Eastern.
 //  Preview (nothing is posted), Post now (posts for real), on/off, history of every run.
 //  Also lists the reports that were built by hand (cron jobs) so they can be paused/resumed.
+//  Rules (Brittney 12/3) — what you'd tell Claude when setting up an automation, per post:
+//   reporting period (exact ET dates), this post's rules, checks before posting (Turri skips and tells
+//   you if one fails), an example to copy, To/Cc lines, who gets notified, and failure/skip alerts.
+//   "Rules for every post" (turri_settings.post_rules) apply to all of them.
 //  Who: admins + anyone given "Create and change Turri scheduled posts" (turri.scheduled_posts).
 //  Server: tables turri_scheduled_posts / turri_post_runs; the `turri` edge function does the
 //  writing and posting; cron 'turri-scheduled-posts' checks every 5 minutes.
@@ -23,8 +27,10 @@ const EXAMPLES = [
   "Post yesterday's Call QA results by brand: calls scored and average score. Highlight the top 3 CSRs by score.",
   'Post who is scheduled tomorrow and any intervals that still have open spots.',
 ]
+const PERIODS = [['none', 'No set period (the instruction says)'], ['yesterday', 'Yesterday (Mondays: the previous Friday)'], ['today', 'Today so far'], ['last_7', 'Last 7 days'], ['week_to_date', 'This week so far'], ['last_week', 'Last full week (Mon–Sun)'], ['month_to_date', 'This month so far'], ['last_month', 'Last full month']]
 const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
-const blank = () => ({ name: '', channel_ids: [], kind: 'turri', body: '', at_here: false, freq: 'weekly', time_et: '08:00', weekdays: [1], month_day: 1, once_date: todayET(), enabled: true })
+const blank = () => ({ name: '', channel_ids: [], kind: 'turri', body: '', at_here: false, freq: 'weekly', time_et: '08:00', weekdays: [1], month_day: 1, once_date: todayET(), enabled: true,
+  period: 'none', rules: '', checks: '', example: '', email_to: '', email_cc: '', notify_mode: 'channel', notify_ids: [], notify_owner: true })
 
 function fmt12(t) {
   if (!t) return ''
@@ -53,6 +59,9 @@ export default function TurriPosts() {
   const [posts, setPosts] = useState(null)
   const [channels, setChannels] = useState([])
   const [builtin, setBuiltin] = useState([])
+  const [people, setPeople] = useState([])
+  const [globalRules, setGlobalRules] = useState(null)   // turri_settings.post_rules
+  const [savedRules, setSavedRules] = useState('')
   const [editing, setEditing] = useState(null)   // draft object (with id when editing)
   const [historyFor, setHistoryFor] = useState(null)
   const [runs, setRuns] = useState([])
@@ -61,11 +70,15 @@ export default function TurriPosts() {
 
   useEffect(() => { load() }, [])
   async function load() {
-    const [a, b, c] = await Promise.all([
+    const [a, b, c, d, e] = await Promise.all([
       supabase.from('turri_scheduled_posts').select('*, creator:profiles!turri_scheduled_posts_created_by_fkey(full_name)').order('created_at', { ascending: false }),
       supabase.rpc('turri_post_channels'),
       supabase.rpc('turri_builtin_list'),
+      supabase.rpc('turri_post_people'),
+      supabase.from('turri_settings').select('post_rules').maybeSingle(),
     ])
+    setPeople(d.data || [])
+    if (globalRules === null) { setGlobalRules(e.data?.post_rules || ''); setSavedRules(e.data?.post_rules || '') }
     if (a.error) setMsg({ ok: false, text: a.error.message })
     setPosts(a.data || [])
     setChannels(b.data || [])
@@ -90,6 +103,7 @@ export default function TurriPosts() {
     const { data, error } = await supabase.functions.invoke('turri', { body: { action: 'post_now', post_id: p.id } })
     setBusy(null)
     if (data?.ok) setMsg({ ok: true, text: `Posted "${p.name}".` })
+    else if (data?.skipped) setMsg({ ok: false, text: data.error })
     else setMsg({ ok: false, text: await fnError(data, error) })
     load()
   }
@@ -97,6 +111,10 @@ export default function TurriPosts() {
     setHistoryFor(p)
     const { data } = await supabase.from('turri_post_runs').select('*').eq('post_id', p.id).order('ran_at', { ascending: false }).limit(30)
     setRuns(data || [])
+  }
+  async function saveGlobalRules() {
+    const { error } = await supabase.from('turri_settings').update({ post_rules: globalRules || '' }).eq('id', true)
+    if (error) setMsg({ ok: false, text: error.message }); else { setSavedRules(globalRules || ''); setMsg({ ok: true, text: 'Saved the rules for every post.' }) }
   }
   async function setBuiltinActive(b) {
     setBusy(b.jobid)
@@ -115,6 +133,14 @@ export default function TurriPosts() {
       </div>
       {msg && <div className="card" style={{ marginBottom: 12, padding: '10px 14px', color: msg.ok ? 'var(--ink)' : '#b42318' }}>{msg.ok ? '✓ ' : ''}{msg.text}</div>}
 
+      <div className="card" style={{ marginBottom: 14 }}>
+        <div style={{ fontWeight: 700, marginBottom: 4 }}>📋 Rules for every post</div>
+        <div style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 8 }}>Turri follows these on every scheduled post she writes, on top of each post's own rules.</div>
+        <textarea style={{ ...inp, width: '100%', boxSizing: 'border-box', minHeight: 70, resize: 'vertical' }} value={globalRules || ''} onChange={(e) => setGlobalRules(e.target.value)}
+          placeholder={"e.g. Use brand short names (Apple, Cedar Park, TVG…). Leave out CSRs who aren't on the roster. Percentages with no decimals. Never name a customer."} />
+        <button className="btn btn-primary" style={{ marginTop: 8 }} disabled={(globalRules || '') === savedRules} onClick={saveGlobalRules}>Save rules</button>
+      </div>
+
       <div className="card" style={{ marginBottom: 14, padding: 0 }}>
         {!posts.length && <div style={{ padding: 18, fontSize: 14, color: 'var(--ink-soft)' }}>No scheduled posts yet. Click <b>+ New scheduled post</b> to set one up.</div>}
         {posts.map((p) => (
@@ -127,9 +153,10 @@ export default function TurriPosts() {
               <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 2 }}>
                 {p.channel_ids.map((c) => '#' + (chanName[c] || 'channel')).join(', ')} · {scheduleText(p)}
               </div>
+              <RuleChips p={p} />
               <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 2 }}>
                 Next: {p.enabled && p.next_run_at ? when(p.next_run_at) : p.freq === 'once' && p.last_run_at ? 'done' : 'off'}
-                {p.last_run_at && <> · Last: {when(p.last_run_at)} {p.last_status === 'error' ? <span style={{ color: '#b42318', fontWeight: 600 }} title={p.last_error || ''}>failed</span> : '✓'}</>}
+                {p.last_run_at && <> · Last: {when(p.last_run_at)} {p.last_status === 'error' ? <span style={{ color: '#b42318', fontWeight: 600 }} title={p.last_error || ''}>failed</span> : p.last_status === 'skipped' ? <span style={{ color: '#b54708', fontWeight: 600 }} title={p.last_error || ''}>skipped</span> : '✓'}</>}
                 {p.creator?.full_name && <> · by {p.creator.full_name}</>}
               </div>
             </div>
@@ -159,7 +186,7 @@ export default function TurriPosts() {
         ))}
       </div>
 
-      {editing && <Editor draft={editing} channels={channels} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); setMsg({ ok: true, text: t }); load() }} />}
+      {editing && <Editor draft={editing} channels={channels} people={people} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); setMsg({ ok: true, text: t }); load() }} />}
 
       {historyFor && (
         <Modal title={`History · ${historyFor.name}`} onClose={() => setHistoryFor(null)}>
@@ -167,14 +194,32 @@ export default function TurriPosts() {
           {runs.map((r) => (
             <details key={r.id} style={{ borderTop: '1px solid var(--line-soft)', padding: '8px 0' }}>
               <summary style={{ cursor: 'pointer', fontSize: 13.5 }}>
-                {r.status === 'posted' ? '✓' : '✗'} {when(r.ran_at)} · {r.trigger === 'manual' ? 'Post now' : 'On schedule'}
+                {r.status === 'posted' ? '✓' : r.status === 'skipped' ? '⏭' : '✗'} {when(r.ran_at)} · {r.trigger === 'manual' ? 'Post now' : 'On schedule'}
                 {r.status === 'error' && <span style={{ color: '#b42318' }}> · {r.error}</span>}
+                {r.status === 'skipped' && <span style={{ color: '#b54708' }}> · Skipped: {r.error}</span>}
               </summary>
               {r.content && <div className="tu-bub" style={{ marginTop: 6, background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', fontSize: 13.5 }} dangerouslySetInnerHTML={{ __html: mdToHtml(r.content) }} />}
             </details>
           ))}
         </Modal>
       )}
+    </div>
+  )
+}
+
+function RuleChips({ p }) {
+  const per = PERIODS.find(([k]) => k === p.period)
+  const chips = [
+    p.kind === 'turri' && p.period && p.period !== 'none' && `📅 ${per ? per[1] : p.period}`,
+    p.rules?.trim() && '📋 Rules',
+    p.kind === 'turri' && p.checks?.trim() && '✅ Checks before posting',
+    p.example?.trim() && '🧩 Example',
+    (p.email_to?.trim() || p.email_cc?.trim()) && '✉️ To/Cc',
+    p.notify_mode === 'none' ? '🔕 No one notified' : p.notify_mode === 'people' ? `🔔 ${(p.notify_ids || []).length} people notified` : '🔔 Channel notified',
+  ].filter(Boolean)
+  return (
+    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+      {chips.map((c) => <span key={c} style={{ fontSize: 11, padding: '1px 7px', borderRadius: 999, background: 'var(--canvas)', border: '1px solid var(--line)', color: 'var(--ink-soft)' }}>{c}</span>)}
     </div>
   )
 }
@@ -194,25 +239,33 @@ function Modal({ title, onClose, children, footer }) {
   )
 }
 
-function Editor({ draft, channels, onClose, onSaved }) {
+function Editor({ draft, channels, people, onClose, onSaved }) {
   const [d, setD] = useState({ ...blank(), ...draft, time_et: String(draft.time_et || '08:00').slice(0, 5) })
   const [q, setQ] = useState('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
-  const [preview, setPreview] = useState(null)   // { loading } | { content } | { error }
+  const [preview, setPreview] = useState(null)   // { loading } | { content } | { skipped } | { error }
+  const [pq, setPq] = useState('')
+  const [showRules, setShowRules] = useState(true)
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }))
   const shown = channels.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()))
-  const valid = d.name.trim() && d.body.trim() && d.channel_ids.length && (d.freq !== 'weekly' || d.weekdays.length)
+  const valid = d.name.trim() && d.body.trim() && d.channel_ids.length && (d.freq !== 'weekly' || d.weekdays.length) && (d.notify_mode !== 'people' || d.notify_ids.length)
+  const shownPeople = people.filter((x) => !pq || x.full_name.toLowerCase().includes(pq.toLowerCase()))
 
   async function doPreview() {
     setPreview({ loading: true })
-    const { data, error } = await supabase.functions.invoke('turri', { body: { action: 'preview', draft: { name: d.name, kind: d.kind, body: d.body, channel_ids: d.channel_ids } } })
-    if (data?.ok) setPreview({ content: data.content })
+    const { data, error } = await supabase.functions.invoke('turri', { body: { action: 'preview', draft: {
+      name: d.name, kind: d.kind, body: d.body, channel_ids: d.channel_ids,
+      period: d.period, rules: d.rules, checks: d.checks, example: d.example, email_to: d.email_to, email_cc: d.email_cc } } })
+    if (data?.skipped) setPreview({ skipped: data.reason })
+    else if (data?.ok) setPreview({ content: data.content })
     else setPreview({ error: await fnError(data, error) })
   }
   async function save() {
     setSaving(true); setErr(null)
-    const row = { name: d.name.trim(), channel_ids: d.channel_ids, kind: d.kind, body: d.body.trim(), at_here: !!d.at_here, freq: d.freq, time_et: d.time_et, weekdays: d.weekdays, month_day: Number(d.month_day) || 1, once_date: d.freq === 'once' ? d.once_date : null, enabled: d.enabled !== false }
+    const row = { name: d.name.trim(), channel_ids: d.channel_ids, kind: d.kind, body: d.body.trim(), at_here: d.notify_mode === 'channel' && !!d.at_here, freq: d.freq, time_et: d.time_et, weekdays: d.weekdays, month_day: Number(d.month_day) || 1, once_date: d.freq === 'once' ? d.once_date : null, enabled: d.enabled !== false,
+      period: d.kind === 'turri' ? d.period : 'none', rules: (d.rules || '').trim(), checks: d.kind === 'turri' ? (d.checks || '').trim() : '', example: (d.example || '').trim(),
+      email_to: (d.email_to || '').trim(), email_cc: (d.email_cc || '').trim(), notify_mode: d.notify_mode, notify_ids: d.notify_mode === 'people' ? d.notify_ids : [], notify_owner: !!d.notify_owner }
     const { error } = d.id
       ? await supabase.from('turri_scheduled_posts').update(row).eq('id', d.id)
       : await supabase.from('turri_scheduled_posts').insert(row)
@@ -252,6 +305,8 @@ function Editor({ draft, channels, onClose, onSaved }) {
           <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)', marginBottom: 6 }}>Preview (not posted)</div>
           {preview.error
             ? <div style={{ color: '#b42318', fontSize: 13 }}>{preview.error}</div>
+            : preview.skipped
+            ? <div style={{ color: '#b54708', fontSize: 13 }}>⏭ Turri would skip this one: {preview.skipped}</div>
             : <div style={{ display: 'flex', gap: 10, padding: 12, border: '1px dashed var(--line)', borderRadius: 10, background: 'var(--canvas)' }}>
                 <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#0891B2', display: 'grid', placeItems: 'center', fontSize: 18, flex: 'none' }}>🪼</span>
                 <div className="tu-bub" style={{ fontSize: 13.5, minWidth: 0 }} dangerouslySetInnerHTML={{ __html: mdToHtml(preview.content) }} />
@@ -271,9 +326,76 @@ function Editor({ draft, channels, onClose, onSaved }) {
         ))}
         {!shown.length && <div style={{ fontSize: 13, color: 'var(--ink-soft)', padding: 4 }}>No channels match.</div>}
       </div>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, fontSize: 13.5 }}>
-        <input type="checkbox" checked={!!d.at_here} onChange={(e) => set('at_here', e.target.checked)} /> Notify everyone in the channel (@here)
-      </label>
+
+      <label style={lbl}>Who gets notified</label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {[['channel', '🔔 Everyone in the channel'], ['people', '👤 Only people I pick'], ['none', '🔕 No one (it just shows in the channel)']].map(([k, l]) => (
+          <button key={k} type="button" onClick={() => set('notify_mode', k)}
+            style={{ ...inp, cursor: 'pointer', fontSize: 13, fontWeight: d.notify_mode === k ? 700 : 500, border: d.notify_mode === k ? '2px solid var(--accent)' : '1px solid var(--line)' }}>{l}</button>
+        ))}
+      </div>
+      {d.notify_mode === 'channel' && (
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, fontSize: 13.5 }}>
+          <input type="checkbox" checked={!!d.at_here} onChange={(e) => set('at_here', e.target.checked)} /> Mark it @here (flags everyone, like an urgent post)
+        </label>
+      )}
+      {d.notify_mode === 'people' && (
+        <div style={{ marginTop: 8 }}>
+          <input style={{ ...inp, width: '100%', boxSizing: 'border-box', marginBottom: 6 }} value={pq} placeholder={`Search people… (${d.notify_ids.length} picked)`} onChange={(e) => setPq(e.target.value)} />
+          <div style={{ maxHeight: 140, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 8px' }}>
+            {shownPeople.map((x) => (
+              <label key={x.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '3px 0', fontSize: 13.5 }}>
+                <input type="checkbox" checked={d.notify_ids.includes(x.id)}
+                  onChange={(e) => set('notify_ids', e.target.checked ? [...d.notify_ids, x.id] : d.notify_ids.filter((i) => i !== x.id))} />
+                {x.full_name}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{ marginTop: 18, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+        <button type="button" onClick={() => setShowRules((v) => !v)} style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontWeight: 700, fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit' }}>
+          {showRules ? '▾' : '▸'} 📋 Rules for this post
+        </button>
+        <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 2 }}>Everything you'd tell Claude when setting up an automation: dates, what to include, checks, who it's addressed to.</div>
+      </div>
+      {showRules && <>
+        {d.kind === 'turri' && <>
+          <label style={lbl}>Reporting period</label>
+          <select style={inp} value={d.period} onChange={(e) => { set('period', e.target.value); setPreview(null) }}>
+            {PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 4 }}>Turri gets the exact dates each time it runs (Eastern), so "yesterday" on a Monday means Friday.</div>
+        </>}
+
+        <label style={lbl}>{d.kind === 'turri' ? 'What to include, leave out, and how it should read' : 'Notes for this post (for your team)'}</label>
+        <textarea style={{ ...inp, width: '100%', boxSizing: 'border-box', minHeight: 90, resize: 'vertical' }} value={d.rules || ''} onChange={(e) => { set('rules', e.target.value); setPreview(null) }}
+          placeholder={d.kind === 'turri' ? 'e.g. Only these brands: Apple, Cedar Park, Cunningham, Genson, TVG. Show booked / asked / captured and the ask rate per brand. Include a "Strongest" and "Needs attention" line. End with one coaching tip.' : ''} />
+
+        {d.kind === 'turri' && <>
+          <label style={lbl}>Checks before posting (if one fails, Turri doesn't post and tells you)</label>
+          <textarea style={{ ...inp, width: '100%', boxSizing: 'border-box', minHeight: 70, resize: 'vertical' }} value={d.checks || ''} onChange={(e) => { set('checks', e.target.value); setPreview(null) }}
+            placeholder={'e.g. Only post if there are calls for every brand on the report day.\nDon\'t post if the brand totals don\'t add up to the overall total.\nSkip it on holidays when nobody worked.'} />
+
+          <label style={lbl}>Example of how it should look (optional, paste a past post)</label>
+          <textarea style={{ ...inp, width: '100%', boxSizing: 'border-box', minHeight: 70, resize: 'vertical' }} value={d.example || ''} onChange={(e) => { set('example', e.target.value); setPreview(null) }}
+            placeholder="Turri copies the layout and style, with fresh numbers." />
+        </>}
+
+        <label style={lbl}>Email recipients to show at the top (optional)</label>
+        <div style={{ display: 'grid', gridTemplateColumns: '40px 1fr', gap: 6, alignItems: 'center' }}>
+          <span style={{ fontSize: 13 }}>To</span>
+          <input style={{ ...inp, boxSizing: 'border-box' }} value={d.email_to || ''} placeholder="name@company.com, name2@company.com" onChange={(e) => set('email_to', e.target.value)} />
+          <span style={{ fontSize: 13 }}>Cc</span>
+          <input style={{ ...inp, boxSizing: 'border-box' }} value={d.email_cc || ''} placeholder="optional" onChange={(e) => set('email_cc', e.target.value)} />
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 4 }}>For drafts someone forwards by email: the post starts with these To/Cc lines exactly as typed.</div>
+
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, fontSize: 13.5 }}>
+          <input type="checkbox" checked={!!d.notify_owner} onChange={(e) => set('notify_owner', e.target.checked)} /> Tell me if it fails or gets skipped
+        </label>
+      </>}
 
       <label style={lbl}>When (Eastern time)</label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
