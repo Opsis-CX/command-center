@@ -223,7 +223,13 @@ export default function Schedule() {
     const partial = silent && fullLoaded.current
     const cutoff = etDateDaysAgo(7)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      // getSession reads the local session (no network call); fall back to getUser only
+      // if it is empty. A failed/slow auth request used to return null here and crash with
+      // "null is not an object (evaluating 'user.id')" mid-claim.
+      const { data: { session } } = await supabase.auth.getSession()
+      let user = session?.user
+      if (!user) { const r = await supabase.auth.getUser(); user = r?.data?.user }
+      if (!user) throw new Error('Your sign-in expired. Please refresh the page and sign in again.')
       if (!partial) await loadMyWave()
       const [meRes, profRes, tierRes, schRes, blkRes, clmRes, audRes, recRes, certRes, trdRes, vtoRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
