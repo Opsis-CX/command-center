@@ -86,11 +86,18 @@ export default function ProfileMenu() {
     if (!usingNewPermissions()) { setAccessRoles(null); return }
     let live = true
     if (!userId) return
-    supabase.from('access_assignments').select('access_roles(name, is_owner, archived_at)').eq('profile_id', userId).then(({ data: rows }) => {
+    // their own access name (set on Access & Permissions → People) wins; else their role names; else "Custom access" if set by hand
+    Promise.all([
+      supabase.from('access_assignments').select('access_roles(name, is_owner, archived_at)').eq('profile_id', userId),
+      supabase.from('access_person_settings').select('access_label').eq('profile_id', userId).maybeSingle(),
+      supabase.from('access_overrides').select('id').eq('profile_id', userId).eq('effect', 'add').limit(1),
+    ]).then(([ra, ps, ov]) => {
       if (!live) return
-      const list = (rows || []).map(r => r.access_roles).filter(r => r && !r.archived_at)
+      const list = (ra.data || []).map(r => r.access_roles).filter(r => r && !r.archived_at)
         .sort((a, b) => (b.is_owner ? 1 : 0) - (a.is_owner ? 1 : 0)).map(r => r.name)
-      setAccessRoles(list.length ? [...new Set(list)] : null)
+      const own = (ps.data?.access_label || '').trim()
+      const isOwner = (ra.data || []).some(r => r.access_roles?.is_owner && !r.access_roles?.archived_at)
+      setAccessRoles(own && !isOwner ? [own] : list.length ? [...new Set(list)] : (ov.data || []).length ? ['Custom access'] : null)
     })
     return () => { live = false }
   }, [userId, level, appRole])

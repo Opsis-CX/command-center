@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
+import PersonAccess from './PersonAccess'
 import { supabase } from '../lib/supabase'
 import { hasPerm, loadPermissions, permScope, isAccessOwner } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
@@ -89,6 +90,7 @@ function RolesTab({ initialRoleId = null }) {
   const [showArchived, setShowArchived] = useState(false)
   const [delegation, setDelegation] = useState([])    // { role_id, assignable_role_id }
   const [levels, setLevels] = useState({})            // profile_id → level
+  const [handRaw, setHandRaw] = useState({ adds: [], labels: {} })   // 12/3: people whose access is set by hand
 
   const load = useCallback(async () => {
     const [c, r, g, a, p, pr, cl] = await Promise.all([
@@ -111,12 +113,19 @@ function RolesTab({ initialRoleId = null }) {
     setPeople(Object.fromEntries((p.data || []).map(x => [x.id, x.full_name])))
     setProjects(Object.fromEntries((pr.data || []).map(x => [x.id, x.name])))
     setClients(Object.fromEntries((cl.data || []).map(x => [x.id, x.name])))
+    const [ov, ls] = await Promise.all([
+      supabase.from('access_overrides').select('profile_id').eq('effect', 'add'),
+      supabase.from('access_person_settings').select('profile_id, access_label'),
+    ])
+    setHandRaw({ adds: [...new Set((ov.data || []).map(x => x.profile_id))], labels: Object.fromEntries((ls.data || []).map(x => [x.profile_id, x.access_label])) })
     setLoading(false)
     return r.data || []
   }, [])
   useEffect(() => { load().then(rs => { if (rs.length && !selId) setSelId(initialRoleId && rs.some(r => r.id === initialRoleId) ? initialRoleId : rs[0].id) }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const catByKey = useMemo(() => Object.fromEntries(catalog.map(c => [c.key, c])), [catalog])
+  const handPeople = handRaw.adds.filter(pid => !assigns.some(a => a.profile_id === pid) && people[pid])
+    .map(pid => ({ id: pid, name: people[pid], label: handRaw.labels[pid] })).sort((a, b) => a.name.localeCompare(b.name))
   const permsOf = useCallback((roleId) => new Set(grants.filter(g => g.role_id === roleId).map(g => g.perm_key)), [grants])
   const peopleOf = (roleId) => assigns.filter(a => a.role_id === roleId)
 
@@ -231,6 +240,19 @@ function RolesTab({ initialRoleId = null }) {
     const rs = await load(); setSelId(rs[0]?.id || null); setMsg({ kind: 'ok', text: 'Role archived.' })
   }
 
+  // Delete a role for good (12/3). People who still have it switch to "set by hand" and keep every box they have today.
+  const [delAsk, setDelAsk] = useState(null)
+  async function deleteRole(r) {
+    if (!r?.id || r.is_owner || !canEdit) return
+    const n = peopleOf(r.id).length
+    if (delAsk !== r.id) { setDelAsk(r.id); return setMsg({ kind: 'err', text: n ? `${n} ${n === 1 ? 'person has' : 'people have'} “${r.name}”. Click Delete again to delete it — they'll switch to "set by hand" and keep every box they have today.` : `Click Delete again to delete “${r.name}” for good.` }) }
+    setDelAsk(null)
+    const { data, error } = await supabase.rpc('access_role_delete', { p_role: r.id, p_keep_people: n > 0 })
+    if (error) return setMsg({ kind: 'err', text: friendly(error) })
+    const rs = await load(); setSelId(rs[0]?.id || null)
+    setMsg({ kind: 'ok', text: `Deleted “${data?.deleted || r.name}”.${data?.moved ? ` ${data.moved} ${data.moved === 1 ? 'person' : 'people'} now have access set by hand, with the same boxes.` : ''}` })
+  }
+
   if (loading) return <div className="page-sub" style={{ padding: 20 }}>Loading roles…</div>
   const shown = roles.filter(r => !q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()))
   const scopeText = (a) => a.scope_type === 'all' ? ['Everything']
@@ -271,6 +293,13 @@ function RolesTab({ initialRoleId = null }) {
               </button>
             )
           })}
+          {handPeople.length > 0 && (
+            <div style={{ borderTop: '1px solid var(--line)', padding: '10px 12px' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink-soft)', marginBottom: 4 }}>Set by hand (no role)</div>
+              {handPeople.map(p => <div key={p.id} style={{ fontSize: 13, padding: '4px 0' }}>{p.name}{p.label ? <span className="page-sub" style={{ margin: 0 }}> · {p.label}</span> : null}</div>)}
+              <div className="page-sub" style={{ fontSize: 11.5, margin: '4px 0 0' }}>Change their boxes on the People tab.</div>
+            </div>
+          )}
           {archived.length > 0 && (
             <div style={{ borderTop: '1px solid var(--line)' }}>
               <button className="rm-role" style={{ borderBottom: 0, fontSize: 13, color: 'var(--ink-soft)' }} onClick={() => setShowArchived(v => !v)}>
@@ -280,6 +309,7 @@ function RolesTab({ initialRoleId = null }) {
                 <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px 8px', fontSize: 13 }}>
                   <span>{r.icon}</span><span style={{ flex: 1, color: 'var(--ink-soft)' }}>{r.name}</span>
                   {canEdit && <button className="rm-row-all" onClick={() => restoreRole(r)}>↩ Restore</button>}
+                  {canEdit && <button className="rm-row-all" style={{ color: '#B91C1C' }} onClick={() => deleteRole(r)}>{delAsk === r.id ? 'Click to delete' : 'Delete'}</button>}
                 </div>
               ))}
             </div>
@@ -427,7 +457,9 @@ function RolesTab({ initialRoleId = null }) {
                 {dirty && <button className="btn btn-ghost" onClick={() => { setMsg(null); setLeaveAsk(false); if (draft.id) { const id = draft.id; setSelId(null); setTimeout(() => setSelId(id)) } else { setSelId(roles[0]?.id || null); setDraft(null) } }}>Discard changes</button>}
                 <span style={{ flex: 1 }} />
                 {draft.id && <button className="btn btn-ghost" onClick={() => newRole({ ...draft, perms: draft.perms })}>⧉ Duplicate</button>}
+                {draft.id && !draft.is_owner && <div className="page-sub" style={{ flexBasis: '100%', fontSize: 12, margin: '4px 0 0' }}>Changing a box here changes it for everyone with this role, except boxes changed just for one person on the People tab. Those stay the way they were set.</div>}
                 {draft.id && !draft.is_owner && <button className="btn btn-ghost" style={{ color: 'var(--failed, #B91C1C)' }} onClick={archive}>Archive</button>}
+                {draft.id && !draft.is_owner && canEdit && <button className="btn btn-ghost" style={{ color: 'var(--failed, #B91C1C)', borderColor: '#F0C4BC' }} onClick={() => deleteRole(draft)}>{delAsk === draft.id ? 'Click to delete for good' : 'Delete'}</button>}
                 <span className="page-sub" style={{ fontSize: 12, width: '100%' }}>{draft.is_owner ? 'All permissions' : `${draft.perms.size} of ${catalog.length} permissions`}{dirty ? ' · unsaved changes' : ''}</span>
               </div>
             )}
@@ -572,6 +604,7 @@ function ScopePicker({ value, onChange, clients, projects, inMyScope, myAll }) {
 }
 
 function PeopleTab({ onOpenRole }) {
+  const [labels, setLabels] = useState({})   // profile_id → access name (12/3)
   const [people, setPeople] = useState([])
   const [roles, setRoles] = useState([])
   const [grants, setGrants] = useState([])
@@ -616,6 +649,8 @@ function PeopleTab({ onOpenRole }) {
     ])
     setLevels(Object.fromEntries((lv.data || []).map(x => [x.profile_id, x.level])))
     setDelegation(dl.data || []); setAuthority(au.data || null)
+    const { data: ls } = await supabase.from('access_person_settings').select('profile_id, access_label')
+    setLabels(Object.fromEntries((ls || []).filter(x => x.access_label).map(x => [x.profile_id, x.access_label])))
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -755,7 +790,7 @@ function PeopleTab({ onOpenRole }) {
                 <span className="rm-dot" style={{ background: 'var(--canvas)', fontSize: 13, fontWeight: 700 }}>{(x.full_name || '?').split(' ').map(w => w[0]).slice(0, 2).join('')}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{x.full_name}</span>
-                  <span className="page-sub" style={{ fontSize: 12 }}>{rs.length ? rs.map(r => r.icon + ' ' + r.name).join(' · ') : 'No roles yet'}{nAdj ? ` · ✎ ${nAdj} adjustment${nAdj === 1 ? '' : 's'}` : ''}</span>
+                  <span className="page-sub" style={{ fontSize: 12 }}>{labels[x.id] ? labels[x.id] + (rs.length ? '' : ' (set by hand)') : rs.length ? rs.map(r => r.icon + ' ' + r.name).join(' · ') : nAdj ? 'Set by hand' : 'No roles yet'}{nAdj ? ` · ✎ ${nAdj} adjustment${nAdj === 1 ? '' : 's'}` : ''}</span>
                 </span>
               </button>
             )
@@ -863,50 +898,10 @@ function PeopleTab({ onOpenRole }) {
             )}
           </div>
 
-          {/* ---- Per-person adjustments ---- */}
-          <div style={{ padding: 16, borderBottom: '1px solid var(--line)' }}>
-            <div style={{ fontWeight: 700, marginBottom: 4 }}>Adjust for {sel.full_name.split(' ')[0]}</div>
-            <div className="page-sub" style={{ fontSize: 12.5, marginBottom: 10 }}>Fine-tune just this person without making a new role. ➖ Remove always wins over their roles. Only Administrators and Owners can adjust, and never above the person's access level.</div>
-            {myAdj.length === 0 && <div className="page-sub" style={{ fontSize: 13, marginBottom: 8 }}>No adjustments — they get exactly what their roles give.</div>}
-            {myAdj.map(o => {
-              const c = catByKey[o.perm_key]
-              return (
-                <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', flexWrap: 'wrap' }}>
-                  <span className="rm-chip" style={{ background: o.effect === 'add' ? '#ECFDF5' : '#FEF2F2', color: o.effect === 'add' ? '#047857' : '#B91C1C' }}>{o.effect === 'add' ? '➕ Added' : '➖ Removed'}</span>
-                  <span style={{ fontSize: 13.5, fontWeight: 600 }}>{c ? `${c.module_label}: ${c.label}` : o.perm_key}</span>
-                  {o.effect === 'add' && c?.scopeable && <span className="page-sub" style={{ fontSize: 12.5 }}>· {scopeLabel(o, clients, projects)}</span>}
-                  {canAdjust && <button className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '3px 9px', color: '#B91C1C' }} disabled={busy}
-                    onClick={() => removeRow('access_overrides', o, 'Adjustment removed.')}>{sure === o.id ? 'Click to confirm' : 'Undo'}</button>}
-                </div>
-              )
-            })}
-            {canAdjust && !adjusting && <button className="btn btn-ghost" style={{ marginTop: 6 }} onClick={() => setAdjusting({ perm_key: '', effect: 'add', ...defaultScope() })}>✎ Add an adjustment</button>}
-            {canAdjust && adjusting && (
-              <div style={{ border: '1px dashed var(--line)', borderRadius: 10, padding: 12, marginTop: 8 }}>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-                  <select value={adjusting.effect} onChange={e => setAdjusting(x => ({ ...x, effect: e.target.value }))} style={{ padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 9, fontFamily: 'inherit', fontSize: 13.5, background: 'var(--surface)', color: 'var(--ink)' }}>
-                    <option value="add">➕ Add</option><option value="remove">➖ Remove</option>
-                  </select>
-                  <select value={adjusting.perm_key} onChange={e => setAdjusting(x => ({ ...x, perm_key: e.target.value }))} style={{ padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 9, fontFamily: 'inherit', fontSize: 13.5, background: 'var(--surface)', color: 'var(--ink)', minWidth: 280, flex: 1 }}>
-                    <option value="">Choose a permission…</option>
-                    {permOptions.map(([mod, items]) => (
-                      <optgroup key={mod} label={mod}>
-                        {items.filter(c => adjusting.effect === 'remove' || rankOf(c.min_level) <= rankOf(levelOfPerson(sel.id))).map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
-                      </optgroup>
-                    ))}
-                  </select>
-                </div>
-                {adjusting.effect === 'add' && catByKey[adjusting.perm_key]?.scopeable && (<>
-                  <div className="page-sub" style={{ fontSize: 12.5, fontWeight: 700, margin: '4px 0 6px' }}>Where does it apply?</div>
-                  <ScopePicker value={adjusting} onChange={v => setAdjusting(x => ({ ...x, ...v }))} clients={clients} projects={projects} inMyScope={inMyScope} myAll={myScope.all} />
-                </>)}
-                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                  <button className="btn btn-primary" disabled={!adjusting.perm_key || busy} onClick={saveAdjustment}>Save adjustment</button>
-                  <button className="btn btn-ghost" onClick={() => setAdjusting(null)}>Cancel</button>
-                </div>
-              </div>
-            )}
-          </div>
+          {/* ---- Their boxes (12/3): full grid — start from a role and change boxes just for them, or set every box by hand ---- */}
+          <PersonAccess person={sel} mine={mine} myAdj={myAdj} roleById={roleById} permsOf={permsOf} catalog={catalog}
+            canAdjust={canAdjust} canAssign={canAssign} isSelf={sel.id === user?.id} onChanged={load}
+            onAddRole={() => setAdding({ role_id: '', ...defaultScope() })} />
 
           {/* ---- Authority: who/what this person can manage ---- */}
           {(() => {
