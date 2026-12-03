@@ -338,6 +338,10 @@ function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources:
       input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     },
     ...(mode === "post" ? [{
+      name: "write_post",
+      description: "Hand over the finished post. Call this exactly once, when the post is ready. Only the text in `post` is published, so put nothing else in it: no notes, no working, no preamble.",
+      input_schema: { type: "object", properties: { post: { type: "string", description: "The finished post, in markdown, starting with the bold title line." } }, required: ["post"] },
+    }, {
       name: "skip_post",
       description: "Do NOT post this time. Use only when a check in the post's rules fails (e.g. the data looks incomplete). Give a short reason; the person who set up the post is told.",
       input_schema: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
@@ -366,7 +370,7 @@ Right now it is ${now.weekday} ${now.date}, ${now.time} Eastern.`;
 
 HOW YOU ANSWER
 - Look things up before answering any question about Command Center data. Never guess or invent numbers, names or dates. If the data doesn't answer it, say so plainly.
-- Use count_by for "how many" questions and query_data to list or read details. Chain lookups when needed (e.g. task_assignees → tasks, ai_qa_reviews → ai_qa_calls).
+- Use count_by for "how many" questions and query_data to list or read details. Never count or add up rows yourself: every total, count or sum you state must come straight from count_by (or a report). Chain lookups when needed (e.g. task_assignees → tasks, ai_qa_reviews → ai_qa_calls).
 - Dates are Eastern. "This week" = Monday to today. Say which dates you used.
 - You can only see what this person is allowed to see. If a lookup comes back empty or errors in a way that looks like a permission limit, say "I can't see that with your access" rather than "there are none".
 - Lead with the answer in one or two sentences, then the key numbers. Short paragraphs, bullets, or a small markdown table. Use people's and brands' names, never raw ids.
@@ -382,7 +386,9 @@ LIMITS
 
 HOW YOU WRITE THE POST
 - Follow the instruction exactly. Look up fresh data first; never guess or invent numbers, names or dates.
-- Write ONLY the post itself — no preamble like "Here's the post", no questions back, no sign-off asking for feedback.
+- Every count, total or sum must come straight from count_by (or a report). Never count or add up rows yourself. Percentages = count_by numbers divided, rounded as the rules say.
+- Do your working silently in tool calls. When the post is ready, call write_post with ONLY the finished post.
+- The post itself has no preamble like "Here's the post", no questions back, no sign-off asking for feedback.
 - Start with a short bold title line that says what the post is and the dates it covers (Eastern).
 - Then the key numbers: short bullets or a small markdown table. Use people's and brands' names, never ids.
 - Keep it tight enough to read in chat (usually under 200 words). Friendly, upbeat, clear.
@@ -427,6 +433,8 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
       if (resp.stop_reason === "tool_use" && uses.length) {
         const skip = uses.find((b: any) => b.name === "skip_post" && mode === "post");
         if (skip) return { final: "", skipped: String(skip.input?.reason || "A check in the rules didn't pass.").slice(0, 500), toolsUsed, inTok, outTok };
+        const done = uses.find((b: any) => b.name === "write_post" && mode === "post");
+        if (done) return { final: String(done.input?.post || ""), skipped: null as string | null, toolsUsed, inTok, outTok };
         const results: any[] = [];
         for (const b of uses) {
           let out: any;
@@ -491,7 +499,7 @@ async function makePost(post: any, settings: any, sources: Record<string, Source
     String(post.rules || "").trim() ? `THIS POST'S RULES\n${post.rules.trim()}` : "",
     String(post.checks || "").trim() ? `CHECKS BEFORE POSTING (if any fails, call skip_post)\n${post.checks.trim()}` : "",
     String(post.example || "").trim() ? `EXAMPLE OF HOW IT SHOULD LOOK (match the layout, use fresh numbers)\n${post.example.trim()}` : "",
-    "(Your final reply is published to the channel exactly as written. Start directly with the bold title line. Don't add To/Cc lines; they're added for you.)",
+    "(When ready, call write_post with only the finished post, starting with the bold title line. Don't add To/Cc lines; they're added for you.)",
   ].filter(Boolean).join("\n\n");
   const r = await brain.run([{ role: "user", content: parts }]);
   if (r.skipped) throw new Skipped(r.skipped);
