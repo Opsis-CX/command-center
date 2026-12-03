@@ -278,6 +278,14 @@ export default function ClientDashboard() {
           <p className="page-sub" style={{ margin: 0 }}>Last {period} day{period === 1 ? '' : 's'}{cfg.compare ? ` vs the ${period} days before` : ''}. Numbers, goals and sections come from Setup.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          {info.opsis && projects.length > 0 && (
+            <label style={{ fontSize: 13, color: 'var(--ink-soft)', display: 'flex', alignItems: 'center', gap: 6 }}>Project
+              <select value={pick} onChange={e => setPick(e.target.value)} style={{ height: 40, borderRadius: 8, padding: '0 10px', minWidth: 180 }}>
+                <option value="overall">All projects</option>
+                {projects.map(p => <option key={p.key} value={p.key}>{p.key === 'other' ? 'Everything else (not assigned)' : shortName(p.name)}</option>)}
+              </select>
+            </label>
+          )}
           <label style={{ fontSize: 13, color: 'var(--ink-soft)', display: 'flex', alignItems: 'center', gap: 6 }}>Show
             <select value={period} onChange={e => setDays(Number(e.target.value))} style={{ height: 40, borderRadius: 8, padding: '0 10px' }}>
               {[...new Set([1, 7, 14, 30, 60, 90, info.days])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{d === 1 ? 'Today' : `Last ${d} days`}</option>)}
@@ -287,14 +295,11 @@ export default function ClientDashboard() {
         </div>
       </div>
 
-      {info.opsis && projects.length > 0 && (
-        <div role="tablist" aria-label="Client project" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-          {[{ key: 'overall', name: 'All projects' }, ...projects].map(p => (
-            <button key={p.key} type="button" role="tab" aria-selected={pick === p.key} onClick={() => setPick(p.key)}
-              className={'btn ' + (pick === p.key ? 'btn-primary' : 'btn-ghost')} style={{ minHeight: 44, borderRadius: 999 }}>
-              {p.key === 'overall' ? p.name : shortName(p.name)}
-            </button>
-          ))}
+      {info.opsis && pick === 'other' && detail && (
+        <div className="card" style={{ padding: '10px 14px', marginBottom: 14, fontSize: 13.5 }}>
+          <b>Everything else</b> = calls from brands that aren't assigned to a client project yet
+          {Object.keys(detail.brands || {}).filter(b => b !== '—').length ? `: ${Object.keys(detail.brands).filter(b => b !== '—').sort().join(', ')}.` : ' (none in this period).'}
+          {' '}Assign them in <Link to="/cc-clients">Contact center clients</Link>.
         </div>
       )}
 
