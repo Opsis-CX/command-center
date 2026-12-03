@@ -4,7 +4,8 @@
 // checks the signed-in person again.
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import OpsisQAPortal from './OpsisQAPortal'
-import { useWorkspace } from '../lib/workspace'
+import ClientDashboard from './ClientDashboard'
+import { useWorkspace, OPSIS_CX } from '../lib/workspace'
 import { canAny } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
 
@@ -15,6 +16,13 @@ export default function WorkspacePage() {
   const { view } = useParams()
   const navigate = useNavigate()
   if (MERGED[view]) return <Navigate to={MERGED[view]} replace />
+  return <WorkspaceRoute view={view} navigate={navigate} />
+}
+// Client dashboard (12/3, STAGING): the Opsis CX workspace gets the configurable, by-project Client dashboard.
+// Client workspaces (GCo…) keep their portal's Overview exactly as it is.
+function WorkspaceRoute({ view, navigate }) {
+  const { id, clientId } = useWorkspace()
+  if ((view || 'overview') === 'overview' && !id && clientId === OPSIS_CX) return <ClientDashboard />
   return <WorkspaceView view={view || 'overview'} onView={(v) => { if (v && v !== view) navigate('/w/' + v + window.location.hash, { replace: true }) }} />
 }
 
