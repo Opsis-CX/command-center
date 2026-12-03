@@ -41,6 +41,8 @@ export default function ProfileMenu() {
   // or ⤢ to open that client's portal in a pop-up. No new tabs.
   const ws = useWorkspace()
   const adminNav = useAdminNav()   // Admin settings (11/27): shown when there's at least one setup page this person can open
+  // Turri settings (12/3, Brittney): her own item, since she's for all of Command Center. Same access as the /turri settings page.
+  const canTurri = adminNav.some(g => g.items.some(i => i.to === '/turri'))
   // Settings moved here from the bottom of the sidebar (11/27): theme, menu style, page labels, password.
   const [oneMenu, setOneMenu] = useOneMenu()
   const [theme, setThemeState] = useState(getTheme())
@@ -221,6 +223,7 @@ export default function ProfileMenu() {
             </div>
           )}
           {adminNav.length > 0 && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/admin')}><AdminIcon /> <span className="hd-mi-label">Admin settings</span></button>}
+          {canTurri && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/turri')} title="Turri, the Command Center assistant: her name, automated posts and what she can answer"><span aria-hidden="true" style={{ width: 20, textAlign: 'center', fontSize: 17, lineHeight: 1, flex: 'none' }}>🪼</span> <span className="hd-mi-label">Turri settings</span></button>}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/help')}><HelpIcon /> <span className="hd-mi-label">Help &amp; Support</span></button>
           <div className="hd-sep" />
           <button type="button" role="menuitem" className="hd-mi" onClick={() => { close(); signOut() }}><LogoutIcon /> <span className="hd-mi-label">Log out</span></button>

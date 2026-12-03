@@ -11,7 +11,9 @@
 // ============================================================
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useSearchParams } from 'react-router-dom'
 import { mdToHtml } from '../components/Turri'
+import ServiceAccount from './ServiceAccount'
 
 const ENGINES = [
   { provider: 'anthropic', model: 'claude-sonnet-4-6', label: 'Claude Sonnet (Anthropic, direct)' },
@@ -20,7 +22,32 @@ const ENGINES = [
   { provider: 'gateway', model: 'google/gemini-2.5-pro', label: 'Google Gemini 2.5 Pro via Vercel AI Gateway' },
 ]
 
+// Two tabs (12/3, Brittney): everything about Turri in one place, opened from the account menu → Turri settings.
+//  - Assistant: what she answers and who can ask
+//  - Service account: her name/emoji and the automated reports and alerts she posts (was /service-account)
 export default function TurriSettings() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'account' ? 'account' : 'assistant'
+  const tabBtn = (k, label) => (
+    <button key={k} onClick={() => setParams(k === 'assistant' ? {} : { tab: k }, { replace: true })}
+      style={{ padding: '8px 14px', border: 0, borderBottom: `2px solid ${tab === k ? 'var(--accent)' : 'transparent'}`, background: 'transparent', color: tab === k ? 'var(--ink)' : 'var(--ink-soft)', fontWeight: tab === k ? 700 : 500, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>{label}</button>
+  )
+  return (
+    <div style={{ maxWidth: 980 }}>
+      <div style={{ marginBottom: 10 }}>
+        <h1 className="page-title">🪼 Turri settings</h1>
+        <p className="page-sub">Turri is Command Center's own assistant and the account automated posts come from.</p>
+      </div>
+      <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 16 }}>
+        {tabBtn('assistant', 'Assistant')}
+        {tabBtn('account', 'Service account & posts')}
+      </div>
+      {tab === 'account' ? <ServiceAccount /> : <AssistantSettings />}
+    </div>
+  )
+}
+
+function AssistantSettings() {
   const [s, setS] = useState(null)
   const [sources, setSources] = useState([])
   const [log, setLog] = useState([])
@@ -71,11 +98,8 @@ export default function TurriSettings() {
   const known = ENGINES.some((e) => `${e.provider}|${e.model}` === engineKey)
 
   return (
-    <div style={{ maxWidth: 980 }}>
-      <div style={{ marginBottom: 14 }}>
-        <h1 className="page-title">🪼 Turri</h1>
-        <p className="page-sub">Command Center's own assistant. She answers from your data, as the person asking, so everyone only gets answers from what they're allowed to see. Read-only: her one action is filing a Help Center ticket when someone asks.</p>
-      </div>
+    <div>
+      <p className="page-sub" style={{ marginTop: 0, marginBottom: 14 }}>She answers from Command Center's data as the person asking, so everyone only gets answers from what they're allowed to see. Read-only: her one action is filing a Help Center ticket when someone asks.</p>
       {msg && <div className="card" style={{ marginBottom: 12, padding: '10px 14px', color: msg.ok ? 'var(--ink)' : '#b42318' }}>{msg.text}</div>}
 
       {stats && (
