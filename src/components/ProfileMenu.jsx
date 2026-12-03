@@ -79,6 +79,21 @@ export default function ProfileMenu() {
     if (sub === 'viewas' && !accounts) loadPreviewAccounts().then(setAccounts)
   }, [sub, accounts])
 
+  // 12/3 (Brittney): with Access & Permissions on, show the role(s) you hold there (Owner first) — that's what decides
+  // what you can see and do. The old profile role ("Admin") is only used when that system isn't on.
+  const [accessRoles, setAccessRoles] = useState(null)
+  useEffect(() => {
+    if (!usingNewPermissions()) { setAccessRoles(null); return }
+    let live = true
+    if (!userId) return
+    supabase.from('access_assignments').select('access_roles(name, is_owner, archived_at)').eq('profile_id', userId).then(({ data: rows }) => {
+      if (!live) return
+      const list = (rows || []).map(r => r.access_roles).filter(r => r && !r.archived_at)
+        .sort((a, b) => (b.is_owner ? 1 : 0) - (a.is_owner ? 1 : 0)).map(r => r.name)
+      setAccessRoles(list.length ? [...new Set(list)] : null)
+    })
+    return () => { live = false }
+  }, [userId, level, appRole])
   if (!userId) return null
   const name = me.full_name || user?.email?.split('@')[0] || 'User'
   const ini = initialsOf(name)
@@ -88,7 +103,8 @@ export default function ProfileMenu() {
   const canWeekly = usingNewPermissions() ? hasPerm('team.weekly_sync') : canAny(appRole, 'weekly_sync')
   const canEod = usingNewPermissions() ? (hasPerm('team.eod_submit') || hasPerm('team.eod_view'))
     : (isAdmin || isOwnerish || !String(appRole || '').toLowerCase().split(',').map(r => r.trim()).every(r => r === 'agent'))
-  const roleLabel = (level >= 100 || (roles || []).includes('owner')) ? 'Owner' : isAdmin ? 'Admin' : formatRole(appRole)
+  const oldLabel = (level >= 100 || (roles || []).includes('owner')) ? 'Owner' : isAdmin ? 'Admin' : formatRole(appRole)
+  const roleLabel = accessRoles ? accessRoles.join(' & ') : oldLabel
 
   const go = (path) => { close(); navigate(path) }
   const pickRole = async (a) => {
