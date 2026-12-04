@@ -1718,7 +1718,7 @@ function XmModeLayer() {
     <>
       <style>{XMODE_CSS}</style>
       <XmModeTrees />
-      <XmSleigh />
+      {/* Santa's sleigh + pines on the message box removed 12/4 (Brittney) */}
     </>
   )
 }
