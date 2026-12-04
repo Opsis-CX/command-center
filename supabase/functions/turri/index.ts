@@ -823,6 +823,46 @@ async function dispatch(userClient: SupabaseClient, payload: any) {
   return json({ ok: true, issue: issue.number, url: issue.html_url });
 }
 
+// An approver clicks "Merge into staging" on the Turri requests page (Brittney 12/4: no trip to GitHub).
+async function mergePr(userClient: SupabaseClient, payload: any) {
+  const { data: can } = await userClient.rpc("is_turri_approver");
+  if (!can) return json({ error: "Only Turri's approvers can do this." }, 403);
+  const { data: r } = await admin.from("turri_requests").select("*").eq("id", String(payload?.request_id || "")).maybeSingle();
+  if (!r) return json({ error: "Request not found." }, 404);
+  if (r.status === "done") return json({ ok: true, status: "done" });
+  if (r.status !== "review" || !r.github_pr) return json({ error: "There's no finished change to merge for this request yet." }, 400);
+  let pr: any;
+  try { pr = await gh(`/repos/${GH_REPO}/pulls/${r.github_pr}`); } catch (e) { return json({ error: String((e as Error).message || e) }, 502); }
+  // Only ever merge Claude's own branch for THIS request, into staging.
+  const head = String(pr?.head?.ref || "");
+  if (pr?.base?.ref !== "staging" || !head.startsWith("claude/") || !head.includes(`issue-${r.github_issue}`)) {
+    return json({ error: "That pull request doesn't look like Claude's change for this request, so I won't merge it. Check it on GitHub." }, 400);
+  }
+  if (!pr.merged) {
+    if (pr.state !== "open") return json({ error: "That pull request was closed without merging." }, 400);
+    if (pr.mergeable === false) return json({ error: "GitHub says this change conflicts with staging. Ask Claude to update it (comment @claude on the pull request), or merge it on GitHub." }, 409);
+    try {
+      await gh(`/repos/${GH_REPO}/pulls/${r.github_pr}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", sha: pr.head.sha }) });
+    } catch (e) {
+      const msg = String((e as Error).message || e);
+      const hint = /403|Resource not accessible/i.test(msg) ? " (Turri's GitHub key needs \"Contents\" and \"Pull requests\" set to Read and write.)" : "";
+      return json({ error: `GitHub wouldn't merge it: ${msg}${hint}` }, 502);
+    }
+  }
+  const myId = (await userClient.auth.getUser()).data.user?.id || null;
+  const { data: me } = await admin.from("profiles").select("full_name").eq("id", myId || "").maybeSingle();
+  const { data: upd } = await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), done_by: myId })
+    .eq("id", r.id).neq("status", "done").select("id");
+  if (upd?.length && r.channel_id) {
+    await admin.rpc("turri_reply", {
+      p_channel: r.channel_id, p_parent: r.thread_id,
+      p_body: `<p>✅ <strong>Done.</strong> ${esc(me?.full_name || "An approver")} merged the change into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${r.github_pr}</a>). It reaches the live Command Center with the next staging → live update.</p>`,
+      p_notify: r.asker_id ? [r.asker_id] : [], p_title: null,
+    });
+  }
+  return json({ ok: true, status: "done" });
+}
+
 async function githubPr(payload: any) {
   const n = Number(payload?.pr);
   if (!Number.isInteger(n) || n <= 0) return json({ error: "pr required" }, 400);
@@ -846,9 +886,10 @@ async function githubPr(payload: any) {
     return json({ ok: true, status: "done" });
   }
   if (pr.state === "open") {
+    const link = `/turri-requests?id=${r.id}`;
     if (r.github_pr === n && r.status === "review") return json({ ok: true, skipped: "already posted" });
     await admin.from("turri_requests").update({ status: "review", github_pr: n, github_pr_url: pr.html_url }).eq("id", r.id);
-    await post(`<p>🔎 <strong>Ready to review.</strong> Claude built the change: <a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>. Brittney, Becky or Corinne: merge it into staging when it looks right, and I'll mark this done.</p>`, approvers);
+    await post(`<p>🔎 <strong>Ready to review.</strong> Claude built the change: <a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>. Brittney, Becky or Corinne: when it looks right, click <strong>Merge into staging</strong> on the <a href="${link}" target="_blank" rel="noopener noreferrer">Turri requests page</a> and I'll mark this done.</p>`, approvers);
     return json({ ok: true, status: "review" });
   }
   return json({ ok: true, skipped: `pr ${pr.state}` });
@@ -916,6 +957,9 @@ Deno.serve(async (req: Request) => {
     const r = await runOne(post, "manual", settings, sources);
     return json(r, r.ok ? 200 : 500);
   }
+
+  // ---- Merge Claude's finished change into staging ----
+  if (payload?.action === "merge_pr") return await mergePr(userClient, payload);
 
   // ---- Send an approved (non-setting) request to Claude ----
   if (payload?.action === "dispatch") return await dispatch(userClient, payload);
