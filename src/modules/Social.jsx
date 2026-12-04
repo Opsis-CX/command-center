@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Toast, panel } from './financeBits'
-import { useAuth } from '../lib/auth'
 
 // ============================================================
 // SOCIAL (2026-12-03, Becky)
 // One place to schedule posts for each brand (Opsis CX, MyStory2Color, ...).
 // Connect a brand's Facebook Page + linked Instagram Business account, write a post, add images,
 // pick accounts and a time. A 5-minute job (social-publish edge function) posts it.
-// Admins + people in social_users (RLS on can_use_social(), 2026-12-04). Connecting /
-// disconnecting accounts stays admin-only (social-connect). Page tokens never reach the browser.
+// Admins + people in social_users (RLS on can_use_social(), 2026-12-04). Anyone with access can also
+// connect / disconnect accounts (social-connect checks can_use_social()). Page tokens never reach the browser.
 // Instagram needs at least one image; images are converted to JPEG on upload (Instagram only takes JPEG).
 // ============================================================
 
@@ -59,16 +58,14 @@ export default function Social() {
   const [accounts, setAccounts] = useState([])
   const [posts, setPosts] = useState([])
   const [configured, setConfigured] = useState(null)
-  const { isAdmin } = useAuth() // only admins connect/disconnect accounts
+  const canConnect = true // anyone who can open Social can connect/disconnect accounts (2026-12-04)
   const [tab, setTab] = useState('upcoming')
   const [f, setF] = useState(blank())
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [toast, setToast] = useState('')
   const fileRef = useRef(null)
-  const editorRef = useRef(null)
-  const captionRef = useRef(null)
-  const [glow, setGlow] = useState(false)
+  const [open, setOpen] = useState(false) // post editor pop-up
   const timer = useRef(null)
   const flash = t => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 3500) }
 
@@ -88,9 +85,9 @@ export default function Social() {
   }, [brandId])
 
   useEffect(() => { loadBrands() }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { try { localStorage.setItem('social.brand', brandId) } catch { /* ignore */ } loadBrand(); setF(blank()) }, [brandId, loadBrand])
+  useEffect(() => { try { localStorage.setItem('social.brand', brandId) } catch { /* ignore */ } loadBrand(); setF(blank()); setOpen(false) }, [brandId, loadBrand])
   useEffect(() => {
-    if (isAdmin) supabase.functions.invoke('social-connect', { body: { op: 'status' } }).then(({ data }) => setConfigured(!!data?.configured))
+    if (canConnect) supabase.functions.invoke('social-connect', { body: { op: 'status' } }).then(({ data }) => setConfigured(!!data?.configured))
     const q = new URLSearchParams(window.location.search)
     if (q.get('connected')) { flash(`Connected ${q.get('connected')} account(s).`); window.history.replaceState({}, '', window.location.pathname) }
   }, [])
@@ -172,8 +169,17 @@ export default function Social() {
       const r = await supabase.functions.invoke('social-publish', { body: { op: 'publish_now', post_id: data.id } })
       flash(r.data?.status === 'published' ? 'Posted!' : r.data?.status ? 'Some accounts failed — see Needs attention.' : (r.data?.error || 'Couldn’t post.'))
     } else flash(status === 'draft' ? 'Draft saved.' : `Scheduled for ${fmtWhen(row.scheduled_at)}.`)
-    setBusy(''); setF(blank()); loadBrand()
+    setBusy(''); setF(blank()); setOpen(false); loadBrand()
   }
+
+  function openNew() { setErr(''); setF(blank()); setOpen(true) }
+  function closeEditor() { setOpen(false); setF(blank()); setErr('') }
+  // Esc closes the pop-up.
+  useEffect(() => {
+    if (!open) return
+    const k = e => { if (e.key === 'Escape' && !busy) closeEditor() }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [open, busy]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function edit(p, copy = false) {
     setErr('')
@@ -182,12 +188,7 @@ export default function Social() {
       account_ids: (p.account_ids || []).filter(id => acctById[id]), campaign: p.campaign || '',
       when: copy || !p.scheduled_at ? blank().when : toLocalInput(p.scheduled_at),
     })
-    // The app scrolls inside .main, not the window, so bring the editor itself into view.
-    setTimeout(() => {
-      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      captionRef.current?.focus({ preventScroll: true })
-      setGlow(true); setTimeout(() => setGlow(false), 1500)
-    }, 0)
+    setOpen(true)
   }
 
   async function retry(p) {
@@ -224,7 +225,7 @@ export default function Social() {
             </span>}
       </div>
 
-      {err && <div role="alert" style={{ ...panel, borderColor: '#FCA5A5', color: 'light-dark(#B91C1C, #F87171)', marginBottom: 12, padding: '10px 14px' }}>{err}</div>}
+      {err && !open && <div role="alert" style={{ ...panel, borderColor: '#FCA5A5', color: 'light-dark(#B91C1C, #F87171)', marginBottom: 12, padding: '10px 14px' }}>{err}</div>}
 
       {!brandId ? (
         <div style={panel}>Create a brand to get started (for example, <b>MyStory2Color</b>). Each brand gets its own connected accounts and post queue.</div>
@@ -237,23 +238,26 @@ export default function Social() {
                 <span key={a.id} title={a.last_error || ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--line)', borderRadius: 999, padding: '4px 10px', fontSize: 13, borderColor: a.status === 'error' ? '#FCA5A5' : 'var(--line)' }}>
                   {a.picture_url ? <img src={a.picture_url} alt="" style={{ width: 18, height: 18, borderRadius: '50%' }} /> : NET[a.network].ic}
                   {NET[a.network].ic} {a.handle || a.name}{a.status === 'error' && ' ⚠️'}
-                  {isAdmin && <button onClick={() => disconnect(a)} title="Disconnect" style={{ border: 0, background: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.6, padding: 0 }}>×</button>}
+                  {canConnect && <button onClick={() => disconnect(a)} title="Disconnect" style={{ border: 0, background: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.6, padding: 0 }}>×</button>}
                 </span>
               ))}
               {!accounts.length && <span style={{ opacity: 0.7, fontSize: 13 }}>None connected yet.</span>}
-              {isAdmin ? <button style={{ ...primary, marginLeft: 'auto' }} disabled={busy === 'connect' || configured === false} onClick={connect}>
+              {canConnect ? <button style={{ ...primary, marginLeft: 'auto' }} disabled={busy === 'connect' || configured === false} onClick={connect}>
                 {accounts.length ? 'Reconnect / add Pages' : 'Connect Facebook & Instagram'}
               </button> : <span style={{ marginLeft: 'auto', fontSize: 13, opacity: 0.7 }}>An admin connects accounts.</span>}
             </div>
-            {isAdmin && configured === false && <div style={{ fontSize: 13, marginTop: 8, opacity: 0.8 }}>Waiting on setup: the Meta app ID and secret need to be saved in integration_secrets (meta_app_id, meta_app_secret).</div>}
+            {canConnect && configured === false && <div style={{ fontSize: 13, marginTop: 8, opacity: 0.8 }}>Waiting on setup: the Meta app ID and secret need to be saved in integration_secrets (meta_app_id, meta_app_secret).</div>}
           </div>
 
-          <div ref={editorRef} style={{ ...panel, marginBottom: 18, scrollMarginTop: 12, transition: 'box-shadow .3s', boxShadow: glow ? '0 0 0 3px var(--brand, #1F6F5C)' : panel.boxShadow }}>
+          {open && (
+          <div className="modal-back open">
+          <div className="modal" role="dialog" aria-label={f.id ? 'Edit post' : 'New post'} style={{ width: 680 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{f.id ? 'Edit post' : 'New post'}</h2>
-              {f.id && <button style={btn} onClick={() => setF(blank())}>Cancel edit</button>}
+              <button onClick={closeEditor} disabled={!!busy} title="Close" aria-label="Close" style={{ ...btn, padding: '2px 10px', fontSize: 18, lineHeight: 1 }}>×</button>
             </div>
-            <textarea ref={captionRef} value={f.caption} onChange={e => set('caption', e.target.value)} rows={6} placeholder="Write your caption… emojis and #hashtags welcome" style={{ ...input, resize: 'vertical' }} />
+            {err && <div role="alert" style={{ border: '1px solid #FCA5A5', borderRadius: 8, color: 'light-dark(#B91C1C, #F87171)', marginBottom: 10, padding: '8px 12px', fontSize: 13 }}>{err}</div>}
+            <textarea autoFocus value={f.caption} onChange={e => set('caption', e.target.value)} rows={6} placeholder="Write your caption… emojis and #hashtags welcome" style={{ ...input, resize: 'vertical' }} />
             <div style={{ fontSize: 12, opacity: 0.65, textAlign: 'right', color: f.caption.length > IG_MAX ? '#DC2626' : undefined }}>{f.caption.length} / {IG_MAX}</div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '8px 0 12px' }}>
@@ -293,15 +297,19 @@ export default function Social() {
               <button style={primary} disabled={!!busy} onClick={() => save('scheduled')}>{f.id ? 'Save & schedule' : 'Schedule'}</button>
               <button style={btn} disabled={!!busy} onClick={() => save('draft')}>Save draft</button>
               <button style={btn} disabled={!!busy} onClick={() => window.confirm('Post this right now?') && save('scheduled', true)}>Post now</button>
+              <button style={{ ...btn, marginLeft: 'auto' }} disabled={!!busy} onClick={closeEditor}>Cancel</button>
             </div>
           </div>
+          </div>
+          )}
 
-          <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             {TABS.map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)} style={{ ...btn, ...(tab === k ? { background: 'var(--ink)', color: '#fff', borderColor: 'transparent' } : {}) }}>
                 {label} {count(k) ? `(${count(k)})` : ''}
               </button>
             ))}
+            <button style={{ ...primary, marginLeft: 'auto' }} onClick={openNew}>+ New post</button>
           </div>
 
           {!shown.length && <div style={{ ...panel, opacity: 0.75 }}>Nothing here yet.</div>}

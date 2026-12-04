@@ -1,6 +1,6 @@
 // social-connect — connect Facebook Pages (+ their linked Instagram Business accounts) to a Social brand.
 // Deployed with verify_jwt=false: Facebook's OAuth redirect (GET ?code&state) carries no JWT, so the
-// POST ops check the caller's JWT themselves (admins only, matching the social_* RLS).
+// POST ops check the caller's JWT themselves (anyone with Social access, matching the social_* RLS).
 // Secrets (env or integration_secrets): meta_app_id, meta_app_secret, optional meta_graph_version.
 //
 //   POST { op: 'start', brand_id, return_url }   -> { url }  (open it; Facebook asks which Pages to share)
@@ -37,14 +37,16 @@ async function getSecret(k: string): Promise<string | null> {
 }
 const graphVersion = async () => (await getSecret("meta_graph_version")) || "v24.0";
 
-async function requireAdmin(req: Request): Promise<string | null> {
+// Anyone who can use the Social page (admins + people in social_users, via can_use_social()) can connect
+// and disconnect accounts (2026-12-04, Becky: so Bre can link Opsis CX's pages).
+async function requireSocial(req: Request): Promise<string | null> {
   const auth = req.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return null;
   const userClient = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return null;
-  const { data: isAdmin } = await userClient.rpc("is_admin");
-  if (isAdmin) return user.id;
+  const { data: ok } = await userClient.rpc("can_use_social");
+  if (ok === true) return user.id;
   const { data: prof } = await admin.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
   return prof?.is_admin ? user.id : null;
 }
@@ -145,8 +147,8 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "GET") return handleCallback(url);
 
-  const uid = await requireAdmin(req);
-  if (!uid) return json({ error: "Admins only." }, 403);
+  const uid = await requireSocial(req);
+  if (!uid) return json({ error: "You don't have access to Social." }, 403);
   const body = await req.json().catch(() => ({}));
 
   if (body.op === "status") {
