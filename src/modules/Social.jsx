@@ -97,12 +97,14 @@ export default function Social() {
   const acctById = useMemo(() => Object.fromEntries(accounts.map(a => [a.id, a])), [accounts])
   const set = (k, v) => setF(p => ({ ...p, [k]: v }))
 
+  // Inline box instead of window.prompt (the desktop app doesn't support browser prompts).
+  const [brandDraft, setBrandDraft] = useState(null)
   async function newBrand() {
-    const name = window.prompt('Brand name (for example: MyStory2Color)')
+    const name = brandDraft
     if (!name?.trim()) return
     const { data, error } = await supabase.from('social_brands').insert({ name: name.trim() }).select().single()
     if (error) return setErr(error.message)
-    setBrands(b => [...b, data].sort((x, y) => x.name.localeCompare(y.name))); setBrandId(data.id)
+    setBrands(b => [...b, data].sort((x, y) => x.name.localeCompare(y.name))); setBrandId(data.id); setBrandDraft(null)
   }
 
   async function connect() {
@@ -201,7 +203,14 @@ export default function Social() {
           {!brands.length && <option value="">No brands yet</option>}
           {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-        <button style={btn} onClick={newBrand}>+ New brand</button>
+        {brandDraft === null
+          ? <button style={btn} onClick={() => setBrandDraft('')}>+ New brand</button>
+          : <span style={{ display: 'inline-flex', gap: 6 }}>
+              <input autoFocus value={brandDraft} onChange={e => setBrandDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') newBrand(); if (e.key === 'Escape') setBrandDraft(null) }}
+                placeholder="Brand name, e.g. MyStory2Color" style={{ ...input, width: 240 }} />
+              <button style={primary} onClick={newBrand} disabled={!brandDraft.trim()}>Add</button>
+              <button style={btn} onClick={() => setBrandDraft(null)}>Cancel</button>
+            </span>}
       </div>
 
       {err && <div role="alert" style={{ ...panel, borderColor: '#FCA5A5', color: 'light-dark(#B91C1C, #F87171)', marginBottom: 12, padding: '10px 14px' }}>{err}</div>}
