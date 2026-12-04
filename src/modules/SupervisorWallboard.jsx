@@ -306,8 +306,8 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
                     {colOn('logged_secs') && <td style={S.tdn}>{hm(r.logged_secs)}</td>}
                     {section !== 'board' && <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
                       {r.state !== 'offline' && r.state !== 'on_call' && (<>
-                        {r.state !== 'not_ready' && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'not_ready')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Not ready</button>}{' '}
-                        <button disabled={busyId === r.id} onClick={() => setAgent(r, 'offline')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Log out</button>
+                        {r.state !== 'not_ready' && (section !== 'supervisor' || opsPerm('supervisor.not_ready')) && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'not_ready')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Not ready</button>}{' '}
+                        {(section !== 'supervisor' || opsPerm('supervisor.logout')) && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'offline')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Log out</button>}
                       </>)}
                     </td>}
                   </tr>
@@ -320,7 +320,7 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
   )
   const activity = (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
-        <div style={S.card}>
+        {(section !== 'supervisor' || opsPerm('supervisor.lines')) && <div style={S.card}>
           <div style={{ fontWeight: 800, marginBottom: 8 }}>Phone lines</div>
           {(d.lines || []).length === 0 ? <p style={S.mut}>No lines in your view.</p> : (
             <table style={S.tbl}><thead><tr><th style={S.th}>Line</th><th style={S.th}>Calls</th><th style={S.th}>Answered</th><th style={S.th}>Missed</th></tr></thead>
@@ -329,8 +329,8 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
                   <td style={S.tdn}>{l.calls}</td><td style={S.tdn}>{l.answered}</td><td style={{ ...S.tdn, color: l.missed ? 'light-dark(#b91c1c, #e86464)' : undefined, fontWeight: l.missed ? 800 : 400 }}>{l.missed}</td></tr>
               ))}</tbody></table>
           )}
-        </div>
-        <div style={S.card}>
+        </div>}
+        {(section !== 'supervisor' || opsPerm('supervisor.recent')) && <div style={S.card}>
           <div style={{ fontWeight: 800, marginBottom: 8 }}>Latest calls</div>
           {(d.recent || []).length === 0 ? <p style={S.mut}>No calls in this range.</p> : (
             <table style={S.tbl}><tbody>{d.recent.slice(0, 12).map((c, i) => (
@@ -342,10 +342,10 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
               </tr>
             ))}</tbody></table>
           )}
-        </div>
+        </div>}
       </div>
   )
-  if (section === 'supervisor') return <div style={{ display: 'grid', gap: 14 }}>{csrCard}{activity}</div>
+  if (section === 'supervisor') return <div style={{ display: 'grid', gap: 14 }}>{opsPerm('supervisor.agents') && csrCard}{(opsPerm('supervisor.lines') || opsPerm('supervisor.recent')) && activity}</div>
 
   const body = (
     <div style={{ display: 'grid', gap: 14 }}>

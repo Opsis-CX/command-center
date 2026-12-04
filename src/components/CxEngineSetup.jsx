@@ -359,7 +359,7 @@ function CallerIds({ d, args, can, reload, onErr, flash }) {
 // Phone setup. The server (cx_emergency_close / cx_emergency_lift) still decides who may change which line.
 // collapsible (Becky 11/20, Supervisor page): folded behind an arrow since it's rarely used; any closed lines still show.
 // Blocked numbers for the Supervisor page (go-live CX-13: testers couldn't find how to unblock a number).
-export function SpamBlocks({ clientId = null }) {
+export function SpamBlocks({ clientId = null, canBlock = true, canUnblock = true }) {
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const args = useCallback(x => (clientId ? { ...x, p_client: clientId } : x), [clientId])
@@ -367,7 +367,7 @@ export function SpamBlocks({ clientId = null }) {
   if (err === 'Not allowed') return null
   return (
     <div style={{ display: 'grid', gap: 6 }}>
-      <BlockedNumbers args={args} flash={flash} onErr={setErr} />
+      <BlockedNumbers args={args} flash={flash} onErr={setErr} canBlock={canBlock} canUnblock={canUnblock} />
       {msg && <div style={S.ok}>{msg}</div>}
       {err && <div style={{ color: 'light-dark(#b91c1c, #e86464)', fontSize: 13 }}>{err}</div>}
     </div>
@@ -470,7 +470,7 @@ function EmergencySwitch({ args, can, flash, onErr, collapsible = false }) {
 }
 
 // ---------- blocked numbers (spam) ----------
-function BlockedNumbers({ args, flash, onErr }) {
+function BlockedNumbers({ args, flash, onErr, canBlock = true, canUnblock = true }) {
   const [rows, setRows] = useState([])
   const [num, setNum] = useState('')
   const [why, setWhy] = useState('')
@@ -498,12 +498,12 @@ function BlockedNumbers({ args, flash, onErr }) {
       </button>
       {show && (
         <div style={{ marginTop: 10 }}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {canBlock && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <input value={num} onChange={e => setNum(e.target.value)} placeholder="(555) 555-5555" style={{ ...S.input, width: 150 }} />
             <input value={why} onChange={e => setWhy(e.target.value)} placeholder="Reason (optional)" style={{ ...S.input, flex: 1, minWidth: 160 }} />
             <input value={days} onChange={e => setDays(e.target.value)} type="number" placeholder="Days (blank = forever)" style={{ ...S.input, width: 170 }} />
             <button disabled={num.replace(/\D/g, '').length < 10} style={S.primary} onClick={add}>Block</button>
-          </div>
+          </div>}
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginTop: 10 }}>
             <thead><tr>{['Number', 'Why', 'How', 'Until', 'Calls stopped', ''].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
             <tbody>
@@ -511,7 +511,7 @@ function BlockedNumbers({ args, flash, onErr }) {
                 <tr key={r.id}>
                   <td style={S.td}><b>{r.phone}</b></td><td style={S.td}>{r.reason || '—'}</td><td style={S.td}>{src[r.source] || r.source}</td>
                   <td style={S.td}>{r.expires_at ? new Date(r.expires_at).toLocaleString() : 'Forever'}</td><td style={S.td}>{r.blocked_calls || 0}</td>
-                  <td style={S.td}><button style={S.small} onClick={() => unblock(r.id)}>Unblock</button></td>
+                  <td style={S.td}>{canUnblock && <button style={S.small} onClick={() => unblock(r.id)}>Unblock</button>}</td>
                 </tr>
               ))}
               {rows.length === 0 && <tr><td colSpan={6} style={{ ...S.td, color: 'light-dark(#64748b, #9fb4bb)' }}>No blocked numbers.</td></tr>}
