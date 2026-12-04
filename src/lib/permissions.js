@@ -141,7 +141,7 @@ export const LEGACY_MAP = {
   'call_reviews.mine': ['home.view'],
   'service_performance_scorecard.view_personal_scorecard': ['home.view'],
   'service_performance_scorecard.view_all_scorecards': ['qa.view'],
-  'service_performance_scorecard.edit_scorecard': ['qa.manage'],
+  'service_performance_scorecard.edit_scorecard': ['qa.rubric', 'qa.settings'],
   'chat.all': ['chat.moderate'],
   'chat.invited_channels_dms_only': ['chat.view'],
   'chat.create_channels': ['chat.create'],

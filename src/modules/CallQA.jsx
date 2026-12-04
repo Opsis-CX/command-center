@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can } from '../lib/permissions'
+import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 
 // ============================================================
 // CALL QA (AI) — automated call scoring, opportunity/outcome & coaching
@@ -285,6 +285,10 @@ export default function CallQA({ portal = false } = {}) {
   // but never the manager controls (re-score / exclude / adjust) or Settings.
   const portalMode = portal || isClientPortal || appRole === 'client'
   const canManage = canViewAll(appRole) && !portalMode   // Opsis manager edit rights
+  // 12/4 (Brittney): for Opsis staff on Access & Permissions, each Call QA action is its own box. Client portal logins unchanged.
+  const qb = (k) => (portalMode ? false : usingNewPermissions() ? hasPerm(k) : canManage)
+  const qa = { rubric: qb('qa.rubric'), settings: qb('qa.settings'), import: qb('qa.import'), rescore: qb('qa.rescore'), exclude: qb('qa.exclude'),
+    reviewed: qb('qa.reviewed'), adjust: qb('qa.edit'), setAgent: qb('qa.set_agent'), notes: qb('qa.notes_delete') }
   const viewAll = canViewAll(appRole) || portalMode       // see all rows + agent names + agent filter
   const [meName, setMeName] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -975,7 +979,7 @@ export default function CallQA({ portal = false } = {}) {
     ] : []),
   ]
   const filterText = filterChips.map(([, v]) => v).join(' · ')
-  const TABS = [...(viewAll ? [['briefing', 'Briefing'], ['dashboard', 'Dashboard']] : []), ['overview', 'Overview'], ...(viewAll ? [['scorecards', 'Scorecards'], ['humanai', 'Human vs AI']] : []), ['opportunities', 'Opportunities'], ['missed', 'Large Missed Opps'], ['conversion', 'Conversion'], ['bookings', 'Bookings & Card'], ['calls', 'Calls'], ['fails', 'Lowest Scores'], ...(canManage ? [['rubric', 'Rubric'], ['settings', 'Settings'], ['import', 'Import']] : [])]
+  const TABS = [...(viewAll ? [['briefing', 'Briefing'], ['dashboard', 'Dashboard']] : []), ['overview', 'Overview'], ...(viewAll ? [['scorecards', 'Scorecards'], ['humanai', 'Human vs AI']] : []), ['opportunities', 'Opportunities'], ['missed', 'Large Missed Opps'], ['conversion', 'Conversion'], ['bookings', 'Bookings & Card'], ['calls', 'Calls'], ['fails', 'Lowest Scores'], ...(qa.rubric ? [['rubric', 'Rubric']] : []), ...(qa.settings ? [['settings', 'Settings']] : []), ...(qa.import ? [['import', 'Import']] : [])]
 
   return (
     <div style={{ padding: 20, maxWidth: 1180, margin: '0 auto', color: INK }}>
@@ -1034,7 +1038,7 @@ export default function CallQA({ portal = false } = {}) {
         <ManagerDashboard agg={dashAgg} loading={dashLoading} err={dashErr} loadBucket={loadBucket} onOpen={setSelected} onGotoTab={setTab} onPickAgent={(a) => setAgent(a)} />
       ) : tab === 'briefing' ? (
         <CoachingBriefing agg={dashAgg} prevAgg={prevDashAgg} loading={dashLoading} err={dashErr} loadBucket={loadBucket} brands={brands} agent={agent} onOpen={setSelected} onPickBrand={(b) => { setBrands(b ? [b] : []); setAgent('all') }} onPickAgent={(a) => setAgent(a)} />
-      ) : tab === 'import' ? (
+      ) : tab === 'import' && qa.import ? (
         // Import needs NOTHING from the review-row download — gating it behind
         // `loading` left it stuck on "Loading…" forever whenever you jumped
         // straight here from Briefing/Dashboard (load() only runs for ROW_TABS).
@@ -1047,13 +1051,13 @@ export default function CallQA({ portal = false } = {}) {
           {tab === 'missed' && <MissedOpps rows={filtered} onOpen={setSelected} viewAll={viewAll} />}
           {tab === 'conversion' && <Conversion rows={filtered} prevAgg={prevAgg} onOpen={setSelected} viewAll={viewAll} />}
           {tab === 'bookings' && <BookingsCard rows={filtered} onOpen={setSelected} viewAll={viewAll} bounds={dashBounds} brands={brands} />}
-          {tab === 'calls' && <Calls rows={filtered} onOpen={setSelected} viewAll={viewAll} canManage={canManage} onSetReviewed={setReviewed} busy={busy} />}
+          {tab === 'calls' && <Calls rows={filtered} onOpen={setSelected} viewAll={viewAll} canManage={qa.reviewed} onSetReviewed={setReviewed} busy={busy} />}
           {tab === 'fails' && <EpicFails rows={filtered} onOpen={setSelected} viewAll={viewAll} />}
-          {tab === 'rubric' && canManage && <RubricTab campaigns={settings.map((s) => s.campaign)} />}
-        {tab === 'settings' && canManage && <SettingsTab settings={settings} secretKeys={secretKeys} pipeline={pipeline} base={base} onSave={saveSetting} busy={busy} />}
+          {tab === 'rubric' && qa.rubric && <RubricTab campaigns={settings.map((s) => s.campaign)} />}
+        {tab === 'settings' && qa.settings && <SettingsTab settings={settings} secretKeys={secretKeys} pipeline={pipeline} base={base} onSave={saveSetting} busy={busy} />}
         </>
       )}
-      {selected && <Detail row={selected} onClose={() => setSelected(null)} onRescore={rescore} onExclude={setExcluded} onSetReviewed={setReviewed} onAdjust={saveAdjustment} onSetAgent={setCallAgent} agentOptions={agents} busy={busy} canManage={canManage} meName={meName} userId={user?.id} />}
+      {selected && <Detail row={selected} onClose={() => setSelected(null)} onRescore={rescore} onExclude={setExcluded} onSetReviewed={setReviewed} onAdjust={saveAdjustment} onSetAgent={setCallAgent} agentOptions={agents} busy={busy} canManage={canManage} qa={qa} meName={meName} userId={user?.id} />}
     </div>
   )
 }
@@ -1795,7 +1799,8 @@ function Coaching({ byAgent }) {
   )
 }
 
-function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, onSetAgent, agentOptions = [], busy, canManage, meName, userId }) {
+function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, onSetAgent, agentOptions = [], busy, canManage, qa, meName, userId }) {
+  const Q = qa || { adjust: canManage, rescore: canManage, exclude: canManage, reviewed: canManage, setAgent: canManage, notes: canManage }   // 12/4: separate boxes
   const c = row.call || {}
   // --- manual agent assignment (managers) ------------------------------------
   const [agentEdit, setAgentEdit] = useState(false)
@@ -1907,7 +1912,7 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
             ) : (
               <div style={{ fontWeight: 700, fontSize: 16 }}>
                 {agentOf(row)} · {c.brand}
-                {canManage && c.id && <button onClick={beginAgent} title={c.agent_name_manual ? 'Agent was set by a manager — click to change or revert' : 'Assign the agent for this call'} style={{ ...btn('ghost'), padding: '1px 7px', marginLeft: 8, fontSize: 12, fontWeight: 500 }}>✎ {c.agent_name_manual ? 'agent set' : 'assign agent'}</button>}
+                {Q.setAgent && c.id && <button onClick={beginAgent} title={c.agent_name_manual ? 'Agent was set by a manager — click to change or revert' : 'Assign the agent for this call'} style={{ ...btn('ghost'), padding: '1px 7px', marginLeft: 8, fontSize: 12, fontWeight: 500 }}>✎ {c.agent_name_manual ? 'agent set' : 'assign agent'}</button>}
               </div>
             )}
             <div style={{ fontSize: 12, color: 'light-dark(#64748b, #9fb4bb)' }}>{fmtDate(c.call_date)} · {c.source} · {c.direction} · {fmtDur(c.duration_seconds)}{c.customer_number ? ` · 📞 ${c.customer_number}` : ''}{c.customer_name ? ` · ${c.customer_name}` : ''}</div>
@@ -1961,7 +1966,7 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
           <Card><div style={{ fontWeight: 700, marginBottom: 4 }}>Summary</div><div style={{ fontSize: 13.5, color: 'light-dark(#334155, #b3c1c7)' }}>{row.summary || '—'}</div></Card>
 
           <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}><div style={{ fontWeight: 700 }}>Detailed scoring</div>{canManage && ans != null && <span style={{ fontSize: 12, color: '#94a3b8' }}>managers can change any mark — and ✎ the AI's feedback ↓</span>}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}><div style={{ fontWeight: 700 }}>Detailed scoring</div>{Q.adjust && ans != null && <span style={{ fontSize: 12, color: '#94a3b8' }}>managers can change any mark — and ✎ the AI's feedback ↓</span>}</div>
             {ans == null && <div style={{ fontSize: 13, color: '#94a3b8' }}>Loading detailed scoring…</div>}
             {items.map(([k, a]) => {
               const isNa = a.na || a.answer === 'na'; const isYes = a.answer === 'yes'
@@ -1971,7 +1976,7 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
                     <div style={{ fontSize: 13.5, fontWeight: 600 }}>{a.label || k}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
-                      {canManage
+                      {Q.adjust
                         ? <select value={isNa ? 'na' : (isYes ? 'yes' : 'no')} onChange={(e) => setItem(k, e.target.value)} style={{ fontSize: 12, padding: '3px 6px', borderRadius: 6, border: '1px solid light-dark(#cbd5e1, #3a464c)', color: col, fontWeight: 700 }}><option value="yes">✓ Yes</option><option value="no">✗ No</option><option value="na">N/A</option></select>
                         : <span style={{ fontWeight: 700, color: col }}>{isNa ? 'N/A' : (isYes ? '✓' : '✗')}</span>}
                       <span style={{ color: '#94a3b8', fontWeight: 400, fontSize: 12 }}>({isNa ? 0 : a.max} pts)</span>
@@ -1991,18 +1996,18 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
                       </div>
                     </div>
                   ) : (
-                    (a.rationale || canManage) && (
+                    (a.rationale || Q.adjust) && (
                       <div style={{ fontSize: 12.5, color: 'light-dark(#475569, #b3c1c7)', marginTop: 2, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                         <span style={{ flex: 1 }}>{a.rationale || <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No feedback yet</span>}</span>
                         {/* Managers only. The client portal and agents render this same
                             drawer with canManage=false — showing them an "edited" chip
                             whose tooltip is the pre-edit AI wording would tell a client
                             we rewrote the feedback, and hand them the original. */}
-                        {canManage && a.rationale_ai !== undefined && (
+                        {Q.adjust && a.rationale_ai !== undefined && (
                           <span title={`AI's original wording: ${a.rationale_ai || '(none)'}`}
                             style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 700, color: 'light-dark(#8d6e00, #c9a31d)', background: 'light-dark(#fef9c3, #393613)', border: '1px solid light-dark(#fde68a, #64592b)', borderRadius: 999, padding: '1px 7px', cursor: 'help' }}>· edited</span>
                         )}
-                        {canManage && (
+                        {Q.adjust && (
                           <button title="Edit this feedback" onClick={() => beginFb(k, a)}
                             style={{ flexShrink: 0, background: 'none', border: 0, cursor: 'pointer', color: '#94a3b8', fontSize: 12, padding: '0 2px', fontFamily: 'inherit' }}>✎</button>
                         )}
@@ -2031,26 +2036,26 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
                 : <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13, color: 'light-dark(#334155, #b3c1c7)', margin: 0, maxHeight: 320, overflowY: 'auto', lineHeight: 1.5 }}>{formatTranscript(transcript) || 'No transcript.'}</pre>}
           </Card>
 
-          <NotesCard callId={c.id} meName={meName} userId={userId} canDelete={canManage} />
+          <NotesCard callId={c.id} meName={meName} userId={userId} canDelete={Q.notes} />
 
-          {canManage && (
+          {(Q.adjust || Q.rescore || Q.exclude || Q.reviewed) && (
             <Card>
               {dirty && <input placeholder="Why are you adjusting this? (optional note)" value={note} onChange={(e) => setNote(e.target.value)} style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid light-dark(#cbd5e1, #3a464c)', fontSize: 13, marginBottom: 10, boxSizing: 'border-box' }} />}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                {dirty && <button disabled={busy === row.id} onClick={() => onAdjust(row.id, ans, note)} style={btn('primary')}>{busy === row.id ? 'Saving…' : `Save adjustments → ${pct(preview.pct)}`}</button>}
-                <button disabled={busy === c.id} onClick={() => onRescore(c.id)} title="Heads up: re-scoring regenerates every question, which replaces any feedback you've edited by hand." style={btn('ghost')}>{busy === c.id ? 'Scoring…' : '↻ Re-score with AI'}</button>
-                {row.excluded
+                {dirty && Q.adjust && <button disabled={busy === row.id} onClick={() => onAdjust(row.id, ans, note)} style={btn('primary')}>{busy === row.id ? 'Saving…' : `Save adjustments → ${pct(preview.pct)}`}</button>}
+                {Q.rescore && <button disabled={busy === c.id} onClick={() => onRescore(c.id)} title="Heads up: re-scoring regenerates every question, which replaces any feedback you've edited by hand." style={btn('ghost')}>{busy === c.id ? 'Scoring…' : '↻ Re-score with AI'}</button>}
+                {Q.exclude && (row.excluded
                   ? <button disabled={busy === row.id} onClick={() => onExclude(row.id, false, row.call?.id)} style={btn('ghost')}>Include in scoring</button>
-                  : <button disabled={busy === row.id} onClick={() => onExclude(row.id, true, row.call?.id)} style={btn('ghost')}>Exclude from scoring</button>}
+                  : <button disabled={busy === row.id} onClick={() => onExclude(row.id, true, row.call?.id)} style={btn('ghost')}>Exclude from scoring</button>)}
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, paddingTop: 12, borderTop: '1px solid light-dark(#eef2f7, #2a3439)', cursor: 'pointer', fontSize: 13.5 }}>
+              {Q.reviewed && <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, paddingTop: 12, borderTop: '1px solid light-dark(#eef2f7, #2a3439)', cursor: 'pointer', fontSize: 13.5 }}>
                 <input type="checkbox" checked={!!row.reviewed} disabled={busy === row.id}
                   onChange={(e) => onSetReviewed(row.id, e.target.checked, row.call?.id)}
                   style={{ width: 16, height: 16, cursor: 'pointer', accentColor: TEAL }} />
                 <span style={{ fontWeight: 600 }}>This call has been reviewed</span>
                 {row.reviewed && row.reviewed_marked_at &&
                   <span style={{ color: 'light-dark(#64748b, #9fb4bb)', fontSize: 12 }}>· marked {fmtDate(row.reviewed_marked_at)}</span>}
-              </label>
+              </label>}
             </Card>
           )}
         </div>
