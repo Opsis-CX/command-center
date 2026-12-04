@@ -132,15 +132,30 @@ function periodDates(period: string) {
   return { label: PERIOD_LABEL[period], start, end };
 }
 
-type Source = { key: string; kind: string; label: string; description: string; columns: string[]; rpc_args: any };
+type Source = { key: string; kind: string; label: string; description: string; columns: string[]; rpc_args: any; perm_key?: string | null; in_posts?: boolean };
 type Who = { id: string; full_name?: string; role?: string; is_admin?: boolean; job_title?: string };
 
 async function loadSources() {
-  const { data } = await admin.from("turri_sources").select("key, kind, label, description, columns, rpc_args")
+  const { data } = await admin.from("turri_sources").select("key, kind, label, description, columns, rpc_args, perm_key, in_posts")
     .eq("enabled", true).order("sort_order");
   const sources: Record<string, Source> = {};
   for (const r of data || []) sources[r.key] = r as Source;
   return sources;
+}
+// Only the sources tied to tabs this person can open (Access & Permissions; old system: the matching role check).
+// If the check fails, fall back to sources that need no tab at all.
+async function sourcesFor(userClient: SupabaseClient, all: Record<string, Source>) {
+  const { data, error } = await userClient.rpc("turri_allowed_sources");
+  const ok = new Set<string>(Array.isArray(data) ? data : []);
+  const out: Record<string, Source> = {};
+  for (const [k, v] of Object.entries(all)) if (error ? !v.perm_key : ok.has(k)) out[k] = v;
+  return out;
+}
+// Scheduled posts never use private sources (e.g. Finances).
+function postSources(all: Record<string, Source>) {
+  const out: Record<string, Source> = {};
+  for (const [k, v] of Object.entries(all)) if (v.in_posts !== false) out[k] = v;
+  return out;
 }
 async function loadSettings() {
   const { data } = await admin.from("turri_settings").select("*").eq("id", true).maybeSingle();
@@ -403,7 +418,7 @@ HOW YOU ANSWER
 - Look things up before answering any question about Command Center data. Never guess or invent numbers, names or dates. If the data doesn't answer it, say so plainly.
 - Use count_by for "how many" questions and query_data to list or read details. Never count or add up rows yourself: every total, count or sum you state must come straight from count_by (or a report). Chain lookups when needed (e.g. task_assignees → tasks, ai_qa_reviews → ai_qa_calls).
 - Dates are Eastern. "This week" = Monday to today. Say which dates you used.
-- You can only see what this person is allowed to see. If a lookup comes back empty or errors in a way that looks like a permission limit, say "I can't see that with your access" rather than "there are none".
+- You can only see what this person is allowed to see: DATA YOU CAN READ lists only the pages they have access to. If the question needs data that isn't listed there (for example Finances, the sales pipeline or hiring), say plainly that it's on a page they don't have access to, so you can't answer it. Never guess it. If a lookup comes back empty or errors in a way that looks like a permission limit, say "I can't see that with your access" rather than "there are none".
 - Lead with the answer in one or two sentences, then the key numbers. Short paragraphs, bullets, or a small markdown table. Use people's and brands' names, never raw ids.
 - Be warm and direct, like a sharp coworker. No filler, no "As an AI".
 
@@ -430,7 +445,7 @@ HOW YOU WRITE THE POST
 
   const mentionPart = `You were tagged (@Turri) in a Command Center chat. ${opts.mentionNote || ""}
 The person asking is ${who.full_name || "a team member"}${who.job_title ? ` (${who.job_title})` : ""}, role "${who.role || "unknown"}"${who.is_admin ? ", an admin" : ""}. Their profile id is ${who.id}.
-You look things up with THEIR access, so you only see what they can see.
+You look things up with THEIR access, so you only see what they can see. DATA YOU CAN READ lists only the pages they have access to. If answering needs data that isn't listed there (for example Finances, the sales pipeline or hiring), tell them it's on a page they don't have access to and don't answer it. Don't guess it, and don't tag the team to get around it.
 
 HOW YOU HANDLE IT
 - Read the conversation, work out what they need, and look it up before answering. Never guess or invent numbers, names or dates.
@@ -555,7 +570,7 @@ async function makePost(post: any, settings: any, sources: Record<string, Source
   const { data: creator } = await admin.from("profiles").select("id, full_name, role, is_admin, job_title").eq("id", post.created_by).maybeSingle();
   const { data: chans } = await admin.from("channels").select("name").in("id", post.channel_ids || []);
   const brain = makeBrain({
-    db: admin, who: creator || { id: post.created_by }, settings, sources, mode: "post",
+    db: admin, who: creator || { id: post.created_by }, settings, sources: postSources(sources), mode: "post",
     postNote: `It goes to #${(chans || []).map((c: any) => c.name).join(", #")}. It was set up by ${creator?.full_name || "an admin"} as "${post.name}".`,
   });
   const per = periodDates(post.period);
@@ -627,7 +642,7 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
   if (dupErr) return json({ ok: true, skipped: "already answering" });
 
   const [settings, sources, { data: profile }, { data: channel }] = await Promise.all([
-    loadSettings(), loadSources(),
+    loadSettings(), loadSources().then((all) => sourcesFor(userClient, all)),
     admin.from("profiles").select("id, full_name, role, is_admin, is_active, is_service_account, client_id, job_title").eq("id", user.id).maybeSingle(),
     userClient.from("channels").select("id, name, is_dm").eq("id", msg.channel_id).maybeSingle(),
   ]);
@@ -1008,7 +1023,7 @@ Deno.serve(async (req: Request) => {
   }
   await admin.from("turri_messages").insert({ conversation_id: conversationId, profile_id: user.id, role: "user", content: question });
 
-  const brain = makeBrain({ db: userClient, who: profile, settings: s, sources: await loadSources(), mode: "chat" });
+  const brain = makeBrain({ db: userClient, who: profile, settings: s, sources: await sourcesFor(userClient, await loadSources()), mode: "chat" });
   let final = "", err: string | null = null, toolsUsed: any[] = [], inTok = 0, outTok = 0;
   try {
     const r = await brain.run([...history, { role: "user", content: question }]);
