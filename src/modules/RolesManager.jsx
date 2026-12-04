@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import PersonAccess from './PersonAccess'
 import AccessFence from './AccessFence'
+import Pools from './Pools'
+import AccountTags from './AccountTags'
 import { supabase } from '../lib/supabase'
 import { hasPerm, loadPermissions, permScope, isAccessOwner } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
@@ -473,7 +475,10 @@ export default function AccessPermissions() {
   // Clients & projects are set up on the Clients page; this section only reads them.
   // 12/3: "Client & project access" (the fence) sits between Roles and People; View as history has its own box
   const canFence = hasPerm('admin.fence_view') || hasPerm('admin.fence_edit') || hasPerm('admin.ws_access_view') || hasPerm('admin.ws_access_edit')
-  const tabs = [['roles', '🛡️ Roles'], ...(canFence ? [['fence', '🏢 Client & project access']] : []), ...(canPeople ? [['people', '👥 People']] : []),
+  // 12/4: Pools (agent side) between Client & project access and People; Account tags sit on the People tab
+  const canPools = ['pools.view', 'pools.create', 'pools.edit', 'pools.covers', 'pools.members', 'pools.hide', 'pools.history', 'pools.schedules'].some(k => hasPerm(k))
+  const canTags = hasPerm('tags.manage') || hasPerm('tags.assign')
+  const tabs = [['roles', '🛡️ Roles'], ...(canFence ? [['fence', '🏢 Client & project access']] : []), ...(canPools ? [['pools', '🧩 Pools']] : []), ...((canPeople || canTags) ? [['people', '👥 People']] : []),
     ...(hasPerm('admin.audit') ? [['history', '📜 History']] : []), ...(hasPerm('viewas.history') ? [['viewas', '👁️ View as history']] : [])]
   return (
     <div>
@@ -486,7 +491,8 @@ export default function AccessPermissions() {
         ))}
       </div>
       {tab === 'roles' && <RolesTab key={focusRole || 'roles'} initialRoleId={focusRole} />}
-      {tab === 'people' && <PeopleTab onOpenRole={(id) => { setFocusRole(id); setTab('roles') }} />}
+      {tab === 'people' && <>{canTags && <AccountTags />}{canPeople && <PeopleTab onOpenRole={(id) => { setFocusRole(id); setTab('roles') }} />}</>}
+      {tab === 'pools' && <Pools />}
       {tab === 'history' && <HistoryTab />}
       {tab === 'fence' && <AccessFence />}
       {tab === 'viewas' && <ViewAsHistory />}

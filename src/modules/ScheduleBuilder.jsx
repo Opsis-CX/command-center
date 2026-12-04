@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
 
 // ============================================================
@@ -1045,7 +1045,9 @@ function ScheduleModal({ schedule, callTypes, clients, profiles, audience, onClo
       .then(({ data, error }) => setProjects(error ? null : (data || []).filter(p => !p.deleted_at)))
   }, [])
   const clientProjects = (projects || []).filter(p => p.client_id === clientId)
-  const [picked, setPicked] = useState(() => new Set(audience.filter(a => a.schedule_id === schedule.id).map(a => a.profile_id)))
+  // 12/4: people added by an invited pool (via_pool) are shown, not picked by hand — Pools manages them
+  const [picked, setPicked] = useState(() => new Set(audience.filter(a => a.schedule_id === schedule.id && !a.via_pool).map(a => a.profile_id)))
+  const viaPool = useMemo(() => new Set(audience.filter(a => a.schedule_id === schedule.id && a.via_pool).map(a => a.profile_id)), [audience, schedule.id])
   const [audQ, setAudQ] = useState('')   // filter the audience people list
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -1072,13 +1074,14 @@ function ScheduleModal({ schedule, callTypes, clients, profiles, audience, onClo
         const { error } = await supabase.from('schedules').update(payload).eq('id', schedule.id)
         if (error) throw error
       }
-      // Sync audience: remove all then insert picked (simple + reliable)
-      await supabase.from('schedule_audience').delete().eq('schedule_id', scheduleId)
+      // Sync audience: remove the hand-picked rows then add picked (rows added by pools stay — Pools manages them)
+      await supabase.from('schedule_audience').delete().eq('schedule_id', scheduleId).is('via_pool', null)
       if (picked.size) {
-        const rows = [...picked].map(pid => ({ schedule_id: scheduleId, profile_id: pid }))
-        const { error: ae } = await supabase.from('schedule_audience').insert(rows)
+        const rows = [...picked].map(pid => ({ schedule_id: scheduleId, profile_id: pid, via_pool: null }))
+        const { error: ae } = await supabase.from('schedule_audience').upsert(rows, { onConflict: 'schedule_id,profile_id' })
         if (ae) throw ae
       }
+      await supabase.rpc('schedule_pool_resync', { p_schedule: scheduleId })
       onSaved()
     } catch (e) { setErr(e.message); setSaving(false) }
   }
@@ -1137,7 +1140,7 @@ function ScheduleModal({ schedule, callTypes, clients, profiles, audience, onClo
               </label>
             ))}
           </div>
-          <div className="hint">{picked.size} selected. Only these people (plus admins) will see it.</div>
+          <div className="hint">{picked.size} selected{viaPool.size ? ` · plus ${[...viaPool].filter(id => !picked.has(id)).length} from invited pools (managed on Access & Permissions → Pools)` : ''}. Only these people (plus admins) will see it.</div>
         </div>
 
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>

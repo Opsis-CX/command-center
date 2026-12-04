@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { hasPerm } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
+import { loadAccountTags, TagChip } from './AccountTags'
 
 // ============================================================
 // CLIENT & PROJECT ACCESS — "the fence" (Brittney, 12/3)
@@ -41,6 +42,10 @@ export default function AccessFence() {
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
   const [hist, setHist] = useState([])
+  // 12/4: account tags keep this list to the internal team by default
+  const [tags, setTags] = useState([])
+  const [byPerson, setByPerson] = useState({})
+  const [show, setShow] = useState('fence')
 
   const load = useCallback(async () => {
     const [p, a, f, c, pr, m, w, mw] = await Promise.all([
@@ -61,6 +66,7 @@ export default function AccessFence() {
     setMine(m.data || { all: false })
     setWorkspaces(w.data || [])
     setMyWs(mw.data || { all: false, ids: [] })
+    const t = await loadAccountTags(); setTags(t.tags); setByPerson(t.byPerson)
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -164,7 +170,17 @@ export default function AccessFence() {
   const canGiveWs = (id) => myWs.all || (myWs.ids || []).includes(id)
   const clientSeen = (id) => draft && (draft.mode === 'all' || draft.client_ids.includes(id) || (projOf[id] || []).some(p => draft.project_ids.includes(p.id)))
 
-  const shown = people.filter(p => !q || (p.full_name || '').toLowerCase().includes(q.toLowerCase()))
+  const liveTags = tags.filter(t => !t.archived_at)
+  const tagsOf = (pid) => (byPerson[pid] || []).map(id => liveTags.find(t => t.id === id)).filter(Boolean)
+  const inShow = (p) => {
+    const mt = tagsOf(p.id)
+    if (show === 'all') return true
+    if (show === 'none') return !mt.length
+    if (show === 'fence') return mt.some(t => t.show_in_fence)
+    return mt.some(t => t.id === show)
+  }
+  const untagged = people.filter(p => !tagsOf(p.id).length).length
+  const shown = people.filter(p => inShow(p) && (!q || (p.full_name || '').toLowerCase().includes(q.toLowerCase())))
   const isOwner = sel && owners.has(sel.id)
   const isMe = sel && sel.id === user?.id
   const locked = !canEdit || isOwner || (isMe && !isOwnerSelf(owners, user))
@@ -184,15 +200,26 @@ export default function AccessFence() {
 
       <div className="rm">
         <div className="rm-list" style={box}>
-          <div className="rm-list-head"><input className="rm-search" placeholder="Search people…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search people" /></div>
+          <div className="rm-list-head" style={{ display: 'grid', gap: 8 }}>
+            <select value={show} onChange={e => setShow(e.target.value)} aria-label="Show people tagged"
+              style={{ height: 38, padding: '0 10px', border: '1px solid var(--line)', borderRadius: 9, font: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)' }}>
+              <option value="fence">Tags that show here ({people.filter(p => tagsOf(p.id).some(t => t.show_in_fence)).length})</option>
+              {liveTags.map(t => <option key={t.id} value={t.id}>{t.name} ({people.filter(p => tagsOf(p.id).some(x => x.id === t.id)).length})</option>)}
+              <option value="none">No account tag ({untagged})</option>
+              <option value="all">Everyone ({people.length})</option>
+            </select>
+            <input className="rm-search" placeholder="Search people…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search people" />
+          </div>
           <div style={{ maxHeight: 'calc(100vh - 300px)', overflow: 'auto' }}>
             {shown.map(p => (
               <button key={p.id} className={'rm-role' + (sel?.id === p.id ? ' on' : '')} onClick={() => pick(p)} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-                <b style={{ fontSize: 13.5 }}>{p.full_name}</b>
+                <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%', alignItems: 'center' }}><b style={{ fontSize: 13.5 }}>{p.full_name}</b><span style={{ display: 'flex', gap: 4 }}>{tagsOf(p.id).map(t => <TagChip key={t.id} tag={t} />)}</span></span>
                 <span className="page-sub" style={{ fontSize: 12, textAlign: 'left' }}>{summary(p.id)}</span>
               </button>
             ))}
+            {!shown.length && <div className="page-sub" style={{ padding: 16, fontSize: 13 }}>Nobody here.</div>}
           </div>
+          {show === 'fence' && untagged > 0 && <div style={{ padding: '10px 14px', fontSize: 12.5, background: '#FFF8E6', color: '#7A4B00', borderTop: '1px solid var(--line)' }}>{untagged} {untagged === 1 ? 'person has' : 'people have'} no account tag, so they don't show here. Tag them on the People tab, or pick "No account tag" above.</div>}
         </div>
 
         {!sel || !draft ? (
