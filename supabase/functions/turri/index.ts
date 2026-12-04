@@ -450,7 +450,7 @@ DATA YOU CAN READ
 ${catalog}
 ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.extra_instructions}` : ""}`;
 
-  async function engine(msgs: any[]) {
+  async function engine(msgs: any[], noTools = false) {
     const gateway = s.provider === "gateway";
     const key = gateway ? Deno.env.get("AI_GATEWAY_API_KEY") : Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) throw new Error(gateway ? "AI_GATEWAY_API_KEY is not set." : "ANTHROPIC_API_KEY is not set.");
@@ -460,7 +460,7 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
         "content-type": "application/json", "anthropic-version": "2023-06-01",
         ...(gateway ? { Authorization: `Bearer ${key}` } : { "x-api-key": key }),
       },
-      body: JSON.stringify({ model: s.model, max_tokens: 2000, system, tools, messages: msgs }),
+      body: JSON.stringify({ model: s.model, max_tokens: 2000, system, tools, messages: msgs, ...(noTools ? { tool_choice: { type: "none" } } : {}) }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data?.error?.message || `Engine error ${r.status}`);
@@ -470,7 +470,8 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
   async function run(convo: any[]) {
     const toolsUsed: any[] = [];
     let inTok = 0, outTok = 0, final = "";
-    for (let i = 0; i < 10; i++) {
+    let answered = false;
+    for (let i = 0; i < 12; i++) {
       const resp = await engine(convo);
       inTok += resp?.usage?.input_tokens || 0;
       outTok += resp?.usage?.output_tokens || 0;
@@ -501,7 +502,24 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
         continue;
       }
       final = (resp.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+      answered = true;
       break;
+    }
+    // Out of lookups: never post a half-finished working note. Make her answer with what she has.
+    if (!answered) {
+      const wrapUp = mode === "post"
+        ? "Stop looking things up. Write the finished post now with what you found (only the post)."
+        : "Stop looking things up now. Write your final reply with what you found so far: lead with the answer, give the key numbers, and say plainly if something couldn't be checked. No 'let me…' or working notes.";
+      try {
+        const last = convo[convo.length - 1];
+        const msgs = last?.role === "user" && Array.isArray(last.content)
+          ? [...convo.slice(0, -1), { role: "user", content: [...last.content, { type: "text", text: wrapUp }] }]
+          : [...convo, { role: "user", content: wrapUp }];
+        const resp = await engine(msgs, true);
+        inTok += resp?.usage?.input_tokens || 0;
+        outTok += resp?.usage?.output_tokens || 0;
+        final = (resp.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+      } catch (_) { final = ""; }
     }
     return { final, skipped: null as string | null, toolsUsed, inTok, outTok };
   }
