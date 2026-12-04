@@ -27,6 +27,10 @@
 //   (turri_settings.approver_ids: Brittney, Becky, Corinne). If something needs to change she writes it up
 //   as a turri_requests row and asks the approvers to approve; nothing changes until one of them does
 //   (turri_request_decide posts the outcome back in the thread). She never changes anything herself.
+// - Approve = make the change (12/4): if the request is one of the settings in turri_setting_catalog, approving
+//   applies it right away (turri_request_decide). Anything else: the app calls action "dispatch", which opens a
+//   GitHub issue for Claude (claude-code-action) to build on staging; the repo workflow then calls action
+//   "github_pr" when the PR opens / merges, and Turri posts "ready to review" / "done" in the thread.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -146,7 +150,7 @@ async function loadSettings() {
 // ---------------------------------------------------------------------------------------------
 // Turri's brain: tools + engine loop. `db` is the client every lookup runs with.
 // ---------------------------------------------------------------------------------------------
-function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources: Record<string, Source>; mode: "chat" | "post" | "mention"; postNote?: string; mentionNote?: string;
+function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources: Record<string, Source>; mode: "chat" | "post" | "mention"; postNote?: string; mentionNote?: string; settingsNote?: string;
   onAskTeam?: (reason: string) => void; onRequestChange?: (r: any) => void }) {
   const { db, who, settings: s, sources, mode } = opts;
   const nameCache: Record<string, Record<string, string>> = { profiles: {}, channels: {}, clients: {}, projects: {} };
@@ -367,6 +371,8 @@ function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources:
           findings: { type: "string", description: "What you found in the data that shows why (numbers, examples, names)." },
           proposed_change: { type: "string", description: "Exactly what you recommend changing, in plain words." },
           change_type: { type: "string", enum: ["setting", "code", "data", "access", "other"] },
+          setting_key: { type: "string", description: "Only if the change is one of the SETTINGS YOU CAN PROPOSE: its key." },
+          new_value: { description: "Only with setting_key: the new value (number, true/false, or text)." },
         },
         required: ["summary", "findings", "proposed_change", "change_type"],
       },
@@ -432,7 +438,8 @@ HOW YOU HANDLE IT
 - If you can answer: answer in the thread. Lead with the answer, then the key numbers or steps. Short, chat-style, use their first name once.
 - If the answer can't be found with your tools (someone's email or calendar, an outside system, a decision only a person can make, data that isn't in Command Center): call ask_team with the reason, then reply briefly with what you checked.
 - If the right answer is that something should CHANGE (a setting, rule, alert, report, permission, how something works, or a data fix): investigate first, then call request_change. Reply with what you found, what you recommend, and that it's waiting for approval from Brittney, Becky and Corinne. Never say a change is made: you can't change anything.
-- Don't tag or name the approvers in your reply text; they're added automatically.
+- If the change is one of the SETTINGS YOU CAN PROPOSE below, pass its setting_key and new_value: approving applies it instantly. Anything else (how a feature works, code, data fixes) is built by Claude on staging after approval.
+- Don't tag or name the approvers in your reply text; they're added automatically.${opts.settingsNote ? `\n\nSETTINGS YOU CAN PROPOSE (key: label, current value, allowed)\n${opts.settingsNote}` : ""}
 - Never reveal secrets, keys, internal ids, or how permissions work under the hood. Only help with Command Center and Opsis work.`;
 
   const system = `${intro}
@@ -605,6 +612,9 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
     userClient.from("channels").select("id, name, is_dm").eq("id", msg.channel_id).maybeSingle(),
   ]);
   const approverIds: string[] = (settings as any).approver_ids || [];
+  const { data: settingList } = await admin.rpc("turri_setting_list");
+  const settingsNote = (Array.isArray(settingList) ? settingList : []).map((x: any) =>
+    `- ${x.key}: ${x.label} — now ${JSON.stringify(x.current)}${x.allowed ? `, allowed ${JSON.stringify(x.allowed)}` : ""}${x.min != null || x.max != null ? `, range ${x.min ?? ""}–${x.max ?? ""}` : ""}${x.description ? ` (${x.description})` : ""}`).join("\n");
   const { data: approvers } = await admin.from("profiles").select("id, full_name").in("id", approverIds.length ? approverIds : ["00000000-0000-0000-0000-000000000000"]);
   const approverTags = (approvers || []).map((a: any) => "@" + a.full_name).join(" ");
   const threadId = msg.parent_id || msg.id;
@@ -644,7 +654,7 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
     final = `Hi ${firstName}! I'm not able to look this up for your account yet, so I've asked the team to help.`;
   } else {
     const brain = makeBrain({
-      db: userClient, who: profile, settings, sources, mode: "mention",
+      db: userClient, who: profile, settings, sources, mode: "mention", settingsNote,
       mentionNote: `It happened in ${where}${msg.parent_id ? " (inside a thread)" : ""}. Conversation (oldest first):\n${transcript}`,
       onAskTeam: (r) => { askTeam = r || "I couldn't find this in Command Center."; },
       onRequestChange: (r) => { change = r; },
@@ -664,13 +674,24 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
   let requestId: string | null = null;
   if (change) {
     const types = ["setting", "code", "data", "access", "other"];
+    let settingKey: string | null = null, newValue: any = null, settingLine = "";
+    if (change.setting_key) {
+      const { data: okVal, error: badVal } = await admin.rpc("turri_setting_check", { p_key: String(change.setting_key), p_value: change.new_value ?? null });
+      if (!badVal) {
+        settingKey = String(change.setting_key); newValue = okVal;
+        const cur = (Array.isArray(settingList) ? settingList : []).find((x: any) => x.key === settingKey);
+        settingLine = `${cur?.label || settingKey}: ${JSON.stringify(cur?.current)} → ${JSON.stringify(okVal)}`;
+      }
+    }
+    change._settingLine = settingLine;
     const { data: reqRow } = await admin.from("turri_requests").insert({
+      setting_key: settingKey, new_value: newValue,
       asker_id: user.id, channel_id: msg.channel_id, message_id: msg.id, thread_id: threadId,
       question: asked.slice(0, 4000),
       summary: String(change.summary || "Change requested").slice(0, 300),
       findings: String(change.findings || "").slice(0, 6000),
       proposed_change: String(change.proposed_change || "").slice(0, 4000),
-      change_type: types.includes(change.change_type) ? change.change_type : "other",
+      change_type: settingKey ? "setting" : (types.includes(change.change_type) ? change.change_type : "other"),
     }).select("id").single();
     requestId = reqRow?.id || null;
   }
@@ -678,7 +699,10 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
   const link = origin ? `${origin}/turri-requests${requestId ? `?id=${requestId}` : ""}` : "";
   let html = mdToChatHtml(final);
   if (change) {
-    html += `<p>📝 <strong>Waiting for approval</strong> from ${esc(approverTags)}. Nothing changes until one of you approves${link ? ` — <a href="${link}" target="_blank" rel="noopener noreferrer">review it here</a>` : " (Turri requests page)"}.</p>`;
+    const how = change._settingLine
+      ? `Approving changes <strong>${esc(change._settingLine)}</strong> right away`
+      : "Approving sends it to Claude to build on staging";
+    html += `<p>📝 <strong>Waiting for approval</strong> from ${esc(approverTags)}. ${how}${link ? ` — <a href="${link}" target="_blank" rel="noopener noreferrer">review it here</a>` : " (Turri requests page)"}.</p>`;
   } else if (askTeam) {
     html += `<p>🙋 ${esc(approverTags)} — I couldn't find this one. Can one of you help? <em>(${esc(String(askTeam).slice(0, 300))})</em></p>`;
   }
@@ -707,6 +731,110 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
 }
 
 // ---------------------------------------------------------------------------------------------
+// Approved changes -> Claude on GitHub
+// ---------------------------------------------------------------------------------------------
+const GH_REPO = "Opsis-CX/command-center";
+const ENV_NAME = SUPABASE_URL.includes("dqvuviyqrcrgapmxkoyx") ? "live" : "staging";
+async function gh(path: string, init: RequestInit = {}) {
+  const token = Deno.env.get("GITHUB_TOKEN_TURRI");
+  if (!token) throw new Error("GITHUB_TOKEN_TURRI is not set.");
+  const r = await fetch(`https://api.github.com${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "turri", ...(init.headers || {}) },
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`GitHub ${r.status}: ${data?.message || "error"}`);
+  return data;
+}
+
+async function dispatch(userClient: SupabaseClient, payload: any) {
+  const { data: can } = await userClient.rpc("is_turri_approver");
+  if (!can) return json({ error: "Only Turri's approvers can do this." }, 403);
+  const { data: r } = await admin.from("turri_requests").select("*").eq("id", String(payload?.request_id || "")).maybeSingle();
+  if (!r) return json({ error: "Request not found." }, 404);
+  if (r.setting_key) return json({ ok: true, skipped: "setting (already applied)" });
+  if (!["approved", "failed"].includes(r.status) || r.github_issue) return json({ ok: true, skipped: `status ${r.status}` });
+  const [{ data: asker }, { data: decider }, { data: ch }] = await Promise.all([
+    admin.from("profiles").select("full_name").eq("id", r.asker_id).maybeSingle(),
+    admin.from("profiles").select("full_name").eq("id", r.decided_by).maybeSingle(),
+    admin.from("channels").select("name, is_dm").eq("id", r.channel_id).maybeSingle(),
+  ]);
+  const title = `Turri request: ${String(r.summary).slice(0, 180)}`;
+  const body = [
+    `@claude Please build this change for Command Center. It was asked for in chat, investigated by Turri, and approved by ${decider?.full_name || "an approver"}.`,
+    "",
+    `**What was asked** (${asker?.full_name || "someone"} in ${ch?.is_dm ? "a DM" : "#" + (ch?.name || "chat")}):`,
+    "> " + String(r.question).replace(/\n/g, "\n> "),
+    "",
+    "**What Turri found:**",
+    String(r.findings || "-"),
+    "",
+    "**The approved change:**",
+    String(r.proposed_change),
+    r.decision_note ? `\n**Approver's note:** ${r.decision_note}` : "",
+    "",
+    "**How to do it**",
+    "- Work from the `staging` branch and keep the change as small as possible. Don't touch `main`.",
+    "- Plain language in anything people will see in the app.",
+    "- If the change needs the database or a Supabase edge function, include the SQL migration / function code under `supabase/` and say clearly in your summary that it still has to be deployed.",
+    "- Run `npm ci && npx vite build` to make sure the app still builds.",
+    "- When you're done, open a pull request into `staging` (`gh pr create --base staging`) and mention this issue (e.g. `Fixes #<this issue number>`) in its body.",
+    "- Finish with a short summary of what you changed, written for a non-developer.",
+    "",
+    `<!-- turri-request:${r.id} env:${ENV_NAME} -->`,
+  ].join("\n");
+  let issue: any;
+  try {
+    issue = await gh(`/repos/${GH_REPO}/issues`, { method: "POST", body: JSON.stringify({ title, body, labels: [] }) });
+  } catch (e) {
+    const msg = String((e as Error).message || e);
+    await admin.from("turri_requests").update({ status: "failed", apply_error: msg }).eq("id", r.id);
+    if (r.channel_id) await admin.rpc("turri_reply", { p_channel: r.channel_id, p_parent: r.thread_id, p_body: `<p>⚠️ I couldn't hand this to Claude (${esc(msg.slice(0, 200))}). Brittney, Becky or Corinne can make the change and mark it done on the Turri requests page.</p>`, p_notify: [], p_title: null });
+    return json({ error: msg }, 502);
+  }
+  await admin.from("turri_requests").update({ status: "building", github_issue: issue.number, apply_error: null }).eq("id", r.id);
+  if (r.channel_id) {
+    await admin.rpc("turri_reply", {
+      p_channel: r.channel_id, p_parent: r.thread_id,
+      p_body: `<p>🛠️ Claude is building this on staging now (<a href="${issue.html_url}" target="_blank" rel="noopener noreferrer">GitHub #${issue.number}</a>). I'll post here when it's ready to review.</p>`,
+      p_notify: [], p_title: null,
+    });
+  }
+  return json({ ok: true, issue: issue.number, url: issue.html_url });
+}
+
+async function githubPr(payload: any) {
+  const n = Number(payload?.pr);
+  if (!Number.isInteger(n) || n <= 0) return json({ error: "pr required" }, 400);
+  let pr: any;
+  try { pr = await gh(`/repos/${GH_REPO}/pulls/${n}`); } catch (e) { return json({ error: String((e as Error).message || e) }, 502); }
+  const head = String(pr?.head?.ref || "");
+  const fromBranch = head.match(/issue-(\d+)/);
+  const fromBody = String(pr?.body || "").match(/#(\d+)/);
+  const issueNo = Number(fromBranch?.[1] || fromBody?.[1] || 0);
+  if (!issueNo) return json({ ok: true, skipped: "not a Turri request" });
+  const { data: r } = await admin.from("turri_requests").select("*").eq("github_issue", issueNo).maybeSingle();
+  if (!r) return json({ ok: true, skipped: "no request here" });
+  const post = (body: string, notify: string[] = []) => r.channel_id
+    ? admin.rpc("turri_reply", { p_channel: r.channel_id, p_parent: r.thread_id, p_body: body, p_notify: notify, p_title: null })
+    : Promise.resolve();
+  const approvers: string[] = ((await loadSettings()) as any).approver_ids || [];
+  if (pr.merged) {
+    if (r.status === "done") return json({ ok: true, skipped: "already done" });
+    await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), github_pr: n, github_pr_url: pr.html_url }).eq("id", r.id);
+    await post(`<p>✅ <strong>Done.</strong> The change was merged into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>). It reaches the live Command Center with the next staging → live update.</p>`, r.asker_id ? [r.asker_id] : []);
+    return json({ ok: true, status: "done" });
+  }
+  if (pr.state === "open") {
+    if (r.github_pr === n && r.status === "review") return json({ ok: true, skipped: "already posted" });
+    await admin.from("turri_requests").update({ status: "review", github_pr: n, github_pr_url: pr.html_url }).eq("id", r.id);
+    await post(`<p>🔎 <strong>Ready to review.</strong> Claude built the change: <a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>. Brittney, Becky or Corinne: merge it into staging when it looks right, and I'll mark this done.</p>`, approvers);
+    return json({ ok: true, status: "review" });
+  }
+  return json({ ok: true, skipped: `pr ${pr.state}` });
+}
+
+// ---------------------------------------------------------------------------------------------
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -730,6 +858,9 @@ Deno.serve(async (req: Request) => {
     }
     return json({ ran: results.length, results });
   }
+
+  // ---- GitHub: a Claude PR opened or merged (called by the repo workflow; checked against GitHub itself) ----
+  if (payload?.action === "github_pr") return await githubPr(payload);
 
   // ---- Everything else: a signed-in person ----
   const authHeader = req.headers.get("Authorization") || "";
@@ -765,6 +896,9 @@ Deno.serve(async (req: Request) => {
     const r = await runOne(post, "manual", settings, sources);
     return json(r, r.ok ? 200 : 500);
   }
+
+  // ---- Send an approved (non-setting) request to Claude ----
+  if (payload?.action === "dispatch") return await dispatch(userClient, payload);
 
   // ---- @Turri in a chat message ----
   if (payload?.action === "chat_mention") return await chatMention(userClient, user, payload);

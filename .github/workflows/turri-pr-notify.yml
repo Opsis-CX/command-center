@@ -1,0 +1,22 @@
+# Tells Turri when Claude's pull request for an approved request opens or is merged,
+# so she can post "ready to review" / "done" in the chat thread (Brittney 12/4).
+# Turri checks the pull request against GitHub herself, so this only passes the number.
+name: Turri PR updates
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, closed]
+    branches: [staging]
+
+jobs:
+  notify:
+    if: startsWith(github.event.pull_request.head.ref, 'claude/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell Turri (staging + live)
+        run: |
+          for ref in suctozsxsqjnlyecqfer dqvuviyqrcrgapmxkoyx; do
+            curl -sS -X POST "https://$ref.supabase.co/functions/v1/turri" \
+              -H "Content-Type: application/json" \
+              -d "{\"action\":\"github_pr\",\"pr\":${{ github.event.pull_request.number }}}" || true
+            echo
+          done
