@@ -35,6 +35,7 @@ import { canAny } from './lib/permissions'
 import Settings from './modules/Settings'
 import RolesPermissions from './modules/RolesPermissions'
 import ServiceAccount from './modules/ServiceAccount'
+import TurriRequests from './modules/TurriRequests'
 import Projects from './modules/Projects'
 import Clients from './modules/Clients'
 import Reporting from './modules/Reporting'
@@ -562,6 +563,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               {/* Social — admins + people in social_users (DB: can_use_social()) */}
               <Route path="/social" element={socialOk === null ? <p className="page-sub">Loading…</p> : socialOk ? <Social /> : <NoAccess />} />
               <Route path="/service-account" element={isAdmin ? <ServiceAccount /> : <NoAccess />} />
+              {/* @Turri change requests waiting for approval (12/4); RLS shows approvers everything, others only their own */}
+              <Route path="/turri-requests" element={<TurriRequests />} />
               {/* SMS Consent report — admin only. Also enforced server-side:
                   sms_consents / sms_consent_status are readable only by is_app_admin(). */}
               <Route path="/sms-consents" element={isAdmin ? <SmsConsentReport /> : <NoAccess />} />
