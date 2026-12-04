@@ -127,6 +127,7 @@ const NAV_MAIN = [
       { type: 'link', to: '/my-call-reviews', label: 'My Call Reviews', ic: '🎧', perm: 'call_reviews.mine' },
       { type: 'link', to: '/knowledge', label: 'Knowledge Base', ic: '📚', perm: null },
       { type: 'link', to: '/forms', label: 'Polls & Surveys', ic: '🗳️', perm: 'forms' }, // 2026-12-03 — everyone answers; staff build
+      { type: 'link', to: '/social', label: 'Social', ic: '📣', perm: '__admin' }, // 2026-12-03 — schedule Facebook + Instagram posts per brand
       { type: 'link', to: '/coaching', label: 'Coaching', ic: '🎧', perm: 'coaching' },
       { type: 'link', to: '/call-qa', label: 'Call QA (AI)', ic: '🤖', perm: 'quality_audit.call_reviews' },
       { type: 'link', to: '/tokens', label: 'Tokens', ic: '🎟️', perm: 'tokens' },
