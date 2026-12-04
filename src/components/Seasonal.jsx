@@ -1717,7 +1717,7 @@ function XmModeLayer() {
   return (
     <>
       <style>{XMODE_CSS}</style>
-      <XmModeTrees />
+      {/* pine trees on the header and sidebar removed 12/4 (Brittney) */}
       {/* Santa's sleigh + pines on the message box removed 12/4 (Brittney) */}
     </>
   )
