@@ -109,6 +109,7 @@ export default function Integrations() {
   if (!data) return <div style={{ maxWidth: 960 }}><h1 className="page-title">🔌 Integrations</h1><div className="card">Loading…</div></div>
 
   const conns = data.connections || []
+  const can = data.can || { connect: true, edit: true, remove: true, log: true }   // 12/4: separate boxes
   const def = edit ? byKey[edit.provider] : null
 
   return (
@@ -140,8 +141,8 @@ export default function Integrations() {
                 {testing[conn.id] ? <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Testing…</span> : pill(conn.status)}
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button className="btn btn-ghost" disabled={!!testing[conn.id]} onClick={() => test(conn.id)}>Test connection</button>
-                  <button className="btn btn-ghost" onClick={() => openEdit(conn)}>Edit</button>
-                  {confirmRemove === conn.id
+                  {can.edit && <button className="btn btn-ghost" onClick={() => openEdit(conn)}>Edit</button>}
+                  {!can.remove ? null : confirmRemove === conn.id
                     ? <><button className="btn btn-ghost" style={{ color: '#B4261F' }} onClick={() => remove(conn)}>Remove for good</button><button className="btn btn-ghost" onClick={() => setConfirmRemove(null)}>Keep</button></>
                     : <button className="btn btn-ghost" onClick={() => setConfirmRemove(conn.id)}>Remove</button>}
                 </div>
@@ -188,7 +189,7 @@ export default function Integrations() {
                     {c.capabilities.slice(0, 4).map(k => <span key={k} style={{ fontSize: 11, background: 'var(--surface-2, #F3F1EC)', padding: '2px 7px', borderRadius: 6 }}>{k}</span>)}
                   </div>}
                   {c.available
-                    ? <button className="btn btn-primary" onClick={() => openNew(c)}>{n ? 'Add another' : 'Connect'}</button>
+                    ? (can.connect ? <button className="btn btn-primary" onClick={() => openNew(c)}>{n ? 'Add another' : 'Connect'}</button> : null)
                     : asked[c.key]
                       ? <div style={{ fontSize: 13, color: '#1F7A45' }}>Thanks — we've noted you want this.</div>
                       : <button className="btn btn-ghost" onClick={() => ask(c)}>Coming soon · Ask for this</button>}
@@ -204,7 +205,7 @@ export default function Integrations() {
       <div className="card" style={{ marginTop: 10 }}>
         <button className="btn btn-ghost" onClick={() => setShowLog(s => !s)} aria-expanded={showLog}>{showLog ? '▾' : '▸'} Recent activity</button>
         {showLog && <div style={{ marginTop: 8 }}>
-          {!(data.log || []).length && <div className="page-sub">Nothing yet.</div>}
+          {!(data.log || []).length && <div className="page-sub">{can.log ? 'Nothing yet.' : 'You don’t have the box to see the connection history.'}</div>}
           {(data.log || []).map((l, i) => (
             <div key={i} style={{ fontSize: 13, padding: '6px 0', borderTop: i ? '1px solid var(--line)' : 0 }}>
               <span style={{ color: 'var(--ink-soft)' }}>{ago(l.at)}</span> · <b>{l.actor_name || 'Someone'}</b> {ACTION[l.action] || l.action} {byKey[l.provider]?.name || l.provider}

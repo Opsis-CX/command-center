@@ -607,12 +607,12 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/sms-consents" element={isAdmin ? <SmsConsentReport /> : <NoAccess />} />
               {/* Backend (2026-11-04): content that powers Command Center */}
               <Route path="/chat-support" element={(usingNewPermissions() ? (hasPerm('settings.chat_support') || hasPerm('chat.support_manage')) : isAdmin) ? <ChatSupportLines /> : <NoAccess />} />
-              <Route path="/integrations" element={(usingNewPermissions() ? (hasPerm('settings.integrations') || hasPerm('admin.integrations')) : isAdmin) ? <Integrations /> : <NoAccess />} />
+              <Route path="/integrations" element={(usingNewPermissions() ? ['settings.integrations', 'integrations.view'].some(k => hasPerm(k)) : isAdmin) ? <Integrations /> : <NoAccess />} />
               <Route path="/schedule-rules" element={(usingNewPermissions() ? (hasPerm('settings.schedule_rules') || hasPerm('schedule.rules_view')) : isAdmin) ? <ScheduleRules /> : <NoAccess />} />
               <Route path="/schedule-settings" element={(usingNewPermissions() ? ['settings.schedule_settings', 'schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'].some(k => hasPerm(k)) : isAdmin) ? <ScheduleSettings /> : <NoAccess />} />
               <Route path="/dashboard-settings" element={(usingNewPermissions() ? (hasPerm('settings.dashboard') || hasPerm('admin.dashboard_settings')) : isAdmin) ? <DashboardSettings /> : <NoAccess />} />
               <Route path="/alerts" element={(usingNewPermissions() ? ['settings.alerts', 'alerts.nudges', 'alerts.open', 'alerts.audience'].some(k => hasPerm(k)) : isAdmin) ? <AlertSettings /> : <NoAccess />} />
-              <Route path="/branding" element={(usingNewPermissions() ? hasPerm('admin.settings') : isAdmin) ? <Branding /> : <NoAccess />} />
+              <Route path="/branding" element={(usingNewPermissions() ? ['settings.branding', 'branding.colors', 'branding.logo', 'branding.sidebar'].some(k => hasPerm(k)) : isAdmin) ? <Branding /> : <NoAccess />} />
               <Route path="/backend/quotes" element={(usingNewPermissions() ? (hasPerm('settings.quotes') || hasPerm('content.quotes')) : isAdmin) ? <DailyQuotes /> : <NoAccess />} />
               <Route path="/backend/spotlight" element={(usingNewPermissions() ? (hasPerm('settings.spotlight') || hasPerm('content.spotlight')) : isAdmin) ? <Spotlight /> : <NoAccess />} />
               {/* Phone — click-to-call directory + call history. Everyone except agents/clients/CSRs

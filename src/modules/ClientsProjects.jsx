@@ -53,8 +53,8 @@ export default function ClientsProjects() {
   const [showArchived, setShowArchived] = useState(false)
   const [editTerms, setEditTerms] = useState(null)
 
-  const canClients = hasPerm('clients.manage')
-  const canSettings = hasPerm('admin.settings')
+  const canClients = hasPerm('clients.add'), canRestoreC = hasPerm('clients.restore'), canArchC = hasPerm('clients.archive'), canEditC = hasPerm('clients.edit')
+  const canSettings = hasPerm('settings.terms')   // 12/4
   // 12/4: create / rename & move / archive projects are separate boxes
   const scope = permScope('projects.create'), editScope = permScope('projects.edit'), archScope = permScope('projects.archive')
   const inScope = (sc, p) => sc.all || sc.projects.includes(p.id) || (p.client_id && sc.clients.includes(p.client_id))
@@ -206,7 +206,7 @@ export default function ClientsProjects() {
               {showArchived && archivedClients.map(c => (
                 <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px 8px', fontSize: 13 }}>
                   <span style={{ flex: 1, color: 'var(--ink-soft)' }}>{c.name}</span>
-                  {canClients && <button className="cp-link" onClick={() => restoreClient(c)}>↩ Restore</button>}
+                  {canRestoreC && <button className="cp-link" onClick={() => restoreClient(c)}>↩ Restore</button>}
                 </div>
               ))}
             </div>
@@ -232,8 +232,8 @@ export default function ClientsProjects() {
                       : `${theirProjects.length} ${theirProjects.length === 1 ? T.project.toLowerCase() : T.projects.toLowerCase()} · ${peopleFor(sel)} ${peopleFor(sel) === 1 ? 'person has' : 'people have'} access to all of ${selClient?.name}`}
                   </div>
                 </div>
-                {sel !== INTERNAL && canClients && <button className="btn btn-ghost" onClick={() => setRenaming({ kind: 'client', id: sel, name: selClient?.name || '' })}>✎ Rename</button>}
-                {sel !== INTERNAL && canClients && <button className="btn btn-ghost" style={{ color: '#B91C1C' }} disabled={busy}
+                {sel !== INTERNAL && canEditC && <button className="btn btn-ghost" onClick={() => setRenaming({ kind: 'client', id: sel, name: selClient?.name || '' })}>✎ Rename</button>}
+                {sel !== INTERNAL && canArchC && <button className="btn btn-ghost" style={{ color: '#B91C1C' }} disabled={busy}
                   title={theirProjects.length ? `Archive or move its ${T.projects.toLowerCase()} first` : ''}
                   onClick={() => archiveClient(selClient)}>{sure === sel ? 'Click to confirm' : 'Archive'}</button>}
               </>

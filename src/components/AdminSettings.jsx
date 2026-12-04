@@ -30,7 +30,7 @@ export const ADMIN_NAV = [
     { to: '/business-reviews/setup', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
     { to: '/wallboard/setup', key: 'wallboard.setup', label: 'Wallboard', perm: '__admin' },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
-    { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only', edit: ['clients.edit', 'clients.manage', 'workspace.create', 'workspace.brand', 'workspace.hide'] },
+    { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only', edit: ['clients.edit', 'clients.add', 'clients.archive', 'clients.restore', 'clients.usage_types', 'workspace.create', 'workspace.brand', 'workspace.hide'] },
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
     { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', perm: '__admin', edit: ['settings.turri_edit', 'turri.scheduled_posts'] },
   ] },
@@ -42,7 +42,7 @@ export const ADMIN_NAV = [
     { to: '/survey', key: 'settings.survey', label: 'New hire survey', perm: '__admin' },
   ] },
   { group: 'Integrations', items: [
-    { to: '/integrations', key: 'settings.integrations', label: 'Integrations', perm: '__admin', edit: ['admin.integrations'] },
+    { to: '/integrations', key: 'settings.integrations', label: 'Integrations', perm: '__admin', edit: ['integrations.connect', 'integrations.edit', 'integrations.remove'] },
     { to: '/w/connect', key: 'settings.connect', label: 'Connect your calls', perm: '__portal', ws: true },
   ] },
   { group: 'Access & Permissions', items: [

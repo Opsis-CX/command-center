@@ -116,6 +116,7 @@ export default function Branding() {
   const { isAdmin } = useAuth()
   // 12/3: colors & logo and the sidebar look are separate boxes (Branding → Change colors and logo / Change the sidebar look)
   const canColors = usingNewPermissions() ? hasPerm('branding.colors') : isAdmin
+  const canLogo = usingNewPermissions() ? hasPerm('branding.logo') : canColors   // 12/4: logo is its own box
   const canSidebar = usingNewPermissions() ? hasPerm('branding.sidebar') : isAdmin
   const canEdit = canColors || canSidebar
   const [b, setB] = useState(null)
@@ -175,8 +176,8 @@ export default function Branding() {
           <div className="page-sub" style={{ fontSize: 12, margin: '4px 0 16px' }}>Shown in the browser tab and anywhere your company is named.</div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
-            <LogoField label="Logo" hint="For light backgrounds." url={b.logo_url} disabled={!canColors} onFile={f => upload('logo_url', f)} onRemove={() => setB(x => ({ ...x, logo_url: null }))} />
-            <LogoField label="Logo for dark" hint="Used on the sidebar. Optional." url={b.logo_dark_url} dark disabled={!canColors} onFile={f => upload('logo_dark_url', f)} onRemove={() => setB(x => ({ ...x, logo_dark_url: null }))} />
+            <LogoField label="Logo" hint="For light backgrounds." url={b.logo_url} disabled={!canLogo} onFile={f => upload('logo_url', f)} onRemove={() => setB(x => ({ ...x, logo_url: null }))} />
+            <LogoField label="Logo for dark" hint="Used on the sidebar. Optional." url={b.logo_dark_url} dark disabled={!canLogo} onFile={f => upload('logo_dark_url', f)} onRemove={() => setB(x => ({ ...x, logo_dark_url: null }))} />
             <LogoField label="Square icon" hint="Browser tab & app icon." url={b.icon_url} disabled={!canColors} onFile={f => upload('icon_url', f)} onRemove={() => setB(x => ({ ...x, icon_url: null }))} />
           </div>
 
@@ -190,7 +191,7 @@ export default function Branding() {
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Logo size</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <span className="page-sub" style={{ fontSize: 12 }}>Small</span>
-            <input type="range" min={24} max={140} step={2} disabled={!canColors} value={b.logo_size || 64} onChange={e => setB(x => ({ ...x, logo_size: Number(e.target.value) }))} style={{ flex: 1, accentColor: 'var(--accent)' }} aria-label="Logo size" />
+            <input type="range" min={24} max={140} step={2} disabled={!canLogo} value={b.logo_size || 64} onChange={e => setB(x => ({ ...x, logo_size: Number(e.target.value) }))} style={{ flex: 1, accentColor: 'var(--accent)' }} aria-label="Logo size" />
             <span className="page-sub" style={{ fontSize: 12 }}>Large</span>
             <span style={{ fontSize: 12.5, fontWeight: 700, minWidth: 44 }}>{b.logo_size || 64}px</span>
           </div>
@@ -199,7 +200,7 @@ export default function Branding() {
             {[['original', 'Original', '0', 40, 24], ['square', 'Square', '3px', 30, 30], ['rounded', 'Rounded', '8px', 30, 30], ['circle', 'Circle', '50%', 30, 30], ['wide', 'Wide rectangle', '6px', 52, 22]].map(([k, l, r, w, h]) => {
               const on = (b.logo_shape || 'original') === k
               return (
-                <button key={k} type="button" disabled={!canColors} onClick={() => setB(x => ({ ...x, logo_shape: k }))}
+                <button key={k} type="button" disabled={!canLogo} onClick={() => setB(x => ({ ...x, logo_shape: k }))}
                   style={{ border: '2px solid ' + (on ? 'var(--accent)' : 'var(--line)'), background: on ? 'var(--accent-bg)' : 'var(--surface)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer', display: 'grid', justifyItems: 'center', gap: 5, fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', minWidth: 74 }}>
                   <span style={{ width: w, height: h, borderRadius: r, background: k === 'original' ? 'transparent' : '#CBD5E1', border: k === 'original' ? '2px dashed #94A3B8' : 0 }} />{l}
                 </button>
@@ -207,7 +208,7 @@ export default function Branding() {
             })}
           </div>
           {b.logo_shape && b.logo_shape !== 'original' && (
-            <ColorField label="Logo frame color" value={b.logo_frame_color} presets={['#FFFFFF', '#F1F5F9', '#111827', '#015974', '#00E6E6']} disabled={!canColors}
+            <ColorField label="Logo frame color" value={b.logo_frame_color} presets={['#FFFFFF', '#F1F5F9', '#111827', '#015974', '#00E6E6']} disabled={!canLogo}
               onChange={v => setB(x => ({ ...x, logo_frame_color: v }))} hint="The background behind your logo inside the shape. White works for most logos." />
           )}
 

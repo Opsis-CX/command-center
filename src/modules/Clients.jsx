@@ -74,9 +74,12 @@ export default function Clients() {
   const fin = useFinanceAccess()
   const newPerms = usingNewPermissions()
   // where the new permissions system is on, use its checkboxes; otherwise the old rule
-  const canAddClients = newPerms ? hasPerm('clients.manage') : can(appRole, 'clients.edit')
-  const canEdit = newPerms ? (hasPerm('clients.edit') || hasPerm('clients.manage')) : can(appRole, 'clients.edit')
-  const canSettings = newPerms ? hasPerm('admin.settings') : false
+  // 12/4: add / change / archive / bring back clients are separate boxes
+  const canAddClients = newPerms ? hasPerm('clients.add') : can(appRole, 'clients.edit')
+  const canArchive = newPerms ? hasPerm('clients.archive') : can(appRole, 'clients.edit')
+  const canRestore = newPerms ? hasPerm('clients.restore') : can(appRole, 'clients.edit')
+  const canEdit = newPerms ? hasPerm('clients.edit') : can(appRole, 'clients.edit')
+  const canSettings = newPerms ? hasPerm('clients.usage_types') : false
   // 12/4: create / rename & move / archive projects are separate boxes
   const old = { all: canEdit, projects: [], clients: [] }
   const projScope = newPerms ? permScope('projects.create') : old
@@ -414,7 +417,7 @@ export default function Clients() {
               {showArchived && archivedClients.map(c => (
                 <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px 8px', fontSize: 13 }}>
                   <span style={{ flex: 1, color: 'var(--ink-soft)' }}>{c.name}</span>
-                  {canAddClients && <button className="cl-link" onClick={() => restoreClient(c)}>↩ Restore</button>}
+                  {canRestore && <button className="cl-link" onClick={() => restoreClient(c)}>↩ Restore</button>}
                 </div>
               ))}
             </div>
@@ -442,7 +445,7 @@ export default function Clients() {
                   </div>
                 </div>
                 {sel !== INTERNAL && canEdit && <button className="btn btn-ghost" onClick={() => setRenaming({ kind: 'client', id: sel, name: selClient?.name || '' })}>✎ Rename</button>}
-                {sel !== INTERNAL && canAddClients && (
+                {sel !== INTERNAL && canArchive && (
                   <button className="btn btn-ghost" style={{ color: '#B91C1C' }} disabled={busy}
                     title={theirProjects.length ? `Archives it together with its ${theirProjects.length} ${theirProjects.length === 1 ? T.project.toLowerCase() : T.projects.toLowerCase()} — restore them all from 📦 Archived` : 'Recoverable — restore from 📦 Archived'}
                     onClick={() => archiveClient(selClient)}>{sure === sel ? (theirProjects.length ? `Archive with ${theirProjects.length} ${theirProjects.length === 1 ? T.project.toLowerCase() : T.projects.toLowerCase()}?` : 'Click to confirm') : 'Archive'}</button>
