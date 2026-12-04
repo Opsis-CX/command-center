@@ -153,6 +153,7 @@ function MaybeVoice({ enabled, canCallPeople, canDialNumbers, children }) {
 // pass it into the form as a prop.
 import { useParams } from 'react-router-dom'
 import TechDay from './modules/TechDay'
+import Social from './modules/Social' // Social posting: Facebook + Instagram scheduler (2026-12-03, admins only)
 import VersionNotice from './components/VersionNotice'
 // /profile = your own page; /profile/:id = anyone's page (Admins and Owners only; the database enforces it)
 function ProfileRoute() {
@@ -556,6 +557,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                             <Route path="/profile" element={<Profile />} />
               <Route path="/profile/:id" element={<ProfileRoute />} />
               <Route path="/roles" element={isAdmin ? <RolesPermissions /> : <NoAccess />} />
+              <Route path="/social" element={isAdmin ? <Social /> : <NoAccess />} />
               <Route path="/service-account" element={isAdmin ? <ServiceAccount /> : <NoAccess />} />
               {/* SMS Consent report — admin only. Also enforced server-side:
                   sms_consents / sms_consent_status are readable only by is_app_admin(). */}
@@ -660,7 +662,7 @@ function titleFor(path) {
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Roles & permissions', '/service-account': 'Service account',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so
