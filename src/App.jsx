@@ -153,6 +153,7 @@ function MaybeVoice({ enabled, canCallPeople, canDialNumbers, children }) {
 // pass it into the form as a prop.
 import { useParams } from 'react-router-dom'
 import TechDay from './modules/TechDay'
+import { useSocialAccess } from './lib/socialAccess'
 import Social from './modules/Social' // Social posting: Facebook + Instagram scheduler (2026-12-03, admins only)
 import VersionNotice from './components/VersionNotice'
 // /profile = your own page; /profile/:id = anyone's page (Admins and Owners only; the database enforces it)
@@ -501,6 +502,7 @@ function TraineePortal({ session }) {
 function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location }) {
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
   const rsnOk = useRsnAccess()
+  const socialOk = useSocialAccess() // admins + social_users
   const fin = useFinanceAccess()   // null while checking, then { manager, submitter }
   // Presence heartbeat — quietly marks this user online while the app is open
   // (feeds the Who's On page and presence dots).
@@ -557,7 +559,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                             <Route path="/profile" element={<Profile />} />
               <Route path="/profile/:id" element={<ProfileRoute />} />
               <Route path="/roles" element={isAdmin ? <RolesPermissions /> : <NoAccess />} />
-              <Route path="/social" element={isAdmin ? <Social /> : <NoAccess />} />
+              {/* Social — admins + people in social_users (DB: can_use_social()) */}
+              <Route path="/social" element={socialOk === null ? <p className="page-sub">Loading…</p> : socialOk ? <Social /> : <NoAccess />} />
               <Route path="/service-account" element={isAdmin ? <ServiceAccount /> : <NoAccess />} />
               {/* SMS Consent report — admin only. Also enforced server-side:
                   sms_consents / sms_consent_status are readable only by is_app_admin(). */}

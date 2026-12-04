@@ -153,8 +153,8 @@ Deno.serve(async (req) => {
   const auth = req.headers.get("Authorization") || "";
   const userClient = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: { user } } = await userClient.auth.getUser();
-  const { data: isAdmin } = user ? await userClient.rpc("is_admin") : { data: false };
-  if (!user || !isAdmin) return json({ error: "Admins only." }, 403);
+  const { data: allowed } = user ? await userClient.rpc("can_use_social") : { data: false }; // admins + social_users
+  if (!user || !allowed) return json({ error: "You don't have access to Social." }, 403);
   if (body.op !== "publish_now" || !body.post_id) return json({ error: "Unknown op." }, 400);
 
   // Claim it (only if it isn't already being published) so a double-click can't double-post.

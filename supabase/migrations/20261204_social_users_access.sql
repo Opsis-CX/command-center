@@ -1,0 +1,5 @@
+-- Applied to prod 2026-12-04 via MCP (migration "social_users_access").
+-- Social: admins plus people added to social_users. Social users write/schedule posts, add brands,
+-- upload images. Connecting/disconnecting accounts stays admin-only.
+-- First member: Breanna Reynolds (d78b0c54-bd1c-4f9c-8cee-d1dd39228cdc).
+-- See can_use_social(); policies social_*_users / social_accounts_read / social_media_* on storage.objects.

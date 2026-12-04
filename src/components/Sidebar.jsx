@@ -5,6 +5,7 @@ import { useUnread } from '../lib/unread'
 import { supabase } from '../lib/supabase'
 import { getTheme, setTheme, nextTheme, themeLabel } from '../lib/theme'
 import { canAny } from '../lib/permissions'
+import { useSocialAccess } from '../lib/socialAccess'
 import { useRsnAccess } from '../lib/rsnAccess'
 import { useFinanceAccess } from '../lib/financeAccess'
 import ChangePassword from './ChangePassword'
@@ -128,7 +129,7 @@ const NAV_MAIN = [
       { type: 'link', to: '/my-call-reviews', label: 'My Call Reviews', ic: '🎧', perm: 'call_reviews.mine' },
       { type: 'link', to: '/knowledge', label: 'Knowledge Base', ic: '📚', perm: null },
       { type: 'link', to: '/forms', label: 'Polls & Surveys', ic: '🗳️', perm: 'forms' }, // 2026-12-03 — everyone answers; staff build
-      { type: 'link', to: '/social', label: 'Social', ic: '📣', perm: '__admin' }, // 2026-12-03 — schedule Facebook + Instagram posts per brand
+      { type: 'link', to: '/social', label: 'Social', ic: '📣', perm: '__social' }, // 2026-12-03 — schedule Facebook + Instagram posts per brand
       { type: 'link', to: '/coaching', label: 'Coaching', ic: '🎧', perm: 'coaching' },
       { type: 'link', to: '/call-qa', label: 'Call QA (AI)', ic: '🤖', perm: 'quality_audit.call_reviews' },
       { type: 'link', to: '/tokens', label: 'Tokens', ic: '🎟️', perm: 'tokens' },
@@ -206,6 +207,7 @@ export default function Sidebar({ open, onNavigate }) {
   const location = useLocation()
   // RSN pipeline is gated by a DB check (not the role matrix); null = still loading → hidden.
   const rsnOk = useRsnAccess()
+  const socialOk = useSocialAccess() // '__social' = admins + social_users
   // Finance links are gated by the database too: '__finance' = Admins/Owners, '__finance_submit' = roles allowed to submit purchases.
   const fin = useFinanceAccess()
   const isOwner = level >= 100 || (roles || []).includes('owner')
@@ -225,6 +227,7 @@ export default function Sidebar({ open, onNavigate }) {
   }, [user?.id])
   const permOk = (p) =>
     p === '__rsn' ? rsnOk === true
+    : p === '__social' ? socialOk === true
     : p === '__finance' ? fin?.manager === true
     : p === '__finance_submit' ? fin?.submitter === true
     : p === '__admin' ? (isAdmin || isOwner)

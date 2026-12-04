@@ -1,6 +1,6 @@
 // social-import — copy images from URLs (e.g. Canva exports, which expire) into the public
 // social-media bucket so scheduled posts keep working. verify_jwt=false; auth is the
-// x-cron-secret header (integration_secrets.social_cron_secret) or an admin JWT.
+// x-cron-secret header (integration_secrets.social_cron_secret) or the JWT of an admin / social user.
 //   POST { items: [{ url, path }] }  ->  { results: [{ path, publicUrl?, error? }] }
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -21,7 +21,7 @@ async function authorized(req: Request) {
   const uc = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: { user } } = await uc.auth.getUser();
   if (!user) return false;
-  const { data } = await uc.rpc("is_admin");
+  const { data } = await uc.rpc("can_use_social"); // admins + social_users
   return !!data;
 }
 

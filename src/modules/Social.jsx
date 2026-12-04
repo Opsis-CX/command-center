@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Toast, panel } from './financeBits'
+import { useAuth } from '../lib/auth'
 
 // ============================================================
 // SOCIAL (2026-12-03, Becky)
 // One place to schedule posts for each brand (Opsis CX, MyStory2Color, ...).
 // Connect a brand's Facebook Page + linked Instagram Business account, write a post, add images,
 // pick accounts and a time. A 5-minute job (social-publish edge function) posts it.
-// Admins only (RLS on is_admin()). Page tokens never reach the browser.
+// Admins + people in social_users (RLS on can_use_social(), 2026-12-04). Connecting /
+// disconnecting accounts stays admin-only (social-connect). Page tokens never reach the browser.
 // Instagram needs at least one image; images are converted to JPEG on upload (Instagram only takes JPEG).
 // ============================================================
 
@@ -57,6 +59,7 @@ export default function Social() {
   const [accounts, setAccounts] = useState([])
   const [posts, setPosts] = useState([])
   const [configured, setConfigured] = useState(null)
+  const { isAdmin } = useAuth() // only admins connect/disconnect accounts
   const [tab, setTab] = useState('upcoming')
   const [f, setF] = useState(blank())
   const [busy, setBusy] = useState('')
@@ -84,7 +87,7 @@ export default function Social() {
   useEffect(() => { loadBrands() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem('social.brand', brandId) } catch { /* ignore */ } loadBrand(); setF(blank()) }, [brandId, loadBrand])
   useEffect(() => {
-    supabase.functions.invoke('social-connect', { body: { op: 'status' } }).then(({ data }) => setConfigured(!!data?.configured))
+    if (isAdmin) supabase.functions.invoke('social-connect', { body: { op: 'status' } }).then(({ data }) => setConfigured(!!data?.configured))
     const q = new URLSearchParams(window.location.search)
     if (q.get('connected')) { flash(`Connected ${q.get('connected')} account(s).`); window.history.replaceState({}, '', window.location.pathname) }
   }, [])
@@ -226,15 +229,15 @@ export default function Social() {
                 <span key={a.id} title={a.last_error || ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--line)', borderRadius: 999, padding: '4px 10px', fontSize: 13, borderColor: a.status === 'error' ? '#FCA5A5' : 'var(--line)' }}>
                   {a.picture_url ? <img src={a.picture_url} alt="" style={{ width: 18, height: 18, borderRadius: '50%' }} /> : NET[a.network].ic}
                   {NET[a.network].ic} {a.handle || a.name}{a.status === 'error' && ' ⚠️'}
-                  <button onClick={() => disconnect(a)} title="Disconnect" style={{ border: 0, background: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.6, padding: 0 }}>×</button>
+                  {isAdmin && <button onClick={() => disconnect(a)} title="Disconnect" style={{ border: 0, background: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.6, padding: 0 }}>×</button>}
                 </span>
               ))}
               {!accounts.length && <span style={{ opacity: 0.7, fontSize: 13 }}>None connected yet.</span>}
-              <button style={{ ...primary, marginLeft: 'auto' }} disabled={busy === 'connect' || configured === false} onClick={connect}>
+              {isAdmin ? <button style={{ ...primary, marginLeft: 'auto' }} disabled={busy === 'connect' || configured === false} onClick={connect}>
                 {accounts.length ? 'Reconnect / add Pages' : 'Connect Facebook & Instagram'}
-              </button>
+              </button> : <span style={{ marginLeft: 'auto', fontSize: 13, opacity: 0.7 }}>An admin connects accounts.</span>}
             </div>
-            {configured === false && <div style={{ fontSize: 13, marginTop: 8, opacity: 0.8 }}>Waiting on setup: the Meta app ID and secret need to be saved in integration_secrets (meta_app_id, meta_app_secret).</div>}
+            {isAdmin && configured === false && <div style={{ fontSize: 13, marginTop: 8, opacity: 0.8 }}>Waiting on setup: the Meta app ID and secret need to be saved in integration_secrets (meta_app_id, meta_app_secret).</div>}
           </div>
 
           <div style={{ ...panel, marginBottom: 18 }}>
