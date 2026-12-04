@@ -362,6 +362,37 @@ async function uploadChatFile(file, channelId, meId) {
   return { file_name: file.name, file_type: file.type || '', file_size: file.size, storage_path: path, public_url: pub.publicUrl }
 }
 
+// Wraps a message / reply box so files can be dragged onto it. Shows a
+// highlight while files hover over it; dropping hands them to onFiles — the
+// same handler the 📎 button uses. Capture-phase handlers run before the text
+// editor's own drop handling, so dropped files never land in the text.
+function FileDropZone({ onFiles, style, children }) {
+  const [over, setOver] = useState(false)
+  const depth = useRef(0)
+  const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files')
+  return (
+    <div style={{ ...style, position: 'relative' }}
+      onDragEnterCapture={e => { if (!hasFiles(e)) return; e.preventDefault(); depth.current++; setOver(true) }}
+      onDragOverCapture={e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
+      onDragLeaveCapture={e => { if (!hasFiles(e)) return; depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(false) }}
+      onDropCapture={e => {
+        if (!hasFiles(e)) return
+        e.preventDefault(); e.stopPropagation()
+        depth.current = 0; setOver(false)
+        if (e.dataTransfer.files?.length) onFiles(e.dataTransfer.files)
+      }}>
+      {children}
+      {over && (
+        <div style={{ position: 'absolute', inset: -4, zIndex: 5, pointerEvents: 'none', borderRadius: 10,
+          border: '2px dashed var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+          display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600, color: 'var(--accent)' }}>
+          <span style={{ background: 'var(--surface)', padding: '4px 10px', borderRadius: 8 }}>📎 Drop files to attach</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function humanSize(bytes) {
   if (!bytes) return ''
   const u = ['B', 'KB', 'MB', 'GB']; let i = 0; let n = bytes
@@ -2839,7 +2870,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
 
         {uploading && <div style={{ fontSize: 12, color: 'var(--accent)', marginBottom: 6 }}>Uploading…</div>}
 
-        <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 8, position: 'relative' }}>
+        <FileDropZone onFiles={addFiles} style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 8 }}>
           {showPicker && (
             // Floating layer: always fits the window. onMouseDown/preventDefault keeps the
             // caret in the composer so the emoji lands where you were typing.
@@ -2901,7 +2932,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
               {requireAck ? 'Post update' : 'Send'}
             </button>
           )}
-        </div>
+        </FileDropZone>
       </div>
       )}
 
@@ -3978,7 +4009,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
           </div>
         )}
         {uploading && <div style={{ fontSize: 12, color: 'var(--accent)', marginBottom: 6 }}>Uploading…</div>}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+        <FileDropZone onFiles={addFiles} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
           <input ref={fileInputRef} type="file" multiple style={{ display: 'none' }}
             onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
           <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"
@@ -3996,7 +4027,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
             />
           </div>
           <button className="btn btn-primary" onClick={sendReply} disabled={uploading} style={{ alignSelf: 'flex-end' }}>Reply</button>
-        </div>
+        </FileDropZone>
       </div>
       {lightbox.index != null && (
         <Lightbox images={lightbox.images} index={lightbox.index}
