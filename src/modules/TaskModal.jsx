@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useTaskRights, taskError } from '../lib/taskRights'
+import { usingNewPermissions, hasPerm } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
 import { useProjectsData } from './projectsData'
 import { Avatar } from './projectBits'
@@ -44,6 +45,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
   const rights = useTaskRights(taskId)
   const lockStructure = !!taskId && !rights.edit_all      // name, project, client, priority, assignees
   const lockProgress = !!taskId && !rights.edit_progress  // status, due date, notes
+  const lockAssign = !!taskId && !rights.assign            // 12/4: assigning people is its own box
   // Subtasks typed into a NEW task's form (created together with the task on save)
   const [subDrafts, setSubDrafts] = useState([])
   const [subText, setSubText] = useState('')
@@ -181,7 +183,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
     }
 
     // sync assignees — only the people who changed (and only if allowed to change them)
-    if (!lockStructure) {
+    if (!lockAssign) {
       const removed = prevAssignees.filter(pid => !assignees.includes(pid))
       const added = assignees.filter(pid => !prevAssignees.includes(pid))
       if (removed.length) {
@@ -315,7 +317,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
             </Row>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', fontWeight: 500 }}>
-              <input type="checkbox" checked={recurring} disabled={lockStructure} onChange={e => setRecurring(e.target.checked)} style={{ width: 16, height: 16 }} />
+              <input type="checkbox" checked={recurring} disabled={lockStructure || (usingNewPermissions() && !hasPerm('tasks.recurring'))} onChange={e => setRecurring(e.target.checked)} style={{ width: 16, height: 16 }} />
               🔁 {taskId ? 'Set this up to repeat' : 'Make this a recurring task'}
             </label>
             {taskId && recurring && (
@@ -393,7 +395,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
                   assignable.map(p => {
                     const sel = assignees.includes(p.id)
                     return (
-                      <div key={p.id} onClick={() => { if (!lockStructure) toggleAssignee(p.id) }}
+                      <div key={p.id} onClick={() => { if (!lockAssign) toggleAssignee(p.id) }}
                         style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 8px', borderRadius: 6, cursor: 'pointer', background: sel ? 'var(--accent-bg)' : 'transparent' }}>
                         <span style={{ width: 18, height: 18, borderRadius: 4, border: '1.5px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: sel ? 'var(--accent)' : 'transparent', color: '#fff', fontSize: 11 }}>{sel ? '✓' : ''}</span>
                         <Avatar profile={p} size={26} />

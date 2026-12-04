@@ -30,7 +30,7 @@ const SUBVIEWS = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'recurring', label: 'Recurring' },
   { key: 'activity', label: 'Activity' },
-  { key: 'trash', label: '🗑 Recently deleted', newPermsOnly: 'tasks.delete' },
+  { key: 'trash', label: '🗑 Recently deleted', newPermsOnly: ['tasks.restore', 'projects.restore'] },
 ]
 
 export default function Projects() {
@@ -67,7 +67,7 @@ function ProjectsInner() {
   if (error) return <p className="page-sub" style={{ color: 'var(--failed)' }}>Couldn't load projects: {error}</p>
 
   // 🗑 Recently deleted only shows where the new permissions system is on, for people who can delete/restore
-  const tabs = SUBVIEWS.filter(v => (!v.adminOnly || isAdmin) && (!v.newPermsOnly || (usingNewPermissions() && hasPerm(v.newPermsOnly))))
+  const tabs = SUBVIEWS.filter(v => (!v.adminOnly || isAdmin) && (!v.newPermsOnly || (usingNewPermissions() && [].concat(v.newPermsOnly).some(k => hasPerm(k)))))
   const openAdd = (defaultStatus, defaultProject) => setModal({ taskId: null, defaultStatus, defaultProject })
   const openEdit = (id) => { setOpenTaskId(null); setModal({ taskId: id }) }
   const jumpToProjectKanban = (projectId) => { setKanbanProject(projectId); setView('kanban') }

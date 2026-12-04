@@ -55,9 +55,12 @@ export default function ClientsProjects() {
 
   const canClients = hasPerm('clients.manage')
   const canSettings = hasPerm('admin.settings')
-  const scope = permScope('tasks.manage')
+  // 12/4: create / rename & move / archive projects are separate boxes
+  const scope = permScope('projects.create'), editScope = permScope('projects.edit'), archScope = permScope('projects.archive')
+  const inScope = (sc, p) => sc.all || sc.projects.includes(p.id) || (p.client_id && sc.clients.includes(p.client_id))
   const canProjectsFor = (cid) => scope.all || (cid === INTERNAL ? false : scope.clients.includes(cid))
-  const canProject = (p) => scope.all || scope.projects.includes(p.id) || (p.client_id && scope.clients.includes(p.client_id))
+  const canEditP = (p) => inScope(editScope, p), canArchP = (p) => inScope(archScope, p)
+  const canProject = (p) => canEditP(p) || canArchP(p)
 
   const load = useCallback(async () => {
     const [c, ac, p, a] = await Promise.all([
@@ -256,14 +259,14 @@ export default function ClientsProjects() {
                 )}
                 {canProject(p) && renaming?.id !== p.id && (
                   <>
-                    <button className="cp-link" onClick={() => setRenaming({ kind: 'project', id: p.id, name: p.name })}>✎ Rename</button>
-                    <select className="cp-in" style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }} value="" disabled={busy}
+                    {canEditP(p) && <button className="cp-link" onClick={() => setRenaming({ kind: 'project', id: p.id, name: p.name })}>✎ Rename</button>}
+                    {canEditP(p) && <select className="cp-in" style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }} value="" disabled={busy}
                       onChange={e => e.target.value && moveProject(p, e.target.value)} aria-label="Move to">
                       <option value="">Move to…</option>
                       {clients.filter(c => c.id !== p.client_id && canProjectsFor(c.id)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                       {p.client_id && scope.all && <option value={INTERNAL}>Internal {T.projects.toLowerCase()}</option>}
-                    </select>
-                    <button className="cp-link" style={{ color: '#B91C1C' }} disabled={busy} onClick={() => archiveProject(p)}>{sure === p.id ? 'Click to confirm' : 'Archive'}</button>
+                    </select>}
+                    {canArchP(p) && <button className="cp-link" style={{ color: '#B91C1C' }} disabled={busy} onClick={() => archiveProject(p)}>{sure === p.id ? 'Click to confirm' : 'Archive'}</button>}
                   </>
                 )}
               </div>
@@ -275,7 +278,7 @@ export default function ClientsProjects() {
                 <button className="btn btn-primary" disabled={busy || !newProject.trim()} onClick={addProject}>＋ Add {T.project.toLowerCase()}</button>
               </div>
             ) : (
-              <div className="page-sub" style={{ fontSize: 12.5, marginTop: 10 }}>You can see these {T.projects.toLowerCase()}, but adding or changing them needs “Create and manage projects” for this {T.client.toLowerCase()}.</div>
+              <div className="page-sub" style={{ fontSize: 12.5, marginTop: 10 }}>You can see these {T.projects.toLowerCase()}, but adding or changing them needs the “Create projects” box for this {T.client.toLowerCase()}.</div>
             )}
           </div>
         </div>

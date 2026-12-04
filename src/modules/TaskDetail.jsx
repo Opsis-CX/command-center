@@ -29,6 +29,7 @@ export default function TaskDetail({ taskId, onClose, onEdit }) {
   const rights = useTaskRights(taskId)            // database-enforced; fields mirror it (2026-10-30)
   const lockStructure = !rights.edit_all          // client, priority, assignees
   const lockProgress = !rights.edit_progress      // status, due date, notes
+  const lockAssign = !rights.assign               // 12/4: assigning people is its own box
   const [saveErr, setSaveErr] = useState('')
   const commentRef = useRef(null)
   const [assigneeEditorOpen, setAssigneeEditorOpen] = useState(false)
@@ -89,7 +90,7 @@ export default function TaskDetail({ taskId, onClose, onEdit }) {
   }
 
   async function toggleAssignee(pid) {
-    if (lockStructure) return
+    if (lockAssign) return
     const exists = taskAssignees.find(a => a.task_id === taskId && a.profile_id === pid)
     if (exists) {
       await supabase.from('task_assignees').delete().eq('task_id', taskId).eq('profile_id', pid)
@@ -244,7 +245,7 @@ export default function TaskDetail({ taskId, onClose, onEdit }) {
                 {profiles.filter(p => aIds.includes(p.id) || (p.role !== 'agent' && p.is_active !== false)).map(p => {
                   const sel = aIds.includes(p.id)
                   return (
-                    <div key={p.id} onClick={() => { if (!lockStructure) toggleAssignee(p.id) }}
+                    <div key={p.id} onClick={() => { if (!lockAssign) toggleAssignee(p.id) }}
                       style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 8px', borderRadius: 6, cursor: 'pointer', background: sel ? 'var(--accent-bg)' : 'transparent' }}>
                       <span style={{ width: 18, height: 18, borderRadius: 4, border: '1.5px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: sel ? 'var(--accent)' : 'transparent', color: '#fff', fontSize: 11 }}>{sel ? '✓' : ''}</span>
                       <Avatar profile={p} size={26} />
@@ -292,11 +293,12 @@ export default function TaskDetail({ taskId, onClose, onEdit }) {
                   )
                 })}
             </div>
+            {rights.comment ? <>
             <RichTextEditor ref={commentRef} profiles={profiles} placeholder="Write a comment… use @ to mention someone" minHeight={60} onEnter={postComment} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 7 }}>
               <button className="btn btn-primary" style={{ fontSize: 12 }} onClick={postComment}>Post comment</button>
               <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}>Ctrl/⌘ + Enter to post</span>
-            </div>
+            </div></> : <div className="page-sub" style={{ fontSize: 12 }}>You can read comments here, but you don't have the box to add them.</div>}
           </Section>
         </div>
       </aside>

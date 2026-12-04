@@ -77,9 +77,15 @@ export default function Clients() {
   const canAddClients = newPerms ? hasPerm('clients.manage') : can(appRole, 'clients.edit')
   const canEdit = newPerms ? (hasPerm('clients.edit') || hasPerm('clients.manage')) : can(appRole, 'clients.edit')
   const canSettings = newPerms ? hasPerm('admin.settings') : false
-  const projScope = newPerms ? permScope('tasks.manage') : { all: canEdit, projects: [], clients: [] }
+  // 12/4: create / rename & move / archive projects are separate boxes
+  const old = { all: canEdit, projects: [], clients: [] }
+  const projScope = newPerms ? permScope('projects.create') : old
+  const editScope = newPerms ? permScope('projects.edit') : old
+  const archScope = newPerms ? permScope('projects.archive') : old
+  const inScope = (sc, p) => sc.all || sc.projects.includes(p.id) || (p.client_id && sc.clients.includes(p.client_id))
   const canProjectsFor = (cid) => projScope.all || (cid !== INTERNAL && projScope.clients.includes(cid))
-  const canProject = (p) => projScope.all || projScope.projects.includes(p.id) || (p.client_id && projScope.clients.includes(p.client_id))
+  const canEditP = (p) => inScope(editScope, p), canArchP = (p) => inScope(archScope, p)
+  const canProject = (p) => canEditP(p) || canArchP(p)
 
   const [clients, setClients] = useState([])
   const [archivedClients, setArchivedClients] = useState([])
@@ -490,14 +496,14 @@ export default function Clients() {
                 ) : <div style={{ flex: 1, minWidth: 180, fontWeight: 600, fontSize: 14 }}>{p.name}{p.description ? <div className="page-sub" style={{ fontSize: 12, fontWeight: 400 }}>{p.description}</div> : null}</div>}
                 {canProject(p) && renaming?.id !== p.id && (
                   <>
-                    <button className="cl-link" onClick={() => setRenaming({ kind: 'project', id: p.id, name: p.name })}>✎ Rename</button>
-                    <select className="cl-in" style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }} value="" disabled={busy}
+                    {canEditP(p) && <button className="cl-link" onClick={() => setRenaming({ kind: 'project', id: p.id, name: p.name })}>✎ Rename</button>}
+                    {canEditP(p) && <select className="cl-in" style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }} value="" disabled={busy}
                       onChange={e => e.target.value && moveProject(p, e.target.value)} aria-label="Move to">
                       <option value="">Move to…</option>
                       {clients.filter(c => c.id !== p.client_id && canProjectsFor(c.id)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                       {p.client_id && projScope.all && <option value={INTERNAL}>Internal {T.projects.toLowerCase()}</option>}
-                    </select>
-                    <button className="cl-link" style={{ color: '#B91C1C' }} disabled={busy} onClick={() => archiveProject(p)}>{sure === p.id ? 'Click to confirm' : 'Archive'}</button>
+                    </select>}
+                    {canArchP(p) && <button className="cl-link" style={{ color: '#B91C1C' }} disabled={busy} onClick={() => archiveProject(p)}>{sure === p.id ? 'Click to confirm' : 'Archive'}</button>}
                   </>
                 )}
               </div>
@@ -508,7 +514,7 @@ export default function Clients() {
                   onChange={e => setNewProject(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addProject() }} />
                 <button className="btn btn-primary" style={{ whiteSpace: 'nowrap' }} disabled={busy || !newProject.trim()} onClick={addProject}>＋ Add {T.project.toLowerCase()}</button>
               </div>
-            ) : sel !== INTERNAL && <div className="page-sub" style={{ fontSize: 12.5, marginTop: 8 }}>Adding or changing {T.projects.toLowerCase()} needs “Create and manage projects” for this {T.client.toLowerCase()}.</div>}
+            ) : sel !== INTERNAL && <div className="page-sub" style={{ fontSize: 12.5, marginTop: 8 }}>Adding or changing {T.projects.toLowerCase()} needs the “Create projects” box for this {T.client.toLowerCase()}.</div>}
           </div>
 
           {/* this week's hours (unchanged numbers; caps are set in Finance) */}
