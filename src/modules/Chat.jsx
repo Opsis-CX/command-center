@@ -538,6 +538,17 @@ function extractMentions(body, profiles) {
   return found
 }
 
+// ---- @Turri (Brittney 12/4) ----
+// Turri shows up in the @ list in the composers (not anywhere else). When a sent message tags @Turri,
+// the app asks the turri function to answer it in the thread (it reads the thread as the sender).
+const TURRI_MENTION = { id: 'turri-mention', full_name: 'Turri' }
+const withTurri = (profiles) => [...(profiles || []), TURRI_MENTION]
+function askTurriIfTagged(plain, messageId) {
+  if (!messageId || !/@turri\b/i.test(plain || '')) return
+  supabase.functions.invoke('turri', { body: { action: 'chat_mention', message_id: messageId, origin: window.location.origin } })
+    .catch(() => {})
+}
+
 // A textarea with @mention autocomplete. Shows ALL provided people.
 function MentionTextarea({ value, onChange, onEnter, profiles, placeholder, rows = 1, style, accent }) {
   const ref = useRef(null)
@@ -2355,7 +2366,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
     const { data, error } = await supabase.from('messages')
       .insert({ channel_id: channelId, sender_id: me.id, body: body || '', requires_ack: willRequireAck, is_here: isHere })
       .select().single()
-    if (!error) { expressPush(data?.id); celebrate() }
+    if (!error) { expressPush(data?.id); celebrate(); askTurriIfTagged(plain, data?.id) }
 
     if (error) {
       setErr(error.message)
@@ -2839,7 +2850,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
               variant="chat"
               editorRef={composerRef}
               value={htmlRef.current}
-              profiles={profiles}
+              profiles={withTurri(profiles)}
               submitOnEnter
               onChange={(html) => { htmlRef.current = html; saveDraft(html); notifyTyping() }}
               onSubmit={send}
@@ -3783,7 +3794,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
     setReplies(prev => [...prev, temp])
 
     const { data, error } = await supabase.from('messages').insert({ channel_id: channelId, sender_id: me.id, body: body || '', parent_id: parentId }).select().single()
-    if (!error) { expressPush(data?.id); celebrate() }
+    if (!error) { expressPush(data?.id); celebrate(); askTurriIfTagged(plain, data?.id) }
     if (error) { setReplies(prev => prev.filter(m => m.id !== temp.id)); setPending(filesToSend); setUploading(false); setUploadErr('Could not send: ' + error.message); return }
 
     // Only clear the editor once the reply actually landed.
@@ -3952,7 +3963,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
             <RichEditor
               variant="chat"
               editorRef={replyEditorRef}
-              profiles={profiles}
+              profiles={withTurri(profiles)}
               submitOnEnter
               onChange={(html) => { replyHtmlRef.current = html; notifyTyping() }}
               onSubmit={sendReply}
