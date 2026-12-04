@@ -1440,6 +1440,9 @@ function XmSidebarFlakes() {
 // Gently falling snow over the whole app — sparkly silver so it shows on white and on teal: each flake
 // has a soft silver edge and a white center, and they twinkle; now and then one catches the light.
 // One canvas, ~30fps, pauses when the tab is hidden. Reduced motion → no falling snow.
+// 12/4 (Brittney): no more 24/7 snow, it slowed the app down. It snows for SNOW_SECONDS after the page
+// opens; then no new flakes start, the last ones drift off the bottom, and the animation stops completely.
+const SNOW_SECONDS = 20
 function XmSnow() {
   const ref = useRef(null)
   useEffect(() => {
@@ -1479,15 +1482,19 @@ function XmSnow() {
       vy: .35 + Math.random() * .7, sway: Math.random() * Math.PI * 2, sw: .4 + Math.random() * .8, rot: Math.random() * 6, vr: (Math.random() - .5) * .02,
       a: .75 + Math.random() * .25, tw: Math.random() * Math.PI * 2, ts: .04 + Math.random() * .06 } }
     let flakes = Array.from({ length: count() }, () => mk())
+    const startedAt = performance.now()
+    let winding = false
     const tick = (t) => {
       if (!alive) return
+      if (!winding && t - startedAt > SNOW_SECONDS * 1000) winding = true
+      if (winding && !flakes.length) { ctx.clearRect(0, 0, W, H); alive = false; return }
       raf = requestAnimationFrame(tick)
       if (t - last < 33) return
       const dt = Math.min(3, (t - last) / 16.7); last = t; clock += dt
       ctx.clearRect(0, 0, W, H)
       for (const f of flakes) {
         f.y += f.vy * dt; f.sway += .012 * dt; f.x += Math.sin(f.sway) * f.sw * .35 * dt; f.rot += f.vr * dt; f.tw += f.ts * dt
-        if (f.y > H + 14) Object.assign(f, mk(-14))
+        if (f.y > H + 14) { if (winding) { f.gone = true; continue } Object.assign(f, mk(-14)) }
         if (f.x < -14) f.x = W + 12; else if (f.x > W + 14) f.x = -12
         const twinkle = .72 + .28 * Math.sin(f.tw)
         ctx.globalAlpha = f.a * twinkle
@@ -1502,10 +1509,11 @@ function XmSnow() {
         if (Math.sin(f.tw) > .985) { const g = (f.big ? 16 : 10); ctx.globalAlpha = 1; ctx.drawImage(glint, f.x - g / 2, f.y - g / 2, g, g) }
       }
       ctx.globalAlpha = 1
+      if (winding) flakes = flakes.filter((f) => !f.gone)
     }
     raf = requestAnimationFrame(tick)
-    const onVis = () => { if (document.visibilityState === 'hidden') { cancelAnimationFrame(raf) } else { last = 0; raf = requestAnimationFrame(tick) } }
-    const onResize = () => { resize(); const n = count(); if (flakes.length < n) flakes = flakes.concat(Array.from({ length: n - flakes.length }, () => mk())); else flakes.length = n }
+    const onVis = () => { if (!alive) return; if (document.visibilityState === 'hidden') { cancelAnimationFrame(raf) } else { last = 0; raf = requestAnimationFrame(tick) } }
+    const onResize = () => { if (!alive) return; resize(); const n = count(); if (winding) return; if (flakes.length < n) flakes = flakes.concat(Array.from({ length: n - flakes.length }, () => mk())); else flakes.length = n }
     document.addEventListener('visibilitychange', onVis); window.addEventListener('resize', onResize)
     return () => { alive = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('resize', onResize) }
   }, [])
@@ -1710,7 +1718,7 @@ function XmModeLayer() {
     <>
       <style>{XMODE_CSS}</style>
       <XmModeTrees />
-      <XmSleigh />
+      {/* Santa's sleigh + pines on the message box removed 12/4 (Brittney) */}
     </>
   )
 }
