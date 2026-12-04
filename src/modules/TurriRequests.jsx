@@ -83,6 +83,14 @@ export default function TurriRequests() {
     }
     return { ok: true, ...data }
   }
+  async function mergeIt(r) {
+    setBusy(r.id + 'merge'); setMsg(null)
+    const { error } = await supabase.functions.invoke('turri', { body: { action: 'merge_pr', request_id: r.id } })
+    let detail = null
+    if (error) { detail = error.message; try { detail = (await error.context?.json())?.error || detail } catch { /* keep message */ } }
+    setBusy(null)
+    setMsg(detail ? { ok: false, text: detail } : { ok: true, text: 'Merged into staging. Turri posted "Done" in the thread.' }); load()
+  }
   async function retry(r) {
     setBusy(r.id + 'retry'); setMsg(null)
     const d = await sendToClaude(r.id)
@@ -151,6 +159,10 @@ export default function TurriRequests() {
                   <button className="btn btn-primary" disabled={!!busy} onClick={() => decide(r, 'approved')}>{busy === r.id + 'approved' ? 'Approving…' : '👍 Approve'}</button>
                   <button className="btn btn-ghost" disabled={!!busy} onClick={() => decide(r, 'declined')}>{busy === r.id + 'declined' ? 'Declining…' : '✋ Decline'}</button>
                 </> : <>
+                  {r.status === 'review' && r.github_pr_url && <>
+                    <a className="btn btn-ghost" href={`${r.github_pr_url}/files`} target="_blank" rel="noopener noreferrer">👀 See the change</a>
+                    <button className="btn btn-primary" disabled={!!busy} onClick={() => mergeIt(r)}>{busy === r.id + 'merge' ? 'Merging…' : '🔀 Merge into staging'}</button>
+                  </>}
                   {['approved', 'failed'].includes(r.status) && !r.github_issue && <button className="btn btn-primary" disabled={!!busy} onClick={() => retry(r)}>{busy === r.id + 'retry' ? 'Sending…' : '🛠️ Send to Claude'}</button>}
                   <button className="btn btn-ghost" disabled={!!busy} onClick={() => decide(r, 'done')}>{busy === r.id + 'done' ? 'Saving…' : '✅ Mark done (made it myself)'}</button>
                 </>}
