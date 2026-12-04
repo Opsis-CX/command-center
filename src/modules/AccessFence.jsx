@@ -12,11 +12,22 @@ import { useAuth } from '../lib/auth'
 // Owners always see everything. You can only hand out clients/projects you can see yourself.
 // ============================================================
 
+const OPSIS_WS = '9726e6eb-1364-4dba-8ddb-10c07a408ecb'
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12 }
 
 export default function AccessFence() {
   const { user } = useAuth()
+  const canFenceView = hasPerm('admin.fence_view') || hasPerm('admin.fence_edit')
   const canEdit = hasPerm('admin.fence_edit')
+  // 12/4: client workspaces are picked separately (own boxes) — opening a workspace is not tied to seeing a client's data
+  const canWsView = hasPerm('admin.ws_access_view') || hasPerm('admin.ws_access_edit')
+  const canWsEdit = hasPerm('admin.ws_access_edit')
+  const [workspaces, setWorkspaces] = useState([])
+  const [myWs, setMyWs] = useState({ all: false, ids: [] })
+  const [wsDraft, setWsDraft] = useState(null)
+  const [wsMsg, setWsMsg] = useState(null)
+  const [wsBusy, setWsBusy] = useState(false)
+  const [wsHist, setWsHist] = useState([])
   const [people, setPeople] = useState([])
   const [owners, setOwners] = useState(new Set())
   const [fences, setFences] = useState({})
@@ -32,13 +43,15 @@ export default function AccessFence() {
   const [hist, setHist] = useState([])
 
   const load = useCallback(async () => {
-    const [p, a, f, c, pr, m] = await Promise.all([
+    const [p, a, f, c, pr, m, w, mw] = await Promise.all([
       supabase.from('profiles').select('id, full_name, job_title').eq('is_active', true).is('client_id', null).order('full_name'),
       supabase.from('access_assignments').select('profile_id, access_roles(is_owner, archived_at)'),
       supabase.from('access_fence').select('*'),
       supabase.from('clients').select('id, name').order('name'),
       supabase.from('projects').select('id, name, client_id').is('deleted_at', null).order('name'),
       supabase.rpc('my_fence'),
+      supabase.from('clients').select('id, name, portal_name').not('portal_name', 'is', null).neq('id', OPSIS_WS).order('portal_name'),
+      supabase.rpc('my_ws_pick'),
     ])
     setPeople(p.data || [])
     setOwners(new Set((a.data || []).filter(x => x.access_roles?.is_owner && !x.access_roles?.archived_at).map(x => x.profile_id)))
@@ -46,6 +59,8 @@ export default function AccessFence() {
     setClients(c.data || [])
     setProjects(pr.data || [])
     setMine(m.data || { all: false })
+    setWorkspaces(w.data || [])
+    setMyWs(mw.data || { all: false, ids: [] })
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -59,25 +74,35 @@ export default function AccessFence() {
   const toDraft = (f) => f ? { mode: f.mode, client_ids: [...(f.client_ids || [])], project_ids: [...(f.project_ids || [])], internal_all: !!f.internal_all }
     : { mode: 'some', client_ids: [], project_ids: [], internal_all: false }
 
+  const toWs = (f) => f ? { ws_mode: f.ws_mode || 'some', ws_ids: [...(f.ws_ids || [])] } : { ws_mode: 'some', ws_ids: [] }
+  const loadWsHist = async (pid) => {
+    const { data } = await supabase.from('access_ws_history').select('changed_at, changed_by, after').eq('profile_id', pid).order('changed_at', { ascending: false }).limit(5)
+    setWsHist(data || [])
+  }
   const pick = async (p) => {
-    setSel(p); setMsg(null); setOpen({})
+    setSel(p); setMsg(null); setOpen({}); setWsMsg(null)
     setDraft(toDraft(fences[p.id]))
+    setWsDraft(toWs(fences[p.id]))
+    if (canWsView) loadWsHist(p.id)
     const { data } = await supabase.from('access_fence_history').select('changed_at, changed_by, after').eq('profile_id', p.id).order('changed_at', { ascending: false }).limit(5)
     setHist(data || [])
   }
 
+  const wsSummary = (f) => !canWsView ? '' : !f || (f.ws_mode !== 'all' && !(f.ws_ids || []).length) ? ' · No client workspaces'
+    : f.ws_mode === 'all' ? ' · Every workspace' : ` · ${f.ws_ids.length} workspace${f.ws_ids.length === 1 ? '' : 's'}`
   const summary = (pid) => {
     if (owners.has(pid)) return 'Owner · sees everything'
     const f = fences[pid]
-    if (!f) return 'Nothing picked yet'
-    if (f.mode === 'all') return 'Every client and project'
+    if (!canFenceView) return (wsSummary(f) || ' · ').slice(3)
+    if (!f) return 'Nothing picked yet' + wsSummary(f)
+    if (f.mode === 'all') return 'Every client and project' + wsSummary(f)
     const names = []
     ;(f.client_ids || []).forEach(id => names.push(cName[id] || 'Client'))
     const byClient = {}
     ;(f.project_ids || []).forEach(id => { const pr = projects.find(x => x.id === id); if (pr) { const k = pr.client_id || '_none'; byClient[k] = (byClient[k] || 0) + 1 } })
     Object.entries(byClient).forEach(([k, n]) => { if (!(f.client_ids || []).includes(k)) names.push(`${k === '_none' ? 'Internal' : (cName[k] || 'Client')} (${n} project${n === 1 ? '' : 's'})`) })
     if (f.internal_all) names.push('All internal projects')
-    return names.length ? names.join(' · ') : 'Nothing picked yet'
+    return (names.length ? names.join(' · ') : 'Nothing picked yet') + wsSummary(f)
   }
 
   // ---- editing helpers ----
@@ -124,10 +149,27 @@ export default function AccessFence() {
     setHist(data || [])
   }
 
+  const saveWs = async () => {
+    if (wsDraft.ws_mode === 'some' && !wsDraft.ws_ids.length) {
+      if (!window.confirm(`${sel.full_name} won't be able to open any client workspace. Save anyway?`)) return
+    }
+    setWsBusy(true); setWsMsg(null)
+    const { error } = await supabase.rpc('access_ws_set', { p_profile: sel.id, p_mode: wsDraft.ws_mode, p_ids: wsDraft.ws_ids })
+    setWsBusy(false)
+    if (error) return setWsMsg({ kind: 'err', text: error.message })
+    setWsMsg({ kind: 'ok', text: `Saved which workspaces ${sel.full_name.split(' ')[0]} can open.` })
+    await load(); loadWsHist(sel.id)
+  }
+  const toggleWs = (id) => setWsDraft(d => ({ ...d, ws_ids: d.ws_ids.includes(id) ? d.ws_ids.filter(x => x !== id) : [...d.ws_ids, id] }))
+  const canGiveWs = (id) => myWs.all || (myWs.ids || []).includes(id)
+  const clientSeen = (id) => draft && (draft.mode === 'all' || draft.client_ids.includes(id) || (projOf[id] || []).some(p => draft.project_ids.includes(p.id)))
+
   const shown = people.filter(p => !q || (p.full_name || '').toLowerCase().includes(q.toLowerCase()))
   const isOwner = sel && owners.has(sel.id)
   const isMe = sel && sel.id === user?.id
   const locked = !canEdit || isOwner || (isMe && !isOwnerSelf(owners, user))
+  const wsLocked = !canWsEdit || isOwner || (isMe && !isOwnerSelf(owners, user))
+  const wsDirty = sel && wsDraft && JSON.stringify(toWs(fences[sel.id])) !== JSON.stringify(wsDraft)
   const dirty = sel && draft && JSON.stringify(toDraft(fences[sel.id])) !== JSON.stringify(draft)
   const groups = [...clients.map(c => ({ id: c.id, name: c.name })), ...((projOf._none || []).length ? [{ id: '_none', name: 'Internal projects (no client)' }] : [])]
   const pickedCount = draft ? groups.filter(g => stateOf(g.id) !== 'off').length : 0
@@ -137,7 +179,7 @@ export default function AccessFence() {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ background: 'var(--accent-bg, rgba(0,119,182,.08))', border: '1px solid var(--line)', borderRadius: 10, padding: '11px 15px', fontSize: 13.5, lineHeight: 1.5 }}>
-        <b>This is the fence around everything else.</b> Whatever a person's role or boxes allow, they only ever see data for the clients and projects checked here: the workspace switcher, dashboards, reports, calls, scorecards, the wallboard, tasks and exports. Boxes decide <i>what</i> they can do; this decides <i>whose data</i> they can do it on. Owners always see everything. Everyone new starts with nothing.
+        <b>This is the fence around everything else.</b> Whatever a person's role or boxes allow, they only ever see data for the clients and projects checked here: dashboards, reports, calls, scorecards, the wallboard, tasks and exports. Which client workspaces they can open is picked separately below. Boxes decide <i>what</i> they can do; this decides <i>whose data</i> and <i>which workspaces</i>. Owners always see everything. Everyone new starts with nothing.
       </div>
 
       <div className="rm">
@@ -154,10 +196,10 @@ export default function AccessFence() {
         </div>
 
         {!sel || !draft ? (
-          <div style={{ ...box, padding: 28, textAlign: 'center' }} className="page-sub">Pick someone on the left to see and change which clients and projects they can see.</div>
+          <div style={{ ...box, padding: 28, textAlign: 'center' }} className="page-sub">Pick someone on the left to see and change which clients, projects and workspaces they can see.</div>
         ) : (
           <div style={{ display: 'grid', gap: 14 }}>
-            <div style={{ ...box, padding: 18, display: 'grid', gap: 14 }}>
+            {canFenceView && <div style={{ ...box, padding: 18, display: 'grid', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'baseline' }}>
                 <h2 style={{ margin: 0, fontSize: 18 }}>What {first} can see</h2>
                 {isOwner && <span className="rm-badge">Owner</span>}
@@ -221,13 +263,75 @@ export default function AccessFence() {
                 </fieldset>
               )}
               {msg && <div className="rm-msg" style={{ margin: 0, background: msg.kind === 'ok' ? '#ECFDF5' : '#FEF2F2', color: msg.kind === 'ok' ? '#065F46' : '#991B1B' }}>{msg.text}</div>}
-            </div>
+            </div>}
 
-            {!isOwner && (
+            {canWsView && wsDraft && (
+              <div style={{ ...box, padding: 18, display: 'grid', gap: 14 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 18 }}>Client workspaces {first} can open</h2>
+                  <div className="page-sub" style={{ fontSize: 12.5, marginTop: 4 }}>Which client workspaces show in {first}'s workspace switcher and can be opened. Separate from the client data above. The Opsis CX workspace has its own box in their role.</div>
+                </div>
+                {isOwner ? <div className="rm-msg" style={{ background: '#FFFBEB', color: '#92400E', margin: 0 }}>👑 Owners can open every workspace.</div> : (
+                  <fieldset disabled={wsLocked} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 14 }}>
+                    {isMe && <div className="rm-msg" style={{ background: '#FFFBEB', color: '#92400E', margin: 0 }}>You can't change your own workspaces. Ask an owner.</div>}
+                    {!canWsEdit && <div className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to change which workspaces someone can open.</div>}
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      <label style={{ display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'start', fontSize: 14, cursor: 'pointer' }}>
+                        <input type="radio" name="wsmode" checked={wsDraft.ws_mode === 'all'} disabled={!myWs.all} onChange={() => setWsDraft(d => ({ ...d, ws_mode: 'all' }))} style={{ margin: '3px 0 0' }} />
+                        <span><b>Every client workspace</b><br /><span className="page-sub" style={{ fontSize: 12.5 }}>{myWs.all ? 'Including new workspaces added later.' : 'Only someone who can open every workspace can give this.'}</span></span>
+                      </label>
+                      <label style={{ display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'start', fontSize: 14, cursor: 'pointer' }}>
+                        <input type="radio" name="wsmode" checked={wsDraft.ws_mode === 'some'} onChange={() => setWsDraft(d => ({ ...d, ws_mode: 'some' }))} style={{ margin: '3px 0 0' }} />
+                        <span><b>Only the ones checked below</b><br /><span className="page-sub" style={{ fontSize: 12.5 }}>New workspaces aren't added unless you check them.</span></span>
+                      </label>
+                    </div>
+                    {wsDraft.ws_mode === 'some' && (
+                      <div style={{ border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 14px', background: 'var(--canvas)', fontSize: 11.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>
+                          <span>Client workspaces</span><span>{wsDraft.ws_ids.length} of {workspaces.length}</span>
+                        </div>
+                        {workspaces.map(w => {
+                          const on = wsDraft.ws_ids.includes(w.id), giveable = canGiveWs(w.id)
+                          return (
+                            <label key={w.id} style={{ borderTop: '1px solid var(--line)', display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'center', padding: '9px 14px', cursor: giveable ? 'pointer' : 'not-allowed' }}>
+                              <input type="checkbox" className="rm-cb" checked={on} disabled={!giveable && !on} onChange={() => toggleWs(w.id)} />
+                              <span style={{ fontSize: 13.5, fontWeight: 700 }}>{w.portal_name}
+                                {!giveable && <span className="page-sub" style={{ fontWeight: 400, fontSize: 12.5 }}> · you can't open this one yourself</span>}
+                                {on && canFenceView && !clientSeen(w.id) && <span style={{ fontWeight: 400, fontSize: 12.5, color: '#92400E' }}> · can open it, but sees no data until {w.name} is checked above</span>}
+                              </span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button className="btn btn-primary" disabled={wsBusy || !wsDirty} onClick={saveWs}>{wsBusy ? 'Saving…' : 'Save workspaces'}</button>
+                      {wsDirty && <button className="btn btn-ghost" onClick={() => setWsDraft(toWs(fences[sel.id]))}>Undo changes</button>}
+                      <select value="" onChange={e => { const id = e.target.value; if (id) setWsDraft(owners.has(id) ? { ws_mode: 'all', ws_ids: [] } : toWs(fences[id])) }} aria-label="Copy workspaces from another person"
+                        style={{ padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 9, font: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)' }}>
+                        <option value="">Copy workspaces from another person…</option>
+                        {people.filter(p => p.id !== sel.id).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                      </select>
+                    </div>
+                  </fieldset>
+                )}
+                {wsMsg && <div className="rm-msg" style={{ margin: 0, background: wsMsg.kind === 'ok' ? '#ECFDF5' : '#FEF2F2', color: wsMsg.kind === 'ok' ? '#065F46' : '#991B1B' }}>{wsMsg.text}</div>}
+                {wsHist.length > 0 && (
+                  <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10, fontSize: 12.5 }} className="page-sub">
+                    <b style={{ color: 'var(--ink)' }}>Recent changes</b>
+                    {wsHist.map((h, i) => (
+                      <div key={i}>{new Date(h.changed_at).toLocaleString()} · {(people.find(p => p.id === h.changed_by)?.full_name) || 'Someone'} set it to {h.after?.ws_mode === 'all' ? 'every client workspace' : `${(h.after?.ws_ids || []).length} workspace(s)`}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!isOwner && canFenceView && (
               <div style={{ ...box, padding: 18, display: 'grid', gap: 10 }}>
                 <h3 style={{ margin: 0, fontSize: 15 }}>What this means for {first}</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, fontSize: 13.5, lineHeight: 1.45 }}>
-                  <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>Workspace switcher</b><br />Only {scopeText === 'every client' ? 'every client workspace' : `workspaces for ${scopeText}`}</div>
+                  <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>Workspace switcher</b><br />{canWsView ? (wsDraft?.ws_mode === 'all' ? 'Every client workspace' : wsDraft?.ws_ids.length ? `${wsDraft.ws_ids.length} client workspace${wsDraft.ws_ids.length === 1 ? '' : 's'} (picked above)` : 'No client workspaces') : 'Picked separately'}</div>
                   <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>Dashboards, calls & scorecards</b><br />Only data for {scopeText}</div>
                   <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>Tasks & projects</b><br />Only projects checked above</div>
                   <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '10px 12px' }}><b>All-client pages</b><br />{draft.mode === 'all' ? 'Allowed (if their boxes allow)' : 'Finance, call QA overview, WFM and billing reports cover every client, so they stay closed'}</div>

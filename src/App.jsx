@@ -598,7 +598,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/profile/:id" element={<ProfileRoute />} />
               {/* Self-service roles (new permissions system) — falls back to the old page where it isn't switched on yet */}
               <Route path="/roles" element={usingNewPermissions()
-                ? ((hasPerm('admin.roles') || hasPerm('admin.assign') || hasPerm('admin.fence_view') || hasPerm('admin.fence_edit')) ? <RolesManager /> : <NoAccess />)
+                ? ((hasPerm('admin.roles') || hasPerm('admin.assign') || hasPerm('admin.fence_view') || hasPerm('admin.fence_edit') || hasPerm('admin.ws_access_view') || hasPerm('admin.ws_access_edit')) ? <RolesManager /> : <NoAccess />)
                 : (isAdmin ? <RolesPermissions /> : <NoAccess />)} />
               {/* Service account now lives on the Turri settings page (12/3) */}
               <Route path="/service-account" element={<Navigate to="/turri?tab=account" replace />} />

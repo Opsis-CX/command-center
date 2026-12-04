@@ -472,7 +472,7 @@ export default function AccessPermissions() {
   const [tab, setTab] = useState('roles')
   // Clients & projects are set up on the Clients page; this section only reads them.
   // 12/3: "Client & project access" (the fence) sits between Roles and People; View as history has its own box
-  const canFence = hasPerm('admin.fence_view') || hasPerm('admin.fence_edit')
+  const canFence = hasPerm('admin.fence_view') || hasPerm('admin.fence_edit') || hasPerm('admin.ws_access_view') || hasPerm('admin.ws_access_edit')
   const tabs = [['roles', '🛡️ Roles'], ...(canFence ? [['fence', '🏢 Client & project access']] : []), ...(canPeople ? [['people', '👥 People']] : []),
     ...(hasPerm('admin.audit') ? [['history', '📜 History']] : []), ...(hasPerm('viewas.history') ? [['viewas', '👁️ View as history']] : [])]
   return (
