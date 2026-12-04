@@ -881,8 +881,9 @@ async function githubPr(payload: any) {
   const approvers: string[] = ((await loadSettings()) as any).approver_ids || [];
   if (pr.merged) {
     if (r.status === "done") return json({ ok: true, skipped: "already done" });
-    await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), github_pr: n, github_pr_url: pr.html_url }).eq("id", r.id);
-    await post(`<p>✅ <strong>Done.</strong> The change was merged into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>). It reaches the live Command Center with the next staging → live update.</p>`, r.asker_id ? [r.asker_id] : []);
+    const { data: upd } = await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), github_pr: n, github_pr_url: pr.html_url })
+      .eq("id", r.id).neq("status", "done").select("id");
+    if (upd?.length) await post(`<p>✅ <strong>Done.</strong> The change was merged into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>). It reaches the live Command Center with the next staging → live update.</p>`, r.asker_id ? [r.asker_id] : []);
     return json({ ok: true, status: "done" });
   }
   if (pr.state === "open") {
