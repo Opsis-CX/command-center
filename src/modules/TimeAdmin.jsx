@@ -33,10 +33,11 @@ function blockMins(b) {
 
 // Inside Schedule → Time (12/1): the Schedule page decides who gets the tab (allowed) and passes the separate
 // Edit and Delete checkboxes; the database enforces the same checkboxes. On its own (classic menu) it stays admin-only.
-export default function TimeAdmin({ embedded, allowed, canEdit, canDelete } = {}) {
+export default function TimeAdmin({ embedded, allowed, canEdit, canStop, canDelete } = {}) {
   const { isAdmin: adminFlag } = useAuth()
   const isAdmin = allowed ?? adminFlag
   const mayEdit = canEdit ?? adminFlag
+  const mayStop = canStop ?? mayEdit
   const mayDelete = canDelete ?? adminFlag
 
   const today = new Date()
@@ -263,7 +264,7 @@ export default function TimeAdmin({ embedded, allowed, canEdit, canDelete } = {}
                         : <div style={{ fontSize: 13, fontWeight: 700, color: flagged ? 'var(--failed)' : 'var(--ink)' }}>{hrs(r.mins)}h</div>}
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      {mayEdit && r.running && <button title="Stop timer" onClick={() => stopEntry(r)} style={{ background: 'var(--failed)', border: 0, color: '#fff', borderRadius: 14, padding: '4px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Stop</button>}
+                      {mayStop && r.running && <button title="Stop timer" onClick={() => stopEntry(r)} style={{ background: 'var(--failed)', border: 0, color: '#fff', borderRadius: 14, padding: '4px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Stop</button>}
                       {mayEdit && <button title="Edit" onClick={() => beginEdit(r)} style={iconBtn}>✎</button>}
                       {mayDelete && <button title="Delete" onClick={() => deleteEntry(r)} style={iconBtn}>✕</button>}
                     </div>

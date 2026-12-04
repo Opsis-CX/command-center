@@ -46,7 +46,9 @@ function Seg({ value, options, onChange, disabled, allowDefault }) {
 
 export default function ScheduleSettings() {
   const { isAdmin } = useAuth()
-  const canEdit = usingNewPermissions() ? hasPerm('schedule.manage_views') : isAdmin
+  // 12/4: page settings / views / who sees each view are separate boxes
+  const canEdit = usingNewPermissions() ? hasPerm('schedule.settings_edit') : isAdmin
+  const canViews = usingNewPermissions() ? hasPerm('schedule.views_manage') : isAdmin
   const [s, setS] = useState(null)
   const [saved, setSaved] = useState(null)
   const [views, setViews] = useState([])
@@ -95,14 +97,14 @@ export default function ScheduleSettings() {
     <div style={{ maxWidth: 1050 }}>
       <style>{CSS + ST_CSS}</style>
       <h1 className="page-title">🗓 Schedule</h1>
-      <p className="page-sub">How the Schedule looks and is organized — colors, layout, and the views people can switch between. {canEdit ? '' : 'Only people with “Manage schedule settings & views” can change these.'}</p>
+      <p className="page-sub">How the Schedule looks and is organized — colors, layout, and the views people can switch between. {canEdit ? '' : 'You don’t have the box to change these settings.'}</p>
       {msg && <div style={{ padding: '9px 12px', borderRadius: 9, fontSize: 13, marginBottom: 12, background: msg.kind === 'ok' ? '#ECFDF5' : '#FEF2F2', color: msg.kind === 'ok' ? '#047857' : '#B91C1C' }}>{msg.text}</div>}
 
       {/* ---- views ---- */}
       <div className="ss-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: 1 }}><h2>Views</h2><p className="ss-sub" style={{ margin: 0 }}>Tabs on the Schedule page, next to Internal / Team / My view. Make as many as you like.</p></div>
-          {canEdit && <button className="btn btn-primary" onClick={() => setEdit({ name: '', icon: '🗓', base: 'team', client_ids: [], project_ids: [], roles: [], people: 'all', group_by: null, default_range: null, open_row: null, everyone: true, access: [] })}>＋ New view</button>}
+          {canViews && <button className="btn btn-primary" onClick={() => setEdit({ name: '', icon: '🗓', base: 'team', client_ids: [], project_ids: [], roles: [], people: 'all', group_by: null, default_range: null, open_row: null, everyone: true, access: [] })}>＋ New view</button>}
         </div>
         <div style={{ marginTop: 10 }}>
           {active.length === 0 && <div className="page-sub" style={{ fontSize: 13, padding: '10px 0' }}>No custom views yet. Everyone still has the built-in Internal / Team / My views.</div>}
@@ -113,7 +115,7 @@ export default function ScheduleSettings() {
                 <div style={{ fontWeight: 800, fontSize: 14 }}>{v.name}</div>
                 <div className="page-sub" style={{ fontSize: 12.5 }}>{describe(v)}</div>
               </div>
-              {canEdit && <>
+              {canViews && <>
                 <button className="btn btn-ghost" style={{ padding: '4px 9px' }} disabled={i === 0} onClick={() => move(v, -1)} aria-label="Move up">↑</button>
                 <button className="btn btn-ghost" style={{ padding: '4px 9px' }} disabled={i === active.length - 1} onClick={() => move(v, 1)} aria-label="Move down">↓</button>
                 <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={async () => {
@@ -126,7 +128,7 @@ export default function ScheduleSettings() {
           ))}
           {archived.length > 0 && <details style={{ marginTop: 10 }}><summary className="page-sub" style={{ cursor: 'pointer', fontSize: 13 }}>📦 Archived views ({archived.length})</summary>
             {archived.map(v => <div key={v.id} className="ss-view" style={{ opacity: .7 }}><span>{v.icon}</span><span style={{ flex: 1, fontWeight: 700 }}>{v.name}</span>
-              {canEdit && <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => archive(v, false)}>↩ Restore</button>}</div>)}
+              {canViews && <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => archive(v, false)}>↩ Restore</button>}</div>)}
           </details>}
         </div>
       </div>
@@ -201,6 +203,7 @@ function describe(v) {
 }
 
 function ViewEditor({ v, onClose, onSaved }) {
+  const canAcc = !usingNewPermissions() || hasPerm('schedule.views_access')   // 12/4: who sees a view is its own box
   const [f, setF] = useState({ ...v, roles: (v.roles || []).join(', ') })
   const [access, setAccess] = useState((v.access || []).map(a => ({ profile_id: a.profile_id, tag_id: a.tag_id })))
   const [clients, setClients] = useState([])
@@ -227,13 +230,13 @@ function ViewEditor({ v, onClose, onSaved }) {
     if (id) {
       const { error } = await supabase.from('schedule_views').update(row).eq('id', id)
       if (error) { setBusy(false); return setErr(error.message) }
-      await supabase.from('schedule_view_access').delete().eq('view_id', id)
+      if (canAcc) await supabase.from('schedule_view_access').delete().eq('view_id', id)
     } else {
       const { data, error } = await supabase.from('schedule_views').insert({ ...row, sort: 1000 }).select().single()
       if (error) { setBusy(false); return setErr(/row-level|permission/i.test(error.message) ? "You don't have permission to create views." : error.message) }
       id = data.id
     }
-    if (!f.everyone && access.length) {
+    if (canAcc && !f.everyone && access.length) {
       const { error } = await supabase.from('schedule_view_access').insert(access.map(a => ({ view_id: id, profile_id: a.profile_id || null, tag_id: a.tag_id || null })))
       if (error) { setBusy(false); return setErr(error.message) }
     }
@@ -269,8 +272,8 @@ function ViewEditor({ v, onClose, onSaved }) {
           <div><span style={lbl}>Open intervals row</span><Seg allowDefault value={f.open_row} options={OPEN} onChange={v2 => set('open_row', v2)} /></div>
         </div>
         <span style={lbl}>Who sees this tab</span>
-        <Seg value={f.everyone ? 'all' : 'some'} options={[['all', 'Everyone with schedule access'], ['some', 'Only these people & teams']]} onChange={v2 => set('everyone', v2 === 'all')} />
-        {!f.everyone && (
+        <Seg value={f.everyone ? 'all' : 'some'} disabled={!canAcc} options={[['all', 'Everyone with schedule access'], ['some', 'Only these people & teams']]} onChange={v2 => set('everyone', v2 === 'all')} />
+        {!f.everyone && canAcc && (
           <div style={{ marginTop: 8 }}>
             {access.map((a, i) => <span key={i} className="st-pill" style={{ display: 'inline-flex', margin: '0 6px 6px 0', cursor: 'pointer', padding: '4px 10px', borderRadius: 999, background: 'var(--canvas)', fontSize: 12.5, fontWeight: 700 }}
               onClick={() => setAccess(x => x.filter((_, j) => j !== i))}>{nameOf(a)} ✕</span>)}

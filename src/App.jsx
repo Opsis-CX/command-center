@@ -609,9 +609,9 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/chat-support" element={(usingNewPermissions() ? (hasPerm('settings.chat_support') || hasPerm('chat.support_manage')) : isAdmin) ? <ChatSupportLines /> : <NoAccess />} />
               <Route path="/integrations" element={(usingNewPermissions() ? (hasPerm('settings.integrations') || hasPerm('admin.integrations')) : isAdmin) ? <Integrations /> : <NoAccess />} />
               <Route path="/schedule-rules" element={(usingNewPermissions() ? (hasPerm('settings.schedule_rules') || hasPerm('schedule.rules_view')) : isAdmin) ? <ScheduleRules /> : <NoAccess />} />
-              <Route path="/schedule-settings" element={(usingNewPermissions() ? (hasPerm('settings.schedule_settings') || hasPerm('schedule.manage_views')) : isAdmin) ? <ScheduleSettings /> : <NoAccess />} />
+              <Route path="/schedule-settings" element={(usingNewPermissions() ? ['settings.schedule_settings', 'schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'].some(k => hasPerm(k)) : isAdmin) ? <ScheduleSettings /> : <NoAccess />} />
               <Route path="/dashboard-settings" element={(usingNewPermissions() ? (hasPerm('settings.dashboard') || hasPerm('admin.dashboard_settings')) : isAdmin) ? <DashboardSettings /> : <NoAccess />} />
-              <Route path="/alerts" element={(usingNewPermissions() ? (hasPerm('settings.alerts') || hasPerm('admin.alerts')) : isAdmin) ? <AlertSettings /> : <NoAccess />} />
+              <Route path="/alerts" element={(usingNewPermissions() ? ['settings.alerts', 'alerts.nudges', 'alerts.open', 'alerts.audience'].some(k => hasPerm(k)) : isAdmin) ? <AlertSettings /> : <NoAccess />} />
               <Route path="/branding" element={(usingNewPermissions() ? hasPerm('admin.settings') : isAdmin) ? <Branding /> : <NoAccess />} />
               <Route path="/backend/quotes" element={(usingNewPermissions() ? (hasPerm('settings.quotes') || hasPerm('content.quotes')) : isAdmin) ? <DailyQuotes /> : <NoAccess />} />
               <Route path="/backend/spotlight" element={(usingNewPermissions() ? (hasPerm('settings.spotlight') || hasPerm('content.spotlight')) : isAdmin) ? <Spotlight /> : <NoAccess />} />

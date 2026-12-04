@@ -3,7 +3,7 @@ import { commitmentText, loadScheduleRules } from '../lib/scheduleRules'
 loadScheduleRules()
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can } from '../lib/permissions'
+import { can, canOld } from '../lib/permissions'
 import { COMPANY_TZ, wallTimeToViewer } from '../lib/tz'
 import { createPoliteReloader } from '../lib/politePoll'
 
@@ -65,8 +65,8 @@ function blockTimeInViewer(dateStr, timeStr, viewerTZ) {
 
 export default function TradeBoardChannel({ me: meProp, isMobile, onBack }) {
   const { isAdmin, appRole } = useAuth()
-  const canViewAll = isAdmin || can(appRole, 'schedule.view_all_schedules')
-  const noReleaseTimes = isAdmin || can(appRole, 'schedule.no_release_times')
+  const canViewAll = canOld(isAdmin, appRole, 'schedule.view_all_schedules')
+  const noReleaseTimes = canOld(isAdmin, appRole, 'schedule.no_release_times')
 
   const [me, setMe] = useState(null)
   const [profiles, setProfiles] = useState([])

@@ -204,9 +204,9 @@ export default function Dashboard({ part, extraViews = [], initialView, fallback
       {view === 'operations' && <Operations key={`o${tab}${filter.c}${filter.p}${days}`} f={filter} days={days} from={from} T={T} overview={tab === 'overview'} />}
       {view === 'staffing' && <Staffing key={`s${tab}${filter.c}${filter.p}`} f={filter} T={T} canNudge={!!scope.nudge && flags.nudge !== false} canCheck={!!scope.checkin}
         onViewActivity={scope.views?.activity ? (name) => { setActQ(name); setView('activity') } : null} />}
-      {view === 'schedule' && <Schedule key={`c${tab}${filter.c}${filter.p}`} f={filter} days={days} from={from} setFrom={setFrom} T={T} canNudge={!!scope.nudge && flags.open !== false} />}
+      {view === 'schedule' && <Schedule key={`c${tab}${filter.c}${filter.p}`} f={filter} days={days} from={from} setFrom={setFrom} T={T} canNudge={!!scope.alert_open && flags.open !== false} />}
       {view === 'whos_on' && <WhosOn key={`w${tab}${filter.c}${filter.p}`} f={filter} T={T} canNudge={!!scope.nudge && flags.nudge !== false} canCheck={!!scope.checkin}
-        canTimeEdit={!!scope.time_edit} canTimeDelete={!!scope.time_delete} overview={tab === 'overview'} />}
+        canTimeEdit={!!scope.time_edit} canTimeStop={!!scope.time_stop} canTimeDelete={!!scope.time_delete} overview={tab === 'overview'} />}
       {view === 'activity' && <Activity key={`a${tab}${filter.c}${filter.p}${actQ}`} f={filter} T={T} overview={tab === 'overview'} scope={scope} initialQ={actQ} />}
     </div>
   )
@@ -966,7 +966,7 @@ function etToIso(dateStr, hhmm) {
 }
 const WO_STATUS = { checked_in: ['Checked in', '#16A34A'], break: ['On break', '#B45309'], late: ['Late', '#DC2626'], scheduled: ['Scheduled', '#2563EB'], done: ['Done', '#64748B'], no_show: ['No-show', '#B91C1C'], working: ['Working (no interval)', '#0E7490'] }
 
-function WhosOn({ f, T, canNudge, canCheck, canTimeEdit, canTimeDelete, overview }) {
+function WhosOn({ f, T, canNudge, canCheck, canTimeEdit, canTimeStop, canTimeDelete, overview }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [, setTick] = useState(0)
@@ -1059,7 +1059,7 @@ function WhosOn({ f, T, canNudge, canCheck, canTimeEdit, canTimeDelete, overview
                       <div className="page-sub" style={{ fontSize: 11.5 }}>{r.st === 'break' ? `for ${elapsed(r.break_started)}` : r.checked_in_at ? `in at ${atET(r.checked_in_at)}${r.checked_out_at ? ` · out ${atET(r.checked_out_at)}` : ''}` : r.st === 'late' ? `${r.minutes_late} min${r.last_nudged ? ` · nudged ${ago(r.last_nudged)}` : ''}` : ''}</div></td>
                     <td style={{ minWidth: 180 }}>{r.person.timer ? <><b style={{ fontSize: 13 }}>{r.person.timer.task || 'A task'}</b><div className="page-sub" style={{ fontSize: 11.5 }}>{r.person.timer.project ? `${r.person.timer.project} · ` : ''}<span style={{ color: '#16A34A', fontWeight: 700 }}>⏱ {elapsed(r.person.timer.started_at)}</span></div></> : <span className="page-sub">—</span>}</td>
                     <td className="num" style={{ whiteSpace: 'nowrap' }}>{hm(r.person.today_min)}</td>
-                    <td className="num"><WoMenu r={r} canNudge={canNudge} canCheck={canCheck} canTimeEdit={canTimeEdit} busy={busy} onAct={act} onEditTime={() => setTimeFor(r)} onAdjust={() => setAdjustFor(r)} /></td>
+                    <td className="num"><WoMenu r={r} canNudge={canNudge} canCheck={canCheck} canTimeEdit={canTimeEdit} canTimeStop={canTimeStop} busy={busy} onAct={act} onEditTime={() => setTimeFor(r)} onAdjust={() => setAdjustFor(r)} /></td>
                   </tr>
                 ) })}</tbody>
             </table></div>}
@@ -1072,7 +1072,7 @@ function WhosOn({ f, T, canNudge, canCheck, canTimeEdit, canTimeDelete, overview
   )
 }
 
-function WoMenu({ r, canNudge, canCheck, canTimeEdit, busy, onAct, onEditTime, onAdjust }) {
+function WoMenu({ r, canNudge, canCheck, canTimeEdit, canTimeStop, busy, onAct, onEditTime, onAdjust }) {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const ref = useRef(null)
@@ -1089,7 +1089,7 @@ function WoMenu({ r, canNudge, canCheck, canTimeEdit, busy, onAct, onEditTime, o
     ...(canCheck && r.claim_id && (st === 'checked_in' || st === 'break' || st === 'done') ? [['clock', 'Adjust check-in time…', onAdjust]] : []),
     ...(canCheck && r.claim_id && (st === 'checked_in' || st === 'break') ? [['out', 'Check out', () => onAct('out', r)]] : []),
     ...(canNudge && r.claim_id && st === 'late' ? [['bell', 'Send nudge', () => onAct('nudge', r)]] : []),
-    ...(canTimeEdit && r.person.timer ? [['stop', 'Stop task timer', () => onAct('stop', r)]] : []),
+    ...(canTimeStop && r.person.timer ? [['stop', 'Stop task timer', () => onAct('stop', r)]] : []),
     ...(canTimeEdit ? [['clock', 'Edit task time…', onEditTime]] : []),
     ['msg', 'Message', () => openDm(r.person_id, navigate)],
     ['profile', 'View profile', () => navigate(`/profile/${r.person_id}`)],

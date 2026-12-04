@@ -32,8 +32,8 @@ const clock = (t, add = 0) => { const [h, m] = String(t || '11:00').split(':').m
 
 // group = which section a setting belongs to (same as the database)
 const groupOf = (k) => k.startsWith('release_') ? 'release' : k.startsWith('waves') ? 'waves' : k.startsWith('cap_') ? 'cap'
-  : k.startsWith('lock_') ? 'lock' : (k.startsWith('grace_') || k.startsWith('auto_checkout_')) ? 'checkout' : null
-const GROUP_LABEL = { release: 'release', waves: 'waves', cap: 'weekly cap', lock: 'commitment lock', checkout: 'check-out' }
+  : k.startsWith('lock_') ? 'lock' : k.startsWith('grace_') ? 'grace' : k.startsWith('auto_checkout_') ? 'autocheckout' : null
+const GROUP_LABEL = { release: 'release', waves: 'waves', cap: 'weekly cap', lock: 'commitment lock', checkout: 'check-out', grace: 'grace period', autocheckout: 'auto check-out' }
 
 function Section({ title, sub, enabledKey, r, set, can, children, sched }) {
   // sched (when editing one schedule): { custom, onToggle } — "Company default" sections are read-only here
@@ -232,14 +232,14 @@ export default function ScheduleRules() {
       <Section sched={sch('checkout')} title="✅ Check-out" r={r} set={set} can={acc.checkout && (!target || acc.per_schedule)}
         sub="How check-outs are reviewed and cleaned up.">
         <div className="sr-line">
-          <label className="sr-switch"><input type="checkbox" checked={r.grace_enabled !== false} onChange={e => set('grace_enabled', e.target.checked)} />Grace window</label>
+          <label className="sr-switch"><input type="checkbox" disabled={!acc.grace} checked={r.grace_enabled !== false} onChange={e => set('grace_enabled', e.target.checked)} />Grace window</label>
           <span className={r.grace_enabled === false ? 'sr-off' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>— check-outs more than
-            <input type="number" className="sr-num" min={1} max={240} value={r.grace_min} onChange={e => set('grace_min', e.target.value)} /> minutes from the scheduled end need a note and go to the Review queue.</span>
+            <input type="number" className="sr-num" min={1} max={240} disabled={!acc.grace} value={r.grace_min} onChange={e => set('grace_min', e.target.value)} /> minutes from the scheduled end need a note and go to the Review queue.</span>
         </div>
         <div className="sr-line">
-          <label className="sr-switch"><input type="checkbox" checked={r.auto_checkout_enabled !== false} onChange={e => set('auto_checkout_enabled', e.target.checked)} />Auto check-out</label>
+          <label className="sr-switch"><input type="checkbox" disabled={!acc.autocheckout} checked={r.auto_checkout_enabled !== false} onChange={e => set('auto_checkout_enabled', e.target.checked)} />Auto check-out</label>
           <span className={r.auto_checkout_enabled === false ? 'sr-off' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>— anyone still checked in
-            <input type="number" className="sr-num" min={0} max={720} value={r.auto_checkout_min} onChange={e => set('auto_checkout_min', e.target.value)} /> minutes after the interval ends is checked out automatically.</span>
+            <input type="number" className="sr-num" min={0} max={720} disabled={!acc.autocheckout} value={r.auto_checkout_min} onChange={e => set('auto_checkout_min', e.target.value)} /> minutes after the interval ends is checked out automatically.</span>
         </div>
       </Section>
 

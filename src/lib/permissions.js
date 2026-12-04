@@ -157,16 +157,16 @@ export const LEGACY_MAP = {
   'certifications.assigned_to_complete': ['learning.view'],
   'certifications.view_personal_score_and_content_assigned': ['learning.view'],
   'certifications.view_content_and_scores_only_of_agents': ['learning.manage'],
-  'schedule.all': ['schedule.edit'],
+  'schedule.all': ['schedule.insights_all'],
   'schedule.create_schedules': ['schedule.create'],
   'schedule.view_only_projects_assigned_to': ['schedule.view'],
-  'schedule.view_insights_assigned': ['schedule.edit'],
-  'schedule.no_release_times': ['schedule.edit'],
-  'schedule.ability_to_assign_intervals_to_agents': ['schedule.edit'],
+  'schedule.view_insights_assigned': ['schedule.insights'],
+  'schedule.no_release_times': ['schedule.no_release'],
+  'schedule.ability_to_assign_intervals_to_agents': ['schedule.assign'],
   'schedule.accept_and_release_intervals_on_an_assigned_schedule': ['schedule.view'],
-  'schedule.ability_to_assign_agents_to_schedules': ['schedule.edit'],
+  'schedule.ability_to_assign_agents_to_schedules': ['schedule.audience'],
   'schedule.view_my_schedule': ['schedule.view'],
-  'schedule.view_all_schedules': ['schedule.create'],
+  'schedule.view_all_schedules': ['schedule.view_all'],
   'reporting': ['reporting.view'],
   'people_and_tags.view_only': ['people.edit'],
   'people_and_tags.edit': ['people.edit'],
@@ -182,7 +182,7 @@ export const LEGACY_MAP = {
   'tokens.ledger': ['rewards.manage'],
   'coaching': ['coaching.view'],
   'meetings': ['meetings.view'],
-  'live_status': ['schedule.edit'],
+  'live_status': ['schedule.tab_whos_on'],
 }
 
 // key -> { all: bool, projects: Set, clients: Set }   (null = new system not available)
@@ -210,6 +210,8 @@ export function opsPerm(key) {
   return hasPerm(key)
 }
 export const usingNewPermissions = () => _perms !== null
+// Old rule with the profile's admin flag as a shortcut — only when the new system is off (12/4: no admin shortcut in the new system)
+export const canOld = (isAdmin, role, perm) => (_perms !== null ? can(role, perm) : (!!isAdmin || can(role, perm)))
 export const isAccessOwner = () => _isOwner
 
 // NEW: hasPerm('reporting.view')                 → can they view reports anywhere?

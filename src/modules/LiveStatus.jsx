@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can } from '../lib/permissions'
+import { can, canOld } from '../lib/permissions'
 import { notifyCheckInNudge, notifyPickTaskNudge } from '../lib/notify'
 
 // ============================================================
@@ -101,8 +101,8 @@ export default function LiveStatus() {
   // are visible to anyone with the live_status permission (admin/asc/certification/
   // quality); the check-out / adjust / nudge actions require interval-assign rights
   // (admin/asc), matching can_assign_intervals() on the DB side.
-  const canSeeAll = isAdmin || can(appRole, 'live_status')
-  const canManage = isAdmin || can(appRole, 'schedule.ability_to_assign_intervals_to_agents')
+  const canSeeAll = canOld(isAdmin, appRole, 'live_status')
+  const canManage = canOld(isAdmin, appRole, 'schedule.ability_to_assign_intervals_to_agents')
   const [userId, setUserId] = useState(null)
   const [profiles, setProfiles] = useState([])
   const [blocks, setBlocks] = useState([])

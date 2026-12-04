@@ -3,7 +3,7 @@ import ScheduleTeam, { ST_CSS, colorVars, useScheduleSettings } from './Schedule
 import { useScheduleRules, capOn, capHours, lockOn, lockHours, graceOn, graceMin, commitmentText, lockLabel, releaseText } from '../lib/scheduleRules'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can, canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
+import { can, canAny, hasPerm, usingNewPermissions, canOld } from '../lib/permissions'
 import { useSearchParams } from 'react-router-dom'
 import Dashboard from './Dashboard'
 import ScheduleInsights from './ScheduleInsights'
@@ -219,12 +219,12 @@ export default function Schedule() {
   const { isAdmin, appRole } = useAuth()
   // Certification (and admin) can VIEW every published schedule read-only,
   // even ones they're not in the audience for. Claiming stays audience-gated.
-  const canViewAll = isAdmin || can(appRole, 'schedule.view_all_schedules')
+  const canViewAll = canOld(isAdmin, appRole, 'schedule.view_all_schedules')
   // Roles with no release times (e.g. ASC) always have the full rolling window
   // unlocked — no daily release-time wait, no release banner.
-  const noReleaseTimes = isAdmin || can(appRole, 'schedule.no_release_times')
+  const noReleaseTimes = canOld(isAdmin, appRole, 'schedule.no_release_times')
   // Managers who can place agents directly onto intervals (Admin + ASC).
-  const canAssign = isAdmin || can(appRole, 'schedule.ability_to_assign_intervals_to_agents')
+  const canAssign = canOld(isAdmin, appRole, 'schedule.ability_to_assign_intervals_to_agents')
   // Fill Rate command panel — Admin + ASC (schedule insights).
   // Fill Rate tab: its own checkbox in Access & Permissions (client-scoped on the server)
   const canFillRate = usingNewPermissions() ? hasPerm('schedule.fill_rate') : (isAdmin || can(appRole, 'schedule.view_insights_assigned'))
@@ -257,6 +257,7 @@ export default function Schedule() {
   const canTabTrade = NEW ? hasPerm('schedule.tab_trade') : true
   const canTeamStatus = NEW ? hasPerm('schedule.team_status') : true
   const timeEdit = NEW ? hasPerm('time.edit') : !!isAdmin
+  const timeStop = NEW ? hasPerm('time.stop') : !!isAdmin   // 12/4: stopping someone's timer is its own box
   const timeDelete = NEW ? hasPerm('time.delete') : !!isAdmin
   const [params, setParams] = useSearchParams()
   const URL_TAB = { staffing: 'staffing', 'whos-on': 'whos_on', time: 'time', fillrate: 'staffing', 'my-schedule': 'myshifts', trade: 'trade' }
@@ -736,7 +737,7 @@ export default function Schedule() {
       ) : tab === 'whos_on' ? (
         <WhosOnTab canDash={canDash} canTeamStatus={canTeamStatus} />
       ) : tab === 'time' ? (
-        <TimeAdmin embedded allowed canEdit={timeEdit} canDelete={timeDelete} />
+        <TimeAdmin embedded allowed canEdit={timeEdit} canStop={timeStop} canDelete={timeDelete} />
       ) : tab === 'claim' ? (
         <ClaimView
           isAdmin={isAdmin} canTeamView={isAdmin || !!me?.schedule_team_view} adminView={adminView} setAdminView={setAdminView} schedScope={schedScope} savedViews={savedViews}

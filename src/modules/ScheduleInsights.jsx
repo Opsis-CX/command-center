@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { canAny } from '../lib/permissions'
+import { canAny, usingNewPermissions } from '../lib/permissions'
 
 // ============================================================
 // SCHEDULE INSIGHTS — Stage 3 (admin)
@@ -40,7 +40,7 @@ export default function ScheduleInsights({ embedded } = {}) {
   // Full-visibility roles (admin / schedule.all) see every schedule.
   // Everyone else (e.g. ASC) sees insights only for schedules they're
   // assigned to via schedule_audience.
-  const viewAll = isAdmin || canAny(appRole, 'schedule.all')
+  const viewAll = (usingNewPermissions() ? false : isAdmin) || canAny(appRole, 'schedule.all')
   const [audienceIds, setAudienceIds] = useState([])
   const [schedules, setSchedules] = useState([])
   const [blocks, setBlocks] = useState([])
