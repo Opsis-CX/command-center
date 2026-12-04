@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { createPortal } from 'react-dom'
 import Advent from './Advent'
+import Journey from './Journey'
+import { HolidayLayer, HolidayPickerDock, HolidayPicker, HOLIDAY_KEYS, inHolidayWindow } from './HolidayModes'
 
 // ============================================================
 // SEASONAL DECORATIONS (2026-10-27, Brittney) — cute, never scary.
@@ -25,6 +28,9 @@ export const SEASONS = [
   { key: 'christmas', from: [12, 1], to: [12, 25],
     greeting: (first) => `Merry Christmas${first ? `, ${first}` : ''}! 🎄`,
     hat: 'santa' },
+  // Kwanzaa (Dec 26 – Jan 1): nothing shows unless a person picks Kwanzaa Mode in the holiday picker.
+  { key: 'kwanzaa', from: [12, 26], to: [12, 31], greeting: (first) => `Heri za Kwanzaa${first ? `, ${first}` : ''}!`, hat: null },
+  { key: 'kwanzaa', from: [1, 1], to: [1, 1], greeting: (first) => `Heri za Kwanzaa${first ? `, ${first}` : ''}!`, hat: null },
 ]
 
 let _off = false
@@ -705,7 +711,8 @@ const CLUCK_CSS = `
 function findComposer() {
   const pane = document.querySelector('[data-cc-chatpane]')
   if (!pane) return null
-  const wraps = [...pane.querySelectorAll('.re-wrap')].filter(w => w.offsetParent)
+  const thread = pane.querySelector('[data-cc-thread]')   // an open thread has its own reply box: decorations stay off it
+  const wraps = [...pane.querySelectorAll('.re-wrap')].filter(w => w.offsetParent && !(thread && thread.contains(w)))
   if (!wraps.length) return null
   // the main composer is the bottom-most, widest editor in the chat pane
   const wrap = wraps.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0]
@@ -726,6 +733,7 @@ function findComposer() {
     }
     if (found) break
   }
+  if (thread) hi = Math.min(hi, thread.getBoundingClientRect().left - 14)
   return { wrap, top: r.top, lo, hi, editable: wrap.querySelector('[contenteditable="true"]') }
 }
 function CluckNorris() {
@@ -1005,9 +1013,9 @@ function Snowflake({ size = 22, color = XTEAL, sw = 1.6, style }) {
   )
 }
 const XM_CSS = `
-body.cc-christmas { --xm-a: 72%; --xm-b: 55%; --xm-shade: 0; }
-:root[data-theme="dark"] body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; } }
+body.cc-christmas { --xm-a: 72%; --xm-b: 55%; --xm-shade: 0; --xm-veil: .55; }
+:root[data-theme="dark"] body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; --xm-veil: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.cc-christmas { --xm-a: 12%; --xm-b: 7%; --xm-shade: .72; --xm-veil: 0; } }
 body.cc-christmas .topbar {
   background: linear-gradient(90deg, color-mix(in srgb, #E3EFF6 var(--xm-a), var(--surface)) 0%, color-mix(in srgb, #F3F8FB var(--xm-a), var(--surface)) 50%, color-mix(in srgb, #E5F0F7 var(--xm-a), var(--surface)) 100%) !important;
   border-bottom-color: color-mix(in srgb, #BCD8E6 50%, var(--line)) !important;
@@ -1018,7 +1026,7 @@ body.cc-christmas [data-cc-chatpane] { background: linear-gradient(180deg, color
 /* the snowy forest sits behind the messages, anchored bottom-right (it never scrolls with them).
    Only when Christmas Mode is switched on (the toggle in the top corner) — Brittney, 2026-11-27 */
 html.cc-xmas body.cc-christmas [data-cc-chatpane] > div[style*="overflow-y: auto"] {
-  background: linear-gradient(rgba(15,23,32,var(--xm-shade)), rgba(15,23,32,var(--xm-shade))), url(${'/seasonal/christmas/scene.webp'}) right bottom / contain no-repeat;
+  background: linear-gradient(rgba(15,23,32,var(--xm-shade)), rgba(15,23,32,var(--xm-shade))), linear-gradient(rgba(240,247,252,var(--xm-veil)), rgba(240,247,252,var(--xm-veil))), url(${'/seasonal/christmas/scene.webp'}) right bottom / contain no-repeat;
 }
 @media (min-width: 1000px) { body.cc-christmas .topbar .tb-right { margin-right: 196px; } }
 /* top bar: the icy, snowy banner background (the "Wishing you…" lettering sits on top of it) */
@@ -1041,6 +1049,8 @@ body.cc-christmas .topbar {
 @media (prefers-reduced-motion: reduce) { .xm-glitter, .xm-twinkle { animation: none; } .xm-twinkle { opacity: .8; } }
 /* the chat Send / Post update button always sits in front of the bottom-right branch */
 body.cc-christmas [data-cc-chatpane] .btn-primary, body.cc-christmas [data-cc-chatpane] .btn-cta { position: relative; z-index: 30; }
+/* with a thread open, its panel is on top: the main Send button must not poke through it and sit over the thread's own Reply button */
+body.cc-christmas [data-cc-chatpane]:has([data-cc-thread]) .btn-primary, body.cc-christmas [data-cc-chatpane]:has([data-cc-thread]) .btn-cta { z-index: auto; }
 .xm-script { font-family: 'Kaushan Script', 'Dancing Script', cursive; font-weight: 400; letter-spacing: .3px; line-height: 1.25; white-space: nowrap; }
 .xm-toggle { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px 0 6px; border-radius: 999px; border: 0; background: transparent;
   font: inherit; font-size: 14px; font-weight: 700; color: #0F3D45; cursor: pointer; white-space: nowrap; }
@@ -1054,6 +1064,12 @@ body.cc-christmas [data-cc-chatpane] .btn-primary, body.cc-christmas [data-cc-ch
   font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; border: 1px solid #0B5961; background: linear-gradient(180deg, #1A7F89 0%, #0F6670 55%, #0C5A63 100%);
   box-shadow: 0 8px 18px -10px rgba(8,70,78,.85), inset 0 1px 0 rgba(255,255,255,.22); transition: transform .15s, box-shadow .15s; }
 .xm-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -12px rgba(8,70,78,.9), inset 0 1px 0 rgba(255,255,255,.25); }
+.xm-menu { position: absolute; top: calc(100% + 6px); left: 50%; margin-left: -135px; width: 270px; padding: 6px; border-radius: 16px; background: #fff; border: 1px solid #CFE3E8; box-shadow: 0 18px 36px -14px rgba(8,50,60,.55); z-index: 5; animation: xmIn .15s ease; }
+:root[data-theme="dark"] .xm-menu { background: #182a30; border-color: #2D4851; }
+.xm-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 11px; background: transparent; font: inherit; color: #12303A; cursor: pointer; text-align: left; }
+:root[data-theme="dark"] .xm-menu-item { color: #E3F1F5; }
+.xm-menu-item:hover, .xm-menu-item:focus-visible { background: rgba(31,140,151,.14); outline: none; }
+.xm-menu-item b { display: block; font-size: 13.5px; } .xm-menu-item small { display: block; font-size: 11.5px; opacity: .7; margin-top: 1px; }
 .xm-btn:focus-visible { outline: 2px solid #7DD3DC; outline-offset: 2px; }
 .xm-day { background: #EAF6F8; color: #0C5A63; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(12,90,99,.15); }
   display: grid; place-items: center; font: inherit; font-size: 22px; font-weight: 800; color: #0F5B64; transition: transform .15s, box-shadow .15s; }
@@ -1064,7 +1080,7 @@ body.cc-christmas [data-cc-chatpane] .btn-primary, body.cc-christmas [data-cc-ch
 // shrinks a little to fit, slides off-center if the page name or icons need the room, and hides only on
 // very small screens. The Christmas Mode switch sits at the far right like Fall Mode did.
 const XM_BANNER = [1240, 112]
-function XmHeader({ mode, setMode, garlandRight, onTight }) {
+function XmHeader({ mode, setMode, options, garlandRight, onTight }) {
   const left = useAnchorRect('.topbar .crumb', 800), right = useAnchorRect('.topbar .tb-right', 800), bar = useAnchorRect('.topbar', 800)
   const tightRef = useRef(false)
   useEffect(() => { onTight?.(tightRef.current) })
@@ -1090,10 +1106,10 @@ function XmHeader({ mode, setMode, garlandRight, onTight }) {
     <>
       {wide
         ? <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: 186, zIndex: 2360, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
-            <XmToggle on={mode} onChange={setMode} />
+            <HolidayPicker value={mode} onChange={setMode} options={options} />
           </div>
         : togW > 0 && <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - togW, width: togW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }}>
-            <XmToggle on={mode} onChange={setMode} compact={togW < 100} />
+            <HolidayPicker value={mode} onChange={setMode} options={options} compact={togW < 100} />
           </div>}
       {bw > 0 && (
         <img src={XART + 'hdr_text.webp'} alt="Wishing you a season filled with joy!" draggable="false" width={Math.round(bw)} height={Math.round(bh)}
@@ -1155,8 +1171,17 @@ const xmDay = () => {
   const [mo, da] = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).split('/').map(Number)
   return mo === 12 ? Math.min(25, da) : 1   // before December the badge shows Day 1 (the calendar itself says "Coming December 1")
 }
-function XmButton({ onOpen }) {
+function XmButton({ onOpen, onOpenJourney }) {
   const left = useAnchorRect('.workbar .wb-left', 800), right = useAnchorRect('.workbar .wb-right', 800), bar = useAnchorRect('.workbar', 800), top = useAnchorRect('.topbar', 800)
+  const [menu, setMenu] = useState(false)
+  const wrapRef = useRef(null)
+  useEffect(() => {
+    if (!menu) return
+    const close = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setMenu(false) }
+    const esc = (e) => { if (e.key === 'Escape') setMenu(false) }
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [menu])
   if (!bar) return null
   const lo = (left ? left.right : bar.left) + 22, hi = (right ? right.left : bar.right) - 22
   const center = top ? top.left + top.width / 2 : bar.left + bar.width / 2
@@ -1168,14 +1193,28 @@ function XmButton({ onOpen }) {
   let boxLeft = center - half, boxW = half * 2
   if (!mode && hi - lo >= shortW) { mode = 'short'; boxLeft = lo; boxW = hi - lo }
   if (!mode) return null
+  const pick = (fn) => { setMenu(false); fn() }
+  // ONE button: the 25 Days calendar, with a little menu that also offers The Journey to Christmas (optional Luke readings)
   return (
     <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-      <button className="xm-btn" onClick={onOpen} title="Open the 25 Days of Christmas">
-        <XImg name="gift" h={22} />
-        <span>{mode === 'long' ? '25 Days of Christmas' : '25 Days'}</span>
-        <span className="xm-day">Day {day}</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
+      <div ref={wrapRef} style={{ position: 'relative', pointerEvents: 'auto' }}>
+        <button className="xm-btn" onClick={() => (onOpenJourney ? setMenu(m => !m) : onOpen())} aria-haspopup={onOpenJourney ? 'menu' : undefined} aria-expanded={onOpenJourney ? menu : undefined} title="25 Days of Christmas">
+          <XImg name="gift" h={22} />
+          <span>{mode === 'long' ? '25 Days of Christmas' : '25 Days'}</span>
+          <span className="xm-day">Day {day}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        {menu && (
+          <div role="menu" aria-label="Christmas" className="xm-menu">
+            <button role="menuitem" className="xm-menu-item" onClick={() => pick(onOpen)}>
+              <XImg name="gift" h={22} /><span><b>25 Days of Christmas</b><small>A little surprise each day</small></span>
+            </button>
+            <button role="menuitem" className="xm-menu-item" onClick={() => pick(onOpenJourney)}>
+              <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1, width: 22, textAlign: 'center' }}>📖</span><span><b>The Journey to Christmas</b><small>Optional daily reading from Luke</small></span>
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -1270,6 +1309,15 @@ function useFitPieces(layoutRef) {
       if (!alive || !L) return
       const next = {}
       let waiting = false
+      // a button we lifted in front of a garland (e.g. Call / Members) must not stay in front of an open thread panel,
+      // or it covers the panel's Close button: put those back; the panel's own buttons get lifted instead if a garland is on them
+      const tp = document.querySelector('[data-cc-thread]')
+      for (const [el, prev] of _lifted) {
+        if (!el.isConnected) { _lifted.delete(el); continue }
+        if (!tp || tp.contains(el)) continue
+        const r = tp.getBoundingClientRect(), q = el.getBoundingClientRect()
+        if (q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom) { el.style.position = prev.position; el.style.zIndex = prev.zIndex; _lifted.delete(el) }
+      }
       for (const p of L) {
         const pts = xmMask(p.name, p.skip, p.src)
         if (!pts) { next[p.name] = 0; waiting = true; continue }   // picture still loading: check again shortly
@@ -1335,7 +1383,7 @@ function XmFrame() {
     // the garlands trail off softly where they end instead of stopping in a straight line
     piece('corner_tl', base('corner_tl') * .84, left - 14, top - 8, 2 / 392, 22 / 275, { style: trail('to right', 62), skip: (fx) => fx > .8 }),
     piece('corner_tr', base('corner_tr') * .9, right + 6, top - 10, 920 / 935, 22 / 365, { style: trail('to left', 78), skip: (fx) => fx < .16 }),
-    piece('snowman', base('snowman'), left, bottom, 2 / 442, 1),
+    // The painted snowman bottom-left was removed on 2026-12-01 (Brittney): it sat over the chat list.
     piece('corner_br', base('corner_br') * 1.5, main.right + 14, bottom + 4, 1, 1),
   ]
   layoutRef.current = pieces
@@ -1507,6 +1555,18 @@ html.cc-xmas body.cc-christmas .header-wrap {
   background: url(${'/seasonal/christmas/xm_snow_hdr.webp'}) center bottom / cover no-repeat, #E8F2F8 !important;
 }
 html.cc-xmas body.cc-christmas .topbar, html.cc-xmas body.cc-christmas .workbar { background: transparent !important; border-bottom-color: transparent !important; }
+/* The snowy header is always light, so in dark mode its title, icons and buttons must use the light palette
+   (otherwise they are pale-on-pale and vanish — Corinne's phone, 2026-12-02) */
+html.cc-xmas[data-theme="dark"] body.cc-christmas .header-wrap {
+  color-scheme: light; --ink: #0d1518; --ink-soft: #245866; --line: #dfe6e9; --line-soft: #eef2f3; --bg-soft: #f7f7f5;
+  --surface: #FFFFFF; --accent: #0077B6; --accent-bg: #e5f1f8; --accent-ink: #FFFFFF; --needed: #245866; --needed-bg: #e3edf0; color: #0d1518;
+}
+@media (prefers-color-scheme: dark) {
+  html.cc-xmas:not([data-theme="light"]) body.cc-christmas .header-wrap {
+    color-scheme: light; --ink: #0d1518; --ink-soft: #245866; --line: #dfe6e9; --line-soft: #eef2f3; --bg-soft: #f7f7f5;
+    --surface: #FFFFFF; --accent: #0077B6; --accent-bg: #e5f1f8; --accent-ink: #FFFFFF; --needed: #245866; --needed-bg: #e3edf0; color: #0d1518;
+  }
+}
 @keyframes xmTakeoff {
   0% { transform: translate(0, 0) rotate(0deg); opacity: 1 }
   12% { transform: translate(-14px, 2px) rotate(0deg) }
@@ -1665,6 +1725,26 @@ const CONFETTI = [
   () => <Sparkle size={14} />, () => <Sparkle size={12} color="#F9A8D4" />, () => <Pumpkin size={18} face={false} />,
 ]
 
+
+// Shows the 25 Days calendar above everything (rendered straight into the page body). If it ever fails to draw,
+// it says so on screen with the reason instead of silently doing nothing (2026-12-01, Brittney: it would not open).
+class AdventGuard extends React.Component {
+  state = { err: null }
+  static getDerivedStateFromError(err) { return { err } }
+  componentDidCatch(err) { try { console.error('Holiday popup failed to open', err) } catch { /* ignore */ } }
+  render() {
+    if (!this.state.err) return this.props.children
+    return (
+      <div role="alert" onClick={this.props.onClose} style={{ position: 'fixed', inset: 0, zIndex: 2147483000, background: 'rgba(6,26,44,.55)', display: 'grid', placeItems: 'center', padding: 16 }}>
+        <div onClick={e => e.stopPropagation()} style={{ background: '#fff', color: '#0E2A44', borderRadius: 16, padding: '20px 24px', maxWidth: 520, fontFamily: 'Montserrat, system-ui, sans-serif' }}>
+          <b>{this.props.name || 'The 25 Days calendar'} hit a problem.</b>
+          <div style={{ marginTop: 8, fontSize: 13, wordBreak: 'break-word' }}>{String(this.state.err && (this.state.err.message || this.state.err))}</div>
+          <button className="btn" style={{ marginTop: 14 }} onClick={this.props.onClose}>Close</button>
+        </div>
+      </div>
+    )
+  }
+}
 export default function Seasonal() {
   const { user } = useAuth()
   const [on, setOn] = useState(null)
@@ -1677,8 +1757,9 @@ export default function Seasonal() {
   const fallCacheKey = user?.id ? `cc.${FALL_KEY}.${user.id}` : null
   const [fall, setFallState] = useState(false)
   const xmCacheKey = user?.id ? `cc.${XMAS_KEY}.${user.id}` : null
-  const [xmMode, setXmModeState] = useState(false)
+  const [holiday, setHolidayState] = useState('off')   // off | christmas | hanukkah | kwanzaa (saved per person)
   const [adventOpen, setAdventOpen] = useState(false)
+  const [journeyOpen, setJourneyOpen] = useState(false)
   const [canPreview, setCanPreview] = useState(false)
   const [garlandRight, setGarlandRight] = useState(null)
   const [garlandAway, setGarlandAway] = useState(false)
@@ -1755,16 +1836,35 @@ export default function Seasonal() {
     document.documentElement.classList.toggle('cc-fall', active)
     return () => document.documentElement.classList.remove('cc-fall')
   }, [on, season?.key, fall])
-  // Christmas Mode: saved per person like Fall Mode.
+  // Holiday look (Standard / Christmas Mode / Hanukkah Mode / Kwanzaa Mode): saved per person like Fall Mode.
+  // Christmas Mode keeps its original saved switch, so anyone who already turned it on stays on it.
+  const holCacheKey = user?.id ? `cc.holiday_mode.${user.id}` : null
   useEffect(() => {
-    if (!on || season?.key !== 'christmas' || !user?.id) return
-    try { if (localStorage.getItem(xmCacheKey) === '1') setXmModeState(true) } catch { /* ignore */ }
-    supabase.from('seasonal_prefs').select('enabled').eq('profile_id', user.id).eq('key', XMAS_KEY).maybeSingle()
-      .then(({ data }) => { if (data) { setXmModeState(!!data.enabled); try { localStorage.setItem(xmCacheKey, data.enabled ? '1' : '0') } catch { /* ignore */ } } })
-    let link = document.getElementById('cc-xm-font')
-    if (!link) { link = document.createElement('link'); link.id = 'cc-xm-font'; link.rel = 'stylesheet'; link.href = 'https://fonts.googleapis.com/css2?family=Kaushan+Script&display=swap'; document.head.appendChild(link) }
+    if (!on || !(season?.key === 'christmas' || season?.key === 'kwanzaa') || !user?.id) return
+    try {
+      const c = localStorage.getItem(holCacheKey) || (localStorage.getItem(xmCacheKey) === '1' ? 'christmas' : null)
+      if (c) setHolidayState(c)
+    } catch { /* ignore */ }
+    supabase.from('seasonal_prefs').select('key, enabled').eq('profile_id', user.id).in('key', Object.values(HOLIDAY_KEYS))
+      .then(({ data }) => {
+        if (!Array.isArray(data)) return
+        const on_ = (k) => data.some(r => r.key === HOLIDAY_KEYS[k] && r.enabled)
+        const v = on_('hanukkah') ? 'hanukkah' : on_('kwanzaa') ? 'kwanzaa' : on_('christmas') ? 'christmas' : 'off'
+        setHolidayState(v); try { localStorage.setItem(holCacheKey, v) } catch { /* ignore */ }
+      })
+    if (season?.key === 'christmas') {
+      let link = document.getElementById('cc-xm-font')
+      if (!link) { link = document.createElement('link'); link.id = 'cc-xm-font'; link.rel = 'stylesheet'; link.href = 'https://fonts.googleapis.com/css2?family=Kaushan+Script&display=swap'; document.head.appendChild(link) }
+    }
     return () => { document.getElementById('cc-xm-font')?.remove() }
   }, [on, season?.key, user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What this person actually sees: a saved Hanukkah/Kwanzaa pick only counts while it is available to them
+  // (its real dates, or admins/owners previewing); Christmas Mode only during Christmas.
+  const holidayOk = (v) => v === 'hanukkah' ? (canPreview || inHolidayWindow('hanukkah')) && (season?.key === 'christmas' || canPreview)
+    : v === 'kwanzaa' ? (canPreview || inHolidayWindow('kwanzaa')) && (season?.key === 'kwanzaa' || canPreview)
+    : v === 'christmas' ? season?.key === 'christmas' : false
+  const eff = holidayOk(holiday) ? holiday : 'off'
+  const xmMode = eff === 'christmas'
   useEffect(() => {
     const active = !!(on && season?.key === 'christmas' && xmMode)
     document.documentElement.classList.toggle('cc-xmas', active)
@@ -1827,7 +1927,7 @@ export default function Seasonal() {
   useEffect(() => {
     if (!on || !season) return
     const fire = (e) => {
-      if (still) return
+      if (still || season.key === 'kwanzaa') return
       const x = e?.detail?.x ?? window.innerWidth / 2, y = e?.detail?.y ?? window.innerHeight - 140
       const id = ++idRef.current
       const set = season.key === 'thanksgiving' ? CONFETTI_TG : season.key === 'christmas' ? CONFETTI_XM : CONFETTI
@@ -1848,11 +1948,27 @@ export default function Seasonal() {
     try { localStorage.setItem(fallCacheKey, v ? '1' : '0') } catch { /* ignore */ }
     supabase.from('seasonal_prefs').upsert({ profile_id: user.id, key: FALL_KEY, enabled: v, updated_at: new Date().toISOString() }, { onConflict: 'profile_id,key' }).then(() => {})
   }
-  const setXmMode = (v) => {
-    setXmModeState(v)
-    try { localStorage.setItem(xmCacheKey, v ? '1' : '0') } catch { /* ignore */ }
-    supabase.from('seasonal_prefs').upsert({ profile_id: user.id, key: XMAS_KEY, enabled: v, updated_at: new Date().toISOString() }, { onConflict: 'profile_id,key' }).then(() => {})
+  const setHoliday = (v) => {
+    setHolidayState(v)
+    try { localStorage.setItem(holCacheKey, v); localStorage.setItem(xmCacheKey, v === 'christmas' ? '1' : '0') } catch { /* ignore */ }
+    const now = new Date().toISOString()
+    supabase.from('seasonal_prefs').upsert(Object.entries(HOLIDAY_KEYS).map(([k, key]) => ({ profile_id: user.id, key, enabled: k === v, updated_at: now })), { onConflict: 'profile_id,key' }).then(() => {})
   }
+  const holidayOptions = [
+    { value: 'off' },
+    ...(season.key === 'christmas' ? [{ value: 'christmas' }] : []),
+    ...((inHolidayWindow('hanukkah') || canPreview) && season.key === 'christmas' ? [{ value: 'hanukkah', preview: !inHolidayWindow('hanukkah') }] : []),
+    ...((inHolidayWindow('kwanzaa') || canPreview) ? [{ value: 'kwanzaa', preview: !inHolidayWindow('kwanzaa') }] : []),
+  ]
+  // Hanukkah / Kwanzaa Mode: their own color theme, falling stars/sparks and a candle banner (no Christmas pieces)
+  if (eff === 'hanukkah' || eff === 'kwanzaa') return (
+    <>
+      <HolidayLayer kind={eff} />
+      <HolidayPickerDock value={eff} onChange={setHoliday} options={holidayOptions} />
+    </>
+  )
+  // Kwanzaa season with nothing picked: just the picker, so Kwanzaa Mode can be turned on
+  if (season.key === 'kwanzaa') return <HolidayPickerDock value="off" onChange={setHoliday} options={holidayOptions} />
   if (season.key === 'christmas') return (
     <>
       <style>{CSS}</style>
@@ -1861,9 +1977,16 @@ export default function Seasonal() {
       {!xmMode && <XmSidebarFlakes />}
       <XmFrame />
       <XmTopGarland onRight={setGarlandRight} hidden={garlandAway} />
-      <XmHeader mode={xmMode} setMode={setXmMode} garlandRight={garlandRight} onTight={setGarlandAway} />
-      <XmButton onOpen={() => setAdventOpen(true)} />
-      {adventOpen && <Advent onClose={() => setAdventOpen(false)} userId={user?.id} canPreview={canPreview} />}
+      <XmHeader mode={holiday} setMode={setHoliday} options={holidayOptions} garlandRight={garlandRight} onTight={setGarlandAway} />
+      <XmButton onOpen={() => setAdventOpen(true)} onOpenJourney={() => setJourneyOpen(true)} />
+      {adventOpen && createPortal(
+        <AdventGuard onClose={() => setAdventOpen(false)}>
+          <Advent onClose={() => setAdventOpen(false)} userId={user?.id} canPreview={canPreview} />
+        </AdventGuard>, document.body)}
+      {journeyOpen && createPortal(
+        <AdventGuard name="The Journey to Christmas" onClose={() => setJourneyOpen(false)}>
+          <Journey onClose={() => setJourneyOpen(false)} userId={user?.id} />
+        </AdventGuard>, document.body)}
       {xmMode && <XmModeLayer />}
       <div className="cc-season-layer" aria-hidden="true">
         {bursts.map(b => (

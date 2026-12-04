@@ -13,7 +13,9 @@ import { TeamStatus } from '../components/Presence'
 import { notifyIntervalReleased, notifyNoShow, notifyIntervalAssigned } from '../lib/notify'
 import { TIERED_RELEASE, ALL_AGENTS_RELEASE } from '../lib/releasePolicy'
 import { createPoliteReloader } from '../lib/politePoll'
+import { loadMyWave, isReleasedForMe, opensForMeAt, myWaveName, etDateDaysAgo, claimsFromQuery, stripJoin } from '../lib/releaseWave'
 import { COMPANY_TZ, wallTimeToViewer } from '../lib/tz'
+import { checkOutOfPreviousFirst } from '../lib/shiftCheckIn'
 // Click-to-call (2026-10-15): a 📞 next to each person in the interval popover's
 // Claimants list (e.g. call a no-show). useVoice() is null for agents, so
 // nothing renders for them. Numbers never reach the browser.
@@ -63,7 +65,8 @@ function mondayOf(d) {
 // none). This is the SAME moment the enforce_claim_rules trigger allows agent
 // claims — keeping the UI on it means an agent never sees an interval the
 // database will refuse ("isn't released yet").
-function isReleased(block) { return !block?.release_at || new Date(block.release_at).getTime() <= Date.now() }
+// 2026-12-01: also waits for the agent's release wave (Top 11:30, High 11:45, …).
+function isReleased(block) { return isReleasedForMe(block) }
 
 function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -315,18 +318,37 @@ export default function Schedule() {
   }, [])
 
   // `silent` skips the loading spinner, so background polling doesn't flicker
+  // Background reloads (realtime/poll) only re-fetch intervals from a week ago
+  // onward and merge them in. Re-downloading every interval + claim ever made on
+  // each claim was overloading the database at 11:00 release (2026-12-01).
+  const fullLoaded = React.useRef(false)
+  const blocksRef = React.useRef([])
+  useEffect(() => { blocksRef.current = blocks }, [blocks])
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     setErr('')
+    const partial = silent && fullLoaded.current
+    const cutoff = etDateDaysAgo(7)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      // getSession reads the local session (no network call); fall back to getUser only
+      // if it is empty. A failed/slow auth request used to return null here and crash with
+      // "null is not an object (evaluating 'user.id')" mid-claim.
+      const { data: { session } } = await supabase.auth.getSession()
+      let user = session?.user
+      if (!user) { const r = await supabase.auth.getUser(); user = r?.data?.user }
+      if (!user) throw new Error('Your sign-in expired. Please refresh the page and sign in again.')
+      if (!partial) await loadMyWave()
       const [meRes, profRes, tierRes, schRes, blkRes, clmRes, audRes, recRes, certRes, trdRes, vtoRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
         supabase.from('profiles').select('id, full_name, email, tier_id, is_admin, is_active, release_penalty_until_thu').is('client_id', null).order('full_name'),
         supabase.from('performance_tiers').select('*').order('sort_order'),
         supabase.from('schedules').select('*').order('week_start_date', { ascending: false }),
-        fetchAllRows(() => supabase.from('shift_blocks').select('*').order('block_date').order('start_time').order('id')),
-        fetchAllRows(() => supabase.from('shift_claims').select('*').order('id')),
+        partial
+          ? fetchAllRows(() => supabase.from('shift_blocks').select('*').gte('block_date', cutoff).order('block_date').order('start_time').order('id'))
+          : fetchAllRows(() => supabase.from('shift_blocks').select('*').order('block_date').order('start_time').order('id')),
+        partial
+          ? fetchAllRows(() => claimsFromQuery(cutoff))
+          : fetchAllRows(() => supabase.from('shift_claims').select('*').order('id')),
         supabase.from('schedule_audience').select('*'),
         supabase.from('agent_cert_records').select('*'),
         supabase.from('certifications').select('id, call_type_id, active'),
@@ -338,8 +360,19 @@ export default function Schedule() {
       setProfiles(profRes.data || [])
       setTiers(tierRes.data || [])
       setSchedules(schRes.data || [])
-      setBlocks(blkRes.data || [])
-      setClaims(clmRes.data || [])
+      if (partial) {
+        if (blkRes.error || clmRes.error) throw (blkRes.error || clmRes.error)
+        const fresh = blkRes.data || []
+        const freshClaims = stripJoin(clmRes.data)
+        const older = blocksRef.current.filter(b => b.block_date < cutoff)
+        const oldIds = new Set(older.map(b => b.id))
+        setBlocks([...older, ...fresh])
+        setClaims(pc => [...pc.filter(c => oldIds.has(c.shift_block_id)), ...freshClaims])
+      } else {
+        setBlocks(blkRes.data || [])
+        setClaims(clmRes.data || [])
+        fullLoaded.current = true
+      }
       setTrades(trdRes.data || [])
       // Module-scope first, then state — so the re-render this triggers already
       // sees the fresh windows in canReleaseBlock()/vtoForBlock().
@@ -465,8 +498,17 @@ export default function Schedule() {
     }
     // Fast client-side checks: instant feedback, no round trip. These can be
     // wrong if the page is stale — the database trigger is the real guard.
-    if (!noReleaseTimes && block.release_at && new Date(block.release_at).getTime() > Date.now()) {
-      flash(`That interval isn't released yet — it opens ${formatReleaseTime(new Date(block.release_at))}.`); return
+    if (!noReleaseTimes) {
+      const rs = getMyReleaseStatus()
+      const horizon = etNow(); horizon.setDate(horizon.getDate() + (rs.horizonDays ?? 13))
+      if (block.block_date > isoDate(horizon)) {
+        flash(`That interval isn't available yet — it unlocks at your release time.`); return
+      }
+      if (!isReleased(block)) {
+        const at = new Date(opensForMeAt(block)).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        const w = myWaveName()
+        flash(`That interval opens for you ${at} ET${w ? ` (${w} wave)` : ''}.`); return
+      }
     }
     const existing = claims.filter(c => c.shift_block_id === block.id)
     if (existing.length >= block.total_spots) { flash('That interval just filled up'); load(true); return }
@@ -582,6 +624,11 @@ export default function Schedule() {
   }
 
   async function checkIn(claimId, block) {
+    // only one interval at a time: if still checked in to an earlier one, ask to check out of it first
+    const mineClaim = claims.find(c => c.id === claimId)
+    const guard = await checkOutOfPreviousFirst(mineClaim?.profile_id, claimId)
+    if (!guard.ok) return
+    if (guard.prevId) load(true)
     const { error } = await supabase.from('shift_claims').update({ checked_in_at: new Date().toISOString(), status: 'checked_in' }).eq('id', claimId)
     if (error) { flash('Error checking in'); return }
     if (block) logActivity('checked_in', block)

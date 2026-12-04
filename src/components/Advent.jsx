@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 // ============================================================
@@ -19,6 +19,12 @@ const KEY = (d) => `advent-2026-${String(d).padStart(2, '0')}`
 const reduceMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false } }
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }
+// Scoreable days tell the share button how the person did (so the card can show "3 of 3").
+const ResultCtx = React.createContext(null)
+function useReport(result, deps) {
+  const rep = useContext(ResultCtx)
+  useEffect(() => { if (rep) rep(result) }, deps)   // eslint-disable-line react-hooks/exhaustive-deps
+}
 function useSaved(userId, name, initial) {
   const k = `cc.advent2026.${userId || 'me'}.${name}`
   const [v, setV] = useState(() => lsGet(k, initial))
@@ -32,71 +38,72 @@ export function adventToday(d = new Date()) {
 
 const TEAL = '#0F6E7A', NAVY = '#0E2A44'
 const CSS = `
-.ad-wrap { position: fixed; inset: 0; z-index: 2600; background: rgba(6,26,44,.55); display: grid; place-items: center; padding: 14px; }
-.ad-card { position: relative; width: min(820px, 100%); max-height: calc(100vh - 28px); display: flex; flex-direction: column; border-radius: 34px; overflow: hidden;
+.xcal-wrap { position: fixed; inset: 0; z-index: 2147482000; background: rgba(6,26,44,.55); display: grid; place-items: center; padding: 14px; }
+.xcal-card { position: relative; width: min(820px, 100%); max-height: calc(100vh - 28px); display: flex; flex-direction: column; border-radius: 34px; overflow: hidden;
   border: 3px solid rgba(255,255,255,.92); box-shadow: 0 0 0 2px rgba(150,215,255,.45), 0 0 46px rgba(110,200,255,.55), 0 30px 80px -20px rgba(0,20,50,.7);
-  background: url(${ART}adv_glitter.png) 0 0 / 320px 320px repeat, radial-gradient(120% 70% at 50% 0%, rgba(150,215,255,.55), transparent 60%),
+  background: url(${ART}xcal_glitter.png) 0 0 / 320px 320px repeat, radial-gradient(120% 70% at 50% 0%, rgba(150,215,255,.55), transparent 60%),
     linear-gradient(160deg, #0B5AA3 0%, #1C86CC 38%, #39A6DE 62%, #1872BA 100%);
   animation: adIn .3s ease; font-family: Montserrat, Poppins, system-ui, sans-serif; }
-.ad-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: url(${ART}adv_glitter.png) 160px 90px / 260px 260px repeat; opacity: .55;
+.xcal-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: url(${ART}xcal_glitter.png) 160px 90px / 260px 260px repeat; opacity: .55;
   animation: adShimmer 7s ease-in-out infinite; mix-blend-mode: screen; }
-.ad-card::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 31px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), inset 0 0 50px rgba(200,235,255,.35); }
+.xcal-card::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 31px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), inset 0 0 50px rgba(200,235,255,.35); }
 @keyframes adShimmer { 0%, 100% { opacity: .35; background-position: 160px 90px } 50% { opacity: .75; background-position: 166px 82px } }
 @keyframes adIn { from { opacity: 0; transform: translateY(12px) scale(.98) } to { opacity: 1; transform: none } }
-.ad-script { font-family: 'Kaushan Script', 'Dancing Script', cursive; font-weight: 400; }
-.ad-close { position: absolute; top: 16px; right: 18px; z-index: 5; width: 46px; height: 46px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.95); cursor: pointer;
+.xcal-script { font-family: 'Kaushan Script', 'Dancing Script', cursive; font-weight: 400; }
+.xcal-close { position: absolute; top: 16px; right: 18px; z-index: 5; width: 46px; height: 46px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.95); cursor: pointer;
   background: radial-gradient(circle at 35% 30%, #1E8E9A, #0B5C66); color: #fff; font-size: 22px; line-height: 1; display: grid; place-items: center; box-shadow: 0 6px 16px -6px rgba(0,30,50,.7); }
-.ad-close:hover { transform: scale(1.05); }
-.ad-close:focus-visible, .ad-door:focus-visible, .ad-btn:focus-visible, .ad-opt:focus-visible { outline: 3px solid #FFE7A0; outline-offset: 3px; }
-.ad-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px 10px; padding: 4px 34px 10px; }
-.ad-door { position: relative; aspect-ratio: 300 / 270; border: 0; padding: 0; background: transparent; cursor: pointer; transition: transform .18s; font: inherit; }
-.ad-door:hover:not(.locked) { transform: translateY(-3px) scale(1.03); }
-.ad-door.locked { cursor: default; }
-.ad-door img { position: absolute; inset: 0; width: 100%; height: auto; display: block; user-select: none; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(0,30,70,.35)); }
-.ad-num { position: absolute; left: 23.5%; right: 22%; top: 40%; bottom: 8%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+.xcal-close:hover { transform: scale(1.05); }
+.xcal-close:focus-visible, .xcal-door:focus-visible, .xcal-btn:focus-visible, .xcal-opt:focus-visible { outline: 3px solid #FFE7A0; outline-offset: 3px; }
+.xcal-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px 10px; padding: 4px 34px 10px; }
+.xcal-door { position: relative; aspect-ratio: 300 / 270; border: 0; padding: 0; background: transparent; cursor: pointer; transition: transform .18s; font: inherit; }
+.xcal-door:hover:not(.locked) { transform: translateY(-3px) scale(1.03); }
+.xcal-door.locked { cursor: default; }
+.xcal-door img { position: absolute; inset: 0; width: 100%; height: auto; display: block; user-select: none; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(0,30,70,.35)); }
+.xcal-num { position: absolute; left: 23.5%; right: 22%; top: 40%; bottom: 8%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: ${NAVY}; font-weight: 800; font-size: clamp(16px, 3.4vw, 32px); line-height: 1; pointer-events: none; }
-.ad-face { position: absolute; left: 23.3%; right: 22%; top: 38.5%; bottom: 6.3%; clip-path: polygon(11% 0, 89% 0, 100% 15%, 100% 86%, 89% 100%, 11% 100%, 0 86%, 0 15%);
+.xcal-face { position: absolute; left: 23.3%; right: 22%; top: 38.5%; bottom: 6.3%; clip-path: polygon(11% 0, 89% 0, 100% 15%, 100% 86%, 89% 100%, 11% 100%, 0 86%, 0 15%);
   background: linear-gradient(160deg, #1C8E9C 0%, #0E6A78 60%, #0A5763 100%); pointer-events: none; }
-.ad-door.today .ad-num { color: #fff; }
-.ad-door.today::after { content: ''; position: absolute; left: 4%; right: 3%; top: 26%; bottom: 0; border-radius: 14px; pointer-events: none;
+.xcal-door.today .xcal-num { color: #fff; }
+.xcal-door.today::after { content: ''; position: absolute; left: 4%; right: 3%; top: 26%; bottom: 0; border-radius: 14px; pointer-events: none;
   box-shadow: 0 0 0 3px #FFD35C, 0 0 18px 6px rgba(255,214,92,.75); animation: adGlow 2.4s ease-in-out infinite; }
 @keyframes adGlow { 0%, 100% { box-shadow: 0 0 0 3px #FFD35C, 0 0 14px 4px rgba(255,214,92,.6) } 50% { box-shadow: 0 0 0 3px #FFE38F, 0 0 24px 9px rgba(255,214,92,.85) } }
-.ad-door.opened .ad-num { color: ${TEAL}; }
-.ad-door .ad-lid { clip-path: inset(0 0 63% 0); }
-.ad-door.opening .ad-lid { animation: adLid .75s cubic-bezier(.3,.6,.4,1) forwards; }
-.ad-door.opening .ad-base { animation: adShake .35s ease-in-out 2; }
+.xcal-door.opened .xcal-num { color: ${TEAL}; }
+.xcal-door.today.opened .xcal-num { color: #fff; }
+.xcal-door .xcal-lid { clip-path: inset(0 0 63% 0); }
+.xcal-door.opening .xcal-lid { animation: adLid .75s cubic-bezier(.3,.6,.4,1) forwards; }
+.xcal-door.opening .xcal-base { animation: adShake .35s ease-in-out 2; }
 @keyframes adLid { 0% { transform: none; opacity: 1 } 35% { transform: translateY(-12%) rotate(-6deg) } 100% { transform: translateY(-60%) rotate(-16deg) translateX(-8%); opacity: 0 } }
 @keyframes adShake { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-3deg) } 75% { transform: rotate(3deg) } }
-.ad-spark { position: absolute; left: 50%; top: 40%; width: 10px; height: 10px; pointer-events: none; animation: adBurst .8s ease-out forwards; }
+.xcal-spark { position: absolute; left: 50%; top: 40%; width: 10px; height: 10px; pointer-events: none; animation: adBurst .8s ease-out forwards; }
 @keyframes adBurst { from { transform: translate(-50%, -50%) scale(.4); opacity: 1 } to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity: 0 } }
-.ad-foot { margin: 6px 34px 22px; border-radius: 999px; padding: 10px 26px; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+.xcal-foot { margin: 6px 34px 22px; border-radius: 999px; padding: 10px 26px; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
   background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(228,242,250,.94)); box-shadow: 0 0 0 2px rgba(255,255,255,.7), 0 0 22px rgba(190,230,255,.7); color: ${NAVY}; text-align: center; }
-.ad-panel { margin: 0 26px 22px; border-radius: 24px; background: linear-gradient(180deg, #F7FBFE 0%, #E7F2F9 100%); box-shadow: 0 0 0 2px rgba(255,255,255,.8), 0 0 26px rgba(190,230,255,.6);
+.xcal-panel { margin: 0 26px 22px; border-radius: 24px; background: linear-gradient(180deg, #F7FBFE 0%, #E7F2F9 100%); box-shadow: 0 0 0 2px rgba(255,255,255,.8), 0 0 26px rgba(190,230,255,.6);
   display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; color: ${NAVY}; animation: adIn .3s ease; }
-.ad-panel-body { padding: 4px 22px 20px; overflow-y: auto; min-height: 0; }
-.ad-btn { border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; color: #fff;
+.xcal-panel-body { padding: 4px 22px 20px; overflow-y: auto; min-height: 0; }
+.xcal-btn { border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; color: #fff;
   background: linear-gradient(180deg, #1A8592 0%, #0D6370 100%); box-shadow: 0 6px 14px -8px rgba(10,80,90,.9); }
-.ad-btn:hover { filter: brightness(1.07); }
-.ad-btn:disabled { opacity: .45; cursor: default; }
-.ad-btn.ghost { background: #fff; color: ${TEAL}; box-shadow: inset 0 0 0 1.5px #A8D3DC; }
-.ad-box { background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 0 0 1px #D6E8F0, 0 8px 18px -14px rgba(20,70,100,.5); margin-top: 12px; }
-.ad-q { font-weight: 700; font-size: 15px; margin-bottom: 10px; }
-.ad-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ad-opt { text-align: left; border: 1.5px solid #CFE3EC; background: #F6FBFD; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; cursor: pointer; color: ${NAVY}; }
-.ad-opt:hover:not(:disabled) { border-color: #6DBBC8; background: #EDF8FA; }
-.ad-opt.right { border-color: #2FA36B; background: #E7F7EE; }
-.ad-opt.wrong { border-color: #E07A6E; background: #FDEEEC; }
-.ad-opt.picked { border-color: ${TEAL}; background: #E2F4F6; font-weight: 700; }
-.ad-note { margin-top: 8px; font-size: 13.5px; color: #33566A; }
-.ad-small { font-size: 13px; color: #4B6C7E; }
-.ad-input { border: 1.5px solid #CFE3EC; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; color: ${NAVY}; background: #fff; min-width: 0; }
-.ad-input:focus { outline: none; border-color: #4FB0BF; box-shadow: 0 0 0 3px rgba(79,176,191,.2); }
+.xcal-btn:hover { filter: brightness(1.07); }
+.xcal-btn:disabled { opacity: .45; cursor: default; }
+.xcal-btn.ghost { background: #fff; color: ${TEAL}; box-shadow: inset 0 0 0 1.5px #A8D3DC; }
+.xcal-box { background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 0 0 1px #D6E8F0, 0 8px 18px -14px rgba(20,70,100,.5); margin-top: 12px; }
+.xcal-q { font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+.xcal-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.xcal-opt { text-align: left; border: 1.5px solid #CFE3EC; background: #F6FBFD; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; cursor: pointer; color: ${NAVY}; }
+.xcal-opt:hover:not(:disabled) { border-color: #6DBBC8; background: #EDF8FA; }
+.xcal-opt.right { border-color: #2FA36B; background: #E7F7EE; }
+.xcal-opt.wrong { border-color: #E07A6E; background: #FDEEEC; }
+.xcal-opt.picked { border-color: ${TEAL}; background: #E2F4F6; font-weight: 700; }
+.xcal-note { margin-top: 8px; font-size: 13.5px; color: #33566A; }
+.xcal-small { font-size: 13px; color: #4B6C7E; }
+.xcal-input { border: 1.5px solid #CFE3EC; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; color: ${NAVY}; background: #fff; min-width: 0; }
+.xcal-input:focus { outline: none; border-color: #4FB0BF; box-shadow: 0 0 0 3px rgba(79,176,191,.2); }
 @keyframes adPop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.06) } 100% { transform: none; opacity: 1 } }
 @keyframes adSteam { 0% { transform: translateY(0) scaleX(1); opacity: 0 } 20% { opacity: .7 } 100% { transform: translateY(-26px) scaleX(1.3); opacity: 0 } }
 @keyframes adTwinkle { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
 @keyframes adWiggle { 0%, 100% { transform: rotate(0) } 20% { transform: rotate(-7deg) } 40% { transform: rotate(6deg) } 60% { transform: rotate(-4deg) } 80% { transform: rotate(3deg) } }
-@media (max-width: 640px) { .ad-grid { padding: 4px 12px 8px; gap: 2px 6px; } .ad-foot { margin: 6px 12px 14px; } .ad-panel { margin: 0 10px 12px; } .ad-opts { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .ad-card, .ad-card::before, .ad-door.today::after, .ad-panel { animation: none !important; } }
+@media (max-width: 640px) { .xcal-grid { padding: 4px 12px 8px; gap: 2px 6px; } .xcal-foot { margin: 6px 12px 14px; } .xcal-panel { margin: 0 10px 12px; } .xcal-opts { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .xcal-card, .xcal-card::before, .xcal-door.today::after, .xcal-panel { animation: none !important; } }
 `
 function Flake({ size = 54, color = '#fff' }) {
   const arm = (<g><line x1="12" y1="12" x2="12" y2="1.2" /><polyline points="9.2,3.4 12,5.8 14.8,3.4" fill="none" /><polyline points="9.6,7 12,9 14.4,7" fill="none" /></g>)
@@ -114,62 +121,68 @@ const Star4 = ({ c = '#fff' }) => <svg width="10" height="10" viewBox="0 0 16 16
 function Sparkles({ n = 12, spread = 70 }) {
   return Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2, r = spread * (.6 + (i % 3) * .2)
-    return <span key={i} className="ad-spark" style={{ '--dx': `${Math.cos(a) * r}px`, '--dy': `${Math.sin(a) * r}px`, animationDelay: `${(i % 4) * .04}s` }}><Star4 c={i % 3 ? '#fff' : '#BFE9FF'} /></span>
+    return <span key={i} className="xcal-spark" style={{ '--dx': `${Math.cos(a) * r}px`, '--dy': `${Math.sin(a) * r}px`, animationDelay: `${(i % 4) * .04}s` }}><Star4 c={i % 3 ? '#fff' : '#BFE9FF'} /></span>
   })
 }
 
 // ---------- shared pieces for the surprises ----------
 function Quiz({ items, emojiPrompt }) {
   const [picks, setPicks] = useState({})
+  const right = items.filter((it, i) => picks[i] === it.a).length, answered = Object.keys(picks).length
+  useReport(answered ? { num: right, den: items.length, label: 'correct', partial: answered < items.length } : null, [right, answered])
   return items.map((it, qi) => {
     const p = picks[qi]
     return (
-      <div key={qi} className="ad-box">
-        <div className="ad-q">{emojiPrompt ? <span style={{ fontSize: 30, letterSpacing: 4 }}>{it.q}</span> : `${qi + 1}. ${it.q}`}</div>
-        <div className="ad-opts">
+      <div key={qi} className="xcal-box">
+        <div className="xcal-q">{emojiPrompt ? <span style={{ fontSize: 30, letterSpacing: 4 }}>{it.q}</span> : `${qi + 1}. ${it.q}`}</div>
+        <div className="xcal-opts">
           {it.options.map((o, oi) => (
-            <button key={oi} className={'ad-opt' + (p != null ? (oi === it.a ? ' right' : oi === p ? ' wrong' : '') : '')} disabled={p != null} onClick={() => setPicks(s => ({ ...s, [qi]: oi }))}>{o}</button>
+            <button key={oi} className={'xcal-opt' + (p != null ? (oi === it.a ? ' right' : oi === p ? ' wrong' : '') : '')} disabled={p != null} onClick={() => setPicks(s => ({ ...s, [qi]: oi }))}>{o}</button>
           ))}
         </div>
-        {p != null && <div className="ad-note"><b>{p === it.a ? 'You got it! 🎉' : `Not quite — it's "${it.options[it.a]}".`}</b>{it.note ? ' ' + it.note : ''}</div>}
+        {p != null && <div className="xcal-note"><b>{p === it.a ? 'You got it! 🎉' : `Not quite — it's "${it.options[it.a]}".`}</b>{it.note ? ' ' + it.note : ''}</div>}
       </div>
     )
   })
 }
-function RevealList({ items, label = 'Reveal', numbered = true }) {
+function RevealList({ items, label = 'Reveal', numbered = true, done }) {
   const [open, setOpen] = useState({})
+  const nOpen = Object.keys(open).length
+  useReport(done && nOpen ? { num: nOpen, den: items.length, label: done, noPerfect: true, partial: nOpen < items.length } : null, [nOpen])
   return items.map((it, i) => (
-    <div key={i} className="ad-box">
-      {it.front && <div className="ad-q">{numbered ? `${i + 1}. ` : ''}{it.front}</div>}
+    <div key={i} className="xcal-box">
+      {it.front && <div className="xcal-q">{numbered ? `${i + 1}. ` : ''}{it.front}</div>}
       {open[i] ? <div style={{ animation: 'adPop .35s ease', fontSize: 14.5 }}>{it.back}</div>
-        : <button className="ad-btn ghost" onClick={() => setOpen(s => ({ ...s, [i]: true }))}>{it.label || label}</button>}
+        : <button className="xcal-btn ghost" onClick={() => setOpen(s => ({ ...s, [i]: true }))}>{it.label || label}</button>}
     </div>
   ))
 }
-function OneAtATime({ items, next = 'Reveal the next one', render }) {
+function OneAtATime({ items, next = 'Reveal the next one', render, done }) {
   const [n, setN] = useState(1)
+  useReport(done ? { num: n, den: items.length, label: done, noPerfect: true, partial: n < items.length } : null, [n])
   return (
     <>
-      {items.slice(0, n).map((it, i) => <div key={i} className="ad-box" style={{ animation: 'adPop .35s ease' }}>{render(it, i)}</div>)}
-      {n < items.length && <div style={{ marginTop: 12 }}><button className="ad-btn" onClick={() => setN(n + 1)}>{next} ✨</button></div>}
+      {items.slice(0, n).map((it, i) => <div key={i} className="xcal-box" style={{ animation: 'adPop .35s ease' }}>{render(it, i)}</div>)}
+      {n < items.length && <div style={{ marginTop: 12 }}><button className="xcal-btn" onClick={() => setN(n + 1)}>{next} ✨</button></div>}
     </>
   )
 }
 function Recipe({ title, serves, ingredients, steps, tip, art }) {
+  useReport({ head: "Today's recipe", lines: [title, serves.split(' · ')[0]], text: title, cap: `today's recipe is ${title}!` }, [title])
   return (
-    <div className="ad-box">
+    <div className="xcal-box">
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         {art}
         <div style={{ flex: 1, minWidth: 200 }}>
-          <div className="ad-script" style={{ fontSize: 26, color: TEAL }}>{title}</div>
-          <div className="ad-small">{serves}</div>
+          <div className="xcal-script" style={{ fontSize: 26, color: TEAL }}>{title}</div>
+          <div className="xcal-small">{serves}</div>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) 2fr', gap: 18, marginTop: 12 }} className="ad-recipe">
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) 2fr', gap: 18, marginTop: 12 }} className="xcal-recipe">
         <div><b>You'll need</b><ul style={{ margin: '6px 0 0', paddingLeft: 18, lineHeight: 1.6, fontSize: 14 }}>{ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
         <div><b>How to make it</b><ol style={{ margin: '6px 0 0', paddingLeft: 18, lineHeight: 1.6, fontSize: 14 }}>{steps.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
       </div>
-      {tip && <div className="ad-note">💡 {tip}</div>}
+      {tip && <div className="xcal-note">💡 {tip}</div>}
     </div>
   )
 }
@@ -208,18 +221,19 @@ function SpotDifference() {
   const [found, setFound] = useState([])
   const [showAll, setShowAll] = useState(false)
   const pick = (i) => setFound(f => (f.includes(i) ? f : [...f, i]))
+  useReport(found.length ? { num: found.length, den: 5, label: 'differences found', partial: found.length < 5 } : null, [found.length])
   return (
-    <div className="ad-box">
-      <div className="ad-q">Find the 5 differences between the two pictures — click them on either picture.</div>
+    <div className="xcal-box">
+      <div className="xcal-q">Find the 5 differences between the two pictures — click them on either picture.</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <DiffScene found={found} onPick={pick} showAll={showAll} /><DiffScene alt found={found} onPick={pick} showAll={showAll} />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
         <b>{found.length === 5 ? 'You found them all! 🎉' : `Found ${found.length} of 5`}</b>
-        {found.length < 5 && !showAll && <button className="ad-btn ghost" onClick={() => setShowAll(true)}>Show me</button>}
-        {(found.length || showAll) ? <button className="ad-btn ghost" onClick={() => { setFound([]); setShowAll(false) }}>Start over</button> : null}
+        {found.length < 5 && !showAll && <button className="xcal-btn ghost" onClick={() => setShowAll(true)}>Show me</button>}
+        {(found.length || showAll) ? <button className="xcal-btn ghost" onClick={() => { setFound([]); setShowAll(false) }}>Start over</button> : null}
       </div>
-      {showAll && <div className="ad-note">The differences: {DIFFS.map(d => d.label).join(', ')}.</div>}
+      {showAll && <div className="xcal-note">The differences: {DIFFS.map(d => d.label).join(', ')}.</div>}
     </div>
   )
 }
@@ -231,19 +245,20 @@ function MysteryGift() {
   const [n, setN] = useState(1)
   const [pick, setPick] = useState(null)
   const [open, setOpen] = useState(false)
+  useReport(open && pick != null ? { head: 'My guess', lines: [`I guessed: ${opts[pick]}`, 'It was: a Christmas sweater 🧶'], text: pick === 1 ? 'I guessed it right!' : 'it was a Christmas sweater!', extra: pick === 1 ? 'Got it!' : '' } : null, [open, pick])
   return (
-    <div className="ad-box" style={{ textAlign: 'center' }}>
+    <div className="xcal-box" style={{ textAlign: 'center' }}>
       <div style={{ position: 'relative', width: 150, margin: '4px auto 10px' }}>
-        {!open ? <img src={ART + 'adv_box.webp'} alt="Wrapped mystery present" width="150" style={{ display: 'block', animation: pick != null && !reduceMotion() ? 'adWiggle .6s ease 2' : undefined }} />
+        {!open ? <img src={ART + 'xcal_box.webp'} alt="Wrapped mystery present" width="150" style={{ display: 'block', animation: pick != null && !reduceMotion() ? 'adWiggle .6s ease 2' : undefined }} />
           : <div style={{ fontSize: 86, animation: 'adPop .5s ease' }}>🧶</div>}
       </div>
       <div style={{ textAlign: 'left' }}>{clues.slice(0, n).map((c, i) => <div key={i} style={{ animation: 'adPop .3s ease', marginBottom: 6 }}><b>Clue {i + 1}:</b> {c}</div>)}</div>
-      {n < 3 && <button className="ad-btn ghost" onClick={() => setN(n + 1)} style={{ marginTop: 4 }}>Next clue</button>}
-      <div className="ad-q" style={{ marginTop: 14 }}>What do you think is inside?</div>
-      <div className="ad-opts">{opts.map((o, i) => <button key={i} className={'ad-opt' + (pick === i ? ' picked' : '')} disabled={open} onClick={() => setPick(i)}>{o}</button>)}</div>
+      {n < 3 && <button className="xcal-btn ghost" onClick={() => setN(n + 1)} style={{ marginTop: 4 }}>Next clue</button>}
+      <div className="xcal-q" style={{ marginTop: 14 }}>What do you think is inside?</div>
+      <div className="xcal-opts">{opts.map((o, i) => <button key={i} className={'xcal-opt' + (pick === i ? ' picked' : '')} disabled={open} onClick={() => setPick(i)}>{o}</button>)}</div>
       <div style={{ marginTop: 12 }}>
-        {!open ? <button className="ad-btn" disabled={pick == null} onClick={() => setOpen(true)}>Open the present 🎁</button>
-          : <div className="ad-note" style={{ fontSize: 15 }}><b>{pick === 1 ? 'You guessed it!' : 'Surprise!'}</b> It's a cozy (and maybe a little ugly) Christmas sweater. 🎄</div>}
+        {!open ? <button className="xcal-btn" disabled={pick == null} onClick={() => setOpen(true)}>Open the present 🎁</button>
+          : <div className="xcal-note" style={{ fontSize: 15 }}><b>{pick === 1 ? 'You guessed it!' : 'Surprise!'}</b> It's a cozy (and maybe a little ugly) Christmas sweater. 🎄</div>}
       </div>
     </div>
   )
@@ -254,22 +269,24 @@ const SCRAMBLE = [{ s: 'NSLETI', w: 'TINSEL', h: 'Shiny strands that go on the t
   { s: 'TOELSTIME', w: 'MISTLETOE', h: 'Stand under it and you might get a kiss' }, { s: 'DEERNIRE', w: 'REINDEER', h: 'They pull the sleigh' }]
 function Scramble() {
   const [vals, setVals] = useState({}), [state, setState] = useState({})
+  const solvedN = SCRAMBLE.filter((it, i) => (state[i] || {}).result === 'yes').length
+  useReport(solvedN ? { num: solvedN, den: SCRAMBLE.length, label: 'unscrambled', partial: solvedN < SCRAMBLE.length } : null, [solvedN])
   return SCRAMBLE.map((it, i) => {
     const st = state[i] || {}
     const check = () => setState(s => ({ ...s, [i]: { ...st, result: (vals[i] || '').trim().toUpperCase() === it.w ? 'yes' : 'no' } }))
     return (
-      <div key={i} className="ad-box">
+      <div key={i} className="xcal-box">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 800, letterSpacing: 5, fontSize: 18, color: TEAL, minWidth: 150 }}>{it.s}</span>
-          <input className="ad-input" style={{ flex: 1, minWidth: 140 }} placeholder="Your answer" value={vals[i] || ''} onChange={e => setVals(v => ({ ...v, [i]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') check() }} aria-label={`Unscramble ${it.s}`} />
-          <button className="ad-btn" onClick={check}>Check</button>
-          <button className="ad-btn ghost" onClick={() => setState(s => ({ ...s, [i]: { ...st, hint: true } }))}>Hint</button>
-          <button className="ad-btn ghost" onClick={() => setState(s => ({ ...s, [i]: { ...st, reveal: true } }))}>Reveal</button>
+          <input className="xcal-input" style={{ flex: 1, minWidth: 140 }} placeholder="Your answer" value={vals[i] || ''} onChange={e => setVals(v => ({ ...v, [i]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') check() }} aria-label={`Unscramble ${it.s}`} />
+          <button className="xcal-btn" onClick={check}>Check</button>
+          <button className="xcal-btn ghost" onClick={() => setState(s => ({ ...s, [i]: { ...st, hint: true } }))}>Hint</button>
+          <button className="xcal-btn ghost" onClick={() => setState(s => ({ ...s, [i]: { ...st, reveal: true } }))}>Reveal</button>
         </div>
-        {st.result === 'yes' && <div className="ad-note" style={{ color: '#1F8A55' }}><b>Correct! 🎉</b></div>}
-        {st.result === 'no' && !st.reveal && <div className="ad-note">Not quite — try again!</div>}
-        {st.hint && <div className="ad-note">Hint: {it.h}</div>}
-        {st.reveal && <div className="ad-note">Answer: <b>{it.w}</b></div>}
+        {st.result === 'yes' && <div className="xcal-note" style={{ color: '#1F8A55' }}><b>Correct! 🎉</b></div>}
+        {st.result === 'no' && !st.reveal && <div className="xcal-note">Not quite — try again!</div>}
+        {st.hint && <div className="xcal-note">Hint: {it.h}</div>}
+        {st.reveal && <div className="xcal-note">Answer: <b>{it.w}</b></div>}
       </div>
     )
   })
@@ -296,6 +313,7 @@ function useCanvas(draw, deps = []) {
   return ref
 }
 function WinterWonderland() {
+  useReport({ text: 'A quiet moment', extra: 'in the Winter Wonderland ❄️', cap: 'I took a quiet moment in the Winter Wonderland ❄️' }, [])
   const ref = useCanvas((ctx, s) => {
     let flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * s.w, y: Math.random() * s.h, r: 1 + Math.random() * 2.4, v: .3 + Math.random() * .7, ph: Math.random() * 6 }))
     let burst = []
@@ -325,14 +343,15 @@ function WinterWonderland() {
   })
   const click = (e) => { const r = e.currentTarget.getBoundingClientRect(); ref.current.__api?.add(e.clientX - r.left, e.clientY - r.top); if (reduceMotion()) ref.current.__api?.frame(0) }
   return (
-    <div className="ad-box">
-      <div className="ad-q">Click anywhere in the scene to make magic snow sparkle ✨</div>
+    <div className="xcal-box">
+      <div className="xcal-q">Click anywhere in the scene to make magic snow sparkle ✨</div>
       <canvas ref={ref} onClick={click} style={{ width: '100%', height: 280, borderRadius: 14, display: 'block', cursor: 'pointer' }} aria-label="Snowy winter scene — click to make sparkles" />
     </div>
   )
 }
 function SnowGlobe() {
   const [shake, setShake] = useState(0)
+  useReport({ text: shake ? `${shake} ${shake === 1 ? 'shake' : 'shakes'}!` : 'Shaken!', extra: shake ? 'I shook the snow globe ❄️' : 'I shook the snow globe ❄️', cap: shake ? `I shook the snow globe ${shake} ${shake === 1 ? 'time' : 'times'}! ❄️` : 'I took a look at the snow globe ❄️' }, [shake])
   const ref = useCanvas((ctx, s) => {
     const N = 90
     let p = Array.from({ length: N }, () => ({ x: Math.random(), y: .55 + Math.random() * .4, vx: 0, vy: 0, r: .8 + Math.random() * 1.8 }))
@@ -352,8 +371,8 @@ function SnowGlobe() {
   })
   const doShake = () => { setShake(s => s + 1); ref.current.__api?.shake() }
   return (
-    <div className="ad-box" style={{ textAlign: 'center' }}>
-      <div className="ad-q">Click the snow globe to shake it! ❄️</div>
+    <div className="xcal-box" style={{ textAlign: 'center' }}>
+      <div className="xcal-q">Click the snow globe to shake it! ❄️</div>
       <button onClick={doShake} aria-label="Shake the snow globe" style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 0 }}>
         <div key={shake} style={{ position: 'relative', width: 240, height: 290, margin: '0 auto', animation: shake && !reduceMotion() ? 'adWiggle .6s ease' : undefined }}>
           <svg width="240" height="290" viewBox="0 0 240 290" style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
@@ -377,6 +396,7 @@ function SnowGlobe() {
   )
 }
 function ChristmasEve() {
+  useReport({ text: 'Merry Christmas Eve', extra: '✨ A quiet, starry night', cap: 'Merry Christmas Eve! ✨' }, [])
   const ref = useCanvas((ctx, s) => {
     const stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * .55, r: .4 + Math.random() * 1.3, ph: Math.random() * 6 }))
     const snow = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), r: .8 + Math.random() * 1.6, v: .0008 + Math.random() * .0015 }))
@@ -406,10 +426,10 @@ function ChristmasEve() {
     }
   })
   return (
-    <div className="ad-box" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
+    <div className="xcal-box" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
       <canvas ref={ref} style={{ width: '100%', height: 300, display: 'block' }} aria-hidden="true" />
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 18, textAlign: 'center', color: '#fff', textShadow: '0 2px 10px rgba(0,20,60,.8)' }}>
-        <div className="ad-script" style={{ fontSize: 30 }}>'Twas the night before Christmas…</div>
+        <div className="xcal-script" style={{ fontSize: 30 }}>'Twas the night before Christmas…</div>
         <div style={{ fontWeight: 600, fontSize: 15, marginTop: 4 }}>Wishing you a peaceful, magical Christmas Eve ✨</div>
       </div>
     </div>
@@ -417,6 +437,7 @@ function ChristmasEve() {
 }
 function GrandSurprise() {
   const [stage, setStage] = useState('wrapped')   // wrapped → opening → open
+  useReport(stage === 'open' ? { text: 'Merry Christmas!', extra: 'I opened the Grand Christmas Surprise 🎁', cap: 'I opened the Grand Christmas Surprise! 🎁 Merry Christmas, everyone!' } : null, [stage])
   const ref = useCanvas((ctx, s) => {
     let parts = []
     return {
@@ -440,26 +461,26 @@ function GrandSurprise() {
     setTimeout(() => setStage('open'), 1100)
   }
   return (
-    <div className="ad-box" style={{ position: 'relative', textAlign: 'center', minHeight: 330, overflow: 'hidden', background: 'linear-gradient(180deg, #EAF6FC, #FFFFFF)' }}>
+    <div className="xcal-box" style={{ position: 'relative', textAlign: 'center', minHeight: 330, overflow: 'hidden', background: 'linear-gradient(180deg, #EAF6FC, #FFFFFF)' }}>
       <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} aria-hidden="true" />
       {stage !== 'open' ? (
         <>
-          <div className="ad-q" style={{ marginTop: 6 }}>One last present, just for you…</div>
+          <div className="xcal-q" style={{ marginTop: 6 }}>One last present, just for you…</div>
           <button onClick={open} aria-label="Open your Christmas present" style={{ border: 0, background: 'transparent', cursor: 'pointer', position: 'relative', width: 220, height: 200, padding: 0 }}>
-            <img src={ART + 'adv_box.webp'} alt="" width="220" style={{ position: 'absolute', left: 0, top: 0, animation: stage === 'opening' ? 'adShake .3s ease-in-out 2' : 'adWiggle 2.6s ease-in-out infinite' }} />
-            <img src={ART + 'adv_box.webp'} alt="" width="220" style={{ position: 'absolute', left: 0, top: 0, clipPath: 'inset(0 0 63% 0)', animation: stage === 'opening' ? 'adLid .9s cubic-bezier(.3,.6,.4,1) .5s forwards' : undefined }} />
+            <img src={ART + 'xcal_box.webp'} alt="" width="220" style={{ position: 'absolute', left: 0, top: 0, animation: stage === 'opening' ? 'adShake .3s ease-in-out 2' : 'adWiggle 2.6s ease-in-out infinite' }} />
+            <img src={ART + 'xcal_box.webp'} alt="" width="220" style={{ position: 'absolute', left: 0, top: 0, clipPath: 'inset(0 0 63% 0)', animation: stage === 'opening' ? 'adLid .9s cubic-bezier(.3,.6,.4,1) .5s forwards' : undefined }} />
           </button>
-          <div className="ad-small">{stage === 'wrapped' ? 'Click the present to open it 🎁' : ''}</div>
+          <div className="xcal-small">{stage === 'wrapped' ? 'Click the present to open it 🎁' : ''}</div>
         </>
       ) : (
         <div style={{ position: 'relative', padding: '16px 10px 6px', animation: 'adPop .6s ease' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 14, alignItems: 'center' }}><Flake size={34} color="#5DB6CF" /><span className="ad-script" style={{ fontSize: 42, color: TEAL }}>Merry Christmas!</span><Flake size={34} color="#5DB6CF" /></div>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 14, alignItems: 'center' }}><Flake size={34} color="#5DB6CF" /><span className="xcal-script" style={{ fontSize: 42, color: TEAL }}>Merry Christmas!</span><Flake size={34} color="#5DB6CF" /></div>
           <div style={{ fontSize: 16, lineHeight: 1.65, maxWidth: 520, margin: '10px auto 0', color: NAVY }}>
             From all of us at <b>OpsisCx</b>, thank you for being part of our team this year.<br />
             We hope your Christmas is filled with warmth, laughter, good food and time with the people you love.
           </div>
-          <div className="ad-script" style={{ fontSize: 24, color: TEAL, marginTop: 12 }}>Merry Christmas & Happy New Year! 🎄</div>
-          <div style={{ marginTop: 14 }}><button className="ad-btn ghost" onClick={() => setStage('wrapped')}>Open it again</button></div>
+          <div className="xcal-script" style={{ fontSize: 24, color: TEAL, marginTop: 12 }}>Merry Christmas & Happy New Year! 🎄</div>
+          <div style={{ marginTop: 14 }}><button className="xcal-btn ghost" onClick={() => setStage('wrapped')}>Open it again</button></div>
         </div>
       )}
     </div>
@@ -470,6 +491,14 @@ function GrandSurprise() {
 // Turns the picture into a PNG, closes the calendar, goes to Chat and attaches it to the message box of
 // whichever chat is open, with a little caption typed in. Nothing is sent until the person clicks Send,
 // so they can pick the chat and change the words first. Chat.jsx is untouched: we use its own file input.
+async function svgToImage(svg, W) {
+  const vb = svg.viewBox.baseVal, H = Math.round(W * vb.height / vb.width)
+  const clone = svg.cloneNode(true)
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', W); clone.setAttribute('height', H)
+  clone.querySelectorAll('[style]').forEach(el => { el.style.animation = 'none' })
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone))
+  return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url })
+}
 async function svgToPngFile(svg, name, caption) {
   const vb = svg.viewBox.baseVal, W = 720, H = Math.round(W * vb.height / vb.width) + 70
   const clone = svg.cloneNode(true)
@@ -484,6 +513,68 @@ async function svgToPngFile(svg, name, caption) {
   g.fillStyle = '#0F6E7A'; g.font = '600 26px Montserrat, Poppins, sans-serif'; g.textAlign = 'center'; g.fillText(caption, W / 2, H - 28)
   const blob = await new Promise(res => c.toBlob(res, 'image/png'))
   return new File([blob], name, { type: 'image/png' })
+}
+// A simple picture card for any day ("Day 7 · Christmas Movie Trivia"), for sharing in team chat.
+async function dayCardFile(day, emoji, title, extra, result) {
+  const W = 720, FONT = 'Montserrat, Poppins, sans-serif'
+  // long text (Mad Libs story, jokes): wrap it and make the card as tall as it needs to be
+  const paras = (result && result.wrap) ? [].concat(result.wrap) : null
+  let wrapped = null
+  if (paras) {
+    const m = document.createElement('canvas').getContext('2d'); m.font = `600 22px ${FONT}`
+    wrapped = paras.map(t => { const out = []; let ln = ''; for (const w of String(t).split(/\s+/)) { const tryLn = ln ? ln + ' ' + w : w; if (m.measureText(tryLn).width > W - 170 && ln) { out.push(ln); ln = w } else ln = tryLn } if (ln) out.push(ln); return out })
+  }
+  const wrapRows = wrapped ? wrapped.reduce((n, a) => n + a.length, 0) : 0
+  // a picture the person made (tree, snowman) → turn the live SVG into an image first
+  let pic = null
+  if (result && result.svg) { try { const el = typeof result.svg === 'function' ? result.svg() : result.svg; pic = el ? await svgToImage(el, 640) : null } catch { pic = null } }
+  const H = pic ? 590 : wrapped ? Math.max(400, 236 + wrapRows * 30 + (wrapped.length - 1) * 16 + 70) : (result && result.den) ? 440 : 400
+  const c = document.createElement('canvas'); c.width = W; c.height = H
+  const g = c.getContext('2d')
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0F6E7A'); bg.addColorStop(1, '#2C8FD6'); g.fillStyle = bg; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 110; i++) { g.fillStyle = `rgba(255,255,255,${.12 + ((i * 37) % 60) / 100})`; g.beginPath(); g.arc((i * 211) % W, (i * 97) % H, 1 + (i % 3), 0, 7); g.fill() }
+  const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h) }
+  g.fillStyle = 'rgba(255,255,255,.96)'; rr(36, 36, W - 72, H - 72, 26); g.fill()
+  g.strokeStyle = '#E3B23C'; g.lineWidth = 3; rr(44, 44, W - 88, H - 88, 20); g.stroke()
+  g.textAlign = 'center'
+  g.fillStyle = '#0F6E7A'; g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillText('25 DAYS OF CHRISTMAS', W / 2, 84)
+  g.fillStyle = '#0B3F5C'; g.font = '700 46px Montserrat, Poppins, sans-serif'; g.fillText(day ? `Day ${day}` : 'My progress', W / 2, 138)
+  g.font = '600 26px Montserrat, Poppins, sans-serif'; g.fillStyle = '#12506B'; g.fillText(`${emoji} ${title}`.slice(0, 42), W / 2, 178)
+  if (result && result.den) {
+    const perfect = result.num === result.den
+    g.font = '800 84px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(`${result.num} / ${result.den}`, W / 2, 262)
+    g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.label || '', W / 2, 306)
+    if (result.den <= 5) {   // gold stars
+      const sx = W / 2 - (result.den * 44) / 2 + 22
+      g.font = '38px sans-serif'; for (let i = 0; i < result.den; i++) { g.fillStyle = i < result.num ? '#E3B23C' : '#D9E2E8'; g.fillText('★', sx + i * 44, 350) }
+    } else {         // progress bar
+      g.fillStyle = '#DCE6EC'; rr(160, 322, W - 320, 18, 9); g.fill(); g.fillStyle = perfect ? '#E3B23C' : '#17758A'; rr(160, 322, Math.max(18, (W - 320) * result.num / result.den), 18, 9); g.fill()
+    }
+    if (result.extra || (perfect && !result.noPerfect)) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.extra || (result.den > 1 && !result.noPerfect ? 'Perfect score! 🎉' : ''), W / 2, 376) }
+  } else if (pic) {   // the finished picture
+    const ph = H - 190 - 70, pw = Math.min(W - 170, Math.round(ph * pic.width / pic.height)), phh = Math.round(pw * pic.height / pic.width)
+    g.drawImage(pic, (W - pw) / 2, 196 + (ph - phh) / 2, pw, phh)
+    if (result.extra) { g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.extra, W / 2, H - 76 + 22) }
+  } else if (wrapped) {   // "my story" / "my joke" card
+    g.fillStyle = '#4A6B7A'; g.font = '700 20px Montserrat, Poppins, sans-serif'; g.fillText(result.head || 'My result', W / 2, 214)
+    let y = 252
+    wrapped.forEach((rows, pi) => { rows.forEach((ln) => { g.font = `${pi === 0 && wrapped.length > 1 ? 700 : 600} 22px ${FONT}`; g.fillStyle = pi === 0 && wrapped.length > 1 ? '#0B3F5C' : '#0F6E7A'; g.fillText(ln, W / 2, y); y += 30 }); y += 16 })
+  } else if (result && result.lines && result.lines.length) {   // list card (Would You Rather picks, recipe, guess)
+    g.fillStyle = '#4A6B7A'; g.font = '600 20px Montserrat, Poppins, sans-serif'; g.fillText(result.head || 'My picks', W / 2, 218)
+    result.lines.slice(0, 4).forEach((ln, i) => {
+      let px = 26; g.font = `700 ${px}px Montserrat, Poppins, sans-serif`
+      while (g.measureText(ln).width > W - 150 && px > 15) { px -= 1; g.font = `700 ${px}px Montserrat, Poppins, sans-serif` }
+      g.fillStyle = '#0F6E7A'; g.fillText(ln, W / 2, 262 + i * 40)
+    })
+  } else if (result && result.text) {
+    g.font = '800 40px Montserrat, Poppins, sans-serif'; g.fillStyle = '#0F6E7A'; g.fillText(result.text, W / 2, 272)
+    g.font = '600 22px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(result.extra || '', W / 2, 312)
+  } else {
+    g.font = '600 24px Montserrat, Poppins, sans-serif'; g.fillStyle = '#4A6B7A'; g.fillText(extra, W / 2, 268)
+    g.font = '56px sans-serif'; g.fillText(emoji, W / 2, 336)
+  }
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'))
+  return new File([blob], day ? `christmas-day-${day}.png` : 'christmas-calendar.png', { type: 'image/png' })
 }
 function attachToChat(file, text, onClose) {
   onClose?.()
@@ -512,8 +603,8 @@ function ShareInChat({ svgRef, name, caption, text, onClose }) {
   }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-      <button className="ad-btn" onClick={share} disabled={busy}>💬 Share in chat</button>
-      <span className="ad-small">Adds the picture to the chat you have open. You pick the chat and hit Send.</span>
+      <button className="xcal-btn" onClick={share} disabled={busy}>💬 Share in chat</button>
+      <span className="xcal-small">Adds the picture to the chat you have open. You pick the chat and hit Send.</span>
     </div>
   )
 }
@@ -530,9 +621,11 @@ function Bingo({ userId }) {
   for (let c = 0; c < 5; c++) lines.push([0, 1, 2, 3, 4].map(r => r * 5 + c))
   lines.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20])
   const bingo = lines.some(l => l.every(has))
+  const marked = Array.from({ length: 25 }, (_, i) => i).filter(has).length - 1
+  useReport(marked ? { num: marked, den: 24, label: 'squares marked', extra: bingo ? 'BINGO! 🎉' : '', partial: !bingo } : null, [marked, bingo])
   return (
-    <div className="ad-box">
-      <div className="ad-q">Mark off the things you've done this season (just for you — nobody else sees it).</div>
+    <div className="xcal-box">
+      <div className="xcal-q">Mark off the things you've done this season (just for you — nobody else sees it).</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
         {BINGO.map((b, i) => (
           <button key={i} onClick={() => i !== 12 && setMarks(m => (m.includes(i) ? m.filter(x => x !== i) : [...m, i]))}
@@ -541,8 +634,8 @@ function Bingo({ userId }) {
         ))}
       </div>
       <div style={{ marginTop: 10, display: 'flex', gap: 10, alignItems: 'center' }}>
-        {bingo ? <b style={{ color: TEAL, fontSize: 18, animation: 'adPop .4s ease' }}>BINGO! 🎉</b> : <span className="ad-small">Get five in a row — across, down or diagonal.</span>}
-        <button className="ad-btn ghost" style={{ marginLeft: 'auto' }} onClick={() => setMarks([12])}>Clear card</button>
+        {bingo ? <b style={{ color: TEAL, fontSize: 18, animation: 'adPop .4s ease' }}>BINGO! 🎉</b> : <span className="xcal-small">Get five in a row — across, down or diagonal.</span>}
+        <button className="xcal-btn ghost" style={{ marginLeft: 'auto' }} onClick={() => setMarks([12])}>Clear card</button>
       </div>
     </div>
   )
@@ -561,6 +654,7 @@ function DecorateTree({ userId, onClose }) {
   const [state, setState] = useSaved(userId, 'tree', { orn: [], lights: false, topper: 'star' })
   const [tool, setTool] = useState('red')
   const ref = useRef(null)
+  useReport((state.orn.length || state.lights) ? { svg: () => ref.current, extra: 'My Christmas tree 🎄', cap: 'here is the tree I decorated! 🎄' } : null, [state.orn.length, state.lights, state.topper])
   const place = (e) => {
     const r = ref.current.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 200, y = (e.clientY - r.top) / r.height * 220
     if (!TREE_TRIS.some(t => inTri([x, y], t))) return
@@ -569,8 +663,8 @@ function DecorateTree({ userId, onClose }) {
   const lights = []
   if (state.lights) for (const [y0, x0, x1, y1] of [[60, 70, 132, 80], [100, 54, 148, 118], [150, 40, 162, 172]]) for (let i = 0; i <= 8; i++) { const t = i / 8; lights.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 6, c: ['#FFE27A', '#FF8A8A', '#8FE0FF', '#B7FF9E'][i % 4], d: (i % 4) * .4 }) }
   return (
-    <div className="ad-box">
-      <div className="ad-q">Pick a decoration, then click the tree to hang it.</div>
+    <div className="xcal-box">
+      <div className="xcal-q">Pick a decoration, then click the tree to hang it.</div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <svg ref={ref} viewBox="0 0 200 220" onClick={place} style={{ width: 'min(300px, 100%)', cursor: 'copy', background: 'linear-gradient(180deg,#EAF6FC,#FFFFFF)', borderRadius: 14 }} role="img" aria-label="Your Christmas tree">
           <ellipse cx="100" cy="206" rx="80" ry="10" fill="#E4EFF6" />
@@ -585,17 +679,17 @@ function DecorateTree({ userId, onClose }) {
         <div style={{ flex: 1, minWidth: 200, display: 'grid', gap: 12 }}>
           <div><b>Decorations</b><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
             {[['red', 'Red'], ['gold', 'Gold'], ['silver', 'Silver'], ['teal', 'Teal'], ['cane', 'Candy cane'], ['bow', 'Bow']].map(([k, l]) => (
-              <button key={k} className={'ad-opt' + (tool === k ? ' picked' : '')} onClick={() => setTool(k)} style={{ padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button key={k} className={'xcal-opt' + (tool === k ? ' picked' : '')} onClick={() => setTool(k)} style={{ padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
                 {ORN[k].startsWith('#') ? <span style={{ width: 12, height: 12, borderRadius: '50%', background: ORN[k], display: 'inline-block' }} /> : <span>{k === 'cane' ? '🍬' : '🎀'}</span>}{l}
               </button>))}
           </div></div>
           <div><b>Tree topper</b><div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-            {[['star', '⭐ Star'], ['bow', '🎀 Bow'], ['snowflake', '❄️ Snowflake']].map(([k, l]) => <button key={k} className={'ad-opt' + (state.topper === k ? ' picked' : '')} style={{ padding: '6px 10px' }} onClick={() => setState(s => ({ ...s, topper: k }))}>{l}</button>)}
+            {[['star', '⭐ Star'], ['bow', '🎀 Bow'], ['snowflake', '❄️ Snowflake']].map(([k, l]) => <button key={k} className={'xcal-opt' + (state.topper === k ? ' picked' : '')} style={{ padding: '6px 10px' }} onClick={() => setState(s => ({ ...s, topper: k }))}>{l}</button>)}
           </div></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="ad-btn" onClick={() => setState(s => ({ ...s, lights: !s.lights }))}>{state.lights ? 'Turn lights off' : 'Add twinkle lights ✨'}</button>
-            <button className="ad-btn ghost" onClick={() => setState(s => ({ ...s, orn: s.orn.slice(0, -1) }))} disabled={!state.orn.length}>Undo</button>
-            <button className="ad-btn ghost" onClick={() => setState({ orn: [], lights: false, topper: 'star' })}>Start over</button>
+            <button className="xcal-btn" onClick={() => setState(s => ({ ...s, lights: !s.lights }))}>{state.lights ? 'Turn lights off' : 'Add twinkle lights ✨'}</button>
+            <button className="xcal-btn ghost" onClick={() => setState(s => ({ ...s, orn: s.orn.slice(0, -1) }))} disabled={!state.orn.length}>Undo</button>
+            <button className="xcal-btn ghost" onClick={() => setState({ orn: [], lights: false, topper: 'star' })}>Start over</button>
           </div>
           <ShareInChat svgRef={ref} name="my-christmas-tree.png" caption="My Christmas tree 🎄" text="Check out the Christmas tree I decorated! 🎄" onClose={onClose} />
         </div>
@@ -610,6 +704,7 @@ function Puzzle() {
   const [tiles, setTiles] = useState(start)
   const [sel, setSel] = useState(null)
   const solved = tiles.every((t, i) => t === i)
+  useReport(solved ? { text: 'Puzzle solved!', extra: '🧩 All the pieces fit' } : null, [solved])
   const tap = (i) => {
     if (solved) return
     if (sel == null) { setSel(i); return }
@@ -618,8 +713,8 @@ function Puzzle() {
   }
   const shuffle = () => { const n = [...Array(9).keys()]; do { for (let i = 8; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [n[i], n[j]] = [n[j], n[i]] } } while (n.every((t, i) => t === i)); setTiles(n); setSel(null) }
   return (
-    <div className="ad-box">
-      <div className="ad-q">Click two pieces to swap them. Put the winter picture back together!</div>
+    <div className="xcal-box">
+      <div className="xcal-q">Click two pieces to swap them. Put the winter picture back together!</div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: solved ? 0 : 3, width: 'min(330px, 100%)', aspectRatio: '1225 / 924', transition: 'gap .3s' }}>
           {tiles.map((t, i) => (
@@ -629,10 +724,10 @@ function Puzzle() {
           ))}
         </div>
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div className="ad-small" style={{ marginBottom: 6 }}>The finished picture:</div>
+          <div className="xcal-small" style={{ marginBottom: 6 }}>The finished picture:</div>
           <img src={ART + 'scene.webp'} alt="" width="150" style={{ borderRadius: 8, display: 'block', boxShadow: '0 0 0 1px #CFE3EC', background: '#DDEBF3' }} />
-          <div style={{ marginTop: 12 }}>{solved ? <b style={{ color: TEAL, animation: 'adPop .4s ease', display: 'inline-block' }}>You did it! 🎉</b> : <button className="ad-btn ghost" onClick={shuffle}>Shuffle</button>}</div>
-          {solved && <div style={{ marginTop: 8 }}><button className="ad-btn ghost" onClick={shuffle}>Play again</button></div>}
+          <div style={{ marginTop: 12 }}>{solved ? <b style={{ color: TEAL, animation: 'adPop .4s ease', display: 'inline-block' }}>You did it! 🎉</b> : <button className="xcal-btn ghost" onClick={shuffle}>Shuffle</button>}</div>
+          {solved && <div style={{ marginTop: 8 }}><button className="xcal-btn ghost" onClick={shuffle}>Play again</button></div>}
         </div>
       </div>
     </div>
@@ -644,12 +739,13 @@ function BuildSnowman({ userId, onClose }) {
   const svgRef = useRef(null)
   const [o, setO] = useSaved(userId, 'snowman', { hat: 'top', scarf: 'teal', face: 'happy', extra: 'none' })
   const set = (k, v) => setO(s => ({ ...s, [k]: v }))
+  useReport({ svg: () => svgRef.current, extra: 'My snowman ☃️', cap: 'here is the snowman I built! ☃️' }, [o.hat, o.scarf, o.face, o.extra])
   const scarfC = { teal: '#1FA6B0', red: '#E5484D', striped: 'url(#smStripe)', none: null }[o.scarf]
   const Row = ({ label, k, opts }) => (
-    <div><b>{label}</b><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>{opts.map(([v, l]) => <button key={v} className={'ad-opt' + (o[k] === v ? ' picked' : '')} style={{ padding: '6px 10px' }} onClick={() => set(k, v)}>{l}</button>)}</div></div>
+    <div><b>{label}</b><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>{opts.map(([v, l]) => <button key={v} className={'xcal-opt' + (o[k] === v ? ' picked' : '')} style={{ padding: '6px 10px' }} onClick={() => set(k, v)}>{l}</button>)}</div></div>
   )
   return (
-    <div className="ad-box">
+    <div className="xcal-box">
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <svg ref={svgRef} viewBox="0 0 200 240" style={{ width: 'min(260px, 100%)', background: 'linear-gradient(180deg,#CFE7F5,#F4FAFD)', borderRadius: 14 }} role="img" aria-label="Your snowman">
           <defs><pattern id="smStripe" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#E5484D" /><rect width="4" height="8" fill="#fff" /></pattern></defs>
@@ -687,26 +783,28 @@ const MADLIB_FIELDS = [['adj', 'An adjective (like "sparkly")'], ['animal', 'An 
 function MadLibs() {
   const [v, setV] = useState({}), [show, setShow] = useState(false)
   const ready = MADLIB_FIELDS.every(([k]) => (v[k] || '').trim())
+  const story = `It was a ${v.adj} Christmas Eve when Santa realized his reindeer had been replaced by a very confused ${v.animal}. Instead of carrots, it would only eat ${v.food}, and every time the sleigh took off it shouted "${v.sound}!" They visited ${v.number} houses, delivering nothing but ${v.plural}, and the elves spent all night ${v.verb} to fix the mess. By morning, everyone agreed it was the most ${v.adj} Christmas ever. 🎅`
+  useReport(show ? { head: 'The Night Santa Got Lost', wrap: story, text: 'my Mad Libs story', cap: 'here is my Mad Libs story! 📜' } : null, [show])
   const B = ({ k }) => <b style={{ color: TEAL, background: '#E3F4F6', borderRadius: 6, padding: '0 5px' }}>{v[k]}</b>
   return (
-    <div className="ad-box">
+    <div className="xcal-box">
       {!show ? (
         <>
-          <div className="ad-q">Fill in the blanks, then reveal your one-of-a-kind Christmas story!</div>
+          <div className="xcal-q">Fill in the blanks, then reveal your one-of-a-kind Christmas story!</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
-            {MADLIB_FIELDS.map(([k, l]) => <label key={k} style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>{l}<input className="ad-input" value={v[k] || ''} onChange={e => setV(s => ({ ...s, [k]: e.target.value }))} maxLength={30} /></label>)}
+            {MADLIB_FIELDS.map(([k, l]) => <label key={k} style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>{l}<input className="xcal-input" value={v[k] || ''} onChange={e => setV(s => ({ ...s, [k]: e.target.value }))} maxLength={30} /></label>)}
           </div>
-          <div style={{ marginTop: 12 }}><button className="ad-btn" disabled={!ready} onClick={() => setShow(true)}>Reveal my story 📜</button></div>
+          <div style={{ marginTop: 12 }}><button className="xcal-btn" disabled={!ready} onClick={() => setShow(true)}>Reveal my story 📜</button></div>
         </>
       ) : (
         <div style={{ animation: 'adPop .4s ease' }}>
-          <div className="ad-script" style={{ fontSize: 26, color: TEAL, marginBottom: 8 }}>The Night Santa Got Lost</div>
+          <div className="xcal-script" style={{ fontSize: 26, color: TEAL, marginBottom: 8 }}>The Night Santa Got Lost</div>
           <p style={{ lineHeight: 1.8, fontSize: 15, margin: 0 }}>
             It was a <B k="adj" /> Christmas Eve when Santa realized his reindeer had been replaced by a very confused <B k="animal" />. Instead of carrots, it would only eat <B k="food" />, and every time
             the sleigh took off it shouted "<B k="sound" />!" They visited <B k="number" /> houses, delivering nothing but <B k="plural" />, and the elves spent all night <B k="verb" /> to fix the mess.
             By morning, everyone agreed it was the most <B k="adj" /> Christmas ever. 🎅
           </p>
-          <div style={{ marginTop: 12 }}><button className="ad-btn ghost" onClick={() => { setShow(false); setV({}) }}>Play again</button></div>
+          <div style={{ marginTop: 12 }}><button className="xcal-btn ghost" onClick={() => { setShow(false); setV({}) }}>Play again</button></div>
         </div>
       )}
     </div>
@@ -724,13 +822,14 @@ const JOKES = [['What do you call Santa when he takes a break?', 'Santa Pause.']
 function JokeGenerator() {
   const [i, setI] = useState(() => Math.floor(Math.random() * JOKES.length))
   const [show, setShow] = useState(false)
+  useReport(show ? { head: 'My joke', wrap: [JOKES[i][0], JOKES[i][1] + ' 😂'], text: JOKES[i][1], cap: `${JOKES[i][0]} ${JOKES[i][1]} 😂` } : null, [show, i])
   const next = () => { let n; do { n = Math.floor(Math.random() * JOKES.length) } while (n === i); setI(n); setShow(false) }
   return (
-    <div className="ad-box" style={{ textAlign: 'center', padding: '22px 16px' }}>
+    <div className="xcal-box" style={{ textAlign: 'center', padding: '22px 16px' }}>
       <div key={i} style={{ fontSize: 18, fontWeight: 700, animation: 'adPop .35s ease' }}>{JOKES[i][0]}</div>
-      <div style={{ minHeight: 40, marginTop: 10 }}>{show ? <div className="ad-script" style={{ fontSize: 26, color: TEAL, animation: 'adPop .35s ease' }}>{JOKES[i][1]} 😂</div>
-        : <button className="ad-btn ghost" onClick={() => setShow(true)}>Tell me the answer</button>}</div>
-      <button className="ad-btn" onClick={next} style={{ marginTop: 10 }}>Tell me another! 🎅</button>
+      <div style={{ minHeight: 40, marginTop: 10 }}>{show ? <div className="xcal-script" style={{ fontSize: 26, color: TEAL, animation: 'adPop .35s ease' }}>{JOKES[i][1]} 😂</div>
+        : <button className="xcal-btn ghost" onClick={() => setShow(true)}>Tell me the answer</button>}</div>
+      <button className="xcal-btn" onClick={next} style={{ marginTop: 10 }}>Tell me another! 🎅</button>
     </div>
   )
 }
@@ -758,7 +857,7 @@ const DAYS = [
     { q: "According to Buddy in 'Elf,' what's the best way to spread Christmas cheer?", options: ['Baking cookies', 'Decorating the tree', 'Singing loud for all to hear', 'Giving big hugs'], a: 2, note: '"The best way to spread Christmas cheer is singing loud for all to hear!"' },
     { q: "In 'How the Grinch Stole Christmas,' what is the name of the Grinch's loyal dog?", options: ['Max', 'Rudolph', 'Buddy', 'Scout'], a: 0, note: 'Max wears a single antler while pulling the Grinch\'s sleigh.' }]} /> },
   { e: '🎄', t: 'Holiday Would You Rather', i: 'No wrong answers here — just pick the one you like best!', C: () => <WouldYouRather /> },
-  { e: '✨', t: 'Fun Christmas Facts', i: 'Three surprising bits of Christmas history.', C: () => <OneAtATime items={[
+  { e: '✨', t: 'Fun Christmas Facts', i: 'Three surprising bits of Christmas history.', C: () => <OneAtATime done="facts learned" items={[
     ['🔔', '"Jingle Bells" was originally written for Thanksgiving, not Christmas! It was first published in 1857 under the title "One Horse Open Sleigh."'],
     ['🦌', 'Rudolph the Red-Nosed Reindeer was created in 1939 for a coloring book handed out by the Montgomery Ward department store.'],
     ['✨', 'Tinsel was first made in the 1600s in Germany from real, thin strands of silver.']]} next="Reveal the next fact" render={([e, f], i) => <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>{e}</span><div><b>Fact {i + 1}</b><div style={{ fontSize: 14.5, marginTop: 2 }}>{f}</div></div></div>} /> },
@@ -772,15 +871,15 @@ const DAYS = [
       'Melt the white chocolate the same way, stir in the peppermint extract, and spread it over the dark layer.', 'Sprinkle the crushed candy canes on top and press them in lightly.', 'Chill for 30 minutes, then break into pieces.']}
     tip="Put the candy canes in a zip-top bag and crush them with a rolling pin — it's very satisfying!" /> },
   { e: '🔎', t: 'Spot the Difference', i: 'Two snowy scenes that look the same… almost.', C: () => <SpotDifference /> },
-  { e: '😂', t: 'A Little Holiday Humor', i: 'Groan-worthy Christmas jokes. Read the question, then reveal the punchline!', C: () => <RevealList label="Show the punchline" items={[
+  { e: '😂', t: 'A Little Holiday Humor', i: 'Groan-worthy Christmas jokes. Read the question, then reveal the punchline!', C: () => <RevealList done="punchlines revealed" label="Show the punchline" items={[
     { front: 'What do you call an elf who sings?', back: <b>A wrapper! 🎤</b> }, { front: 'Why did the Christmas tree go to the barber?', back: <b>It needed to be trimmed. ✂️</b> },
     { front: 'What do snowmen eat for breakfast?', back: <b>Frosted Flakes! ⛄</b> }, { front: 'How does a sheep say Merry Christmas?', back: <b>Fleece Navidad! 🐑</b> },
     { front: 'What do you get when you cross a snowman with a vampire?', back: <b>Frostbite. 🧛</b> }]} /> },
-  { e: '🧩', t: 'Christmas Brain Teasers', i: 'Three holiday riddles. Think it over before you peek!', C: () => <RevealList label="Show the answer" items={[
+  { e: '🧩', t: 'Christmas Brain Teasers', i: 'Three holiday riddles. Think it over before you peek!', C: () => <RevealList done="riddles solved" label="Show the answer" items={[
     { front: "I'm tall when I'm young and short when I'm old, and I glow on cozy winter nights. What am I?", back: <b>A candle 🕯️</b> },
     { front: 'What falls all winter long but never gets hurt?', back: <b>Snow ❄️</b> },
     { front: 'What can travel all around the world on a holiday card while staying in the corner?', back: <b>A stamp 💌</b> }]} /> },
-  { e: '🌎', t: 'Christmas Around the World', i: 'Three holiday traditions from around the globe.', C: () => <OneAtATime next="Visit the next country" items={[
+  { e: '🌎', t: 'Christmas Around the World', i: 'Three holiday traditions from around the globe.', C: () => <OneAtATime done="countries visited" next="Visit the next country" items={[
     ['🇯🇵', 'Japan', 'Many families in Japan celebrate with a bucket of KFC! It started with a 1974 "Kentucky for Christmas" campaign, and people often order their Christmas chicken weeks ahead.'],
     ['🇮🇸', 'Iceland', 'Iceland has the "Jólabókaflóð" — the Christmas Book Flood. People give each other books on Christmas Eve and spend the night reading, often with hot chocolate.'],
     ['🇳🇴', 'Norway', 'On Christmas Eve, some Norwegians hide their brooms! Legend says witches and mischievous spirits come out that night looking for something to ride.']]}
@@ -788,11 +887,11 @@ const DAYS = [
   { e: '🎁', t: 'Mystery Christmas Gift', i: 'Read the clues, make your guess, then open the present!', C: () => <MysteryGift /> },
   { e: '🔤', t: 'Holiday Word Scramble', i: 'Unscramble these five Christmas words. Hints are there if you need them!', C: () => <Scramble /> },
   { e: '❄️', t: 'Winter Wonderland Surprise', i: 'Take a moment in a peaceful snowy scene.', C: () => <WinterWonderland /> },
-  { e: '🎅', t: 'Christmas Emoji Challenge', i: 'Movies, songs and holiday phrases in emoji form. Guess, then reveal!', C: () => <RevealList label="Reveal" items={[
+  { e: '🎅', t: 'Christmas Emoji Challenge', i: 'Movies, songs and holiday phrases in emoji form. Guess, then reveal!', C: () => <RevealList done="emoji puzzles revealed" label="Reveal" items={[
     { front: <span style={{ fontSize: 28 }}>🏠 👦 😱 🧳 ✈️</span>, back: <span><b>Home Alone</b> (movie)</span> }, { front: <span style={{ fontSize: 28 }}>🧝 🍝 🍬 🗽</span>, back: <span><b>Elf</b> (movie)</span> },
     { front: <span style={{ fontSize: 28 }}>🔔 🔔 🎸 🤘</span>, back: <span><b>Jingle Bell Rock</b> (song)</span> }, { front: <span style={{ fontSize: 28 }}>👀 👩 💋 🎅</span>, back: <span><b>I Saw Mommy Kissing Santa Claus</b> (song)</span> },
     { front: <span style={{ fontSize: 28 }}>🚂 ❄️ 🎅 🔔</span>, back: <span><b>The Polar Express</b> (movie)</span> }]} /> },
-  { e: '🎄', t: 'Holiday Fun Facts', i: 'A few unexpected facts about our favorite traditions.', C: () => <OneAtATime next="Reveal the next fact" items={[
+  { e: '🎄', t: 'Holiday Fun Facts', i: 'A few unexpected facts about our favorite traditions.', C: () => <OneAtATime done="facts learned" next="Reveal the next fact" items={[
     ['🚀', 'The first song ever played in space was "Jingle Bells"! Astronauts on Gemini 6 played it on a tiny harmonica and bells in December 1965.'],
     ['✖️', 'The "X" in "Xmas" comes from the Greek letter chi (X), the first letter of the word for Christ in Greek. It\'s been used for centuries.'],
     ['🌲', 'The Rockefeller Center Christmas tree tradition began in 1931, when construction workers decorated a small tree at the building site.'],
@@ -819,11 +918,13 @@ function WouldYouRather() {
     ['Build a snowman with Frosty', 'Take a sleigh ride with Santa', ['Frosty approves ⛄', "Hold on tight — Santa drives fast! 🛷"]],
     ['Eat only Christmas cookies for a whole day', 'Drink only hot cocoa for a whole day', ['Sweet choice 🍪', 'Extra marshmallows, please ☕']]]
   const [p, setP] = useState({})
+  const picks = qs.map(([a, b], i) => p[i] == null ? null : [a, b][p[i]]).filter(Boolean)
+  useReport(picks.length ? { lines: picks, text: picks.join(' · '), partial: picks.length < qs.length } : null, [JSON.stringify(p)])
   return qs.map(([a, b, r], i) => (
-    <div key={i} className="ad-box">
-      <div className="ad-q">Would you rather…</div>
-      <div className="ad-opts">{[a, b].map((o, oi) => <button key={oi} className={'ad-opt' + (p[i] === oi ? ' picked' : '')} onClick={() => setP(s => ({ ...s, [i]: oi }))}>{o}</button>)}</div>
-      {p[i] != null && <div className="ad-note" style={{ animation: 'adPop .3s ease' }}>{r[p[i]]}</div>}
+    <div key={i} className="xcal-box">
+      <div className="xcal-q">Would you rather…</div>
+      <div className="xcal-opts">{[a, b].map((o, oi) => <button key={oi} className={'xcal-opt' + (p[i] === oi ? ' picked' : '')} onClick={() => setP(s => ({ ...s, [i]: oi }))}>{o}</button>)}</div>
+      {p[i] != null && <div className="xcal-note" style={{ animation: 'adPop .3s ease' }}>{r[p[i]]}</div>}
     </div>
   ))
 }
@@ -833,13 +934,15 @@ function Characters() {
     { clues: ["I'm known for one very shiny feature.", 'The other reindeer used to laugh and call me names.', 'One foggy Christmas Eve, I guided Santa\'s sleigh.'], options: ['Dasher', 'Rudolph', 'Olive', 'Blitzen'], a: 1 },
     { clues: ['I was visited by three ghosts in one night.', 'My famous words were "Bah! Humbug!"', 'I woke up on Christmas morning a changed man.'], options: ['Ebenezer Scrooge', 'Mr. Potter', 'The Grinch', 'Kris Kringle'], a: 0 }]
   const [n, setN] = useState({}), [p, setP] = useState({})
+  const gotIt = chars.filter((c, i) => p[i] === c.a).length, tried = Object.keys(p).length
+  useReport(tried ? { num: gotIt, den: chars.length, label: 'guessed right', partial: tried < chars.length } : null, [gotIt, tried])
   return chars.map((c, i) => (
-    <div key={i} className="ad-box">
-      <div className="ad-q">Mystery character #{i + 1}</div>
+    <div key={i} className="xcal-box">
+      <div className="xcal-q">Mystery character #{i + 1}</div>
       {c.clues.slice(0, n[i] || 1).map((cl, j) => <div key={j} style={{ animation: 'adPop .3s ease', marginBottom: 4, fontSize: 14.5 }}><b>Clue {j + 1}:</b> {cl}</div>)}
-      {(n[i] || 1) < 3 && p[i] == null && <button className="ad-btn ghost" style={{ margin: '4px 0 8px' }} onClick={() => setN(s => ({ ...s, [i]: (s[i] || 1) + 1 }))}>Next clue</button>}
-      <div className="ad-opts" style={{ marginTop: 6 }}>{c.options.map((o, oi) => <button key={oi} className={'ad-opt' + (p[i] != null ? (oi === c.a ? ' right' : oi === p[i] ? ' wrong' : '') : '')} disabled={p[i] != null} onClick={() => setP(s => ({ ...s, [i]: oi }))}>{o}</button>)}</div>
-      {p[i] != null && <div className="ad-note"><b>{p[i] === c.a ? 'You got it! 🎉' : `It was ${c.options[c.a]}!`}</b></div>}
+      {(n[i] || 1) < 3 && p[i] == null && <button className="xcal-btn ghost" style={{ margin: '4px 0 8px' }} onClick={() => setN(s => ({ ...s, [i]: (s[i] || 1) + 1 }))}>Next clue</button>}
+      <div className="xcal-opts" style={{ marginTop: 6 }}>{c.options.map((o, oi) => <button key={oi} className={'xcal-opt' + (p[i] != null ? (oi === c.a ? ' right' : oi === p[i] ? ' wrong' : '') : '')} disabled={p[i] != null} onClick={() => setP(s => ({ ...s, [i]: oi }))}>{o}</button>)}</div>
+      {p[i] != null && <div className="xcal-note"><b>{p[i] === c.a ? 'You got it! 🎉' : `It was ${c.options[c.a]}!`}</b></div>}
     </div>
   ))
 }
@@ -854,6 +957,8 @@ export default function Advent({ onClose, userId, canPreview }) {
   const [opened, setOpened] = useState(() => lsGet(cacheKey, []))
   const [opening, setOpening] = useState(null)
   const [day, setDay] = useState(null)
+  const [result, setResult] = useState(null)   // how they did today (from scoreable days), for the share card
+  const [bonus, setBonus] = useState(null)   // { day, tokens } — a token surprise hidden behind today's door (Becky, 2026-12-01)
   const still = reduceMotion()
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') { if (day) setDay(null); else onClose() } }
@@ -872,27 +977,57 @@ export default function Advent({ onClose, userId, canPreview }) {
     setOpened(prev => { const all = [...new Set([...prev, d])]; lsSet(cacheKey, all); return all })
     if (userId) supabase.from('seasonal_prefs').upsert({ profile_id: userId, key: KEY(d), enabled: true, updated_at: new Date().toISOString() }, { onConflict: 'profile_id,key' }).then(() => {})
   }
+  // Some days hide token surprises. The server decides (and pays) — only for opening TODAY's door, once per person.
+  const claimBonus = (d) => {
+    if (preview || d !== today || !userId) return
+    // pop up only the FIRST time (the server says `already` on later visits), after the door has finished opening
+    supabase.rpc('advent_claim_tokens', { p_day: d }).then(({ data }) => { if (data && data.tokens > 0 && !data.already) setTimeout(() => setBonus({ day: d, tokens: data.tokens }), still ? 200 : 1000) }, () => {})
+  }
   const openDoor = (d) => {
     if (d > unlockedTo || opening) return
+    claimBonus(d)
     if (opened.includes(d) || still) { markOpened(d); setDay(d); return }
     setOpening(d)
     setTimeout(() => { markOpened(d); setOpening(null); setDay(d) }, 820)
   }
+  const [sharing, setSharing] = useState(false)
+  const shareCard = async (d, e, t, extra, text, res) => {
+    if (sharing) return
+    setSharing(true)
+    try { attachToChat(await dayCardFile(d, e, t, extra, res), text, onClose) } catch { setSharing(false) }
+  }
+  const reportResult = React.useCallback((r) => setResult(r ? { ...r, day } : null), [day])
+  const curResult = result && result.day === day ? result : null
   const D = day ? DAYS[day - 1] : null
   const footer = (today === 0 || preview)
-    ? (preview ? <><span className="ad-script" style={{ fontSize: 24 }}>Preview</span><span style={{ width: 2, height: 30, background: '#9FC4D4' }} /><span className="ad-script" style={{ fontSize: 19 }}>Testing — every present is unlocked for admins</span></>
-      : <><span className="ad-script" style={{ fontSize: 26 }}>Coming December 1</span><span style={{ width: 2, height: 30, background: '#9FC4D4' }} /><img src={ART + 'gift.webp'} alt="" width="34" height="34" /><span className="ad-script" style={{ fontSize: 20 }}>One present unlocks each day!</span></>)
-    : <><span className="ad-script" style={{ fontSize: 30 }}>Day {today}</span><span style={{ width: 2, height: 32, background: '#9FC4D4' }} /><img src={ART + 'gift.webp'} alt="" width="36" height="36" />
-      <span className="ad-script" style={{ fontSize: 21 }}>{opened.includes(today) ? (today === 25 ? 'Merry Christmas! 🎄' : 'Come back tomorrow for a new surprise!') : "Click today's door to reveal your surprise!"}</span></>
+    ? (preview ? <><span className="xcal-script" style={{ fontSize: 24 }}>Preview</span><span style={{ width: 2, height: 30, background: '#9FC4D4' }} /><span className="xcal-script" style={{ fontSize: 19 }}>Testing — every present is unlocked for admins</span></>
+      : <><span className="xcal-script" style={{ fontSize: 26 }}>Coming December 1</span><span style={{ width: 2, height: 30, background: '#9FC4D4' }} /><img src={ART + 'gift.webp'} alt="" width="34" height="34" /><span className="xcal-script" style={{ fontSize: 20 }}>One present unlocks each day!</span></>)
+    : <><span className="xcal-script" style={{ fontSize: 30 }}>Day {today}</span><span style={{ width: 2, height: 32, background: '#9FC4D4' }} /><img src={ART + 'gift.webp'} alt="" width="36" height="36" />
+      <span className="xcal-script" style={{ fontSize: 21 }}>{opened.includes(today) ? (today === 25 ? 'Merry Christmas! 🎄' : 'Come back tomorrow for a new surprise!') : "Click today's door to reveal your surprise!"}</span></>
   return (
-    <div className="ad-wrap" role="dialog" aria-modal="true" aria-label="25 Days of Christmas" onClick={onClose}>
+    <div className="xcal-wrap" role="dialog" aria-modal="true" aria-label="25 Days of Christmas" onClick={onClose}>
       <style>{CSS}</style>
-      <div className="ad-card" onClick={e => e.stopPropagation()}>
-        <button className="ad-close" onClick={onClose} aria-label="Close">✕</button>
+      <div className="xcal-card" onClick={e => e.stopPropagation()}>
+        <button className="xcal-close" onClick={onClose} aria-label="Close">✕</button>
+        {bonus && (
+          <div role="alertdialog" aria-label={`Surprise! ${bonus.tokens} tokens`} style={{ position: 'absolute', inset: 0, zIndex: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(8,40,72,.62)', borderRadius: 'inherit' }}>
+            <div style={{ position: 'relative', width: 'min(440px, 100%)', textAlign: 'center', padding: '26px 22px 22px', borderRadius: 22, background: 'linear-gradient(160deg, #FFFDF0, #FFE9A6)', border: '3px solid #E3B23C', boxShadow: '0 24px 60px rgba(0,0,0,.4)', animation: 'adPop .5s ease', overflow: 'hidden' }}>
+              <Sparkles n={22} spread={190} />
+              <div style={{ fontSize: 54, lineHeight: 1 }}>🎁✨🎉</div>
+              <div className="xcal-script" style={{ fontSize: 'clamp(30px, 8vw, 44px)', color: '#B5640A', margin: '8px 0 2px', textShadow: '0 2px 0 rgba(255,255,255,.7)' }}>SURPRISE!!!!</div>
+              <div style={{ fontSize: 'clamp(20px, 5.4vw, 26px)', fontWeight: 800, color: NAVY, margin: '4px 0 6px' }}>Here are {bonus.tokens} tokens!</div>
+              <div className="xcal-small" style={{ marginBottom: 14 }}>That's ${(bonus.tokens / 10).toFixed(2)} to spend on a gift card. They're already in your wallet. 💚</div>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button className="xcal-btn" onClick={() => { setBonus(null); onClose(); if (!/^\/tokens/.test(window.location.pathname)) { window.history.pushState({}, '', '/tokens'); window.dispatchEvent(new PopStateEvent('popstate')) } }}>See my tokens</button>
+                <button className="xcal-btn ghost" onClick={() => setBonus(null)}>Yay, thank you! 🎄</button>
+              </div>
+            </div>
+          </div>
+        )}
         <div style={{ position: 'relative', textAlign: 'center', padding: '20px 70px 8px', color: '#fff' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18 }}>
             <Flake size={52} />
-            <span className="ad-script" style={{ fontSize: 'clamp(30px, 5.2vw, 50px)', lineHeight: 1.1, textShadow: '0 3px 0 rgba(10,60,120,.35), 0 0 18px rgba(170,225,255,.7)' }}>{D ? `Day ${day}` : '25 Days of Christmas'}</span>
+            <span className="xcal-script" style={{ fontSize: 'clamp(30px, 5.2vw, 50px)', lineHeight: 1.1, textShadow: '0 3px 0 rgba(10,60,120,.35), 0 0 18px rgba(170,225,255,.7)' }}>{D ? `Day ${day}` : '25 Days of Christmas'}</span>
             <Flake size={52} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 2, fontWeight: 700, fontSize: 'clamp(13px, 1.8vw, 18px)', textShadow: '0 1px 6px rgba(0,40,90,.55)' }}>
@@ -901,22 +1036,27 @@ export default function Advent({ onClose, userId, canPreview }) {
         </div>
         {!D ? (
           <>
-            <div className="ad-grid" style={{ overflowY: 'auto', minHeight: 0 }}>
+            <div className="xcal-grid" style={{ overflowY: 'auto', minHeight: 0 }}>
               {Array.from({ length: 25 }, (_, i) => i + 1).map(d => {
                 const locked = d > unlockedTo, isToday = !preview && d === today, isOpen = opened.includes(d)
                 return (
-                  <button key={d} className={'ad-door' + (locked ? ' locked' : '') + (isToday ? ' today' : '') + (isOpen ? ' opened' : '') + (opening === d ? ' opening' : '')}
+                  <button key={d} className={'xcal-door' + (locked ? ' locked' : '') + (isToday ? ' today' : '') + (isOpen ? ' opened' : '') + (opening === d ? ' opening' : '')}
                     onClick={() => openDoor(d)} aria-label={locked ? `Day ${d}, locked until December ${d}` : `Open day ${d}${isOpen ? ' (opened)' : ''}`} title={locked ? `Unlocks December ${d}` : DAYS[d - 1].t}>
-                    <img className="ad-base" src={ART + 'adv_box.webp'} alt="" />
-                    {isToday && <span className="ad-face" />}
-                    <img className="ad-lid" src={ART + 'adv_box.webp'} alt="" />
-                    <span className="ad-num">{d}{locked ? <Lock size={18} color={isToday ? '#fff' : '#5E7889'} /> : isOpen ? <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: .3 }}>✓ opened</span> : <span style={{ fontSize: 11, fontWeight: 700 }}>open me!</span>}</span>
+                    <img className="xcal-base" src={ART + 'xcal_box.webp'} alt="" />
+                    {isToday && <span className="xcal-face" />}
+                    <img className="xcal-lid" src={ART + 'xcal_box.webp'} alt="" />
+                    <span className="xcal-num">{d}{locked ? <Lock size={18} color={isToday ? '#fff' : '#5E7889'} /> : isOpen ? <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: .3 }}>✓ opened</span> : <span style={{ fontSize: 11, fontWeight: 700 }}>open me!</span>}</span>
                     {opening === d && <Sparkles />}
                   </button>
                 )
               })}
             </div>
-            <div className="ad-foot">{footer}</div>
+            <div className="xcal-foot">{footer}</div>
+            {opened.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '0 16px 12px', flexWrap: 'wrap' }}>
+                <button className="xcal-btn ghost" disabled={sharing} onClick={() => shareCard(0, '🎁', `${opened.length} of 25 presents opened`, 'Join in — open yours in Command Center!', `I've opened ${opened.length} of 25 presents in our 25 Days of Christmas calendar! 🎁`)}>💬 Share my progress in team chat</button>
+              </div>
+            )}
             {canPreview && (today === 0 || ADVENT_TEST_UNLOCK) && (
               <label style={{ position: 'absolute', left: 22, top: 22, color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer', textShadow: '0 1px 4px rgba(0,30,60,.6)' }}>
                 <input type="checkbox" checked={preview} onChange={e => setPreview(e.target.checked)} /> Admin preview
@@ -924,12 +1064,18 @@ export default function Advent({ onClose, userId, canPreview }) {
             )}
           </>
         ) : (
-          <div className="ad-panel">
+          <div className="xcal-panel">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 22px 4px', flexWrap: 'wrap' }}>
-              <button className="ad-btn ghost" onClick={() => setDay(null)}>‹ All presents</button>
-              <span className="ad-small" style={{ flex: 1, minWidth: 180 }}>{D.i}</span>
+              <button className="xcal-btn ghost" onClick={() => setDay(null)}>‹ All presents</button>
+              <span className="xcal-small" style={{ flex: 1, minWidth: 180 }}>{D.i}</span>
             </div>
-            <div className="ad-panel-body"><D.C userId={userId} onClose={onClose} /></div>
+            <div className="xcal-panel-body">
+              <ResultCtx.Provider value={reportResult}><D.C userId={userId} onClose={onClose} /></ResultCtx.Provider>
+              <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button className="xcal-btn" disabled={sharing} onClick={() => shareCard(day, D.e, D.t, "I finished today's present!", `Day ${day} of our 25 Days of Christmas: ${D.t} ${D.e}` + (curResult && curResult.den ? ` — I got ${curResult.num} of ${curResult.den}${curResult.label ? ' ' + curResult.label : ''}!` : curResult && curResult.cap ? ` — ${curResult.cap}` : curResult && curResult.text ? ` — ${curResult.lines ? 'my picks: ' : ''}${curResult.text}` : ''), curResult)}>💬 {curResult ? (curResult.den ? 'Share my score in team chat' : curResult.svg ? 'Share my creation in team chat' : curResult.lines && !curResult.head ? 'Share my picks in team chat' : 'Share my result in team chat') : 'Share in team chat'}</button>
+                <span className="xcal-small">Adds a card to the chat you have open. You pick the chat and hit Send.</span>
+              </div>
+            </div>
           </div>
         )}
       </div>

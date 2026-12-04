@@ -3,6 +3,7 @@ import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { companyTimeToInstant } from '../lib/tz'
 import { CheckIcon } from './HeaderIcons'
+import { checkOutOfPreviousFirst } from '../lib/shiftCheckIn'
 
 // ============================================================
 // SHIFT CHECK-IN / CHECK-OUT (top "work" bar, 2026-11-02)
@@ -58,21 +59,30 @@ export default function HeaderShiftControls({ tickMs = 30000 }) {
   if (!userId) return null
 
   const now = new Date()   // real instant; compare against company-tz instants
-  const activeClaim = claims.map(c => ({ c, b: blocks.find(b => b.id === c.shift_block_id) }))
+  const inWindow = claims.map(c => ({ c, b: blocks.find(b => b.id === c.shift_block_id) }))
     .filter(({ c, b }) => {
       if (!b || c.status === 'no_show' || c.checked_out_at) return false
       const start = companyInstant(b.block_date, b.start_time)
       const end = companyInstant(b.block_date, b.end_time)
       return now >= new Date(start.getTime() - GRACE_MIN * 60000) && now <= new Date(end.getTime() + GRACE_MIN * 60000)
-    })[0]
+    })
+  // back-to-back intervals: if the next one is open while the last is still checked in, offer "Check in" for the next
+  const activeClaim = inWindow.find(x => !x.c.checked_in_at) || inWindow[0]
   if (!activeClaim) return null
 
   async function checkIn() {
     if (busy) return
     setBusy(true)
-    const { error } = await supabase.from('shift_claims').update({ checked_in_at: new Date().toISOString(), status: 'checked_in' }).eq('id', activeClaim.c.id)
+    // only one interval at a time: if still checked in to an earlier one, ask to check out of it first
+    const guard = await checkOutOfPreviousFirst(userId, activeClaim.c.id)
+    if (!guard.ok) { setBusy(false); return }
+    if (guard.prevId) setClaims(cs => cs.map(c => c.id === guard.prevId ? { ...c, checked_out_at: guard.checkedOutAt } : c))
+    const at = new Date().toISOString()
+    const { error } = await supabase.from('shift_claims').update({ checked_in_at: at, status: 'checked_in' }).eq('id', activeClaim.c.id)
     setBusy(false)
     if (error) { window.alert('Could not check in: ' + error.message); return }
+    // hide the Check in button right away (don't wait for the reload)
+    setClaims(cs => cs.map(c => c.id === activeClaim.c.id ? { ...c, checked_in_at: at, status: 'checked_in' } : c))
     load()
   }
   async function checkOut() {
@@ -88,6 +98,7 @@ export default function HeaderShiftControls({ tickMs = 30000 }) {
     const { error } = await supabase.from('shift_claims').update(payload).eq('id', activeClaim.c.id)
     setBusy(false)
     if (error) { window.alert('Could not check out: ' + error.message); return }
+    setClaims(cs => cs.map(c => c.id === activeClaim.c.id ? { ...c, checked_out_at: payload.checked_out_at } : c))
     load()
   }
 

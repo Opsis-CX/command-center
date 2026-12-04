@@ -80,6 +80,8 @@ import TeamFavorites from './modules/TeamFavorites'
 import Meetings from './modules/Meetings'
 import TimeAdmin from './modules/TimeAdmin'
 import NewHireSurvey from './modules/NewHireSurvey'
+// Polls, Surveys & Forms (2026-12-03) — builder, answer page, results/gallery, public link /f/:token
+import { FormsHome, FormBuilder, FormRespond, FormResults, PublicForm } from './modules/Forms'
 // GarageCo CSR coaching scorecards (2026-09-27). One module, three views:
 // CSR (own only), client manager (their brand / all brands), Opsis QA staff (edit).
 import CsrScorecard from './modules/CsrScorecard'
@@ -180,6 +182,9 @@ function MaybeVoice({ enabled, canCallPeople, canDialNumbers, children }) {
 // pass it into the form as a prop.
 import { useParams } from 'react-router-dom'
 import TechDay from './modules/TechDay'
+import { useSocialAccess } from './lib/socialAccess'
+import Social from './modules/Social' // Social posting: Facebook + Instagram scheduler (2026-12-03, admins only)
+import VersionNotice from './components/VersionNotice'
 // /profile = your own page; /profile/:id = anyone's page (Admins and Owners only; the database enforces it)
 function ProfileRoute() {
   const { id } = useParams()
@@ -228,7 +233,7 @@ export default function App() {
   // signed in can reach the application and assessment forms.
   // /sms-consent is the agent SMS opt-in page — public on purpose (carrier/Twilio
   // review). Note it's an exact match: the admin report at /sms-consents is NOT public.
-  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech'] // /tech/:token = FSM tech/rep phone page (secret link)
+  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech', '/f'] // /f/:token = public poll/survey/form link // /tech/:token = FSM tech/rep phone page (secret link)
   const isPublic = publicPaths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
   // /mock-call is public ONLY for someone with no session at all (the legacy
   // emailed link). Anyone signed in — client portal, trainee, staff — must fall
@@ -248,6 +253,7 @@ export default function App() {
         <Route path="/assessment" element={<AssessmentForm />} />
         <Route path="/sms-consent" element={<SmsConsentForm />} />
         <Route path="/tech/:token" element={<TechDay />} />
+        <Route path="/f/:token" element={<PublicForm />} />
         <Route path="/mock-call/:appId" element={<MockCallRoute />} />
         <Route path="/mock-call" element={<Login />} />
       </Routes>
@@ -531,6 +537,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   const canSeeDashboard = usingNewPermissions() ? (hasPerm('dashboard.overview') || hasPerm('dashboard.client')) : canAny(appRole, 'dashboard')
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
   const rsnOk = useRsnAccess()
+  const socialOk = useSocialAccess() // admins + social_users
   const fin = useFinanceAccess()   // null while checking, then { manager, submitter }
   // Presence heartbeat — quietly marks this user online while the app is open
   // (feeds the Who's On page and presence dots).
@@ -557,6 +564,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
       <LsaReminderPopup />
       <PhotoNudge />
       <UpdatePopup />
+      <VersionNotice />
       {/* holiday decorations (date-based; each person can turn off in Settings) */}
       <Seasonal />
       <ReminderPopup />
@@ -606,6 +614,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/turri" element={isAdmin ? <TurriSettings /> : <NoAccess />} />
               {/* @Turri change requests waiting for approval (12/4); RLS shows approvers everything, others only their own */}
               <Route path="/turri-requests" element={<TurriRequests />} />
+              {/* Social — admins + people in social_users (DB: can_use_social()) */}
+              <Route path="/social" element={socialOk === null ? <p className="page-sub">Loading…</p> : socialOk ? <Social /> : <NoAccess />} />
               {/* SMS Consent report — admin only. Also enforced server-side:
                   sms_consents / sms_consent_status are readable only by is_app_admin(). */}
               <Route path="/sms-consents" element={isAdmin ? <SmsConsentReport /> : <NoAccess />} />
@@ -682,6 +692,12 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                   notification link and see only the form; admins/reporting also get
                   the aggregate results below it. Responses are anonymous by DB design. */}
               <Route path="/survey" element={<NewHireSurvey />} />
+              {/* Polls & Surveys — everyone answers what's sent to them; staff build (RLS enforces both). */}
+              <Route path="/forms" element={<FormsHome />} />
+              <Route path="/forms/new" element={<FormBuilder key="new" />} />
+              <Route path="/forms/:id/edit" element={<FormBuilder />} />
+              <Route path="/forms/:id/results" element={<FormResults />} />
+              <Route path="/forms/:id" element={<FormRespond />} />
               <Route path="/tokens" element={canAny(appRole, 'tokens') ? <Tokens /> : <NoAccess />} />
               <Route path="/get-to-know-you" element={<TeamFavorites />} />{/* everyone; RLS lets you write only your own card */}
               <Route path="/reporting" element={canAny(appRole, 'reporting') ? <Reporting /> : <NoAccess />} />
@@ -727,7 +743,7 @@ function titleFor(path) {
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Alerts', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so
@@ -738,5 +754,6 @@ function titleFor(path) {
     return W[path.slice(3)] || 'Client workspace'
   }
   if (path.startsWith('/sales/')) return 'Sales'
+  if (path.startsWith('/forms/')) return 'Polls & Surveys'
   return map[path] || 'Command Center'
 }

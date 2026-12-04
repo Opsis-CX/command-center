@@ -219,6 +219,22 @@ export default function PeopleTags() {
   async function toggleTag(personId, tagId) {
     if (!canEdit) return
     const existing = taggables.find(t => t.entity_id === personId && t.tag_id === tagId)
+    const tg = tags.find(t => t.id === tagId)
+    // INACTIVE and BANNED always need a reason (kept in a log). The database refuses them without one.
+    if (tg && (tg.key === 'inactive' || tg.key === 'banned')) {
+      const word = tg.name
+      const reason = window.prompt(existing ? `Why are you removing the ${word} tag? (optional)` : `Why is this person being tagged ${word}? A reason is required.`)
+      if (reason === null) return
+      if (!existing && !reason.trim()) { setErr(`A reason is required to add the ${word} tag.`); return }
+      try {
+        const { error } = existing
+          ? await supabase.rpc('remove_restricted_tag', { p_profile: personId, p_key: tg.key, p_reason: reason.trim() })
+          : await supabase.rpc('add_restricted_tag', { p_profile: personId, p_key: tg.key, p_reason: reason.trim() })
+        if (error) throw error
+      } catch (e) { setErr(e.message || 'Could not update tag') }
+      load()
+      return
+    }
     try {
       if (existing) {
         setTaggables(prev => prev.filter(t => t.id !== existing.id))
@@ -393,7 +409,7 @@ export default function PeopleTags() {
             ) : (
               <div className="tag-picker">
                 {tags.map(t => (
-                  <span key={t.id} className="tag-opt on"
+                  <span key={t.id} className={'tag-opt on' + (t.key === 'inactive' ? ' tag-red' : t.key === 'banned' ? ' tag-black' : '')}
                     style={{ cursor: 'default', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     {t.name}
                     {canDelete && (
@@ -626,7 +642,7 @@ export default function PeopleTags() {
                   <div className="tag-picker">
                     {tags.map(t => (
                       <button type="button" key={t.id}
-                        className={'tag-opt' + (personHasTag(p.id, t.id) ? ' on' : '')}
+                        className={'tag-opt' + (personHasTag(p.id, t.id) ? ' on' : '') + (t.key === 'inactive' ? ' tag-red' : t.key === 'banned' ? ' tag-black' : '')}
                         onClick={() => toggleTag(p.id, t.id)}>
                         {t.name}
                       </button>

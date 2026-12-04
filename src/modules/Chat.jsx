@@ -3892,7 +3892,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
   }
 
   return (
-    <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: panelW, maxWidth: '90%', background: 'var(--surface)', borderLeft: '1px solid var(--line)', display: 'flex', flexDirection: 'column', boxShadow: '-8px 0 24px rgba(0,0,0,.08)', zIndex: 20 }}>
+    <div data-cc-thread="" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: panelW, maxWidth: '90%', background: 'var(--surface)', borderLeft: '1px solid var(--line)', display: 'flex', flexDirection: 'column', boxShadow: '-8px 0 24px rgba(0,0,0,.08)', zIndex: 20 }}>
       {/* drag handle on the left edge */}
       <div onMouseDown={startDrag} title="Drag to resize"
         style={{ position: 'absolute', left: -4, top: 0, bottom: 0, width: 9, cursor: 'col-resize', zIndex: 21 }} />

@@ -247,6 +247,10 @@ function OutboundWork({ me }) {
   const [wrapLimit, setWrapLimit] = useState(60)
   const [wrapStart, setWrapStart] = useState(null)
   const [, setTick] = useState(0)
+  // 11/30 (Becky): "so hard to get into Not ready when calls are coming in" — tap during the call or wrap-up and
+  // you go Not ready when you save, instead of the next call dialing; and a few seconds' breather after each save
+  const [pauseAfter, setPauseAfter] = useState(false)
+  const lastSave = useRef(0)
 
   const ready = voice.agent.state === 'ready'
   const campaign = (campaigns || []).find(c => c.id === (contact?.campaign_id || sel)) || null
@@ -283,7 +287,7 @@ function OutboundWork({ me }) {
         setContact(row); setInfo(null); callStarted.current = false
         // Progressive with a 0-second countdown = auto-dial: the call goes out the moment the
         // lead is handed over — no Call, Pause or Skip for the agent.
-        setPhase('countdown'); setCountdown(isAutoDial(c) ? 0 : popSecs(c))
+        setPhase('countdown'); setCountdown(Date.now() - lastSave.current < 30000 ? Math.max(10, isAutoDial(c) ? 0 : popSecs(c)) : (isAutoDial(c) ? 0 : popSecs(c)))  // 11/30 Becky: at least 10s between outbound calls
         return
       }
       setContact(null); setPhase('idle'); setMsg('No one to call right now. Checking again every few seconds…')
@@ -376,9 +380,9 @@ function OutboundWork({ me }) {
     setSaving(false)
     voice.reset()
     setContact(null); setPhase('idle'); setInfo(null); setWrapStart(null); setMsg('Saved.')
-    const back = wasReady.current
-    wasReady.current = false
-    await voice.setStatus(back ? 'ready' : 'not_ready', back ? null : 'Other')
+    const back = wasReady.current && !pauseAfter && voice.agent.state !== 'not_ready'
+    wasReady.current = false; setPauseAfter(false); lastSave.current = Date.now()
+    await voice.setStatus(back ? 'ready' : 'not_ready', back ? null : (pauseAfter ? 'Break' : 'Other'))
     loadCampaigns()
   }
 
@@ -425,6 +429,12 @@ function OutboundWork({ me }) {
     { label: 'Attempt', value: String((contact.attempts || 0) + (['preview', 'countdown'].includes(phase) ? 1 : 0)) },
   ]
 
+  const notReadyBtn = (
+    <button onClick={() => setPauseAfter(v => !v)} aria-pressed={pauseAfter} title="No next call: you go Not ready when you save this call"
+      style={{ ...S.btn, width: '100%', fontWeight: 700, borderColor: '#b45309', background: pauseAfter ? 'light-dark(#fef3c7, #393213)' : 'transparent', color: 'light-dark(#b45309, #e07524)' }}>
+      {pauseAfter ? '✓ Going Not ready after this call (tap to undo)' : 'Not ready after this call'}
+    </button>
+  )
   const callBar = (
     <div>
       <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase', color: 'light-dark(#0e7490, #1da4c9)' }}>{phase === 'countdown' ? 'Next call' : campaign?.name}</div>
@@ -439,7 +449,11 @@ function OutboundWork({ me }) {
       {contact.last_disposition && <div style={{ ...S.small, marginTop: 2 }}>Last result: {(campaign?.dispositions || []).find(x => x.code === contact.last_disposition)?.label || contact.last_disposition}</div>}
       <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
         {['preview', 'countdown'].includes(phase) && (
-          <div style={{ width: '100%', fontWeight: 800, fontSize: 15, color: 'light-dark(#15803d, #2db964)' }}>📞 {countdown > 0 ? `Dialing in ${countdown}…` : 'Dialing…'}</div>
+          <>
+            <div style={{ width: '100%', fontWeight: 800, fontSize: 15, color: 'light-dark(#15803d, #2db964)' }}>📞 {countdown > 0 ? `Dialing in ${countdown}…` : 'Dialing…'}</div>
+            <button onClick={async () => { const q = contact?.queue_id; setContact(null); setPhase('idle'); if (q) await supabase.rpc('dialer_skip', { p_queue: q }); await voice.setStatus('not_ready', 'Break') }}
+              style={{ ...S.btn, flex: 1, fontWeight: 700, borderColor: '#b45309', color: 'light-dark(#b45309, #e07524)' }}>Stop — go Not ready</button>
+          </>
         )}
         {phase === 'calling' && <>
           <div style={{ width: '100%', fontWeight: 700, color: voice.status === 'in-call' ? '#16a34a' : 'inherit' }}>
@@ -447,6 +461,7 @@ function OutboundWork({ me }) {
           </div>
           <button onClick={voice.toggleMute} disabled={voice.status !== 'in-call'} style={{ ...S.btn, flex: 1, background: voice.muted ? 'rgba(234,179,8,0.25)' : 'transparent' }}>{voice.muted ? 'Unmute' : 'Mute'}</button>
           <button onClick={voice.hangUp} style={{ ...S.btn, flex: 1, background: '#dc2626', borderColor: '#dc2626', color: '#fff' }}>Hang up</button>
+          {notReadyBtn}
         </>}
         {phase === 'dispo' && <>
           <div style={{ width: '100%', fontWeight: 700 }}>Call ended{lastTalk ? ` · talked ${mmss(lastTalk)}` : ''}</div>
@@ -457,6 +472,7 @@ function OutboundWork({ me }) {
           {voice.status === 'error' && voice.error && <div style={{ ...S.small, width: '100%' }}>{voice.error}</div>}
           <button onClick={placeCall} style={{ ...S.btn, flex: 1 }} title="Call again (e.g. dropped call) — counts as another attempt">Redial</button>
           {voice.status === 'error' && <button onClick={() => { voice.reset(); skip() }} style={{ ...S.btn, flex: 1 }} title="The call never went through — put this contact back in the queue">Skip</button>}
+          {notReadyBtn}
         </>}
       </div>
     </div>
@@ -471,7 +487,7 @@ function OutboundWork({ me }) {
       dispositions={campaign?.dispositions || []}
       canSave={phase === 'dispo'} saveHint={phase === 'dispo' ? '' : 'pick now, save after the call'}
       onSave={save} saving={saving} error={saveErr}
-      saveLabel={wasReady.current || ready ? 'Save & next' : 'Save'}
+      saveLabel={pauseAfter ? 'Save & go Not ready' : wasReady.current || ready ? 'Save & next' : 'Save'}
       showVoicemail
     />
   )

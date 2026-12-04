@@ -145,7 +145,22 @@ export function mountOpsisQA(ROOT, cfg) {
   // ---------------- data ----------------
   var cache = {};
   var CACHEABLE = { report: 1, focus: 1, calls: 1, phone: 1, repeat: 1, ai: 1, cardcap: 1, pricetalk: 1, qaextras: 1 };
-  function api(body) { var pr = apiRaw(body); expRec(body, pr); return pr; }
+  // New scoring standard (Becky 12/1): GarageCo's rubric got stricter on 2026-11-23 (approved by Marc Lupinacci). A window that
+  // starts on/after that date but is compared with days before it would show drops that come from the rule change, not the CSRs.
+  // For those windows, QA score and step-rate comparisons are removed and marked as the new baseline. Booking/ask/card rates are unaffected.
+  var STD_RESET = '2026-11-23';
+  function stdStrip(body, r) {
+    if (OPSIS || !r || typeof r !== 'object' || !body || !body.start || !body.end) return r;
+    var n = daysBetween(body.start, body.end), ps = addDays(body.start, -n);
+    if (!(body.start >= STD_RESET && ps < STD_RESET)) return r;
+    var c = JSON.parse(JSON.stringify(r)); c._newStd = true;
+    if (c.kpis && c.kpis.prev) c.kpis.prev.avg = null;
+    if (c.prev && typeof c.prev === 'object') c.prev.avg = null;
+    (c.steps || []).forEach(function (st) { st.prev_rate = null; });
+    (c.agents || []).forEach(function (a) { a.pavg = null; a.prev_avg = null; });
+    return c;
+  }
+  function api(body) { var pr = apiRaw(body); if (body && (body.action === 'focus' || body.action === 'report')) pr = pr.then(function (r) { return stdStrip(body, r); }); expRec(body, pr); return pr; }
   function apiRaw(body) {
     if (CFG.clientId) body = Object.assign({ client_id: CFG.clientId }, body);
     var k = JSON.stringify(body), cacheable = !!CACHEABLE[body.action];
@@ -213,7 +228,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // Practice + AI CSR are added after the pilot check (see vPractice access below).
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
   var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && bzNav() ? [['reviews', BZ_NAME]] : [])
-    .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK ? [] : [['brands', W_BRANDS]])
+    .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [] : [['brands', W_BRANDS]])
     .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
     .concat(!OPSIS && CFG.supervisor && CFG.coachHistory ? [['coach', 'Coach view']] : [])
@@ -237,7 +252,12 @@ export function mountOpsisQA(ROOT, cfg) {
   if (COACH_ROLE && CFG.myBrands) CFG.myBrands().then(function (b) { if (b && b.length > 1) { MYBR = b; try { render(); } catch (e) {} } }).catch(function () {});
   // Becky 11/18 (S2L-12): RMs/GMs also see AI Speed to Lead — read-only for their brand (opsis-portal-ops: can_edit is admin only,
   // dialer campaigns hidden for non-staff).
-  var MGR_NAV = ['overview', 'trends', 'callbacks', 'coach', 'hub', 'coachclips', 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'];
+  // Becky 12/2: GM / RM logins no longer get the Tools section (Tasks, AI CSR, AI Speed to Lead, Supervisor, Wallboard,
+  // Phone, Dispatch Hub, Workforce, Intraday). Out of the menu and not reachable by link; the pages themselves are unchanged.
+  // To bring them back, add them to this list again: 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'
+  // Becky 12/2 (later): GM / RM logins get Phone stats, Brands (only their own brand; the server scopes the data),
+  // CSRs, Card capture, Revenue and Booking lead time back in the menu.
+  var MGR_NAV = ['overview', 'trends', 'phone', 'brands', 'csrs', 'callbacks', 'cardcap', 'money', 'leadtime', 'coach', 'hub', 'coachclips'];
   // reachable by drilling down from the dashboard, but not in the sidebar
   // Becky 11/24 (go-live RT-16): RMs get Phone setup for their brand (the server already scopes it); GMs don't.
   if (MGR && CFG.portalRole === 'rm') MGR_NAV.push('phonesetup');
@@ -3948,7 +3968,11 @@ export function mountOpsisQA(ROOT, cfg) {
       sheets.forEach(function (s, i) { var n = String(s.sheet || s.title || ('Sheet' + (i + 1))).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31); while (used[n]) n = n.slice(0, 29) + i; used[n] = 1; X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([s.cols].concat(s.rows)), n); });
       X.writeFile(wb, name + '.xlsx'); });
   }
-  function pdfShell(w, title, sub, body) {
+  // opts.onePage (Becky 12/1: "pdfs for csr scorecards need to be a 1 pager"): lay the page out at the printable width of a
+  // letter page and, if it runs long, shrink the whole thing so it always prints on exactly one page.
+  function pdfShell(w, title, sub, body, opts) {
+    var one = !!(opts && opts.onePage);
+    var fit = one ? '<style>html{background:#fff}body{width:748px;margin:0 auto}@media print{body{margin:0}}</style><scr' + 'ipt>(function(){function fit(){var b=document.body;b.style.zoom=1;var h=b.scrollHeight,a=960;if(h>a)b.style.zoom=(Math.floor(a/h*1000)/1000).toString();}addEventListener("load",fit);addEventListener("beforeprint",fit);})();</scr' + 'ipt>' : '';
     var gen = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
     w.document.open();
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>@page{margin:12mm}*{box-sizing:border-box}body{font-family:Montserrat,-apple-system,"Segoe UI",Arial,sans-serif;color:#1C2421;padding:6px 10px;font-size:12px}' +
@@ -3956,7 +3980,7 @@ export function mountOpsisQA(ROOT, cfg) {
       'table{width:100%;border-collapse:collapse;margin-bottom:8px}th{background:#14302A;color:#fff;text-align:center;padding:6px 7px;font-size:10px;text-transform:uppercase;letter-spacing:.04em}th:first-child{text-align:left;border-radius:6px 0 0 0}th:last-child{border-radius:0 6px 0 0}td{padding:5px 7px;border-top:1px solid #ECE8E0;vertical-align:top;text-align:center}td:first-child{text-align:left;font-weight:600}tbody tr:nth-child(even) td{background:#FAF8F4}tr{page-break-inside:avoid}' +
       '.foot{margin-top:14px;border-top:1px solid #E8E4DC;padding-top:6px;color:#8A918D;font-size:10px;display:flex;justify-content:space-between}.np{text-align:center;margin-bottom:10px}.np button{background:#14302A;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer}@media print{.np{display:none}body{padding:0}}</style></head><body>' +
       '<div class="np"><button onclick="window.print()">Save as PDF / Print</button></div><h1>' + esc(title) + '</h1><div class="sub">' + esc(sub) + '</div>' + body +
-      '<div class="foot"><span>Generated ' + esc(gen) + '</span><span>Opsis QA · Opsis CX</span></div><scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr' + 'ipt></body></html>');
+      '<div class="foot"><span>Generated ' + esc(gen) + '</span><span>Opsis QA · Opsis CX</span></div>' + fit + '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr' + 'ipt></body></html>');
     w.document.close(); try { w.focus(); } catch (x) {}
   }
   function sheetsPdf(w, title, sub, sheets) {
@@ -4119,6 +4143,8 @@ export function mountOpsisQA(ROOT, cfg) {
     var filters = Array.prototype.map.call(($('main') || document).querySelectorAll('.chip.on'), function (c) { return (c.innerText || c.textContent || '').replace(/[✕×]/g, '').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     if (EXP.sig === expSig()) EXP.order.forEach(function (k) { var r = EXP.data[k]; if (expIsCallList(k, r)) { if (k === EXP.list) lists.push([k, r]); } else if (!EXP_LISTS[k.split(':')[0]]) expFlat(r, expHum(k.split(':')[0]), data, 0); });
     data = data.filter(function (s) { return !(s.cols[0] === 'Field' && s.rows.every(function (r) { return /^(Total|Can decide|Ok|Allowed)$/i.test(r[0]); })); });
+    // CSR page PDF = the one-page CSR scorecard (Becky 12/1), not a multi-page copy of the whole screen.
+    if (fmt === 'pdf' && S.view === 'csr' && S.agent) { var cw = pdfWin(); if (cw) opCsr(cw, S.agent, null).catch(function (e) { try { cw.close(); } catch (x) {} toast((e && e.message) || 'Couldn’t build the scorecard.'); }); return; }
     if (fmt === 'pdf') { expPdfSnapshot(label, filters); return; }
     var screen = expScreenSheet($('main'));
     var finish = function (callSheets) {
@@ -4407,7 +4433,7 @@ export function mountOpsisQA(ROOT, cfg) {
         var title = onePager ? name + ' — Brand One-Pager' : (one ? name + ' — Executive Summary' : 'Executive Summary');
         pdfShell(w, title, (S.range === 'custom' ? rangeLabel() : rangeLabel() + ' (' + fdate(S.start) + ' – ' + fdate(S.end) + ')') + ' · ' + (one || (brands && brands.length ? brands.map(short).join(', ') : 'All brands')),
           EX_CSS + '<div class="hl">' + hl + '</div>' + tiles + bt + money + csrT + rec + extra +
-          '<p class="note">Changes compare with the ' + days + ' days before (' + fdate(p.start) + ' – ' + fdate(p.end) + '). Booking rate = booked ÷ opportunities that reached a decision. Controllable miss = an opportunity the CSR could have saved. Dollar values use invoices where uploaded, otherwise each brand’s average ticket.</p>');
+          '<p class="note">' + (F._newStd ? 'QA scoring moved to a stricter standard on Nov 23, so this week is the new baseline for QA score and call-flow steps; their changes start next week. ' : '') + 'Changes compare with the ' + days + ' days before (' + fdate(p.start) + ' – ' + fdate(p.end) + '). Booking rate = booked ÷ opportunities that reached a decision. Controllable miss = an opportunity the CSR could have saved. Dollar values use invoices where uploaded, otherwise each brand’s average ticket.</p>');
       });
     });
   }
@@ -4472,10 +4498,11 @@ export function mountOpsisQA(ROOT, cfg) {
         '.two{display:flex;gap:10px}.two>div{flex:1;border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.45}.win{background:#E3F1E8;border:1px solid #BFDCCB}.grow{background:#FFF1E6;border:1px solid #F3CDAE}.two h3{margin:0 0 6px;font-size:12px}.two .it{margin:0 0 6px}.two .it:last-child{margin:0}.two .how{color:#56605B;font-size:10.5px}' +
         '.st{display:grid;grid-template-columns:150px 1fr 46px 58px;gap:4px 10px;align-items:center;font-size:11px}.st .h{font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#56605B}.bar{height:11px;background:#F1EEE8;border-radius:6px;overflow:hidden}.bar div{height:100%;border-radius:6px}.st b{text-align:right}.st i{font-style:normal;font-size:10px;font-weight:700;text-align:right}' +
         '.cl{display:flex;gap:8px}.cl>div{flex:1;border:1px solid #E8E4DC;border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.4}.cl b.s{display:inline-block;color:#fff;border-radius:99px;padding:1px 8px;font-size:10px;margin-right:6px}.cl .tag{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}</style>';
-      var dl = function (a, b, u) { if (a == null || b == null) return '<span class="fl">first period</span>'; var d = a - b; if (Math.abs(d) < 0.05) return '<span class="fl">no change</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + u + '</span>'; };
+      var NS = !!(D.f && D.f._newStd);
+      var dl = function (a, b, u) { if (a == null || b == null) return '<span class="fl">' + (NS ? 'new baseline' : 'first period') + '</span>'; var d = a - b; if (Math.abs(d) < 0.05) return '<span class="fl">no change</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + u + '</span>'; };
       var bf = function (v, isPct) { return v == null ? '—' : isPct ? v.toFixed(1) + '%' : v.toFixed(1); };
-      var head = '<div class="cb"><div class="av">' + esc(ini) + '</div><div><div class="n">' + esc(name) + '</div><div class="m">' + esc(D.brand ? short(D.brand) + ' · ' : '') + esc(fdate(S.start) + ' – ' + fdate(S.end)) + ' · compared with the ' + days + ' days before</div></div>' +
-        '<div class="sc"><span>Avg QA score</span><b>' + bf(D.qa) + '</b><span style="text-transform:none;letter-spacing:0;font-weight:700">' + dl(D.qa, D.qaP, '').replace(/class="(up|dn|fl)"/, 'style="color:#fff"') + ' · before ' + bf(D.qaP) + '</span></div></div>';
+      var head = '<div class="cb"><div class="av">' + esc(ini) + '</div><div><div class="n">' + esc(name) + '</div><div class="m">' + esc(D.brand ? short(D.brand) + ' · ' : '') + esc(fdate(S.start) + ' – ' + fdate(S.end)) + (NS ? ' · new scoring standard from Nov 23, so this week is your baseline' : ' · compared with the ' + days + ' days before') + '</div></div>' +
+        '<div class="sc"><span>Avg QA score</span><b>' + bf(D.qa, true) + '</b><span style="text-transform:none;letter-spacing:0;font-weight:700">' + dl(D.qa, D.qaP, ' pts').replace(/class="(up|dn|fl)"/, 'style="color:#fff"') + ' · before ' + bf(D.qaP, true) + '</span></div></div>';
       var tile = function (cls, cap, big, chg, sub) { return '<div class="' + cls + '"><span>' + cap + '</span><b>' + big + '</b><i>' + chg + '</i><em>' + sub + '</em></div>'; };
       var tiles = '<div class="tl">' +
         tile('c2', 'Booking rate', bf(D.br, true), dl(D.br, D.brP, ' pts'), fmt(D.booked) + ' booked of ' + fmt(D.decided) + ' that reached a decision · before ' + bf(D.brP, true)) +
@@ -4484,12 +4511,12 @@ export function mountOpsisQA(ROOT, cfg) {
       var item = function (s, good) { return '<div class="it"><b>' + esc(nm(s)) + '</b> — ' + (good ? 'done on ' + Math.round(s.rate) + '% of calls' : 'done on ' + Math.round(s.rate) + '% of calls · ' + fmt(s.missed) + ' missed') + (good ? '' : '<div class="how">' + esc(csrStepHow(s)) + '</div>') + '</div>'; };
       var ww = '<div class="two"><div class="win"><h3>⭐ What you’re doing great</h3>' + (D.best.length ? D.best.map(function (s) { return item(s, true); }).join('') : '<div class="it">Shows once a few more of your calls are scored.</div>') + '</div>' +
         '<div class="grow"><h3>🎯 Your focus for next week</h3>' + (D.work.length ? D.work.map(function (s) { return item(s, false); }).join('') : '<div class="it">Every step is at 70% or better. Keep it up!</div>') + '</div></div>';
-      var stepT = '<div class="sec">Your call flow, step by step</div><div class="st"><span class="h">Step</span><span></span><span class="h" style="text-align:right">Done</span><span class="h" style="text-align:right">Change</span>' + D.steps.map(function (s) { var d = s.prev_rate == null || s.applies < 5 ? null : s.rate - s.prev_rate; return '<span>' + esc(nm(s)) + '</span><div class="bar"><div style="width:' + (s.rate || 0) + '%;background:' + lvl(s.rate) + '"></div></div><b>' + (s.rate != null ? Math.round(s.rate) + '%' : '—') + '</b><i class="' + (d == null ? 'fl' : d >= 0 ? 'up' : 'dn') + '">' + (d == null ? (s.prev_rate == null ? 'new step' : s.applies + ' calls') : (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '± ') + Math.abs(d).toFixed(1)) + '</i>'; }).join('') + '</div>';
+      var stepT = '<div class="sec">Your call flow, step by step</div><div class="st"><span class="h">Step</span><span></span><span class="h" style="text-align:right">Done</span><span class="h" style="text-align:right">Change</span>' + D.steps.map(function (s) { var d = s.prev_rate == null || s.applies < 5 ? null : s.rate - s.prev_rate; return '<span>' + esc(nm(s)) + '</span><div class="bar"><div style="width:' + (s.rate || 0) + '%;background:' + lvl(s.rate) + '"></div></div><b>' + (s.rate != null ? Math.round(s.rate) + '%' : '—') + '</b><i class="' + (d == null ? 'fl' : d >= 0 ? 'up' : 'dn') + '">' + (d == null ? (s.prev_rate == null ? (NS ? 'baseline' : 'new step') : s.applies + ' calls') : (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '± ') + Math.abs(d).toFixed(1)) + '</i>'; }).join('') + '</div>';
       var trim = function (t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
       var calls = D.good.map(function (c) { return [c, 'Great example', '#1F5A41']; }).concat(D.learn.map(function (c) { return [c, 'Listen and learn', '#A8441A']; })).slice(0, 3);
       var callT = calls.length ? '<div class="sec">Calls to listen to</div><div class="cl">' + calls.map(function (x) { var c = x[0], sc = c.score != null ? Math.round(+c.score) : null, u = csrCallLink(c); return '<div><div class="tag" style="color:' + x[2] + '">' + x[1] + '</div><b class="s" style="background:' + lvl(sc) + '">' + (sc != null ? sc + '%' : '—') + '</b><b>' + esc(fdate(c.date || c.call_date || '')) + '</b> · ' + esc(c.outcome || '') + '<div style="margin-top:4px">' + esc(trim(c.summary, 140)) + '</div>' + (u ? '<div style="margin-top:4px"><a href="' + esc(u) + '">▶ Listen to this call</a></div>' : '') + '</div>'; }).join('') + '</div>' : '';
       pdfShell(w, name + ' — CSR scorecard', rangeLabel() + (D.brand ? ' · ' + D.brand : ''), css + head + tiles + ww + stepT + callT +
-        '<div style="display:flex;justify-content:space-between;gap:12px;font-size:9px;color:#8A918D;margin-top:10px;border-top:1px solid #E8E4DC;padding-top:5px"><span>Done % = calls where you did the step, out of the calls where it applied. Booking rate = booked ÷ calls that reached a decision. Bars: green 80%+ · amber 60–79% · orange under 60%.</span><span style="white-space:nowrap">Opsis QA · Opsis CX</span></div>');
+        '<div style="display:flex;justify-content:space-between;gap:12px;font-size:9px;color:#8A918D;margin-top:10px;border-top:1px solid #E8E4DC;padding-top:5px"><span>Done % = calls where you did the step, out of the calls where it applied. Booking rate = booked ÷ calls that reached a decision. Bars: green 80%+ · amber 60–79% · orange under 60%.</span><span style="white-space:nowrap">Opsis QA · Opsis CX</span></div>', { onePage: true });
     });
   }
   // CSR page Excel / CSV: the same numbers as the screen and the PDF, plus every scored call with a link to hear it.
@@ -6468,7 +6495,7 @@ export function mountOpsisQA(ROOT, cfg) {
       var okv = (/^hub/.test(S.view) && HUBON) || ((S.view === 'practice' || S.view === 'redo') && PR.allowed) || (S.view === 'myphone' && CFG.csrPhone) || (S.view === 'csrnone' && !HUBON);
       if (!okv) S.view = CFG.csrPhone && (S.view === 'overview' || !HUBON) ? 'myphone' : HUBON ? 'hub' : PR.allowed ? 'practice' : 'csrnone';
     }
-    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
+    T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK && !MGR) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
     if (CFG.onView) { try { CFG.onView(S.view); } catch (e) {} }
     var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];

@@ -29,11 +29,11 @@ function currentMonday() {
   const pad = (n) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
-// Default view: THIS week's sync while it is still open (Mon / Tue before the
-// 1pm meeting), otherwise NEXT week's, which people fill out during the week.
+// Default view: always the current week (Monday–Sunday).
 function defaultWeek() {
-  const lastWeek = addWeeks(currentMonday(), -1)
-  return isWeekLocked(lastWeek) ? currentMonday() : lastWeek
+  // Brittney, 2026-12-01: the Weekly Sync always opens on THIS week. (Last week is still one click away with the week arrows,
+  // and stays editable until its meeting time.)
+  return currentMonday()
 }
 function addWeeks(iso, n) {
   const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n * 7)

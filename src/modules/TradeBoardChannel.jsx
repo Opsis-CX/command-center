@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { commitmentText, loadScheduleRules } from '../lib/scheduleRules'
 loadScheduleRules()
 import { supabase, fetchAllRows } from '../lib/supabase'
+import { loadMyWave, isReleasedForMe, etDateDaysAgo, claimsFromQuery, stripJoin } from '../lib/releaseWave'
 import { useAuth } from '../lib/auth'
 import { can, canOld } from '../lib/permissions'
 import { COMPANY_TZ, wallTimeToViewer } from '../lib/tz'
@@ -47,7 +48,8 @@ const SEAT_CAP = 60   // cap open-seat cards rendered at once (agents see far fe
 // ---- date/time helpers (Eastern), mirrored from Schedule.jsx ----
 function etNow() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })) }
 // Matches the DB's enforce_claim_rules: agents can't claim before release_at.
-function isReleased(block) { return !block?.release_at || new Date(block.release_at).getTime() <= Date.now() }
+// 2026-12-01: also waits for the agent's release wave.
+function isReleased(block) { return isReleasedForMe(block) }
 function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
@@ -88,11 +90,15 @@ export default function TradeBoardChannel({ me: meProp, isMobile, onBack }) {
     setErr('')
     try {
       const { data: { user } } = await supabase.auth.getUser()
+      if (!silent) await loadMyWave()
+      // The board only shows upcoming intervals, so it never needs older rows
+      // (re-downloading every claim ever made on each change overloaded the DB at release).
+      const from = etDateDaysAgo(1)
       const [meRes, profRes, blkRes, clmRes, trdRes, schRes, audRes, recRes, certRes, tierRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
         supabase.from('profiles').select('id, full_name').is('client_id', null).order('full_name'),
-        supabase.from('shift_blocks').select('*').in('role', ROLES).order('block_date').order('start_time'),
-        fetchAllRows(() => supabase.from('shift_claims').select('*').order('id')),
+        supabase.from('shift_blocks').select('*').in('role', ROLES).gte('block_date', from).order('block_date').order('start_time'),
+        fetchAllRows(() => claimsFromQuery(from)),
         supabase.from('interval_trades').select('*').eq('status', 'open'),
         supabase.from('schedules').select('*'),
         supabase.from('schedule_audience').select('*'),
@@ -104,7 +110,7 @@ export default function TradeBoardChannel({ me: meProp, isMobile, onBack }) {
       setMe(meRes.data)
       setProfiles(profRes.data || [])
       setBlocks(blkRes.data || [])
-      setClaims(clmRes.data || [])
+      setClaims(stripJoin(clmRes.data))
       setTrades(trdRes.data || [])
       setSchedules(schRes.data || [])
       setAudience(audRes.data || [])
