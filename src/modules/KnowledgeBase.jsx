@@ -372,7 +372,7 @@ export default function KnowledgeBase() {
         : <div className="kbh-card" style={{ textAlign: 'center' }}>This folder doesn't exist, or isn't shared with you. <button className="kbh-link" onClick={() => go({})}>Back to the Knowledge Base</button></div>)}
       {view === 'search' && kb && <SearchView ctx={ctx} initialQ={params.get('q') || ''} onQ={setQ} hideBox />}
 
-      {view === 'trash' && kb?.admin?.restore && <TrashView onBack={() => go({})}
+      {view === 'trash' && kb?.admin?.trash && <TrashView admin={kb.admin} onBack={() => go({})}
         onOpenArticle={(aid, fid) => go({ view: 'article', id: aid, ...(fid ? { folder: fid } : {}) })}
         onOpenFolder={(fid) => go(fid ? { view: 'folder', folder: fid } : {})} />}
       {view === 'article' && <ArticleReader id={articleId} onOpenFolder={openNode}
@@ -437,7 +437,7 @@ function Scope({ ctx, type, id }) {
     try { for (const file of picked) await uploadKbFile(file, { folder_id: id, article_id: null, kind }, user?.id) ; await reload() }
     catch (err) { window.alert('Upload failed: ' + err.message) } finally { setUploading('') }
   }
-  const canNewHere = type === 'folder' ? (pw.create || pw.upload) : pw.create
+  const canNewHere = type === 'folder' ? (pw.create_folder || pw.create_article || pw.upload_file || pw.upload_recording) : pw.create_folder
   return (
     <div>
       <div className="kbf-head">
@@ -459,12 +459,12 @@ function Scope({ ctx, type, id }) {
             <FavFollow type={type} id={id} />
             {canNewHere && (
               <Drop label={<>＋ New ▾</>} className="btn btn-primary">
-                {pw.create && <MI icon="📁" onClick={() => setModal({ kind: 'folder', parentType: type, parentId: id })} sub={type === 'section' ? 'A top-level folder in this section' : 'A sub-folder here'}>Folder</MI>}
-                {pw.create && type === 'folder' && <MI icon="📄" onClick={() => go({ view: 'new', folder: id })} sub="Start from a blank page">Article</MI>}
-                {pw.create && type === 'folder' && <MI icon="📝" onClick={() => setModal({ kind: 'pickTemplate', folderId: id })} sub="Start from one of your templates">Article from a template</MI>}
-                {pw.upload && type === 'folder' && <MI icon="⬆" onClick={() => fileRef.current?.click()} sub="PDFs, docs, images, spreadsheets…">Upload files</MI>}
-                {pw.upload && type === 'folder' && <MI icon="🎬" onClick={() => recRef.current?.click()} sub="Audio or video (call examples, trainings)">Upload a recording</MI>}
-                {type === 'section' && pw.create && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', padding: '6px 10px' }}>Articles, files and recordings go inside folders.</div>}
+                {pw.create_folder && <MI icon="📁" onClick={() => setModal({ kind: 'folder', parentType: type, parentId: id })} sub={type === 'section' ? 'A top-level folder in this section' : 'A sub-folder here'}>Folder</MI>}
+                {pw.create_article && type === 'folder' && <MI icon="📄" onClick={() => go({ view: 'new', folder: id })} sub="Start from a blank page">Article</MI>}
+                {pw.create_article && type === 'folder' && <MI icon="📝" onClick={() => setModal({ kind: 'pickTemplate', folderId: id })} sub="Start from one of your templates">Article from a template</MI>}
+                {pw.upload_file && type === 'folder' && <MI icon="⬆" onClick={() => fileRef.current?.click()} sub="PDFs, docs, images, spreadsheets…">Upload files</MI>}
+                {pw.upload_recording && type === 'folder' && <MI icon="🎬" onClick={() => recRef.current?.click()} sub="Audio or video (call examples, trainings)">Upload a recording</MI>}
+                {type === 'section' && pw.create_folder && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', padding: '6px 10px' }}>Articles, files and recordings go inside folders.</div>}
               </Drop>
             )}
             <input ref={fileRef} type="file" multiple hidden onChange={e => upload(e, 'file')} />
@@ -494,7 +494,7 @@ function Scope({ ctx, type, id }) {
         <>
           <div className="kbf-h" onClick={() => setOpenF(o => !o)}><span className="tw">{openF ? '▾' : '▸'}</span>Folders<span className="n">{fShown.length}</span></div>
           {openF && (fShown.length === 0 ? <div className="kbf-empty"><span className="big">🗂</span><span style={{ flex: 1 }}>{ql ? 'No folders match your search.' : 'No folders here yet.'}</span>
-              {!ql && pw.create && <button className="btn btn-ghost" onClick={() => setModal({ kind: 'folder', parentType: type, parentId: id })}>＋ New folder</button>}</div>
+              {!ql && pw.create_folder && <button className="btn btn-ghost" onClick={() => setModal({ kind: 'folder', parentType: type, parentId: id })}>＋ New folder</button>}</div>
             : layout === 'grid' ? (
               <div className="kb-folders">{fShown.map(f => (
                 <div key={f.id} className="kb-fcard" role="button" tabIndex={0} onClick={() => go({ view: 'folder', folder: f.id })} onKeyDown={e => e.key === 'Enter' && go({ view: 'folder', folder: f.id })}>
@@ -510,8 +510,8 @@ function Scope({ ctx, type, id }) {
         <>
           <div className="kbf-h" onClick={() => setOpenI(o => !o)}><span className="tw">{openI ? '▾' : '▸'}</span>Articles & Files<span className="n">{iShown.length}</span></div>
           {openI && (iShown.length === 0 ? <div className="kbf-empty"><span className="big">📄</span><span style={{ flex: 1 }}>{ql ? 'Nothing matches your search.' : 'No articles or files here yet.'}</span>
-              {!ql && pw.create && <button className="btn btn-ghost" onClick={() => go({ view: 'new', folder: id })}>＋ New article</button>}
-              {!ql && pw.upload && <button className="btn btn-ghost" onClick={() => fileRef.current?.click()}>⬆ Upload files</button>}</div> : <>
+              {!ql && pw.create_article && <button className="btn btn-ghost" onClick={() => go({ view: 'new', folder: id })}>＋ New article</button>}
+              {!ql && pw.upload_file && <button className="btn btn-ghost" onClick={() => fileRef.current?.click()}>⬆ Upload files</button>}</div> : <>
             <ItemTable ctx={ctx} rows={iShown.slice((pg - 1) * PAGE, pg * PAGE)} sort={sort} onSort={(by) => setSort(s => ({ by, dir: s.by === by ? -s.dir : (by === 'name' ? 1 : -1) }))} />
             <div className="kb-pager">
               <span>Showing {(pg - 1) * PAGE + 1}–{Math.min(pg * PAGE, iShown.length)} of {iShown.length} items</span>
@@ -760,10 +760,40 @@ function MoveToModal({ ctx, item, onClose }) {
 }
 
 // ---------- Manage access (inherit vs restricted, and who can do what) ----------
-const ACTIONS = [['view', 'View'], ['download', 'Download'], ['create', 'Create'], ['upload', 'Upload'], ['edit', 'Edit'], ['move', 'Move'], ['delete', 'Delete'], ['restore', 'Restore'], ['manage_permissions', 'Manage access']]
-const PRESETS = [['viewer', 'Can view', ['view', 'download']], ['contrib', 'Can contribute', ['view', 'download', 'create', 'upload', 'edit']],
-  ['editor', 'Can edit & organize', ['view', 'download', 'create', 'upload', 'edit', 'move', 'delete', 'restore']], ['full', 'Full control', ACTIONS.map(a => a[0])]]
-const presetOf = (acts) => (PRESETS.find(p => p[2].length === acts.length && p[2].every(a => acts.includes(a))) || ['custom'])[0]
+// 12/4 (Brittney): every action is specific to what it's on — folders, articles, files and recordings each have their own.
+// Older grants that used one word ("edit", "delete"…) still work on the server; here they're shown as the specific boxes.
+const KB_ACT = {
+  view: 'Open it', view_article: 'Read articles', view_file: 'Open files', view_recording: 'Watch recordings', download_file: 'Download files', download_recording: 'Download recordings',
+  feedback: 'Mark helpful', history: 'See past versions', reads: 'See who read it',
+  create_folder: 'Create folders', create_article: 'Write articles (drafts)', publish: 'Publish articles', upload_file: 'Upload files', upload_recording: 'Upload recordings',
+  edit_folder: 'Rename folders', edit_article: 'Edit articles', edit_file: 'Rename files', edit_recording: 'Rename recordings',
+  move_folder: 'Move folders', move_article: 'Move articles', move_file: 'Move files', move_recording: 'Move recordings',
+  delete_folder: 'Delete folders', delete_article: 'Trash articles', delete_file: 'Trash files', delete_recording: 'Trash recordings',
+  share: 'Give people access', restrict: 'Lock / unlock',
+}
+const KB_GROUPS = [
+  ['Seeing', ['view', 'view_article', 'view_file', 'view_recording', 'download_file', 'download_recording', 'feedback', 'history', 'reads']],
+  ['Adding', ['create_folder', 'create_article', 'publish', 'upload_file', 'upload_recording']],
+  ['Changing', ['edit_folder', 'edit_article', 'edit_file', 'edit_recording', 'move_folder', 'move_article', 'move_file', 'move_recording']],
+  ['Removing', ['delete_folder', 'delete_article', 'delete_file', 'delete_recording']],
+  ['Who can see it', ['share', 'restrict']],
+]
+const KB_FOR = {
+  article: ['view_article', 'feedback', 'history', 'reads', 'download_file', 'edit_article', 'publish', 'move_article', 'delete_article', 'share', 'restrict'],
+  file: ['view_file', 'view_recording', 'download_file', 'download_recording', 'edit_file', 'edit_recording', 'move_file', 'move_recording', 'delete_file', 'delete_recording', 'share', 'restrict'],
+}
+const actsFor = (t) => KB_FOR[t] || Object.keys(KB_ACT)
+const LEGACY_ACT = { view: (k) => k.startsWith('view'), download: (k) => k.startsWith('download'), create: (k) => k.startsWith('create_'), upload: (k) => k.startsWith('upload_'),
+  edit: (k) => k.startsWith('edit_') || k === 'publish' || k === 'history', move: (k) => k.startsWith('move_'), delete: (k) => k.startsWith('delete_'),
+  manage_permissions: (k) => ['share', 'restrict', 'reads'].includes(k) }
+const expandActs = (acts, t) => { const all = actsFor(t); const out = new Set((acts || []).filter(a => all.includes(a)))
+  ;(acts || []).forEach(a => { const f = LEGACY_ACT[a]; if (f) all.filter(f).forEach(k => out.add(k)) }); return all.filter(k => out.has(k)) }
+const presetsFor = (t) => { const all = actsFor(t), pick = (f) => all.filter(f)
+  const see = pick(k => KB_GROUPS[0][1].includes(k) && !['history', 'reads'].includes(k))
+  const contrib = [...see, ...pick(k => ['create_folder', 'create_article', 'upload_file', 'upload_recording', 'edit_article', 'edit_file', 'edit_recording', 'history'].includes(k))]
+  const editor = [...contrib, ...pick(k => k === 'publish' || k === 'edit_folder' || k.startsWith('move_') || k.startsWith('delete_'))]
+  return [['viewer', 'Can view', see], ['contrib', 'Can contribute', contrib], ['editor', 'Can edit & organize', editor], ['full', 'Full control', all]] }
+const presetOfT = (acts, t) => (presetsFor(t).find(p => p[2].length === acts.length && p[2].every(a => acts.includes(a))) || ['custom'])[0]
 const PTYPES = [['everyone', 'Everyone'], ['role', 'Role'], ['team', 'Team / tag'], ['person', 'Person'], ['client', "A client's people"], ['project', "A project's people"]]
 function AccessModal({ ctx, objType, objId, name, onClose }) {
   const { kb, reload } = ctx
@@ -777,7 +807,7 @@ function AccessModal({ ctx, objType, objId, name, onClose }) {
       supabase.from('access_roles').select('id, name').is('archived_at', null).order('sort'), supabase.from('tags').select('id, name, namespace').order('namespace').order('name'),
       supabase.from('profiles').select('id, full_name').eq('is_active', true).order('full_name')])
     if (g.error) { setErr("You don't have permission to manage access here."); setRows([]); return }
-    setRestricted(!!o.data?.restricted); setRows((g.data || []).map(x => ({ ...x }))); setOrig(g.data || [])
+    setRestricted(!!o.data?.restricted); setRows((g.data || []).map(x => ({ ...x, actions: x.principal_type === 'legacy_role' ? x.actions : expandActs(x.actions, objType) }))); setOrig(g.data || [])
     setOpts({ role: (r.data || []).map(x => ({ id: x.id, name: x.name })), team: (t.data || []).map(x => ({ id: x.id, name: `${x.namespace ? x.namespace[0].toUpperCase() + x.namespace.slice(1) + ': ' : ''}${x.name}` })),
       person: (p.data || []).map(x => ({ id: x.id, name: x.full_name })), client: kb.clients, project: kb.projects })
   })() }, [objType, objId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -795,11 +825,11 @@ function AccessModal({ ctx, objType, objId, name, onClose }) {
     if (add.type !== 'everyone' && !add.id) return
     const pid = add.type === 'everyone' ? '' : add.id
     if (rows.some(r => r.principal_type === add.type && r.principal_id === pid)) return setErr('Already in the list — change their permissions below.')
-    setErr(''); setRows(rs => [...rs, { principal_type: add.type, principal_id: pid, actions: PRESETS.find(p => p[0] === add.preset)[2], _new: true }]); setAdd(a => ({ ...a, id: '' }))
+    setErr(''); setRows(rs => [...rs, { principal_type: add.type, principal_id: pid, actions: (presetsFor(objType).find(p => p[0] === add.preset) || presetsFor(objType)[0])[2], _new: true }]); setAdd(a => ({ ...a, id: '' }))
   }
   async function save() {
     setBusy(true); setErr('')
-    if (restricted && !rows.some(r => r.actions.includes('view')) && !window.confirm('Nobody in the list can view this, so only Knowledge Base managers will see it. Continue?')) { setBusy(false); return }
+    if (restricted && !rows.some(r => r.actions.some(a => a.startsWith('view'))) && !window.confirm('Nobody in the list can view this, so only Knowledge Base managers will see it. Continue?')) { setBusy(false); return }
     const removed = orig.filter(o => !rows.some(r => r.principal_type === o.principal_type && r.principal_id === o.principal_id))
     for (const r of removed) { const { error } = await supabase.from('kb_grants').delete().eq('id', r.id); if (error) { setBusy(false); return setErr(error.message) } }
     const up = rows.filter(r => r.actions.length).map(r => ({ object_type: objType, object_id: objId, principal_type: r.principal_type, principal_id: r.principal_id, actions: r.actions }))
@@ -831,15 +861,17 @@ function AccessModal({ ctx, objType, objId, name, onClose }) {
           <div key={r.principal_type + r.principal_id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px', marginBottom: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <b style={{ flex: '1 1 200px', fontSize: 13.5 }}>{label(r)}</b>
-              <select className="kb-in" style={{ width: 'auto' }} value={presetOf(r.actions)} onChange={e => { const p = PRESETS.find(x => x[0] === e.target.value); if (p) setRows(rs => rs.map((x, j) => j === i ? { ...x, actions: p[2] } : x)); else setOpen(i) }}>
-                {PRESETS.map(p => <option key={p[0]} value={p[0]}>{p[1]}</option>)}<option value="custom">Custom…</option>
+              <select className="kb-in" style={{ width: 'auto' }} value={presetOfT(r.actions, objType)} onChange={e => { const p = presetsFor(objType).find(x => x[0] === e.target.value); if (p) setRows(rs => rs.map((x, j) => j === i ? { ...x, actions: p[2] } : x)); else setOpen(i) }}>
+                {presetsFor(objType).map(p => <option key={p[0]} value={p[0]}>{p[1]}</option>)}<option value="custom">Custom…</option>
               </select>
               <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setOpen(open === i ? null : i)}>{open === i ? 'Hide' : 'Details'}</button>
               <button className="btn btn-ghost" style={{ fontSize: 12, color: '#B91C1C' }} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
             </div>
-            {open === i && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>{ACTIONS.map(([k, l]) => (
-              <label key={k} style={{ display: 'inline-flex', gap: 5, alignItems: 'center', fontSize: 12.5 }}><input type="checkbox" checked={r.actions.includes(k)}
-                onChange={e => setRows(rs => rs.map((x, j) => j === i ? { ...x, actions: e.target.checked ? [...x.actions, k] : x.actions.filter(a => a !== k) } : x))} />{l}</label>))}</div>}
+            {open === i && <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>{KB_GROUPS.map(([g, keys]) => { const ks = keys.filter(k => actsFor(objType).includes(k)); if (!ks.length) return null; return (
+              <div key={g}><div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--ink-soft)', marginBottom: 4 }}>{g}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '4px 12px' }}>{ks.map(k => (
+                  <label key={k} style={{ display: 'grid', gridTemplateColumns: '16px 1fr', gap: 6, alignItems: 'center', fontSize: 12.5 }}><input type="checkbox" checked={r.actions.includes(k)} style={{ margin: 0 }}
+                    onChange={e => setRows(rs => rs.map((x, j) => j === i ? { ...x, actions: e.target.checked ? [...x.actions, k] : x.actions.filter(a => a !== k) } : x))} />{KB_ACT[k]}</label>))}</div></div>) })}</div>}
           </div>))}
         {rows.some(r => r.principal_type === 'legacy_role') && (
           <details style={{ border: '1px dashed var(--line)', borderRadius: 10, padding: '8px 10px', marginTop: 8 }}>
@@ -847,7 +879,7 @@ function AccessModal({ ctx, objType, objId, name, onClose }) {
             <div className="page-sub" style={{ fontSize: 12, margin: '6px 0' }}>Carried over so nobody lost access during the switch. Once someone has a role, these don't apply to them. Remove them when everyone has a role.</div>
             {rows.map((r, i) => r.principal_type !== 'legacy_role' ? null : (
               <div key={r.principal_type + r.principal_id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', fontSize: 13 }}>
-                <span style={{ flex: 1 }}>{label(r)} · <span className="page-sub">{(PRESETS.find(p => p[0] === presetOf(r.actions)) || [0, 'Custom'])[1]}</span></span>
+                <span style={{ flex: 1 }}>{label(r)} · <span className="page-sub">{(presetsFor(objType).find(p => p[0] === presetOfT(r.actions, objType)) || [0, 'Custom'])[1]}</span></span>
                 <button className="btn btn-ghost" style={{ fontSize: 12, color: '#B91C1C' }} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
               </div>))}
           </details>
@@ -856,7 +888,7 @@ function AccessModal({ ctx, objType, objId, name, onClose }) {
           <select className="kb-in" style={{ width: 'auto' }} value={add.type} onChange={e => setAdd({ ...add, type: e.target.value, id: '' })}>{PTYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           {add.type !== 'everyone' && <select className="kb-in" style={{ flex: '1 1 200px', width: 'auto' }} value={add.id} onChange={e => setAdd({ ...add, id: e.target.value })}>
             <option value="">Choose…</option>{(opts[add.type] || []).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
-          <select className="kb-in" style={{ width: 'auto' }} value={add.preset} onChange={e => setAdd({ ...add, preset: e.target.value })}>{PRESETS.map(p => <option key={p[0]} value={p[0]}>{p[1]}</option>)}</select>
+          <select className="kb-in" style={{ width: 'auto' }} value={add.preset} onChange={e => setAdd({ ...add, preset: e.target.value })}>{presetsFor(objType).map(p => <option key={p[0]} value={p[0]}>{p[1]}</option>)}</select>
           <button className="btn btn-primary" onClick={addRow}>Add</button>
         </div>
         <p className="page-sub" style={{ fontSize: 12, marginTop: 8 }}>“A client's / project's people” = everyone on its schedules or assigned its tasks. Everything here is enforced by the server.</p>
@@ -868,6 +900,7 @@ function AccessModal({ ctx, objType, objId, name, onClose }) {
 // ---------- Sections (unlimited, rename, reorder, archive) ----------
 function SectionsModal({ ctx, onClose }) {
   const { reload } = ctx
+  const ap = ctx.kb?.admin || {}   // 12/4: create / rename / reorder / archive are separate boxes
   const [list, setList] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const load = useCallback(() => supabase.from('kb_sections').select('*').order('sort_order').order('created_at').then(({ data, error }) => { if (error) setErr(error.message); setList(data || []) }), [])
   useEffect(() => { load() }, [load])
@@ -895,17 +928,17 @@ function SectionsModal({ ctx, onClose }) {
       <p className="page-sub" style={{ fontSize: 13, marginTop: 0 }}>Sections are the top level of your Knowledge Base — name them however your organization works (e.g. Agents, Internal, Training, Clients). Use ↑ ↓ to set the order.</p>
       {!list ? <p className="page-sub">Loading…</p> : list.map((s, i) => (
         <div key={s.id || 'n' + i} style={{ display: 'flex', gap: 6, alignItems: 'center', border: '1px solid var(--line)', borderRadius: 12, padding: 8, marginBottom: 6, opacity: s.archived_at ? .55 : 1 }}>
-          <input className="kb-in" style={{ width: 52, textAlign: 'center', fontSize: 18 }} value={s.icon || ''} maxLength={4} onChange={e => upd(i, { icon: e.target.value })} aria-label="Icon" />
+          <input className="kb-in" style={{ width: 52, textAlign: 'center', fontSize: 18 }} value={s.icon || ''} maxLength={4} disabled={!!s.id && !ap.section_rename} onChange={e => upd(i, { icon: e.target.value })} aria-label="Icon" />
           <div style={{ flex: 1, display: 'grid', gap: 4 }}>
-            <input className="kb-in" value={s.name || ''} maxLength={80} onChange={e => upd(i, { name: e.target.value })} placeholder="Section name" aria-label="Section name" />
-            <input className="kb-in" style={{ fontSize: 12.5 }} value={s.description || ''} onChange={e => upd(i, { description: e.target.value })} placeholder="Short description (optional)" aria-label="Description" />
+            <input className="kb-in" value={s.name || ''} maxLength={80} disabled={!!s.id && !ap.section_rename} onChange={e => upd(i, { name: e.target.value })} placeholder="Section name" aria-label="Section name" />
+            <input className="kb-in" style={{ fontSize: 12.5 }} value={s.description || ''} disabled={!!s.id && !ap.section_rename} onChange={e => upd(i, { description: e.target.value })} placeholder="Short description (optional)" aria-label="Description" />
           </div>
-          <button className="btn btn-ghost" onClick={() => mv(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
-          <button className="btn btn-ghost" onClick={() => mv(i, 1)} disabled={i === list.length - 1} aria-label="Move down">↓</button>
-          {s.id ? <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => archive(i)}>{s.archived_at ? 'Restore' : 'Archive'}</button>
+          {ap.section_reorder && <><button className="btn btn-ghost" onClick={() => mv(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
+          <button className="btn btn-ghost" onClick={() => mv(i, 1)} disabled={i === list.length - 1} aria-label="Move down">↓</button></>}
+          {s.id ? (ap.section_archive ? <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => archive(i)}>{s.archived_at ? 'Restore' : 'Archive'}</button> : null)
             : <button className="btn btn-ghost" style={{ color: '#B91C1C' }} onClick={() => setList(l => l.filter((_, j) => j !== i))} aria-label="Remove">✕</button>}
         </div>))}
-      {list && <button className="btn btn-ghost" onClick={() => setList(l => [...l, { name: '', icon: '📚', description: '', sort_order: l.length + 1, _dirty: true }])}>＋ Add section</button>}
+      {list && ap.section_create && <button className="btn btn-ghost" onClick={() => setList(l => [...l, { name: '', icon: '📚', description: '', sort_order: l.length + 1, _dirty: true }])}>＋ Add section</button>}
       <p className="page-sub" style={{ fontSize: 12 }}>Who can see a section: open it and use ⋯ → Manage access.</p>
     </KbModal>
   )
@@ -914,6 +947,7 @@ function SectionsModal({ ctx, onClose }) {
 // ---------- Templates (your own + optional starters) ----------
 function TemplatesModal({ ctx, onClose }) {
   const { kb } = ctx
+  const ap = kb?.admin || {}   // 12/4: create / edit / archive are separate boxes
   const [list, setList] = useState(null), [edit, setEdit] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const bodyRef = useRef('')
   const load = useCallback(() => supabase.from('kb_templates').select('*').order('sort_order').order('name').then(({ data }) => setList(data || [])), [])
@@ -938,10 +972,10 @@ function TemplatesModal({ ctx, onClose }) {
             <span style={{ fontSize: 22 }}>{t.icon}</span>
             <span style={{ flex: 1 }}><b>{t.name}</b>{t.is_starter && <span className="kb-chip" style={{ marginLeft: 6 }}>Starter</span>}{t.section_id && <span className="kb-chip" style={{ marginLeft: 6 }}>{kb.sections.find(s => s.id === t.section_id)?.name}</span>}
               <div className="page-sub" style={{ fontSize: 12.5 }}>{t.description}</div></span>
-            <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => { bodyRef.current = t.body || ''; setEdit({ ...t }) }}>Edit</button>
-            <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => toggleArchive(t)}>{t.archived_at ? 'Restore' : 'Archive'}</button>
+            {ap.template_edit && <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => { bodyRef.current = t.body || ''; setEdit({ ...t }) }}>Edit</button>}
+            {ap.template_archive && <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => toggleArchive(t)}>{t.archived_at ? 'Restore' : 'Archive'}</button>}
           </div>))}
-        <button className="btn btn-primary" onClick={() => { bodyRef.current = ''; setEdit({ name: '', icon: '📝', description: '' }) }}>＋ New template</button>
+        {ap.template_create && <button className="btn btn-primary" onClick={() => { bodyRef.current = ''; setEdit({ name: '', icon: '📝', description: '' }) }}>＋ New template</button>}
       </>) : <>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ width: 70 }}><label className="kb-lbl">Icon</label><input className="kb-in" value={edit.icon} maxLength={4} onChange={e => setEdit({ ...edit, icon: e.target.value })} style={{ textAlign: 'center', fontSize: 20 }} /></div>
@@ -972,7 +1006,7 @@ function PickTemplateModal({ ctx, folderId, onClose }) {
 }
 
 // ---------- Trash ----------
-function TrashView({ onBack, onOpenArticle, onOpenFolder }) {
+function TrashView({ admin = {}, onBack, onOpenArticle, onOpenFolder }) {
   const [rows, setRows] = useState(null)
   const [names, setNames] = useState({})
   const [err, setErr] = useState('')
@@ -1021,7 +1055,7 @@ function TrashView({ onBack, onOpenArticle, onOpenFolder }) {
         <button className="btn btn-ghost" onClick={onBack}>← Back to folders</button>
         <h2 style={{ margin: 0, fontSize: 18 }}>🗑 Trash</h2>
       </div>
-      <p className="page-sub" style={{ margin: '0 0 14px' }}>Deleted articles and files stay here for 60 days, then they're deleted for good. Only Knowledge Base editors can see Trash.</p>
+      <p className="page-sub" style={{ margin: '0 0 14px' }}>Deleted articles and files stay here for 60 days, then they're deleted for good. Only people with the trash boxes can see it.</p>
       {err && <div className="login-err" role="alert" style={{ marginBottom: 12 }}>{err}</div>}
       {!rows ? <p className="page-sub">Loading…</p> : rows.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', color: 'var(--ink-soft)' }}>Trash is empty.</div>
@@ -1041,8 +1075,8 @@ function TrashView({ onBack, onOpenArticle, onOpenFolder }) {
                     {' · '}<span style={{ color: left <= 7 ? 'var(--failed)' : 'inherit' }}>deleted for good in {left} day{left === 1 ? '' : 's'}</span>
                   </div>
                 </div>
-                <button className="btn btn-primary" style={{ fontSize: 12.5 }} disabled={busy === r.id} onClick={() => restore(r)}>{busy === r.id ? '…' : 'Restore'}</button>
-                <button className="btn btn-ghost" style={{ fontSize: 12.5, color: 'var(--failed)' }} disabled={busy === r.id} onClick={() => forget(r)}>Delete forever</button>
+                {admin.restore && <button className="btn btn-primary" style={{ fontSize: 12.5 }} disabled={busy === r.id} onClick={() => restore(r)}>{busy === r.id ? '…' : 'Restore'}</button>}
+                {admin.purge && <button className="btn btn-ghost" style={{ fontSize: 12.5, color: 'var(--failed)' }} disabled={busy === r.id} onClick={() => forget(r)}>Delete forever</button>}
               </div>
             )
           })}
@@ -1125,22 +1159,29 @@ function ArticleReader({ id, onBack, onEdit, onOpenFolder }) {
           </div>
         )}
       </div>
-      <div className="card" style={{ padding: '14px 20px', marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
+      {(pw.history || pw.reads) && <ArticleExtras id={article.id} history={pw.history} reads={pw.reads} />}
+      {pw.feedback && <div className="card" style={{ padding: '14px 20px', marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Was this helpful?</span>
         <button className="btn btn-ghost" style={{ fontSize: 13, color: myFeedback === true ? 'var(--passed)' : 'var(--ink-soft)' }} onClick={() => sendFeedback(true)}>👍 Yes</button>
         <button className="btn btn-ghost" style={{ fontSize: 13, color: myFeedback === false ? 'var(--failed)' : 'var(--ink-soft)' }} onClick={() => sendFeedback(false)}>👎 No</button>
         {myFeedback !== null && <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>Thanks for the feedback.</span>}
-      </div>
+      </div>}
     </div>
   )
 }
 
 function ArticleEditor({ id, folderId, templateId, onDone, onCancel }) {
   const { user } = useAuth()
+  const [canPublish, setCanPublish] = useState(false)   // 12/4: publishing is its own box
   const [loading, setLoading] = useState(!!id)
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState('draft')
   const [chosenFolder, setChosenFolder] = useState(folderId || '')
+  useEffect(() => {
+    const [t, oid] = id ? ['article', id] : ['folder', chosenFolder]
+    if (!oid) { setCanPublish(false); return }
+    supabase.rpc('kb_powers', { p_type: t, p_id: oid }).then(({ data }) => setCanPublish(!!data?.publish))
+  }, [id, chosenFolder])
   const [folders, setFolders] = useState([])
   const [allTags, setAllTags] = useState([])
   const [topicTagIds, setTopicTagIds] = useState([])
@@ -1290,7 +1331,8 @@ function ArticleEditor({ id, folderId, templateId, onDone, onCancel }) {
 
       <div style={{ display: 'flex', gap: 10, position: 'sticky', bottom: 0, background: 'var(--canvas)', padding: '12px 0' }}>
         <button className="btn btn-ghost" onClick={() => save(false)} disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button>
-        <button className="btn btn-primary" onClick={() => save(true)} disabled={busy}>Publish</button>
+        {canPublish ? <button className="btn btn-primary" onClick={() => save(true)} disabled={busy}>Publish</button>
+          : <span className="page-sub" style={{ alignSelf: 'center', fontSize: 12.5 }}>Saved as a draft — someone with the Publish box makes it visible.</span>}
         {id && <button className="btn btn-ghost" style={{ marginLeft: 'auto', color: 'var(--failed)' }} disabled={busy} onClick={async () => {
           if (!window.confirm('Move this article to Trash?\n\nIts attached files go with it. Editors can restore it from 🗑 Trash for 60 days.')) return
           setBusy(true)
@@ -1335,7 +1377,7 @@ function KbNav({ ctx, active, hideNew = false }) {
   const [secPw, setSecPw] = useState({})
   useEffect(() => { kb.sections.forEach(s => supabase.rpc('kb_can', { p_action: 'create', p_type: 'section', p_id: s.id }).then(({ data }) => setSecPw(p => ({ ...p, [s.id]: !!data })))) }, [kb.sections])
   const canFolder = kb.sections.filter(s => secPw[s.id])
-  const anyWrite = canFolder.length > 0 || kb.admin.sections || kb.admin.templates || kb.admin.restore || kb.folders.length > 0
+  const anyWrite = canFolder.length > 0 || kb.admin.sections || kb.admin.templates || kb.admin.trash || kb.folders.length > 0
   return (
     <div className="kbh-nav">
       <button className={'kbh-tab' + (active === 'all' ? ' on' : '')} onClick={() => go({})}>🗂 All Resources</button>
@@ -1352,10 +1394,10 @@ function KbNav({ ctx, active, hideNew = false }) {
             <MI icon="⬆" onClick={() => setModal({ kind: 'pickFolder', then: 'file' })} sub="PDFs, docs, images, spreadsheets…">Upload files</MI>
             <MI icon="🎬" onClick={() => setModal({ kind: 'pickFolder', then: 'recording' })} sub="Audio or video">Upload a recording</MI>
           </>}
-          {(kb.admin.sections || kb.admin.templates || kb.admin.restore) && <div style={{ borderTop: '1px solid var(--line)', margin: '6px 0', padding: '8px 10px 2px', fontSize: 11.5, fontWeight: 800, color: 'var(--ink-soft)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Manage</div>}
+          {(kb.admin.sections || kb.admin.templates || kb.admin.trash) && <div style={{ borderTop: '1px solid var(--line)', margin: '6px 0', padding: '8px 10px 2px', fontSize: 11.5, fontWeight: 800, color: 'var(--ink-soft)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Manage</div>}
           {kb.admin.sections && <MI icon="⚙" onClick={() => setModal({ kind: 'sections' })} sub="Add, rename, reorder">Sections</MI>}
           {kb.admin.templates && <MI icon="📝" onClick={() => setModal({ kind: 'templates' })} sub="Your article templates">Templates</MI>}
-          {kb.admin.restore && <MI icon="🗑" onClick={() => go({ view: 'trash' })} sub="Restore deleted items">Trash</MI>}
+          {kb.admin.trash && <MI icon="🗑" onClick={() => go({ view: 'trash' })} sub="Restore deleted items">Trash</MI>}
         </Drop>
       )}
     </div>
@@ -1472,5 +1514,34 @@ function PickFolderModal({ ctx, then, onClose }) {
       </select>
       <input ref={fileRef} type="file" multiple hidden accept={then === 'recording' ? 'audio/*,video/*' : undefined} onChange={onFiles} />
     </KbModal>
+  )
+}
+
+
+// ---------- Past versions + who read it (12/4: each has its own box) ----------
+function ArticleExtras({ id, history, reads }) {
+  const [tab, setTab] = useState(null), [rows, setRows] = useState(null)
+  useEffect(() => {
+    if (!tab) return
+    setRows(null)
+    const names = supabase.from('profiles').select('id, full_name')
+    const q = tab === 'history'
+      ? supabase.from('kb_revisions').select('id, title, edited_by, created_at').eq('article_id', id).order('created_at', { ascending: false }).limit(50)
+      : supabase.from('kb_article_reads').select('profile_id, read_at').eq('article_id', id).order('read_at', { ascending: false }).limit(500)
+    Promise.all([q, names]).then(([r, n]) => { const nm = Object.fromEntries((n.data || []).map(x => [x.id, x.full_name])); setRows((r.data || []).map(x => ({ ...x, who: nm[x.edited_by || x.profile_id] || 'Someone' }))) })
+  }, [tab, id])
+  return (
+    <div className="card" style={{ padding: '12px 20px', marginTop: 16 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {history && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => setTab(t => t === 'history' ? null : 'history')}>🕘 Past versions</button>}
+        {reads && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => setTab(t => t === 'reads' ? null : 'reads')}>👀 Who read it</button>}
+      </div>
+      {tab && (!rows ? <p className="page-sub">Loading…</p> : rows.length === 0 ? <p className="page-sub">{tab === 'history' ? 'No earlier versions yet.' : 'Nobody has opened it yet.'}</p> : (
+        <div style={{ marginTop: 8, display: 'grid', gap: 4, fontSize: 13 }}>
+          {rows.map((r, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--line-soft)', padding: '4px 0' }}>
+            <span>{tab === 'history' ? <>{r.title || '(untitled)'} <span className="page-sub">· {r.who}</span></> : r.who}</span>
+            <span className="page-sub">{new Date(r.created_at || r.read_at).toLocaleString()}</span></div>)}
+        </div>))}
+    </div>
   )
 }
