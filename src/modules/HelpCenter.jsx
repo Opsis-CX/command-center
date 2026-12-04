@@ -30,6 +30,22 @@ const STATUSES = [
 ]
 const statusMeta = (s) => STATUSES.find(x => x[0] === s) || STATUSES[0]
 
+// ---- CSV download ----
+function csvEscape(v) {
+  if (v === null || v === undefined) return ''
+  const s = String(v).replace(/"/g, '""')
+  return /[",\r\n]/.test(s) ? `"${s}"` : s
+}
+function downloadCSV(filename, rows) {
+  const csv = rows.map(r => r.map(csvEscape).join(',')).join('\r\n')
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = filename
+  document.body.appendChild(a); a.click(); document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
 // ---- SLA ----
 // Business hours for the first-response clock. Adjust here as policy changes.
 const BUSINESS = { tz: 'America/New_York', startHour: 9, endHour: 18, days: [1, 2, 3, 4, 5] } // Mon–Fri 9a–6p ET
@@ -179,6 +195,23 @@ function TicketList({ me, isStaff }) {
     return t.status === statusFilter
   })
 
+  // Downloads exactly the tickets currently shown (respects the status + category filters).
+  function exportCSV() {
+    const rows = [['Ticket #', 'Requester', 'Assignee', 'Category', 'Subject', 'Status', 'Priority', 'Created', 'Resolved']]
+    visible.forEach(t => rows.push([
+      t.ticket_number,
+      t.requester_id ? nameOf(t.requester_id) : '',
+      t.assignee_id ? nameOf(t.assignee_id) : 'Unassigned',
+      catLabel(t.category),
+      t.subject,
+      statusMeta(t.status)[1],
+      t.priority ?? '',
+      t.created_at || '',
+      t.resolved_at || '',
+    ]))
+    downloadCSV(`help-center-tickets-${new Date().toISOString().slice(0, 10)}.csv`, rows)
+  }
+
   if (loading) return <p className="page-sub">Loading tickets…</p>
   if (err) return <div className="card" style={{ borderColor: 'var(--failed)' }}><b style={{ color: 'var(--failed)' }}>Couldn't load.</b> <span className="page-sub">{err}</span></div>
 
@@ -200,6 +233,8 @@ function TicketList({ me, isStaff }) {
           {CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <span className="page-sub" style={{ fontSize: 12, marginLeft: 'auto' }}>{visible.length} ticket{visible.length !== 1 ? 's' : ''}</span>
+        <button className="btn btn-ghost" onClick={exportCSV} disabled={visible.length === 0}
+          title="Download the tickets shown here as a spreadsheet file">Download as CSV</button>
       </div>
 
       {visible.length === 0 ? (
