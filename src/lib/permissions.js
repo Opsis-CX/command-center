@@ -120,6 +120,10 @@ const MATRIX = {
   // Who's On (live check-ins + team presence) — everyone EXCEPT agents, support
   // (and clients, who have no sidebar). Also read by LiveStatus.jsx internally.
   'live_status': ['asc', 'certification', 'quality', 'marketing', 'sales', 'admin'],
+  // Polls & Surveys (2026-12-03). Everyone can open the page to answer what's sent to them;
+  // building/sending is staff only. DB mirror: forms_insert policy uses is_staff().
+  'forms': ['agent', ...STAFF],
+  'forms.manage': STAFF,
 }
 // can(role, "schedule.create_schedules") -> boolean
 export function can(role, perm) {

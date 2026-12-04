@@ -60,6 +60,8 @@ import TeamFavorites from './modules/TeamFavorites'
 import Meetings from './modules/Meetings'
 import TimeAdmin from './modules/TimeAdmin'
 import NewHireSurvey from './modules/NewHireSurvey'
+// Polls, Surveys & Forms (2026-12-03) — builder, answer page, results/gallery, public link /f/:token
+import { FormsHome, FormBuilder, FormRespond, FormResults, PublicForm } from './modules/Forms'
 // GarageCo CSR coaching scorecards (2026-09-27). One module, three views:
 // CSR (own only), client manager (their brand / all brands), Opsis QA staff (edit).
 import CsrScorecard from './modules/CsrScorecard'
@@ -200,7 +202,7 @@ export default function App() {
   // signed in can reach the application and assessment forms.
   // /sms-consent is the agent SMS opt-in page — public on purpose (carrier/Twilio
   // review). Note it's an exact match: the admin report at /sms-consents is NOT public.
-  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech'] // /tech/:token = FSM tech/rep phone page (secret link)
+  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech', '/f'] // /f/:token = public poll/survey/form link // /tech/:token = FSM tech/rep phone page (secret link)
   const isPublic = publicPaths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
   // /mock-call is public ONLY for someone with no session at all (the legacy
   // emailed link). Anyone signed in — client portal, trainee, staff — must fall
@@ -220,6 +222,7 @@ export default function App() {
         <Route path="/assessment" element={<AssessmentForm />} />
         <Route path="/sms-consent" element={<SmsConsentForm />} />
         <Route path="/tech/:token" element={<TechDay />} />
+        <Route path="/f/:token" element={<PublicForm />} />
         <Route path="/mock-call/:appId" element={<MockCallRoute />} />
         <Route path="/mock-call" element={<Login />} />
       </Routes>
@@ -608,6 +611,12 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                   notification link and see only the form; admins/reporting also get
                   the aggregate results below it. Responses are anonymous by DB design. */}
               <Route path="/survey" element={<NewHireSurvey />} />
+              {/* Polls & Surveys — everyone answers what's sent to them; staff build (RLS enforces both). */}
+              <Route path="/forms" element={<FormsHome />} />
+              <Route path="/forms/new" element={<FormBuilder key="new" />} />
+              <Route path="/forms/:id/edit" element={<FormBuilder />} />
+              <Route path="/forms/:id/results" element={<FormResults />} />
+              <Route path="/forms/:id" element={<FormRespond />} />
               <Route path="/tokens" element={canAny(appRole, 'tokens') ? <Tokens /> : <NoAccess />} />
               <Route path="/get-to-know-you" element={<TeamFavorites />} />{/* everyone; RLS lets you write only your own card */}
               <Route path="/reporting" element={canAny(appRole, 'reporting') ? <Reporting /> : <NoAccess />} />
@@ -651,12 +660,13 @@ function titleFor(path) {
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Roles & permissions', '/service-account': 'Service account',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so
   // existing bookmarks keep working, but every nested tab should still read
   // "Sales" in the header rather than falling through to "Command Center".
   if (path.startsWith('/sales/')) return 'Sales'
+  if (path.startsWith('/forms/')) return 'Polls & Surveys'
   return map[path] || 'Command Center'
 }
