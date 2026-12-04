@@ -1379,14 +1379,10 @@ function XmFrame() {
     return { left: ax - fx * pw, top: ay - fy * phh, w: pw, h: phh }
   } })
   const trail = (dir, from) => { const m = `linear-gradient(${dir}, #000 ${from}%, transparent 100%)`; return { WebkitMaskImage: m, maskImage: m } }
-  const pieces = [
-    // the garlands trail off softly where they end instead of stopping in a straight line
-    piece('corner_tl', base('corner_tl') * .84, left - 14, top - 8, 2 / 392, 22 / 275, { style: trail('to right', 62), skip: (fx) => fx > .8 }),
-    piece('corner_tr', base('corner_tr') * .9, right + 6, top - 10, 920 / 935, 22 / 365, { style: trail('to left', 78), skip: (fx) => fx < .16 }),
-    // The painted snowman bottom-left was removed on 2026-12-01 (Brittney): it sat over the chat list.
-    piece('corner_br', base('corner_br') * 1.5, main.right + 14, bottom + 4, 1, 1),
-  ]
-  layoutRef.current = pieces
+  // The garlands top-left / top-right and the branch bottom-right were removed on 12/4 (Brittney);
+  // only the twinkly border stays. (The snowman bottom-left was removed 12/1.)
+  const pieces = []
+  layoutRef.current = null
   const pos = { position: 'fixed', pointerEvents: 'none', transition: 'width .3s, height .3s, left .3s, top .3s' }
   return (
     // zIndex 29: just under the app's header (z-index 30), so menus that open from the header — like the
