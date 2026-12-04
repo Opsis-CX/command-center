@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { usingNewPermissions, hasPerm } from '../lib/permissions'
+// 12/4: each Meetings action is its own box (old rules when the new system is off)
+const mBox = (k, old) => usingNewPermissions() ? hasPerm(k) : old
 
 // ============================================================
 // Meetings — in-app notetaker (Phase 1). Upload audio or paste a transcript;
@@ -75,7 +78,7 @@ function StatusBadge({ status }) {
 function CopyShareLink({ meeting, compact }) {
   const [copied, setCopied] = useState(false)
   const url = shareUrl(meeting)
-  if (!url || !hasRecording(meeting)) return null
+  if (!url || !hasRecording(meeting) || !mBox('meetings.share', true)) return null
 
   async function onCopy(e) {
     e.preventDefault()
@@ -433,6 +436,7 @@ function NewMeeting({ clients, userId, busy, setBusy, onCancel, onDone, onError 
 // ---------- Shareable recording link ----------
 function ShareCard({ meeting }) {
   const url = shareUrl(meeting)
+  if (!mBox('meetings.share', true)) return null
   const has = hasRecording(meeting)
 
   if (!has) {
@@ -463,7 +467,10 @@ function ShareCard({ meeting }) {
 // ---------- Meeting detail ----------
 function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted }) {
   const { meeting, items } = detail
-  const { isAdmin } = useAuth()
+  const { isAdmin: wasAdmin, user } = useAuth()
+  const isAdmin = mBox('meetings.tasks', wasAdmin)   // action items / Turri auto-assign
+  const mineM = !!meeting?.created_by && meeting.created_by === user?.id
+  const canEditM = mineM || mBox('meetings.edit', true), canDelM = mineM || mBox('meetings.delete_any', wasAdmin)
   const [showTranscript, setShowTranscript] = useState(false)
   // Turri auto-assign (2026-10-28): proposals per item, admin review, preview/live switch
   const usesTurri = items.some(i => i.auto_status && i.auto_status !== 'manual')
@@ -571,9 +578,9 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
               <a className="btn btn-ghost" href={shareUrl(meeting)} target="_blank" rel="noopener noreferrer"
                 title="Open the recording in a new tab" style={{ textDecoration: 'none' }}>▶ Play recording</a>
             )}
-            <button className="btn btn-ghost" onClick={reprocess} disabled={working} title="Re-run summary + action items">
+            {canEditM && <button className="btn btn-ghost" onClick={reprocess} disabled={working} title="Re-run summary + action items">
               {busy === 'processing' ? 'Working…' : '↻ Re-summarize'}
-            </button>
+            </button>}
             {canSendBot && (
               <button className="btn btn-primary" onClick={sendNotetaker} disabled={working} title="Send the notetaker into this meeting now (or at its start time if it hasn't started)">
                 {busy === 'sending' ? 'Sending…' : meeting.status === 'new' ? '🎙️ Send notetaker' : '↻ Retry notetaker'}
@@ -584,7 +591,7 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
                 {busy === 'cancelling' ? 'Removing…' : '✖ Remove notetaker'}
               </button>
             )}
-            <button className="btn btn-ghost" onClick={del} disabled={working} style={{ color: 'var(--failed, #b42318)' }}>Delete</button>
+            {canDelM && <button className="btn btn-ghost" onClick={del} disabled={working} style={{ color: 'var(--failed, #b42318)' }}>Delete</button>}
           </div>
         </div>
         {meeting.status === 'error' && meeting.error && (

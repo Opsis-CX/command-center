@@ -68,6 +68,9 @@ export default function Updates() {
   const { user, isAdmin, appRole } = useAuth()
   // Admins, ASCs and Certification post updates and see Archived (matches can_post_updates() in the DB).
   // Who can post: the "Create updates" checkbox (new permissions), otherwise Admins / ASC / Certification as before.
+  // 12/4: each Updates action is its own box (old rules when the new system is off)
+  const nw = usingNewPermissions()
+  const box = (k, old) => nw ? hasPerm(k) : old
   const canPost = usingNewPermissions() ? hasPerm('updates.create')
     : (!!isAdmin || String(appRole || '').toLowerCase().split(',').map(r => r.trim()).some(r => ['admin', 'asc', 'certification'].includes(r)))
   const [items, setItems] = useState(null)
@@ -212,7 +215,7 @@ export default function Updates() {
             </select>
           )
         })()}
-        {canPost && <span style={{ ...chip(tab === 'archived', '#64748B'), marginLeft: 'auto' }} onClick={() => setFilter('archived')}>🗄 Archived</span>}
+        {box('updates.archive_view', canPost) && <span style={{ ...chip(tab === 'archived', '#64748B'), marginLeft: 'auto' }} onClick={() => setFilter('archived')}>🗄 Archived</span>}
       </div>
       {tab === 'archived' && <p className="page-sub" style={{ margin: '-6px 0 12px', fontSize: 12.5 }}>Updates move here after 30 days (pinned ones stay active) and are removed 9 days later. Only people who can post updates see this.</p>}
 
@@ -232,9 +235,9 @@ export default function Updates() {
                       <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#fff', background: cm.color, borderRadius: 999, padding: '2px 9px' }}>{cm.label}</span>
                       <span style={{ fontWeight: 700, fontSize: 15.5 }}>{a.title}</span>
                       <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                        {(mine || isAdmin) && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px' }} onClick={() => togglePin(a)}>{a.pinned ? 'Unpin' : 'Pin'}</button>}
-                        {(mine || isAdmin) && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px' }} onClick={() => { setEditing(a); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Edit</button>}
-                        {(mine || isAdmin) && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px', color: 'var(--failed)' }} onClick={() => remove(a)}>Delete</button>}
+                        {box('updates.pin', mine || isAdmin) && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px' }} onClick={() => togglePin(a)}>{a.pinned ? 'Unpin' : 'Pin'}</button>}
+                        {(mine || box('updates.edit_any', isAdmin)) && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px' }} onClick={() => { setEditing(a); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Edit</button>}
+                        {(mine || box('updates.delete_any', isAdmin)) && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px', color: 'var(--failed)' }} onClick={() => remove(a)}>Delete</button>}
                       </span>
                     </div>
                     {a.body && <RichContent html={a.body} />}
@@ -252,13 +255,13 @@ export default function Updates() {
                         <input type="checkbox" checked={readByMe(a)} disabled={readByMe(a)} onChange={() => markRead(a)} />
                         {readByMe(a) ? '✓ You read this' : 'Mark as read'}
                       </label>
-                      {(mine || isAdmin) && (
+                      {(mine || box('updates.reads', isAdmin)) && (
                         <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px' }} onClick={() => toggleReaders(a)}>
                           👁 {(reads[a.id] || []).length} read {openReaders === a.id ? '▴' : '▾'}
                         </button>
                       )}
                     </div>
-                    {openReaders === a.id && (mine || isAdmin) && (
+                    {openReaders === a.id && (mine || box('updates.reads', isAdmin)) && (
                       <ReaderPanel reads={reads[a.id] || []} roster={roster[a.id]} names={names} meId={user?.id} />
                     )}
                   </div>
@@ -377,7 +380,8 @@ function Composer({ user, teams, editItem, onPosted, onCancel }) {
         <div>
           <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--ink-soft)', marginBottom: 6 }}>Who should see this?</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
-            {[['internal', '🏢', 'Internal only', 'Everyone except agents'], ['everyone', '🌎', 'Internal + Agents', 'Everyone']].map(([k, ic, l, d]) => (
+            {[['internal', '🏢', 'Internal only', 'Everyone except agents'], ['everyone', '🌎', 'Internal + Agents', 'Everyone']]
+              .filter(([k]) => !usingNewPermissions() || hasPerm(k === 'internal' ? 'updates.post_internal' : 'updates.post_everyone') || kind === k).map(([k, ic, l, d]) => (
               <button key={k} type="button" onClick={() => setKind(k)}
                 style={{ textAlign: 'left', borderRadius: 10, padding: '9px 11px', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--ink)',
                   border: '1.5px solid ' + (kind === k ? 'var(--accent)' : 'var(--line)'), background: kind === k ? 'var(--accent-bg)' : 'var(--surface)' }}>
@@ -410,10 +414,10 @@ function Composer({ user, teams, editItem, onPosted, onCancel }) {
               ))}
             </div>
           )}
-          <label className="btn btn-ghost" style={{ fontSize: 12, cursor: 'pointer', display: 'inline-flex', width: 'fit-content' }}>
+          {(!usingNewPermissions() || hasPerm('updates.media')) && <label className="btn btn-ghost" style={{ fontSize: 12, cursor: 'pointer', display: 'inline-flex', width: 'fit-content' }}>
             🖼 Add photo / video
             <input ref={fileRef} type="file" accept="image/*,video/*" multiple onChange={handleFiles} style={{ display: 'none' }} />
-          </label>
+          </label>}
           {uploading && <span style={{ fontSize: 12, color: 'var(--ink-soft)', marginLeft: 10 }}>{uploading}</span>}
         </div>
 
