@@ -66,6 +66,9 @@ export default function Social() {
   const [err, setErr] = useState('')
   const [toast, setToast] = useState('')
   const fileRef = useRef(null)
+  const editorRef = useRef(null)
+  const captionRef = useRef(null)
+  const [glow, setGlow] = useState(false)
   const timer = useRef(null)
   const flash = t => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 3500) }
 
@@ -179,7 +182,12 @@ export default function Social() {
       account_ids: (p.account_ids || []).filter(id => acctById[id]), campaign: p.campaign || '',
       when: copy || !p.scheduled_at ? blank().when : toLocalInput(p.scheduled_at),
     })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // The app scrolls inside .main, not the window, so bring the editor itself into view.
+    setTimeout(() => {
+      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      captionRef.current?.focus({ preventScroll: true })
+      setGlow(true); setTimeout(() => setGlow(false), 1500)
+    }, 0)
   }
 
   async function retry(p) {
@@ -240,12 +248,12 @@ export default function Social() {
             {isAdmin && configured === false && <div style={{ fontSize: 13, marginTop: 8, opacity: 0.8 }}>Waiting on setup: the Meta app ID and secret need to be saved in integration_secrets (meta_app_id, meta_app_secret).</div>}
           </div>
 
-          <div style={{ ...panel, marginBottom: 18 }}>
+          <div ref={editorRef} style={{ ...panel, marginBottom: 18, scrollMarginTop: 12, transition: 'box-shadow .3s', boxShadow: glow ? '0 0 0 3px var(--brand, #1F6F5C)' : panel.boxShadow }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{f.id ? 'Edit post' : 'New post'}</h2>
               {f.id && <button style={btn} onClick={() => setF(blank())}>Cancel edit</button>}
             </div>
-            <textarea value={f.caption} onChange={e => set('caption', e.target.value)} rows={6} placeholder="Write your caption… emojis and #hashtags welcome" style={{ ...input, resize: 'vertical' }} />
+            <textarea ref={captionRef} value={f.caption} onChange={e => set('caption', e.target.value)} rows={6} placeholder="Write your caption… emojis and #hashtags welcome" style={{ ...input, resize: 'vertical' }} />
             <div style={{ fontSize: 12, opacity: 0.65, textAlign: 'right', color: f.caption.length > IG_MAX ? '#DC2626' : undefined }}>{f.caption.length} / {IG_MAX}</div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '8px 0 12px' }}>
