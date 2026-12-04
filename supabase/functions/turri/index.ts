@@ -450,7 +450,7 @@ DATA YOU CAN READ
 ${catalog}
 ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.extra_instructions}` : ""}`;
 
-  async function engine(msgs: any[]) {
+  async function engine(msgs: any[], noTools = false) {
     const gateway = s.provider === "gateway";
     const key = gateway ? Deno.env.get("AI_GATEWAY_API_KEY") : Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) throw new Error(gateway ? "AI_GATEWAY_API_KEY is not set." : "ANTHROPIC_API_KEY is not set.");
@@ -460,7 +460,7 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
         "content-type": "application/json", "anthropic-version": "2023-06-01",
         ...(gateway ? { Authorization: `Bearer ${key}` } : { "x-api-key": key }),
       },
-      body: JSON.stringify({ model: s.model, max_tokens: 2000, system, tools, messages: msgs }),
+      body: JSON.stringify({ model: s.model, max_tokens: 4000, system, tools, messages: msgs, ...(noTools ? { tool_choice: { type: "none" } } : {}) }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data?.error?.message || `Engine error ${r.status}`);
@@ -470,7 +470,8 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
   async function run(convo: any[]) {
     const toolsUsed: any[] = [];
     let inTok = 0, outTok = 0, final = "";
-    for (let i = 0; i < 10; i++) {
+    let answered = false;
+    for (let i = 0; i < 12; i++) {
       const resp = await engine(convo);
       inTok += resp?.usage?.input_tokens || 0;
       outTok += resp?.usage?.output_tokens || 0;
@@ -500,8 +501,27 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
         convo = [...convo, { role: "assistant", content: resp.content }, { role: "user", content: results }];
         continue;
       }
+      // Cut off mid-thought (e.g. a huge lookup): don't post the fragment, wrap up below instead.
+      if (resp.stop_reason === "max_tokens") break;
       final = (resp.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+      answered = true;
       break;
+    }
+    // Out of lookups: never post a half-finished working note. Make her answer with what she has.
+    if (!answered) {
+      const wrapUp = mode === "post"
+        ? "Stop looking things up. Write the finished post now with what you found (only the post)."
+        : "Stop looking things up now. Write your final reply with what you found so far: lead with the answer, give the key numbers, and say plainly if something couldn't be checked. No 'let me…' or working notes.";
+      try {
+        const last = convo[convo.length - 1];
+        const msgs = last?.role === "user" && Array.isArray(last.content)
+          ? [...convo.slice(0, -1), { role: "user", content: [...last.content, { type: "text", text: wrapUp }] }]
+          : [...convo, { role: "user", content: wrapUp }];
+        const resp = await engine(msgs, true);
+        inTok += resp?.usage?.input_tokens || 0;
+        outTok += resp?.usage?.output_tokens || 0;
+        final = (resp.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+      } catch (_) { final = ""; }
     }
     return { final, skipped: null as string | null, toolsUsed, inTok, outTok };
   }
@@ -803,6 +823,46 @@ async function dispatch(userClient: SupabaseClient, payload: any) {
   return json({ ok: true, issue: issue.number, url: issue.html_url });
 }
 
+// An approver clicks "Merge into staging" on the Turri requests page (Brittney 12/4: no trip to GitHub).
+async function mergePr(userClient: SupabaseClient, payload: any) {
+  const { data: can } = await userClient.rpc("is_turri_approver");
+  if (!can) return json({ error: "Only Turri's approvers can do this." }, 403);
+  const { data: r } = await admin.from("turri_requests").select("*").eq("id", String(payload?.request_id || "")).maybeSingle();
+  if (!r) return json({ error: "Request not found." }, 404);
+  if (r.status === "done") return json({ ok: true, status: "done" });
+  if (r.status !== "review" || !r.github_pr) return json({ error: "There's no finished change to merge for this request yet." }, 400);
+  let pr: any;
+  try { pr = await gh(`/repos/${GH_REPO}/pulls/${r.github_pr}`); } catch (e) { return json({ error: String((e as Error).message || e) }, 502); }
+  // Only ever merge Claude's own branch for THIS request, into staging.
+  const head = String(pr?.head?.ref || "");
+  if (pr?.base?.ref !== "staging" || !head.startsWith("claude/") || !head.includes(`issue-${r.github_issue}`)) {
+    return json({ error: "That pull request doesn't look like Claude's change for this request, so I won't merge it. Check it on GitHub." }, 400);
+  }
+  if (!pr.merged) {
+    if (pr.state !== "open") return json({ error: "That pull request was closed without merging." }, 400);
+    if (pr.mergeable === false) return json({ error: "GitHub says this change conflicts with staging. Ask Claude to update it (comment @claude on the pull request), or merge it on GitHub." }, 409);
+    try {
+      await gh(`/repos/${GH_REPO}/pulls/${r.github_pr}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", sha: pr.head.sha }) });
+    } catch (e) {
+      const msg = String((e as Error).message || e);
+      const hint = /403|Resource not accessible/i.test(msg) ? " (Turri's GitHub key needs \"Contents\" and \"Pull requests\" set to Read and write.)" : "";
+      return json({ error: `GitHub wouldn't merge it: ${msg}${hint}` }, 502);
+    }
+  }
+  const myId = (await userClient.auth.getUser()).data.user?.id || null;
+  const { data: me } = await admin.from("profiles").select("full_name").eq("id", myId || "").maybeSingle();
+  const { data: upd } = await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), done_by: myId })
+    .eq("id", r.id).neq("status", "done").select("id");
+  if (upd?.length && r.channel_id) {
+    await admin.rpc("turri_reply", {
+      p_channel: r.channel_id, p_parent: r.thread_id,
+      p_body: `<p>✅ <strong>Done.</strong> ${esc(me?.full_name || "An approver")} merged the change into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${r.github_pr}</a>). It reaches the live Command Center with the next staging → live update.</p>`,
+      p_notify: r.asker_id ? [r.asker_id] : [], p_title: null,
+    });
+  }
+  return json({ ok: true, status: "done" });
+}
+
 async function githubPr(payload: any) {
   const n = Number(payload?.pr);
   if (!Number.isInteger(n) || n <= 0) return json({ error: "pr required" }, 400);
@@ -821,14 +881,16 @@ async function githubPr(payload: any) {
   const approvers: string[] = ((await loadSettings()) as any).approver_ids || [];
   if (pr.merged) {
     if (r.status === "done") return json({ ok: true, skipped: "already done" });
-    await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), github_pr: n, github_pr_url: pr.html_url }).eq("id", r.id);
-    await post(`<p>✅ <strong>Done.</strong> The change was merged into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>). It reaches the live Command Center with the next staging → live update.</p>`, r.asker_id ? [r.asker_id] : []);
+    const { data: upd } = await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), github_pr: n, github_pr_url: pr.html_url })
+      .eq("id", r.id).neq("status", "done").select("id");
+    if (upd?.length) await post(`<p>✅ <strong>Done.</strong> The change was merged into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>). It reaches the live Command Center with the next staging → live update.</p>`, r.asker_id ? [r.asker_id] : []);
     return json({ ok: true, status: "done" });
   }
   if (pr.state === "open") {
+    const link = `/turri-requests?id=${r.id}`;
     if (r.github_pr === n && r.status === "review") return json({ ok: true, skipped: "already posted" });
     await admin.from("turri_requests").update({ status: "review", github_pr: n, github_pr_url: pr.html_url }).eq("id", r.id);
-    await post(`<p>🔎 <strong>Ready to review.</strong> Claude built the change: <a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>. Brittney, Becky or Corinne: merge it into staging when it looks right, and I'll mark this done.</p>`, approvers);
+    await post(`<p>🔎 <strong>Ready to review.</strong> Claude built the change: <a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>. Brittney, Becky or Corinne: when it looks right, click <strong>Merge into staging</strong> on the <a href="${link}" target="_blank" rel="noopener noreferrer">Turri requests page</a> and I'll mark this done.</p>`, approvers);
     return json({ ok: true, status: "review" });
   }
   return json({ ok: true, skipped: `pr ${pr.state}` });
@@ -896,6 +958,9 @@ Deno.serve(async (req: Request) => {
     const r = await runOne(post, "manual", settings, sources);
     return json(r, r.ok ? 200 : 500);
   }
+
+  // ---- Merge Claude's finished change into staging ----
+  if (payload?.action === "merge_pr") return await mergePr(userClient, payload);
 
   // ---- Send an approved (non-setting) request to Claude ----
   if (payload?.action === "dispatch") return await dispatch(userClient, payload);
