@@ -1,14 +1,16 @@
 import { Fragment, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { canAny } from '../lib/permissions'
+import { canAny, usingNewPermissions, hasPerm } from '../lib/permissions'
 
 // Certifications: list, create (assign by tag), and delete.
 export default function Certifications() {
   const { appRole } = useAuth()
   // Certification staff and admins manage certifications (permission
   // 'certifications.all'); everyone else sees them read-only.
-  const canEdit = canAny(appRole, 'certifications.all')
+  const canEdit = usingNewPermissions() ? hasPerm('learning.cert_edit') : canAny(appRole, 'certifications.all')
+  const canDel = usingNewPermissions() ? hasPerm('learning.cert_delete') : canEdit      // 12/4: separate boxes
+  const canRecords = usingNewPermissions() ? hasPerm('learning.records') : true
   const [certs, setCerts] = useState([])
   const [records, setRecords] = useState([])
   const [tags, setTags] = useState([])
@@ -112,12 +114,12 @@ export default function Certifications() {
                 <span className="badge passed">{s.passed} passed</span>
                 <span className="badge failed">{s.failed} failed</span>
               </div>
-              {canEdit && (
+              {(canEdit || canDel) && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                  <button className="btn btn-ghost" style={{ fontSize: 12.5, padding: '6px 12px' }}
-                    onClick={() => setEditCert(cert)}>Edit</button>
-                  <button className="btn btn-ghost" style={{ color: 'var(--failed)', borderColor: 'var(--failed-bg)', fontSize: 12.5, padding: '6px 12px' }}
-                    onClick={() => deleteCert(cert)}>Delete</button>
+                  {canEdit && <button className="btn btn-ghost" style={{ fontSize: 12.5, padding: '6px 12px' }}
+                    onClick={() => setEditCert(cert)}>Edit</button>}
+                  {canDel && <button className="btn btn-ghost" style={{ color: 'var(--failed)', borderColor: 'var(--failed-bg)', fontSize: 12.5, padding: '6px 12px' }}
+                    onClick={() => deleteCert(cert)}>Delete</button>}
                 </div>
               )}
             </div>
@@ -125,9 +127,9 @@ export default function Certifications() {
         })}
       </div>
 
-      {!loading && !err && <CertMatrix records={records} certs={certs} />}
+      {!loading && !err && canRecords && <CertMatrix records={records} certs={certs} />}
 
-      {!loading && !err && <CertJourney />}
+      {!loading && !err && canRecords && <CertJourney />}
 
       {showCreate && canEdit && (
         <CertModal

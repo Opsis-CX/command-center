@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { usingNewPermissions, hasPerm } from '../lib/permissions'   // 12/4: course boxes
 import { RichEditor, RichContent } from '../lib/RichEditor'
 import { useAuth } from '../lib/auth'
 import { exportCoursePdf } from '../lib/courseExport'
@@ -167,7 +168,7 @@ export default function CourseBuilder() {
           <h1 className="page-title">Course builder</h1>
           <p className="page-sub">Build the lessons and quiz agents complete to earn a certification.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setCreating(true)}>+ New course</button>
+        {(!usingNewPermissions() || hasPerm('learning.course_create')) && <button className="btn btn-primary" onClick={() => setCreating(true)}>+ New course</button>}
       </div>
 
       {err && <div className="card" style={{ borderColor: 'var(--failed)', marginBottom: 16 }}>
@@ -213,7 +214,7 @@ export default function CourseBuilder() {
                     </div>
                   </>}
                 </div>
-                <button className="btn btn-ghost" style={{ color: 'var(--failed)', borderColor: 'var(--failed-bg)' }} onClick={() => deleteCourse(c.id, c.title)}>Delete</button>
+                {(!usingNewPermissions() || hasPerm('learning.course_delete')) && <button className="btn btn-ghost" style={{ color: 'var(--failed)', borderColor: 'var(--failed-bg)' }} onClick={() => deleteCourse(c.id, c.title)}>Delete</button>}
               </div>
             </div>
           ))}

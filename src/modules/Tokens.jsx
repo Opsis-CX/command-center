@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can } from '../lib/permissions'
+import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 
 // ============================================================
 // TOKENS — employee rewards (Connecteam Tokens, rebuilt).
@@ -51,8 +51,13 @@ export default function Tokens() {
   const { user, isAdmin, appRole } = useAuth()
   // Multi-role users (e.g. 'asc,marketing') never matched the exact-string check,
   // so the Award tab was hidden for them (task "App Fixes", Alyssa, 2026-08-25).
-  const canAward = isAdmin || rolesOf(appRole).some((r) => AWARD_ROLES.includes(r))
-  const canViewLedger = isAdmin || can(appRole, 'tokens.ledger')
+  // 12/4: with Access & Permissions on, each Tokens action is its own box (no admin shortcut)
+  const NEWP = usingNewPermissions()
+  const canAward = NEWP ? hasPerm('rewards.award') : (isAdmin || rolesOf(appRole).some((r) => AWARD_ROLES.includes(r)))
+  const canViewLedger = NEWP ? hasPerm('rewards.ledger') : (isAdmin || can(appRole, 'tokens.ledger'))
+  const canRedeem = NEWP ? hasPerm('rewards.redeem') : true
+  const adminSubs = NEWP ? ['budgets', 'catalog', 'adjust', 'redemptions', 'settings'].filter(k => hasPerm({ budgets: 'rewards.budget', catalog: 'rewards.catalog', adjust: 'rewards.adjust', redemptions: 'rewards.redemptions', settings: 'rewards.settings' }[k]))
+    : (isAdmin ? ['budgets', 'catalog', 'adjust', 'redemptions', 'settings'] : [])
   const viewAllTokens = canViewAllTokens(isAdmin, appRole)
   const [tab, setTab] = useState('wallet')
 
@@ -64,19 +69,19 @@ export default function Tokens() {
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 18 }}>
         <button style={tabBtn(tab === 'wallet')} onClick={() => setTab('wallet')}>My Wallet</button>
-        <button style={tabBtn(tab === 'redeem')} onClick={() => setTab('redeem')}>Redeem</button>
+        {canRedeem && <button style={tabBtn(tab === 'redeem')} onClick={() => setTab('redeem')}>Redeem</button>}
         {canAward && <button style={tabBtn(tab === 'award')} onClick={() => setTab('award')}>Award</button>}
         <button style={tabBtn(tab === 'leaderboard')} onClick={() => setTab('leaderboard')}>Leaderboard</button>
         {canViewLedger && <button style={tabBtn(tab === 'ledger')} onClick={() => setTab('ledger')}>Awards Log</button>}
-        {isAdmin && <button style={tabBtn(tab === 'admin')} onClick={() => setTab('admin')}>Admin</button>}
+        {adminSubs.length > 0 && <button style={tabBtn(tab === 'admin')} onClick={() => setTab('admin')}>Admin</button>}
       </div>
 
       {tab === 'wallet' && <WalletTab user={user} onRedeem={() => setTab('redeem')} />}
-      {tab === 'redeem' && <RedeemTab user={user} />}
-      {tab === 'award' && canAward && <AwardTab user={user} isAdmin={isAdmin} />}
+      {tab === 'redeem' && canRedeem && <RedeemTab user={user} />}
+      {tab === 'award' && canAward && <AwardTab user={user} isAdmin={NEWP ? false : isAdmin} />}
       {tab === 'leaderboard' && <LeaderboardTab user={user} viewAll={viewAllTokens} />}
       {tab === 'ledger' && canViewLedger && <AdminLedger />}
-      {tab === 'admin' && isAdmin && <AdminTab />}
+      {tab === 'admin' && adminSubs.length > 0 && <AdminTab subs={adminSubs} />}
     </div>
   )
 }
@@ -420,8 +425,8 @@ function LeaderboardTab({ user, viewAll }) {
 }
 
 // ---------------------------------------------------------------- ADMIN
-function AdminTab() {
-  const [sub, setSub] = useState('budgets')
+function AdminTab({ subs = ['budgets', 'catalog', 'adjust', 'redemptions', 'settings'] } = {}) {
+  const [sub, setSub] = useState(subs[0] || 'budgets')
   const [bal, setBal] = useState(null)         // { available_amount, pending_amount, currency } | { error }
   const [balLoading, setBalLoading] = useState(true)
 
@@ -457,17 +462,17 @@ function AdminTab() {
       {low && !bal?.error && <div style={{ marginBottom: 14, fontSize: 13, color: 'light-dark(#b71c1c, #e76464)', fontWeight: 600 }}>⚠ Low balance — top up in Tremendous → Billing → Balance → Add funds.</div>}
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
-        {['budgets', 'catalog', 'adjust', 'redemptions', 'settings'].map(s => (
+        {subs.map(s => (
           <button key={s} style={{ ...tabBtn(sub === s), fontSize: 12.5, padding: '6px 12px' }} onClick={() => setSub(s)}>
             {({ budgets: 'Budgets', catalog: 'Catalog', adjust: 'Adjustments', redemptions: 'Redemptions', settings: 'Tremendous' })[s]}
           </button>
         ))}
       </div>
-      {sub === 'budgets' && <AdminBudgets />}
-      {sub === 'catalog' && <AdminCatalog />}
-      {sub === 'adjust' && <AdminAdjust />}
-      {sub === 'redemptions' && <AdminRedemptions />}
-      {sub === 'settings' && <AdminSettings />}
+      {subs.includes(sub) && sub === 'budgets' && <AdminBudgets />}
+      {subs.includes(sub) && sub === 'catalog' && <AdminCatalog />}
+      {subs.includes(sub) && sub === 'adjust' && <AdminAdjust />}
+      {subs.includes(sub) && sub === 'redemptions' && <AdminRedemptions />}
+      {subs.includes(sub) && sub === 'settings' && <AdminSettings />}
     </div>
   )
 }

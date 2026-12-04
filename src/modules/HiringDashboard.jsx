@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can } from '../lib/permissions'
+import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 // ============================================================
 //  ADMIN HIRING DASHBOARD  (Stage 3)
 //  Kanban pipeline board. Screened-out applicants (out_of_area,
@@ -107,6 +107,9 @@ export default function HiringDashboard() {
   // control requires hiring.all (Certification, Admin). DB read access for ASC is
   // granted via the hiring_*_select RLS policies; write policies exclude them.
   const readOnly = !can(appRole, 'hiring.all')
+  // 12/4: each hiring action is its own box (old rule when the new system is off)
+  const hb = (k) => usingNewPermissions() ? hasPerm(k) : !readOnly
+  const canDecide = hb('hiring.approve'), canMove = hb('hiring.move'), canHold = hb('hiring.hold')
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
@@ -631,8 +634,8 @@ export default function HiringDashboard() {
               {byColumn[col.key].length === 0 && <div style={{ fontSize: 12, color: 'var(--ink-soft)', textAlign: 'center', padding: '16px 0' }}>—</div>}
               {byColumn[col.key].map(app => (
                 <ApplicantCard key={app.id} app={app} onClick={() => setSelected(app)}
-                  onApprove={!readOnly && col.key === 'pending_review' ? () => approve(app) : null}
-                  onDeny={!readOnly && col.key === 'pending_review' ? () => deny(app) : null}
+                  onApprove={canDecide && col.key === 'pending_review' ? () => approve(app) : null}
+                  onDeny={canDecide && col.key === 'pending_review' ? () => deny(app) : null}
                   busy={busy} />
               ))}
             </div>
@@ -661,8 +664,8 @@ export default function HiringDashboard() {
       )}
 
       {selected && <DetailPanel app={selected} onClose={() => setSelected(null)}
-        onApprove={readOnly ? null : approve} onDeny={readOnly ? null : deny} onTransition={readOnly ? null : transition}
-        onMove={readOnly ? null : moveToStep} onRemove={readOnly ? null : removeFromPipeline} onHold={readOnly ? null : setHold}
+        onApprove={canDecide ? approve : null} onDeny={canDecide ? deny : null} onTransition={canMove ? transition : null}
+        onMove={canMove ? moveToStep : null} onRemove={canMove ? removeFromPipeline : null} onHold={canHold ? setHold : null}
         certTags={certTags} busy={busy} />}
     </div>
   )
