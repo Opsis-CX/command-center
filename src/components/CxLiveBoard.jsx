@@ -29,12 +29,15 @@ function chime() {
     o.connect(g); g.connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + 0.22)
   })
 }
-const soundPref = () => { try { return localStorage.getItem('cx_alert_sound') !== 'off' } catch { return true } }
+// chimeDefault (12/4, Supervisor setup): used until the person flips the switch themselves
+let chimeDefault = true
+const soundPref = () => { try { const v = localStorage.getItem('cx_alert_sound'); return v ? v !== 'off' : chimeDefault } catch { return chimeDefault } }
 
 // controls=false (Becky 11/20): the wallboard is informational only — no Listen / Whisper / Barge or TV-link controls.
 // Those live on the Supervisor page.
 // monitor / links (Brittney 12/3, Wallboard setup): turn Listen·Whisper·Barge and TV links on separately; both follow controls when not given.
-export default function CxLiveBoard({ clientId = null, controls = true, monitor, links: linksOn, modes = ['listen', 'whisper', 'barge'] }) {
+export default function CxLiveBoard({ clientId = null, controls = true, monitor, links: linksOn, modes = ['listen', 'whisper', 'barge'], chime: chimeOn }) {
+  if (chimeOn !== undefined) chimeDefault = !!chimeOn
   const canMon = monitor ?? controls, canLinks = linksOn ?? controls
   const voice = useVoice()
   const [m, setM] = useState(null)

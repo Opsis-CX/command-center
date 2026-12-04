@@ -359,7 +359,7 @@ function CallerIds({ d, args, can, reload, onErr, flash }) {
 // Phone setup. The server (cx_emergency_close / cx_emergency_lift) still decides who may change which line.
 // collapsible (Becky 11/20, Supervisor page): folded behind an arrow since it's rarely used; any closed lines still show.
 // Blocked numbers for the Supervisor page (go-live CX-13: testers couldn't find how to unblock a number).
-export function SpamBlocks({ clientId = null, canBlock = true, canUnblock = true }) {
+export function SpamBlocks({ clientId = null, canBlock = true, canUnblock = true, blockDays = '' }) {
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const args = useCallback(x => (clientId ? { ...x, p_client: clientId } : x), [clientId])
@@ -367,31 +367,31 @@ export function SpamBlocks({ clientId = null, canBlock = true, canUnblock = true
   if (err === 'Not allowed') return null
   return (
     <div style={{ display: 'grid', gap: 6 }}>
-      <BlockedNumbers args={args} flash={flash} onErr={setErr} canBlock={canBlock} canUnblock={canUnblock} />
+      <BlockedNumbers args={args} flash={flash} onErr={setErr} canBlock={canBlock} canUnblock={canUnblock} blockDays={blockDays} />
       {msg && <div style={S.ok}>{msg}</div>}
       {err && <div style={{ color: 'light-dark(#b91c1c, #e86464)', fontSize: 13 }}>{err}</div>}
     </div>
   )
 }
 
-export function StormSwitch({ clientId = null, collapsible = false }) {
+export function StormSwitch({ clientId = null, collapsible = false, defaultMsg = '', maxDays = null }) {
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const args = useCallback(x => (clientId ? { ...x, p_client: clientId } : x), [clientId])
   const flash = useCallback(t => { setMsg(t); setErr(''); setTimeout(() => setMsg(''), 4000) }, [])
   return (
     <div style={{ display: 'grid', gap: 6 }}>
-      <EmergencySwitch args={args} can={true} flash={flash} onErr={setErr} collapsible={collapsible} />
+      <EmergencySwitch args={args} can={true} flash={flash} onErr={setErr} collapsible={collapsible} defaultMsg={defaultMsg} maxDays={maxDays} />
       {msg && <div style={S.ok}>{msg}</div>}
       {err && <div style={{ color: 'light-dark(#b91c1c, #e86464)', fontSize: 13 }}>{err === 'Not allowed' ? 'Your login can’t close these lines.' : err}</div>}
     </div>
   )
 }
-function EmergencySwitch({ args, can, flash, onErr, collapsible = false }) {
+function EmergencySwitch({ args, can, flash, onErr, collapsible = false, defaultMsg = '', maxDays = null }) {
   const [open, setOpen] = useState(!collapsible)
   const [rows, setRows] = useState(null)
   const [pick, setPick] = useState({})
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState(defaultMsg || '')   // 12/4: Supervisor setup can set a default message
   const [through, setThrough] = useState('')
   const [busy, setBusy] = useState(false)
   const load = useCallback(async () => {
@@ -459,7 +459,8 @@ function EmergencySwitch({ args, can, flash, onErr, collapsible = false }) {
           <textarea value={msg} onChange={e => setMsg(e.target.value)} rows={2} style={{ ...S.input, resize: 'vertical' }}
             placeholder="Message (optional). Default: “Due to severe weather, our office is closed right now. Please leave a message, or stay on the line for our digital assistant…”" />
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label style={{ fontSize: 13 }}>Closed through <input type="date" value={through} onChange={e => setThrough(e.target.value)} style={S.input} /></label>
+            <label style={{ fontSize: 13 }}>Closed through <input type="date" value={through} onChange={e => setThrough(e.target.value)} style={S.input}
+              max={maxDays ? new Date(Date.now() + Number(maxDays) * 864e5).toISOString().slice(0, 10) : undefined} /></label>
             <span style={S.mut}>Blank = today only.</span>
             <button disabled={busy || !chosen.length} style={{ ...S.primary, background: '#b91c1c' }} onClick={close}>Close {chosen.length || ''} line{chosen.length === 1 ? '' : 's'} now</button>
           </div>
@@ -470,11 +471,11 @@ function EmergencySwitch({ args, can, flash, onErr, collapsible = false }) {
 }
 
 // ---------- blocked numbers (spam) ----------
-function BlockedNumbers({ args, flash, onErr, canBlock = true, canUnblock = true }) {
+function BlockedNumbers({ args, flash, onErr, canBlock = true, canUnblock = true, blockDays = '' }) {
   const [rows, setRows] = useState([])
   const [num, setNum] = useState('')
   const [why, setWhy] = useState('')
-  const [days, setDays] = useState('')
+  const [days, setDays] = useState(blockDays ? String(blockDays) : '')
   const [show, setShow] = useState(false)
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('cx_blocked_list', args({}))

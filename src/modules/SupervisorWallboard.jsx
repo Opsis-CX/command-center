@@ -137,7 +137,9 @@ function Leaderboard({ data, failed, tv, opts }) {
 // section (Becky 11/20): 'board' = the wallboard (top metrics, leaderboard, lines, latest calls — what the TV shows);
 // 'supervisor' = the CSR table with Not ready / Log out actions, plus phone lines + latest calls, on the Supervisor page
 // (Becky 11/20: the wallboard is just stats and calls in queue).
-export default function SupervisorWallboard({ clientId = null, brands = null, locations = null, section = 'board' }) {
+export default function SupervisorWallboard({ clientId = null, brands = null, locations = null, section = 'board', sup = null }) {
+  // sup (12/4): Supervisor setup settings for this workspace (null = today's page)
+  const SU = section === 'supervisor' && sup ? sup : null
   // Wallboard setup (12/3): undefined = loading, null = nothing saved (today's Wallboard)
   const [C, setC] = useState(section === 'board' ? undefined : null)
   const [cust, setCust] = useState(null)
@@ -192,7 +194,8 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
     const { data, error } = await supabase.rpc('sup_wallboard', args)
     if (error) setErr(error.message); else { setD(data); setErr('') }
   }, [dates, clientId, pickB, pickL, customKeys])
-  const refreshSecs = tv ? (Number(C?.refresh_tv) || 10) : (Number(C?.refresh) || 20)
+  const refreshSecs = SU ? (Number(SU.refresh_secs) || 30) : tv ? (Number(C?.refresh_tv) || 10) : (Number(C?.refresh) || 20)
+  useEffect(() => { if (SU && SU.range) setRange(SU.range) }, [SU && SU.range]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (C === undefined) return; load(); const t = setInterval(load, refreshSecs * 1000); return () => clearInterval(t) }, [load, refreshSecs, C])
   // Leaderboards (2026-11-10, Becky): from reviewed calls, refreshed every minute.
   const loadLeaders = useCallback(async () => {
@@ -220,9 +223,9 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
   const P = (k) => section !== 'board' || opsPerm(k)
   const personal = W.personal !== false && P('wallboard.customize')
   const monModes = ['listen', 'whisper', 'barge'].filter(m => P('wallboard.' + m))
-  const colOn = (k) => !(section === 'board' && W.cols && W.cols[k] === false)
-  const wrapLimit = section === 'board' && Number(W.wrap_secs) > 0 ? Number(W.wrap_secs) : Number(d.wrap_limit || 60)
-  const notReadyLimit = section === 'board' && Number(W.notready_secs) > 0 ? Number(W.notready_secs) : null
+  const colOn = (k) => !((section === 'board' && W.cols && W.cols[k] === false) || (SU && SU.cols && SU.cols[k] === false))
+  const wrapLimit = SU && Number(SU.wrap_secs) > 0 ? Number(SU.wrap_secs) : section === 'board' && Number(W.wrap_secs) > 0 ? Number(W.wrap_secs) : Number(d.wrap_limit || 60)
+  const notReadyLimit = SU && Number(SU.notready_secs) > 0 ? Number(SU.notready_secs) : section === 'board' && Number(W.notready_secs) > 0 ? Number(W.notready_secs) : null
 
   const scopeLabel = pickB || pickL ? [pickB.split('|').filter(Boolean).join(', ') || d.scope.brand || 'All brands', pickL.split('|').filter(Boolean).join(', ')].filter(Boolean).join(' · ')
     : d.scope.location ? `${d.scope.brand} · ${d.scope.location}` : d.scope.brand || 'All brands'
@@ -257,7 +260,7 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
   const leadersOn = !personal || tiles.includes('leaders')
 
   async function setAgent(r, state) {
-    if (state === 'offline' && !window.confirm(`Log ${r.full_name} out for the day?`)) return
+    if (state === 'offline' && !(SU && SU.confirm_logout === false) && !window.confirm(`Log ${r.full_name} out for the day?`)) return
     setBusyId(r.id); setActErr('')
     const { error } = await supabase.rpc('sup_agent_set', { p_profile: r.id, p_state: state, p_client: clientId || null })
     setBusyId(null)
@@ -306,8 +309,8 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
                     {colOn('logged_secs') && <td style={S.tdn}>{hm(r.logged_secs)}</td>}
                     {section !== 'board' && <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
                       {r.state !== 'offline' && r.state !== 'on_call' && (<>
-                        {r.state !== 'not_ready' && (section !== 'supervisor' || opsPerm('supervisor.not_ready')) && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'not_ready')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Not ready</button>}{' '}
-                        {(section !== 'supervisor' || opsPerm('supervisor.logout')) && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'offline')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Log out</button>}
+                        {r.state !== 'not_ready' && (section !== 'supervisor' || (opsPerm('supervisor.not_ready') && !(SU && SU.btn_not_ready === false))) && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'not_ready')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Not ready</button>}{' '}
+                        {(section !== 'supervisor' || (opsPerm('supervisor.logout') && !(SU && SU.btn_logout === false))) && <button disabled={busyId === r.id} onClick={() => setAgent(r, 'offline')} style={{ ...S.btn, padding: '4px 9px', fontSize: 12 }}>Log out</button>}
                       </>)}
                     </td>}
                   </tr>
@@ -320,32 +323,32 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
   )
   const activity = (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
-        {(section !== 'supervisor' || opsPerm('supervisor.lines')) && <div style={S.card}>
+        {(section !== 'supervisor' || (opsPerm('supervisor.lines') && !(SU && SU._hide && SU._hide.lines))) && <div style={S.card}>
           <div style={{ fontWeight: 800, marginBottom: 8 }}>Phone lines</div>
           {(d.lines || []).length === 0 ? <p style={S.mut}>No lines in your view.</p> : (
             <table style={S.tbl}><thead><tr><th style={S.th}>Line</th><th style={S.th}>Calls</th><th style={S.th}>Answered</th><th style={S.th}>Missed</th></tr></thead>
-              <tbody>{d.lines.map((l, i) => (
+              <tbody>{d.lines.filter(l => !(SU && SU.show_test === false && !l.live)).map((l, i) => (
                 <tr key={i}><td style={S.td}>{l.name}{!l.live && <div style={{ fontSize: 11.5, color: 'light-dark(#b45309, #e07524)' }}>No number connected (test)</div>}</td>
-                  <td style={S.tdn}>{l.calls}</td><td style={S.tdn}>{l.answered}</td><td style={{ ...S.tdn, color: l.missed ? 'light-dark(#b91c1c, #e86464)' : undefined, fontWeight: l.missed ? 800 : 400 }}>{l.missed}</td></tr>
+                  <td style={S.tdn}>{l.calls}</td><td style={S.tdn}>{l.answered}</td><td style={{ ...S.tdn, color: l.missed && !(SU && SU.missed_red === false) ? 'light-dark(#b91c1c, #e86464)' : undefined, fontWeight: l.missed && !(SU && SU.missed_red === false) ? 800 : 400 }}>{l.missed}</td></tr>
               ))}</tbody></table>
           )}
         </div>}
-        {(section !== 'supervisor' || opsPerm('supervisor.recent')) && <div style={S.card}>
+        {(section !== 'supervisor' || (opsPerm('supervisor.recent') && !(SU && SU._hide && SU._hide.recent))) && <div style={S.card}>
           <div style={{ fontWeight: 800, marginBottom: 8 }}>Latest calls</div>
           {(d.recent || []).length === 0 ? <p style={S.mut}>No calls in this range.</p> : (
-            <table style={S.tbl}><tbody>{d.recent.slice(0, 12).map((c, i) => (
+            <table style={S.tbl}><tbody>{d.recent.slice(0, SU ? (Number(SU.recent_count) || 12) : 12).map((c, i) => (
               <tr key={i}>
                 <td style={{ ...S.td, whiteSpace: 'nowrap', color: 'light-dark(#5F6763, #b3c1c7)' }}>{tme(c.at)}</td>
-                <td style={S.td}><span style={{ fontSize: 11, fontWeight: 700, color: 'light-dark(#5F6763, #b3c1c7)', marginRight: 6 }}>{c.dir === 'in' ? 'IN' : 'OUT'}</span>{c.csr}<div style={{ fontSize: 11.5, color: '#8a918d' }}>{c.src} · …{c.last4}</div></td>
-                <td style={S.td}><span style={{ ...S.pill, fontSize: 11.5, color: c.group === 'sales' ? '#15803d' : c.group === 'service' ? '#0e7490' : '#64748b', background: 'light-dark(#f5f5f4, #1b2327)' }}>{c.label || 'No disposition'}</span></td>
-                <td style={{ ...S.tdn, color: 'light-dark(#5F6763, #b3c1c7)' }}>{mmss(c.talk)}</td>
+                <td style={S.td}><span style={{ fontSize: 11, fontWeight: 700, color: 'light-dark(#5F6763, #b3c1c7)', marginRight: 6 }}>{c.dir === 'in' ? 'IN' : 'OUT'}</span>{c.csr}<div style={{ fontSize: 11.5, color: '#8a918d' }}>{SU && SU.recent_fields && SU.recent_fields.source === false ? '' : `${c.src} · `}…{c.last4}</div></td>
+                {!(SU && SU.recent_fields && SU.recent_fields.outcome === false) && <td style={S.td}><span style={{ ...S.pill, fontSize: 11.5, color: c.group === 'sales' ? '#15803d' : c.group === 'service' ? '#0e7490' : '#64748b', background: 'light-dark(#f5f5f4, #1b2327)' }}>{c.label || 'No disposition'}</span></td>}
+                {!(SU && SU.recent_fields && SU.recent_fields.talk === false) && <td style={{ ...S.tdn, color: 'light-dark(#5F6763, #b3c1c7)' }}>{mmss(c.talk)}</td>}
               </tr>
             ))}</tbody></table>
           )}
         </div>}
       </div>
   )
-  if (section === 'supervisor') return <div style={{ display: 'grid', gap: 14 }}>{opsPerm('supervisor.agents') && csrCard}{(opsPerm('supervisor.lines') || opsPerm('supervisor.recent')) && activity}</div>
+  if (section === 'supervisor') return <div style={{ display: 'grid', gap: 14 }}>{(!SU || SU._only !== 'activity') && opsPerm('supervisor.agents') && csrCard}{(!SU || SU._only !== 'agents') && (opsPerm('supervisor.lines') || opsPerm('supervisor.recent')) && activity}</div>
 
   const body = (
     <div style={{ display: 'grid', gap: 14 }}>

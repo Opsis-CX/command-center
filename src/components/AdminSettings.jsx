@@ -29,6 +29,7 @@ export const ADMIN_NAV = [
     { to: '/client-dashboard/setup', key: 'client_dash.setup', label: 'Client dashboard', perm: '__admin' },
     { to: '/business-reviews/setup', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
     { to: '/wallboard/setup', key: 'wallboard.setup', label: 'Wallboard', perm: '__admin' },
+    { to: '/supervisor/setup', key: 'supervisor.setup', label: 'Supervisor', perm: '__admin', edit: ['supervisor.setup_basics', 'supervisor.setup_roles', 'supervisor.setup_sections', 'supervisor.setup_live', 'supervisor.setup_agents', 'supervisor.setup_lines', 'supervisor.setup_storm', 'supervisor.setup_reset'] },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
     { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only', edit: ['clients.edit', 'clients.add', 'clients.archive', 'clients.restore', 'clients.usage_types', 'workspace.create', 'workspace.brand', 'workspace.hide'] },
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
