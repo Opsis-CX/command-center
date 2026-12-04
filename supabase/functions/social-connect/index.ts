@@ -57,8 +57,10 @@ function safeReturn(u: string | null | undefined): string | null {
   return null;
 }
 
-function page(title: string, msg: string, back: string | null) {
-  const go = back ? `<p><a href="${back}">Back to Command Center</a></p><script>setTimeout(()=>location.href=${JSON.stringify(back)},2500)</script>` : "";
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+function page(title: string, rawMsg: string, back: string | null) {
+  const msg = esc(rawMsg);
+  const go = back ? `<p><a href="${esc(back)}">Back to Command Center</a></p><script>setTimeout(()=>location.href=${JSON.stringify(back)},2500)</script>` : "";
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>` +
       `<body style="font-family:system-ui;max-width:520px;margin:60px auto;padding:0 20px;line-height:1.5"><h2>${title}</h2><p>${msg}</p>${go}</body>`,
