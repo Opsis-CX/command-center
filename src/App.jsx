@@ -38,6 +38,7 @@ import Settings from './modules/Settings'
 import RolesPermissions from './modules/RolesPermissions'
 import RolesManager from './modules/RolesManager'
 import TurriSettings from './modules/TurriSettings'
+import TurriRequests from './modules/TurriRequests'
 import Projects from './modules/Projects'
 import Clients from './modules/Clients'
 import Reporting from './modules/Reporting'
@@ -603,6 +604,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               {/* Service account now lives on the Turri settings page (12/3) */}
               <Route path="/service-account" element={<Navigate to="/turri?tab=account" replace />} />
               <Route path="/turri" element={isAdmin ? <TurriSettings /> : <NoAccess />} />
+              {/* @Turri change requests waiting for approval (12/4); RLS shows approvers everything, others only their own */}
+              <Route path="/turri-requests" element={<TurriRequests />} />
               {/* SMS Consent report — admin only. Also enforced server-side:
                   sms_consents / sms_consent_status are readable only by is_app_admin(). */}
               <Route path="/sms-consents" element={isAdmin ? <SmsConsentReport /> : <NoAccess />} />
@@ -722,7 +725,7 @@ function titleFor(path) {
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
-    '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings',
+    '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Alerts', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
     '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey',
   }

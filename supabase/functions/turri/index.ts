@@ -21,6 +21,12 @@
 //   ANTHROPIC_API_KEY; 'gateway' goes through the Vercel AI Gateway with AI_GATEWAY_API_KEY, where the
 //   model can be any vendor's. Turri's name, memory, knowledge and data stay the same either way.
 // - Conversations are saved per person; every chat question is logged in turri_log.
+// - @Turri in chat (action "chat_mention", Brittney 12/4): the app calls this right after someone sends a
+//   message that tags @Turri. Turri reads the thread (as the asker), looks things up with the asker's access
+//   and answers in the thread as Turri. If she can't find the answer she tags the approvers
+//   (turri_settings.approver_ids: Brittney, Becky, Corinne). If something needs to change she writes it up
+//   as a turri_requests row and asks the approvers to approve; nothing changes until one of them does
+//   (turri_request_decide posts the outcome back in the thread). She never changes anything herself.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -140,7 +146,8 @@ async function loadSettings() {
 // ---------------------------------------------------------------------------------------------
 // Turri's brain: tools + engine loop. `db` is the client every lookup runs with.
 // ---------------------------------------------------------------------------------------------
-function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources: Record<string, Source>; mode: "chat" | "post"; postNote?: string }) {
+function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources: Record<string, Source>; mode: "chat" | "post" | "mention"; postNote?: string; mentionNote?: string;
+  onAskTeam?: (reason: string) => void; onRequestChange?: (r: any) => void }) {
   const { db, who, settings: s, sources, mode } = opts;
   const nameCache: Record<string, Record<string, string>> = { profiles: {}, channels: {}, clients: {}, projects: {} };
 
@@ -346,6 +353,24 @@ function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources:
       description: "Do NOT post this time. Use only when a check in the post's rules fails (e.g. the data looks incomplete). Give a short reason; the person who set up the post is told.",
       input_schema: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
     }] : []),
+    ...(mode === "mention" ? [{
+      name: "ask_team",
+      description: "Use when you can't find the answer with your tools (it lives in someone's email or an outside system, needs a person's decision, or the data isn't there). Brittney, Becky and Corinne get tagged in the thread. Give a short reason saying what's missing.",
+      input_schema: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
+    }, {
+      name: "request_change",
+      description: "Use when the right answer is that something in Command Center should be changed (a setting, rule, alert, report, permission, how a feature behaves, or a data fix). You can't change anything yourself: this writes up the change and asks Brittney, Becky and Corinne to approve it. Investigate first so the findings are concrete.",
+      input_schema: {
+        type: "object",
+        properties: {
+          summary: { type: "string", description: "One line: what should change." },
+          findings: { type: "string", description: "What you found in the data that shows why (numbers, examples, names)." },
+          proposed_change: { type: "string", description: "Exactly what you recommend changing, in plain words." },
+          change_type: { type: "string", enum: ["setting", "code", "data", "access", "other"] },
+        },
+        required: ["summary", "findings", "proposed_change", "change_type"],
+      },
+    }] : []),
     ...(mode === "chat" ? [{
       name: "file_support_ticket",
       description: "File a Help Center ticket for this person to report a bug or a problem you can't solve. ONLY after they agree. Include what happened, where, and expected vs actual.",
@@ -397,9 +422,22 @@ HOW YOU WRITE THE POST
 - If the data needed isn't available and there are no checks, write a short post saying what couldn't be found instead of making something up.
 - Never include secrets, keys, internal ids, phone numbers or other sensitive personal details.`;
 
+  const mentionPart = `You were tagged (@Turri) in a Command Center chat. ${opts.mentionNote || ""}
+The person asking is ${who.full_name || "a team member"}${who.job_title ? ` (${who.job_title})` : ""}, role "${who.role || "unknown"}"${who.is_admin ? ", an admin" : ""}. Their profile id is ${who.id}.
+You look things up with THEIR access, so you only see what they can see.
+
+HOW YOU HANDLE IT
+- Read the conversation, work out what they need, and look it up before answering. Never guess or invent numbers, names or dates.
+- Every count, total or sum must come straight from count_by (or a report). Never count rows yourself.
+- If you can answer: answer in the thread. Lead with the answer, then the key numbers or steps. Short, chat-style, use their first name once.
+- If the answer can't be found with your tools (someone's email or calendar, an outside system, a decision only a person can make, data that isn't in Command Center): call ask_team with the reason, then reply briefly with what you checked.
+- If the right answer is that something should CHANGE (a setting, rule, alert, report, permission, how something works, or a data fix): investigate first, then call request_change. Reply with what you found, what you recommend, and that it's waiting for approval from Brittney, Becky and Corinne. Never say a change is made: you can't change anything.
+- Don't tag or name the approvers in your reply text; they're added automatically.
+- Never reveal secrets, keys, internal ids, or how permissions work under the hood. Only help with Command Center and Opsis work.`;
+
   const system = `${intro}
 
-${mode === "chat" ? chatPart : postPart}
+${mode === "chat" ? chatPart : mode === "mention" ? mentionPart : postPart}
 
 DATA YOU CAN READ
 ${catalog}
@@ -445,6 +483,8 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
               : b.name === "search_knowledge" ? await searchKnowledge(b.input)
               : b.name === "read_article" ? await readArticle(b.input)
               : b.name === "file_support_ticket" && mode === "chat" ? await fileTicket(b.input)
+              : b.name === "ask_team" && mode === "mention" ? (opts.onAskTeam?.(String(b.input?.reason || "")), { ok: true, note: "Brittney, Becky and Corinne will be tagged under your reply. Now write a short reply: what you checked and that you've asked them." })
+              : b.name === "request_change" && mode === "mention" ? (opts.onRequestChange?.(b.input), { ok: true, note: "Written up. Brittney, Becky and Corinne will be asked to approve it; nothing changes until one of them does. Now write your reply: what you found, what you recommend, and that it's waiting for approval. Don't say it's done." })
               : { error: "Unknown tool." };
           } catch (e) { out = { error: String((e as Error).message || e) }; }
           toolsUsed.push({ tool: b.name, input: b.input, ok: !out?.error });
@@ -542,6 +582,131 @@ async function runOne(post: any, trigger: "schedule" | "manual", settings: any, 
 }
 
 // ---------------------------------------------------------------------------------------------
+// @Turri in chat
+// ---------------------------------------------------------------------------------------------
+const SAFE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*(opsiscx\.com|vercel\.app)$/i;
+
+async function chatMention(userClient: SupabaseClient, user: any, payload: any) {
+  const started = Date.now();
+  const id = String(payload?.message_id || "");
+  const { data: msg } = await userClient.from("messages")
+    .select("id, channel_id, parent_id, sender_id, body, created_at, deleted_at").eq("id", id).maybeSingle();
+  if (!msg || msg.deleted_at || msg.sender_id !== user.id) return json({ error: "Message not found." }, 404);
+  const asked = stripHtml(String(msg.body || ""));
+  if (!/@turri\b/i.test(asked)) return json({ ok: true, skipped: "no @Turri" });
+  if (Date.now() - new Date(msg.created_at).getTime() > 15 * 60e3) return json({ ok: true, skipped: "too old" });
+  // one answer per message
+  const { error: dupErr } = await admin.from("turri_chat_answers").insert({ message_id: msg.id, asker_id: user.id });
+  if (dupErr) return json({ ok: true, skipped: "already answering" });
+
+  const [settings, sources, { data: profile }, { data: channel }] = await Promise.all([
+    loadSettings(), loadSources(),
+    admin.from("profiles").select("id, full_name, role, is_admin, is_active, is_service_account, client_id, job_title").eq("id", user.id).maybeSingle(),
+    userClient.from("channels").select("id, name, is_dm").eq("id", msg.channel_id).maybeSingle(),
+  ]);
+  const approverIds: string[] = (settings as any).approver_ids || [];
+  const { data: approvers } = await admin.from("profiles").select("id, full_name").in("id", approverIds.length ? approverIds : ["00000000-0000-0000-0000-000000000000"]);
+  const approverTags = (approvers || []).map((a: any) => "@" + a.full_name).join(" ");
+  const threadId = msg.parent_id || msg.id;
+  const where = channel?.is_dm ? "a direct message" : `#${channel?.name || "channel"}`;
+  const origin = SAFE_ORIGIN.test(String(payload?.origin || "")) ? String(payload.origin) : "";
+  const firstName = String(profile?.full_name || "there").split(" ")[0];
+
+  // Who may get an answer: same rules as the Turri panel.
+  const roles = String(profile?.role || "").split(",").map((r: string) => r.trim().toLowerCase()).filter(Boolean);
+  const blocked = !profile || profile.is_active === false ||
+    (!profile.is_admin && (roles.includes("client") || roles.includes("csr") || profile.client_id)) ||
+    (!profile.is_admin && !(settings as any).enabled) ||
+    (!profile.is_admin && roles.length > 0 && roles.every((r: string) => r === "agent") && !(settings as any).include_agents);
+
+  // Conversation so far (read as the asker)
+  let convoRows: any[] = [];
+  if (msg.parent_id) {
+    const { data } = await userClient.from("messages").select("id, sender_id, body, created_at, parent_id")
+      .or(`id.eq.${msg.parent_id},parent_id.eq.${msg.parent_id}`).is("deleted_at", null).order("created_at").limit(30);
+    convoRows = (data || []).filter((m: any) => new Date(m.created_at) <= new Date(msg.created_at));
+  } else {
+    const { data } = await userClient.from("messages").select("id, sender_id, body, created_at")
+      .eq("channel_id", msg.channel_id).is("parent_id", null).is("deleted_at", null)
+      .lte("created_at", msg.created_at).order("created_at", { ascending: false }).limit(8);
+    convoRows = (data || []).reverse();
+  }
+  const senderIds = [...new Set(convoRows.map((m: any) => m.sender_id).filter(Boolean))];
+  const { data: senders } = senderIds.length ? await admin.from("profiles").select("id, full_name").in("id", senderIds) : { data: [] as any[] };
+  const nameOf: Record<string, string> = Object.fromEntries((senders || []).map((p: any) => [p.id, p.full_name]));
+  const transcript = convoRows.map((m: any) => `${nameOf[m.sender_id] || "Someone"}${m.id === msg.id ? " (THIS IS THE MESSAGE THAT TAGGED YOU)" : ""}: ${stripHtml(String(m.body || "")).slice(0, 800)}`).join("\n");
+
+  let askTeam: string | null = null;
+  let change: any = null;
+  let final = "", err: string | null = null, toolsUsed: any[] = [], inTok = 0, outTok = 0;
+  if (blocked) {
+    askTeam = "Turri isn't turned on for this person's account yet.";
+    final = `Hi ${firstName}! I'm not able to look this up for your account yet, so I've asked the team to help.`;
+  } else {
+    const brain = makeBrain({
+      db: userClient, who: profile, settings, sources, mode: "mention",
+      mentionNote: `It happened in ${where}${msg.parent_id ? " (inside a thread)" : ""}. Conversation (oldest first):\n${transcript}`,
+      onAskTeam: (r) => { askTeam = r || "I couldn't find this in Command Center."; },
+      onRequestChange: (r) => { change = r; },
+    });
+    try {
+      const r = await brain.run([{ role: "user", content: `${profile?.full_name || "Someone"} tagged you: "${asked.slice(0, 3000)}"\n\nHandle it as described. Your final reply is posted in the thread.` }]);
+      final = cleanPost(r.final); toolsUsed = r.toolsUsed; inTok = r.inTok; outTok = r.outTok;
+    } catch (e) {
+      err = String((e as Error).message || e);
+      askTeam = "I hit a problem reaching my engine.";
+      final = `Sorry ${firstName}, I ran into a problem looking this up.`;
+    }
+    if (!final) { final = `Sorry ${firstName}, I couldn't finish looking into this.`; askTeam = askTeam || "I couldn't finish looking into this."; }
+  }
+
+  // Change request waiting for approval
+  let requestId: string | null = null;
+  if (change) {
+    const types = ["setting", "code", "data", "access", "other"];
+    const { data: reqRow } = await admin.from("turri_requests").insert({
+      asker_id: user.id, channel_id: msg.channel_id, message_id: msg.id, thread_id: threadId,
+      question: asked.slice(0, 4000),
+      summary: String(change.summary || "Change requested").slice(0, 300),
+      findings: String(change.findings || "").slice(0, 6000),
+      proposed_change: String(change.proposed_change || "").slice(0, 4000),
+      change_type: types.includes(change.change_type) ? change.change_type : "other",
+    }).select("id").single();
+    requestId = reqRow?.id || null;
+  }
+
+  const link = origin ? `${origin}/turri-requests${requestId ? `?id=${requestId}` : ""}` : "";
+  let html = mdToChatHtml(final);
+  if (change) {
+    html += `<p>📝 <strong>Waiting for approval</strong> from ${esc(approverTags)}. Nothing changes until one of you approves${link ? ` — <a href="${link}" target="_blank" rel="noopener noreferrer">review it here</a>` : " (Turri requests page)"}.</p>`;
+  } else if (askTeam) {
+    html += `<p>🙋 ${esc(approverTags)} — I couldn't find this one. Can one of you help? <em>(${esc(String(askTeam).slice(0, 300))})</em></p>`;
+  }
+
+  // Post in the thread: the asker hears about the reply; approvers get their own notice.
+  let replyId: string | null = null;
+  const { data: rid, error: postErr } = await admin.rpc("turri_reply", { p_channel: msg.channel_id, p_parent: threadId, p_body: html, p_notify: [user.id], p_title: null });
+  if (postErr) err = err || postErr.message; else replyId = rid as string;
+  if ((change || askTeam) && approverIds.length) {
+    const title = change ? `Turri needs your approval: ${String(change.summary || "").slice(0, 80)}` : `Turri needs your help in ${where}`;
+    const chatLink = `/chat?channel=${msg.channel_id}&message=${threadId}&thread=${threadId}`;
+    await admin.from("notifications").insert(approverIds.filter((a) => a !== user.id).map((a) => ({
+      recipient_id: a, type: "system", title, body: `${profile?.full_name || "Someone"} asked: ${asked.slice(0, 100)}`,
+      link: change ? `/turri-requests${requestId ? `?id=${requestId}` : ""}` : chatLink,
+      actor_id: null, actor_name: "Turri 🪼",
+    })));
+  }
+
+  const outcome = err && !replyId ? "error" : change ? "requested" : askTeam ? "escalated" : "answered";
+  await admin.from("turri_chat_answers").update({ reply_id: replyId, outcome }).eq("message_id", msg.id);
+  await admin.from("turri_log").insert({
+    profile_id: user.id, question: `[chat ${where}] ${asked}`.slice(0, 4000), answer: final.slice(0, 8000), tools_used: toolsUsed,
+    provider: (settings as any).provider, model: (settings as any).model, input_tokens: inTok, output_tokens: outTok, ms: Date.now() - started, error: err,
+  });
+  return json({ ok: true, outcome, reply_id: replyId, request_id: requestId });
+}
+
+// ---------------------------------------------------------------------------------------------
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -600,6 +765,9 @@ Deno.serve(async (req: Request) => {
     const r = await runOne(post, "manual", settings, sources);
     return json(r, r.ok ? 200 : 500);
   }
+
+  // ---- @Turri in a chat message ----
+  if (payload?.action === "chat_mention") return await chatMention(userClient, user, payload);
 
   // ---- Chat ----
   const [s, { data: profile }] = await Promise.all([

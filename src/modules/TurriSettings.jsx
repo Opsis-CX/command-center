@@ -44,6 +44,7 @@ export default function TurriSettings() {
         {tabBtn('assistant', 'Assistant')}
         {tabBtn('posts', 'Scheduled posts')}
         {tabBtn('account', 'Service account')}
+        <a href="/turri-requests" style={{ marginLeft: 'auto', alignSelf: 'center', fontSize: 13.5, fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}>Change requests →</a>
       </div>
       {tab === 'account' ? <ServiceAccount /> : tab === 'posts' ? <TurriPosts /> : <AssistantSettings />}
     </div>
