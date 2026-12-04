@@ -460,7 +460,7 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
         "content-type": "application/json", "anthropic-version": "2023-06-01",
         ...(gateway ? { Authorization: `Bearer ${key}` } : { "x-api-key": key }),
       },
-      body: JSON.stringify({ model: s.model, max_tokens: 2000, system, tools, messages: msgs, ...(noTools ? { tool_choice: { type: "none" } } : {}) }),
+      body: JSON.stringify({ model: s.model, max_tokens: 4000, system, tools, messages: msgs, ...(noTools ? { tool_choice: { type: "none" } } : {}) }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data?.error?.message || `Engine error ${r.status}`);
@@ -501,6 +501,8 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
         convo = [...convo, { role: "assistant", content: resp.content }, { role: "user", content: results }];
         continue;
       }
+      // Cut off mid-thought (e.g. a huge lookup): don't post the fragment, wrap up below instead.
+      if (resp.stop_reason === "max_tokens") break;
       final = (resp.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
       answered = true;
       break;
