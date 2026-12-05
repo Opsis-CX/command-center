@@ -2555,13 +2555,16 @@ export function mountOpsisQA(ROOT, cfg) {
         '<label class="mut" style="display:flex;flex-direction:column;gap:4px;font-size:12px">Male caller' + vxSelect('', pvc.male || 'male', 'practice', false, 'data-pv="male"') + '</label></div>' +
         '<div style="margin-top:12px"><button class="sel btnd" data-act="prvoice"' + (VX.list && VX.list.length ? '' : ' disabled') + '>Save caller voices</button></div></div>';
     }
-    var cards = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">' + (d.scenarios || []).map(function (s) {
-      var mine = prMine(s.id), best = mine.reduce(function (m, x) { return x.score_pct != null && (m == null || x.score_pct > m) ? x.score_pct : m; }, null);
+    var cardOf = function (s) {
+      var isS = prIsSales(s), mine = prMine(s.id), best = mine.reduce(function (m, x) { return x.score_pct != null && (m == null || x.score_pct > m) ? x.score_pct : m; }, null);
       return '<div class="oq-card" style="display:flex;flex-direction:column;gap:8px;margin:0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="font-weight:600;font-size:15px">' + esc(s.title) + '</div>' + prDots(s.difficulty) + '</div>' +
-        '<div class="mut" style="font-size:12px">' + esc(s.call_type || '') + ' · ' + (function () { var sl = s.voice === 'male' ? 'male' : 'female', id = (VX.practice || {})[sl], nm = vxName(id); return sl + ' caller' + (nm ? ' (' + esc(nm) + ')' : ''); })() + '</div>' +
+        '<div class="mut" style="font-size:12px">' + esc(s.call_type || '') + ' · ' + (isS ? (s.voice === 'male' ? 'male' : 'female') + ' homeowner' : (function () { var sl = s.voice === 'male' ? 'male' : 'female', id = (VX.practice || {})[sl], nm = vxName(id); return sl + ' caller' + (nm ? ' (' + esc(nm) + ')' : ''); })()) + '</div>' +
         '<div style="font-size:12.5px;line-height:1.5;color:#3B4541;flex:1">' + esc(s.goal.length > 190 ? s.goal.slice(0, 187) + '…' : s.goal) + '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="mut" style="font-size:12px">' + (mine.length ? mine.length + ' tr' + (mine.length === 1 ? 'y' : 'ies') + ' · best ' + Math.round(best || 0) : 'Not tried yet') + '</span><button class="sel btnd" data-act="prstart" data-id="' + esc(s.id) + '"' + (d.ready && !PR.busy ? '' : ' disabled') + '>☎ Start call</button></div></div>';
-    }).join('') + '</div>';
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="mut" style="font-size:12px">' + (mine.length ? mine.length + ' tr' + (mine.length === 1 ? 'y' : 'ies') + ' · best ' + Math.round(best || 0) : 'Not tried yet') + '</span><button class="sel btnd" data-act="prstart" data-id="' + esc(s.id) + '"' + ((d.ready || isS) && !PR.busy ? '' : ' disabled') + '>' + (isS ? '▶ Start visit' : '☎ Start call') + '</button></div></div>';
+    };
+    var grid = function (list) { return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">' + list.map(cardOf).join('') + '</div>'; };
+    var csrSc = (d.scenarios || []).filter(function (s) { return !prIsSales(s); }), salesSc = (d.scenarios || []).filter(prIsSales);
+    var cards = grid(csrSc) + (salesSc.length ? '<div class="oq-card" style="background:#FAF8F4;margin-top:18px"><h2 class="ttl" style="margin:0 0 4px">Sales visit practice</h2><p class="sub" style="line-height:1.55;margin:0">For in-home sales reps. The AI plays the homeowner at the estimate appointment: walk the visit like you just arrived, then get a debrief on the 6 sales steps (open, discovery, inspect, options, objections, ask for the sale). A live checklist sits beside every visit. Visits can run up to 15 minutes.</p></div>' + grid(salesSc) : '');
     var redoIds = {}; (d.redos || []).forEach(function (r) { redoIds[r.id] = 1; });
     var ONREDO = S.view === 'redo';
     var hist = (d.sessions || []).filter(function (x) { return (x.status === 'scored' || x.status === 'failed') && (ONREDO ? redoIds[x.scenario_id] : !redoIds[x.scenario_id] && (LOCK || !x.brand || x.brand === prBrandNow())); });
@@ -2601,11 +2604,11 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   function prLiveHtml() {
     var L = PR.live, sc = L.sc;
-    var lines = L.lines.slice(-14).map(function (m) { return '<div style="display:flex;' + (m.me ? 'justify-content:flex-end' : '') + '"><span style="max-width:78%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.45;' + (m.me ? 'background:#E6F0EA;color:#14302A' : 'background:#F3F1EC;color:#1C2421') + '"><b style="font-size:11px;display:block;opacity:.7">' + (m.me ? 'You' : 'Customer') + '</b>' + esc(m.text) + '</span></div>'; }).join('');
-    if (L.state === 'ringing') return '<div class="oq-card" style="text-align:center;padding:40px 20px"><div class="mut" style="font-size:12px">Incoming call · ' + esc(short(L.brand)) + ' line</div><div style="font-size:42px;margin:14px 0;display:inline-block;animation:prring 1s ease-in-out infinite">☎</div><h2 class="ttl" style="margin:0">' + esc(sc.title) + '</h2><p class="mut" style="margin:8px 0 18px">Answer like a live call — greet the caller first.</p><div style="display:flex;gap:10px;justify-content:center"><button class="sel" data-act="pranswer" style="background:#2F7D5B;border-color:#2F7D5B;color:#fff;padding:10px 26px;font-size:15px"' + (L.ready ? '' : ' disabled') + '>' + (L.ready ? 'Answer' : 'Getting ready…') + '</button><button class="sel" data-act="prcancel">Cancel</button></div><style>@keyframes prring{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}</style></div>';
+    var lines = L.lines.slice(-14).map(function (m) { return '<div style="display:flex;' + (m.me ? 'justify-content:flex-end' : '') + '"><span style="max-width:78%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.45;' + (m.me ? 'background:#E6F0EA;color:#14302A' : 'background:#F3F1EC;color:#1C2421') + '"><b style="font-size:11px;display:block;opacity:.7">' + (m.me ? 'You' : (prIsSales(sc) ? 'Homeowner' : 'Customer')) + '</b>' + esc(m.text) + '</span></div>'; }).join('');
+    if (L.state === 'ringing') return '<div class="oq-card" style="text-align:center;padding:40px 20px"><div class="mut" style="font-size:12px">' + (prIsSales(sc) ? 'Sales visit · ' + esc(short(L.brand)) : 'Incoming call · ' + esc(short(L.brand)) + ' line') + '</div><div style="font-size:42px;margin:14px 0;display:inline-block;animation:prring 1s ease-in-out infinite">☎</div><h2 class="ttl" style="margin:0">' + esc(sc.title) + '</h2><p class="mut" style="margin:8px 0 18px">' + (prIsSales(sc) ? 'You just walked up to the homeowner’s door — greet them first.' : 'Answer like a live call — greet the caller first.') + '</p><div style="display:flex;gap:10px;justify-content:center"><button class="sel" data-act="pranswer" style="background:#2F7D5B;border-color:#2F7D5B;color:#fff;padding:10px 26px;font-size:15px"' + (L.ready ? '' : ' disabled') + '>' + (L.ready ? 'Answer' : 'Getting ready…') + '</button><button class="sel" data-act="prcancel">Cancel</button></div><style>@keyframes prring{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}</style></div>';
     var st = L.state === 'connecting' ? 'Connecting…' : L.state === 'ending' ? 'Scoring your call…' : (L.mode === 'speaking' ? 'Customer is talking…' : 'Listening — go ahead');
-    return '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 440px;min-width:0">' + '<div class="oq-card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="mut" style="font-size:12px">Practice call · ' + esc(short(L.brand)) + '</div><h2 class="ttl" style="margin:2px 0 0">' + esc(sc.title) + '</h2></div><div style="display:flex;align-items:center;gap:12px"><span class="num" id="prclock" style="font-size:20px;font-weight:600">' + fsecs(L.secs || 0) + '</span>' +
-      (L.state === 'ending' ? '' : '<button class="sel" data-act="prend" style="background:#A61B1B;border-color:#A61B1B;color:#fff">End call</button>') + '</div></div>' +
+    return '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 440px;min-width:0">' + '<div class="oq-card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="mut" style="font-size:12px">' + (prIsSales(sc) ? 'Practice visit · ' : 'Practice call · ') + esc(short(L.brand)) + '</div><h2 class="ttl" style="margin:2px 0 0">' + esc(sc.title) + '</h2></div><div style="display:flex;align-items:center;gap:12px"><span class="num" id="prclock" style="font-size:20px;font-weight:600">' + fsecs(L.secs || 0) + '</span>' +
+      (L.state === 'ending' ? '' : '<button class="sel" data-act="prend" style="background:#A61B1B;border-color:#A61B1B;color:#fff">' + (prIsSales(sc) ? 'End visit' : 'End call') + '</button>') + '</div></div>' +
       '<div style="margin-top:12px;display:flex;align-items:center;gap:10px"><span style="width:12px;height:12px;border-radius:999px;background:' + (L.mode === 'speaking' ? '#E0662A' : '#2F7D5B') + ';box-shadow:0 0 0 6px ' + (L.mode === 'speaking' ? '#FCEBDD' : '#E6F0EA') + '"></span><b>' + st + '</b></div>' +
       '<div class="banner" style="margin-top:12px;background:#FAF8F4;border-color:#E8E4DC;color:#3B4541;font-size:12.5px"><b>Your goal:</b> ' + esc(sc.goal) + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;min-height:120px">' + (lines || '<div class="mut">You\u2019re connected \u2014 greet the caller.</div>') + '</div></div></div>' + prAssistHtml(L) + '</div>';
@@ -2615,14 +2618,15 @@ export function mountOpsisQA(ROOT, cfg) {
   // items the call has reached but the CSR hasn't covered turn amber with a "say it like this" line.
   // Scored the same as any practice call; what it nudged is saved on the session (op assist_save).
   var PR_ASSIST = [['greet', 'Greeting: thank them, brand, your name'], ['name', 'Caller’s name'], ['address', 'Service address + zip'], ['phone', 'Best phone number'], ['email', 'Email address'], ['home', 'Home or business'], ['approver', 'Who approves the work'], ['expert', 'Technician is the expert'], ['offer', 'Offer a specific time'], ['ask', 'Ask to book'], ['card', 'Card to hold the appointment'], ['recap', 'Recap + thank them']];
-  var PR_ASSIST_LBL = {}; PR_ASSIST.forEach(function (x) { PR_ASSIST_LBL[x[0]] = x[1]; });
+  var PR_ASSIST_SALES = [['s_agenda', 'Set the agenda + time'], ['s_deciders', 'Everyone who decides is here'], ['s_why', 'Why now / what’s wrong'], ['s_wants', 'What matters most to them'], ['s_owner', 'Confirm they own the home'], ['s_inspect', 'Inspect + explain findings'], ['s_options', '2-3 options tied to needs'], ['s_objection', 'Ask what’s behind the pushback'], ['s_financing', 'Offer financing'], ['s_ask', 'Ask for the order'], ['s_next', 'Install date or set follow-up']];
+  var PR_ASSIST_LBL = {}; PR_ASSIST.concat(PR_ASSIST_SALES).forEach(function (x) { PR_ASSIST_LBL[x[0]] = x[1]; });
   function prAssistKick(L) { if (!L || !L.sid || L.state !== 'live') return; clearTimeout(L.aT); L.aT = setTimeout(function () { prAssistRun(L); }, 900); }
   function prAssistRun(L) {
     var A = L.assist; if (!A || PR.live !== L || L.state !== 'live') return;
     if (A.busy) { A.again = true; return; }
     A.busy = true;
     var lines = L.lines.map(function (m) { return { role: m.me ? 'CSR' : 'Customer', text: m.text }; });
-    prTeam({ op: 'assist', session_id: L.sid, lines: lines }).then(function (j) {
+    (prIsSales(L.sc) ? salesApi : prTeam)({ op: 'assist', session_id: L.sid, lines: lines }).then(function (j) {
       if (!j || !j.items) return; A.items = j.items; A.checks++;
       Object.keys(j.items).forEach(function (k) { if (j.items[k].due && !(k in A.nudged)) A.nudged[k] = L.secs || 0; });
       if (PR.live === L && L.state === 'live') drawPractice();
@@ -2631,31 +2635,31 @@ export function mountOpsisQA(ROOT, cfg) {
   function prAssistSave(L) {
     var A = L && L.assist; if (!A || !L.sid || !A.checks) return;
     var fin = {}; if (A.items) Object.keys(A.items).forEach(function (k) { fin[k] = A.items[k].s; });
-    prTeam({ op: 'assist_save', session_id: L.sid, assist: { checks: A.checks, nudged: A.nudged, final: fin } }).catch(function () { });
+    (prIsSales(L.sc) ? salesApi : prTeam)({ op: 'assist_save', session_id: L.sid, assist: { checks: A.checks, nudged: A.nudged, final: fin } }).catch(function () { });
   }
   function prAssistHtml(L) {
-    var A = L.assist || {}, it = A.items;
-    var rows = PR_ASSIST.map(function (x) {
+    var A = L.assist || {}, it = A.items, SALES = prIsSales(L.sc), LIST = SALES ? PR_ASSIST_SALES : PR_ASSIST;
+    var rows = LIST.map(function (x) {
       var k = x[0], v = it && it[k]; if (v && v.s === 'na') return '';
       var done = v && v.s === 'done', due = v && v.due;
       var ic = done ? '<span style="color:#2F7D5B;font-weight:700">✓</span>' : due ? '<span style="color:#C2410C;font-weight:700">!</span>' : '<span style="color:#B8B2A7">○</span>';
       return '<div style="padding:6px 8px;border-radius:8px;margin:2px 0;' + (due ? 'background:#FFF4E5;border:1px solid #F5C98B' : '') + '"><div style="display:flex;gap:8px;align-items:baseline;font-size:13px;' + (done ? 'color:#56605B' : due ? 'color:#8A3B0E;font-weight:600' : '') + '"><span style="width:14px;text-align:center;flex-shrink:0">' + ic + '</span><span>' + esc(x[1]) + '</span></div>' +
         (due && v.say ? '<div style="margin:4px 0 0 22px;font-size:12.5px;line-height:1.4;color:#2B3A67;background:#EEF2FB;border-radius:6px;padding:5px 8px">“' + esc(v.say) + '”</div>' : '') + '</div>';
     }).join('');
-    var left = it ? PR_ASSIST.filter(function (x) { var v = it[x[0]]; return v && v.s === 'todo'; }).length : null;
-    return '<div class="oq-card" style="margin:0;flex:0 1 310px;min-width:260px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 class="ttl" style="margin:0;font-size:15px">Call checklist</h2><span class="mut" style="font-size:11.5px">' + (A.busy ? 'Listening…' : it ? (left ? left + ' to go' : 'All covered') : 'Live assist') + '</span></div>' +
+    var left = it ? LIST.filter(function (x) { var v = it[x[0]]; return v && v.s === 'todo'; }).length : null;
+    return '<div class="oq-card" style="margin:0;flex:0 1 310px;min-width:260px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 class="ttl" style="margin:0;font-size:15px">' + (SALES ? 'Visit checklist' : 'Call checklist') + '</h2><span class="mut" style="font-size:11.5px">' + (A.busy ? 'Listening…' : it ? (left ? left + ' to go' : 'All covered') : 'Live assist') + '</span></div>' +
       '<p class="mut" style="font-size:11.5px;margin:2px 0 8px;line-height:1.4">Ticks off as you cover each step. Amber means the call is past where it should have happened.</p>' + rows + '</div>';
   }
   function prResultHtml(r) {
     if (r.status === 'failed') return '<div class="oq-card"><h2 class="ttl">Practice call</h2><p>' + esc(r.error || 'That call couldn’t be scored.') + '</p><div style="display:flex;gap:8px;margin-top:10px"><button class="sel btnd" data-act="prback">Back to practice</button></div></div>';
     if (r.status !== 'scored') return '<div class="oq-card"><h2 class="ttl">Scoring your call…</h2><p class="mut">This usually takes under a minute.</p></div>';
-    var D = r.debrief || {}, sc = r.score, col = sc == null ? '#CFC9BE' : (sc >= 80 ? G : (sc >= 60 ? '#E8A06A' : O));
+    var isS = prIsSales(prScOf(r.scenario_id)), D = r.debrief || {}, sc = r.score, col = sc == null ? '#CFC9BE' : (sc >= 80 ? G : (sc >= 60 ? '#E8A06A' : O));
     var li = function (a) { return (a || []).map(function (x) { return '<li style="margin:4px 0">' + esc(x) + '</li>'; }).join(''); };
     var steps = (r.steps || []).map(function (s) { var c = s.answer === 'yes' ? ['#E6F0EA', '#1F5A41', 'Done'] : s.answer === 'no' ? ['#FCEBDD', '#A8441A', 'Missed'] : ['#F3F1EC', '#56605B', 'N/A'];
       return '<div style="display:grid;grid-template-columns:minmax(150px,230px) 70px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line2);font-size:13px"><span>' + esc(STEPNAMES[s.key] || s.label || s.key) + '</span><span class="pill" style="background:' + c[0] + ';color:' + c[1] + ';justify-self:start">' + c[2] + '</span><span class="mut" style="line-height:1.45">' + esc(s.note || '') + '</span></div>'; }).join('');
     var tx = (r.transcript || []).map(function (t) { return '<div style="margin:4px 0;font-size:13px"><b style="color:' + (t.role === 'CSR' ? '#1F5A41' : '#5F6763') + '">' + (t.role === 'CSR' ? 'You' : 'Customer') + ':</b> ' + esc(t.text) + '</div>'; }).join('');
     return '<div class="oq-card"><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="position:relative;width:96px;height:96px;flex-shrink:0"><svg width="96" height="96" viewBox="0 0 120 120" aria-label="Score ' + sc + '"><circle cx="60" cy="60" r="50" fill="none" stroke="#EEEBE4" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="' + col + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + ((sc || 0) / 100 * 314).toFixed(0) + ' 314" transform="rotate(-90 60 60)"/></svg><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span class="num" style="font-size:24px;font-weight:600">' + (sc == null ? '—' : Math.round(sc)) + '</span></div></div>' +
-      '<div style="flex:1;min-width:220px"><div class="mut" style="font-size:12px">' + esc(r.title || 'Practice call') + ' · ' + esc(short(r.brand || '')) + (r.duration_secs ? ' · ' + fsecs(r.duration_secs) : '') + ' · ' + (r.booked ? 'Booked' : 'Not booked') + '</div><div style="font-size:16px;font-weight:600;margin-top:4px;line-height:1.4">' + esc(D.headline || '') + '</div></div></div>' +
+      '<div style="flex:1;min-width:220px"><div class="mut" style="font-size:12px">' + esc(r.title || 'Practice call') + ' · ' + esc(short(r.brand || '')) + (r.duration_secs ? ' · ' + fsecs(r.duration_secs) : '') + ' · ' + (isS ? (r.booked ? 'Sold' : 'Not sold') : (r.booked ? 'Booked' : 'Not booked')) + '</div><div style="font-size:16px;font-weight:600;margin-top:4px;line-height:1.4">' + esc(D.headline || '') + '</div></div></div>' +
       '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px"><div style="flex:1 1 260px"><div class="cap" style="color:#1F5A41">What went well</div><ul style="margin:6px 0 0;padding-left:18px;font-size:13.5px">' + li(D.went_well) + '</ul></div><div style="flex:1 1 260px"><div class="cap" style="color:#A8441A">Try this next time</div><ul style="margin:6px 0 0;padding-left:18px;font-size:13.5px">' + li(D.try_next) + '</ul></div></div>' +
       (function () { var n = r.assist && r.assist.nudged ? Object.keys(r.assist.nudged) : []; return n.length ? '<div class="banner" style="margin-top:14px;background:#FFF4E5;border-color:#F5C98B;color:#8A3B0E"><b>Live checklist nudged you on:</b> ' + n.map(function (k) { return esc(PR_ASSIST_LBL[k] || k); }).join(' · ') + '</div>' : (r.assist && r.assist.checks ? '<div class="banner" style="margin-top:14px"><b>Live checklist:</b> no nudges needed on this call.</div>' : ''); })() +
       (r.checking ? '<div class="banner" style="margin-top:14px"><b>Double-checking what you said…</b> We’re listening to the recording again so names and the brand are heard right. Your score may update in a few seconds.</div>' : '') +
@@ -2664,7 +2668,7 @@ export function mountOpsisQA(ROOT, cfg) {
       (D.say_this ? '<div class="banner" style="margin-top:14px;background:#EEF2FB;border-color:#D5DDF3;color:#2B3A67"><b>Say it like this:</b> “' + esc(D.say_this) + '”</div>' : '') +
       '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' + (r.scenario_id ? '<button class="sel btnd" data-act="prstart" data-id="' + esc(r.scenario_id) + '">↻ Try it again</button>' : '') + '<button class="sel" data-act="prback">Pick another scenario</button></div></div>' +
       (r.session_id ? '<div class="oq-card"><h2 class="ttl" style="margin:0 0 8px">Recording</h2>' + prAudioHtml(r.session_id) + '</div>' : '') +
-      '<div class="oq-card"><h2 class="ttl">Call flow</h2>' + steps + '</div>' +
+      '<div class="oq-card"><h2 class="ttl">' + (isS ? 'Sales steps' : 'Call flow') + '</h2>' + steps + '</div>' +
       '<div class="oq-card"><details><summary style="cursor:pointer;font-weight:600">Transcript</summary><div style="margin-top:8px">' + tx + '</div></details></div>';
   }
   // Practice call recordings (Rob 11/17): practice-audio pulls the ElevenLabs audio once, then serves a signed link.
@@ -2678,6 +2682,14 @@ export function mountOpsisQA(ROOT, cfg) {
     return fetch('https://dqvuviyqrcrgapmxkoyx.supabase.co/functions/v1/practice-redo', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (vxTok() || '') }, body: JSON.stringify(Object.assign(CFG.clientId ? { client_id: CFG.clientId } : {}, body)) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'Couldn’t reach Redo.'); return j; }); });
   }
+  // Sales-rep practice (Becky 12/5): in-home sales visits with an AI homeowner. Start / finish / live checklist go to
+  // practice-sales (own homeowner agents + 6-step sales rubric); history, recordings and the debrief view are shared.
+  function salesApi(body) {
+    return fetch('https://dqvuviyqrcrgapmxkoyx.supabase.co/functions/v1/practice-sales', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (vxTok() || '') }, body: JSON.stringify(Object.assign(CFG.clientId ? { client_id: CFG.clientId } : {}, body)) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'Couldn’t reach sales practice.'); return j; }); });
+  }
+  function prIsSales(sc) { return !!sc && (sc.track === 'sales' || sc.call_type === 'Sales visit'); }
+  function prScOf(id) { return prAllSc().filter(function (x) { return x.id === id; })[0] || null; }
   // Redo status by real call (11/25): { review_id: { id, orig, best, tries } } for the Coaching Hub and the call review.
   var RMAP = null, RMAP_AT = 0;
   function redoMapLoad() {
@@ -2752,7 +2764,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var brand = (sc.source_brand) || LOCK || PR.brand || 'Quality Overhead Door';
     var L = PR.live = { sc: sc, brand: brand, lines: [], state: 'ringing', mode: 'listening', secs: 0, conv: null, sid: null, ready: false, assist: { items: null, checks: 0, nudged: {}, busy: false, again: false } };
     drawPractice(); prRing(true);
-    L.prep = Promise.resolve().then(function () { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser can\u2019t use the microphone here. Try Chrome or Edge.'); return navigator.mediaDevices.getUserMedia({ audio: true }); }).then(function (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); return Promise.all([CFG.csrSelf ? redoApi({ op: 'start_any', scenario_id: id, brand: brand }) : sc.source_review_id ? redoApi({ op: 'start', scenario_id: id }) : api({ action: 'practice', op: 'start', scenario_id: id, brand: brand }), prSdk()]); })
+    L.prep = Promise.resolve().then(function () { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser can\u2019t use the microphone here. Try Chrome or Edge.'); return navigator.mediaDevices.getUserMedia({ audio: true }); }).then(function (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); return Promise.all([prIsSales(sc) ? salesApi({ op: 'start', scenario_id: id, brand: brand }) : CFG.csrSelf ? redoApi({ op: 'start_any', scenario_id: id, brand: brand }) : sc.source_review_id ? redoApi({ op: 'start', scenario_id: id }) : api({ action: 'practice', op: 'start', scenario_id: id, brand: brand }), prSdk()]); })
       .then(function (rr) { L.st = rr[0]; L.SDK = rr[1]; L.sid = rr[0].session_id; L.ready = true; if (PR.live === L && L.state === 'ringing') drawPractice(); })
       .catch(function (e) { prFail(L, e); });
     L.giveUp = setTimeout(function () { if (PR.live === L && L.state === 'ringing') { prRing(false); PR.live = null; PR.busy = false; PR.err = 'Missed call \u2014 click Start call to try again.'; drawPractice(); } }, 45000);
@@ -2763,7 +2775,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var L = PR.live; if (!L || L.state !== 'ringing' || !L.ready) return;
     prRing(false); clearTimeout(L.giveUp); L.state = 'connecting'; drawPractice();
     L.SDK.Conversation.startSession({ signedUrl: L.st.signed_url, connectionType: 'websocket', dynamicVariables: L.st.dynamic_variables,
-      onConnect: function () { L.state = 'live'; L.t0 = Date.now(); L.timer = setInterval(function () { L.secs = Math.round((Date.now() - L.t0) / 1000); var c = $('prclock'); if (c) c.textContent = fsecs(L.secs); if (L.secs >= 300) prEnd(); }, 1000); drawPractice(); },
+      onConnect: function () { L.state = 'live'; L.t0 = Date.now(); L.timer = setInterval(function () { L.secs = Math.round((Date.now() - L.t0) / 1000); var c = $('prclock'); if (c) c.textContent = fsecs(L.secs); if (L.secs >= (prIsSales(L.sc) ? 900 : 300)) prEnd(); }, 1000); drawPractice(); },
       onMessage: function (m) { var txt = (m && (m.message || m.text)) || ''; if (!txt) return; L.lines.push({ me: (m.source || m.role) === 'user', text: txt }); if (PR.live === L) { drawPractice(); prAssistKick(L); } },
       onModeChange: function (m) { L.mode = (m && m.mode) || m; if (PR.live === L) drawPractice(); },
       onError: function (e) { console.warn('practice', e); },
@@ -2777,10 +2789,10 @@ export function mountOpsisQA(ROOT, cfg) {
     var cid = null; try { cid = L.conv && L.conv.getId ? L.conv.getId() : null; } catch (e) { }
     if (!L.sid || !cid) { PR.live = null; PR.busy = false; PR.err = 'The call ended before it connected. Check your mic and try again.'; drawPractice(); return; }
     var tries = 0, go = function (op) {
-      (CFG.csrSelf ? redoApi({ op: 'finish', session_id: L.sid, conversation_id: cid }) : api(op === 'finish' ? { action: 'practice', op: 'finish', session_id: L.sid, conversation_id: cid } : { action: 'practice', op: 'session', session_id: L.sid })).then(function (r) {
+      (prIsSales(L.sc) ? salesApi({ op: 'finish', session_id: L.sid, conversation_id: cid }) : CFG.csrSelf ? redoApi({ op: 'finish', session_id: L.sid, conversation_id: cid }) : api(op === 'finish' ? { action: 'practice', op: 'finish', session_id: L.sid, conversation_id: cid } : { action: 'practice', op: 'session', session_id: L.sid })).then(function (r) {
         if (r.status === 'processing' && tries++ < 12) { setTimeout(function () { go('finish'); }, 4000); return; }
         r.title = L.sc.title; r.scenario_id = L.sc.id; r.assist = { nudged: (L.assist && L.assist.nudged) || {} }; PR.live = null; PR.busy = false; PR.result = r; drawPractice(); // keep the old list (Back is instant); refresh it below (Becky 11/18)
-        if (r.status === 'scored') { r.checking = true; prRecheck(r.session_id, 0); }
+        if (r.status === 'scored' && !prIsSales(L.sc)) { r.checking = true; prRecheck(r.session_id, 0); }
         prList().then(function (d) { PR.d = d; drawPractice(); }).catch(function () { });
       }).catch(function (e) { PR.live = null; PR.busy = false; PR.err = e.message; drawPractice(); });
     };
