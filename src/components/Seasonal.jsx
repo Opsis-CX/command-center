@@ -474,14 +474,14 @@ function TgHeader({ count, onOpen, fall, setFall }) {
   return (
     <>
     {wide
-      ? <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: 140, zIndex: 2360, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+      ? <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: 140, zIndex: 880, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
           <FallToggle on={fall} onChange={setFall} />
         </div>
-      : fallW > 0 && <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - fallW, width: fallW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }}>
+      : fallW > 0 && <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - fallW, width: fallW, zIndex: 880, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }}>
           <FallToggle on={fall} onChange={setFall} compact={fallW < 100} />
         </div>}
     {mode && (
-      <div aria-label="Happy Thanksgiving!" role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: center - half, width: half * 2, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, pointerEvents: 'none' }}>
+      <div aria-label="Happy Thanksgiving!" role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: center - half, width: half * 2, zIndex: 880, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, pointerEvents: 'none' }}>
         {showSprigs && (dark ? <Sprig w={sprigH * 2} flip /> : <ArtImg name="sprig_l" h={sprigH} />)}
         {dark
           ? <span className="tg-script" style={{ fontSize: Math.round(H * .66), color: '#FDBA74' }}>Happy Thanksgiving!</span>
@@ -492,7 +492,7 @@ function TgHeader({ count, onOpen, fall, setFall }) {
     )}
     {/* very small screens (no room for the work-bar button): a little leaf button opens the tree */}
     {window.innerWidth < 760 && (
-      <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: left.right + 10, zIndex: 2360, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+      <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: left.right + 10, zIndex: 880, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
         <button className="tg-btn" onClick={onOpen} title="Gratitude Tree" aria-label="Open the Gratitude Tree" style={{ padding: 0, width: 38, justifyContent: 'center' }}><ArtImg name="btn_leaf" h={22} /></button>
       </div>
     )}
@@ -516,7 +516,7 @@ function TgAnnounce({ onOpen, count }) {
   if (!mode && hi - lo >= shortW) { mode = 'short'; boxLeft = lo; boxW = hi - lo }   // not centered, but still reachable
   if (!mode) return null
   return (
-    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 880, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
       <button className="tg-ann tg-ann-btn" onClick={onOpen} title="Open the Gratitude Tree">
         <ArtImg name="ann_leaf" h={24} />
         <span>{mode === 'long' ? LONG : 'Gratitude Tree'}</span>
@@ -1079,6 +1079,8 @@ body.cc-christmas [data-cc-chatpane]:has([data-cc-thread]) .btn-primary, body.cc
 // between two crystal snowflakes — centered in the top bar (on an icy, snowy top-bar background). It
 // shrinks a little to fit, slides off-center if the page name or icons need the room, and hides only on
 // very small screens. The Christmas Mode switch sits at the far right like Fall Mode did.
+// 12/6 (Brittney): the top-bar pieces (holiday picker, banner, Frosty) use z-index 870-880 — above the app header
+// (30) but under drawers and popups (900+), so the Christmas Mode menu never covers a task's details.
 const XM_BANNER = [1240, 112]
 function XmHeader({ mode, setMode, options, garlandRight, onTight }) {
   const left = useAnchorRect('.topbar .crumb', 800), right = useAnchorRect('.topbar .tb-right', 800), bar = useAnchorRect('.topbar', 800)
@@ -1105,15 +1107,15 @@ function XmHeader({ mode, setMode, options, garlandRight, onTight }) {
   return (
     <>
       {wide
-        ? <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: 186, zIndex: 2360, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+        ? <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: 186, zIndex: 880, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
             <HolidayPicker value={mode} onChange={setMode} options={options} />
           </div>
-        : togW > 0 && <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - togW, width: togW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }}>
+        : togW > 0 && <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - togW, width: togW, zIndex: 880, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }}>
             <HolidayPicker value={mode} onChange={setMode} options={options} compact={togW < 100} />
           </div>}
       {bw > 0 && (
         <img src={XART + 'hdr_text.webp'} alt="Wishing you a season filled with joy!" draggable="false" width={Math.round(bw)} height={Math.round(bh)}
-          style={{ position: 'fixed', left: bx, top: bar.top + (bar.height - bh) / 2, zIndex: 2350, pointerEvents: 'none', userSelect: 'none', display: 'block' }} />
+          style={{ position: 'fixed', left: bx, top: bar.top + (bar.height - bh) / 2, zIndex: 870, pointerEvents: 'none', userSelect: 'none', display: 'block' }} />
       )}
     </>
   )
@@ -1159,7 +1161,7 @@ function XmTopGarland({ onRight, hidden }) {
       <style>{'@keyframes xmFrostyBop { 0%,100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) translateY(-2px) } } @media (prefers-reduced-motion: reduce) { .xm-frosty-on { animation: none !important } }'}</style>
       <button type="button" className={'cc-desktop-only' + (playing ? ' xm-frosty-on' : '')} onClick={toggle}
         title={playing ? 'Click Frosty to stop his song' : 'Click Frosty to hear his song'} aria-label={playing ? 'Stop Frosty the Snowman song' : 'Play Frosty the Snowman song'} aria-pressed={playing}
-        style={{ position: 'fixed', left: crumb.right + 8, top: bar.top + 3, width: w, height: h, zIndex: 2355, padding: 0, border: 0, background: 'transparent', cursor: 'pointer', transformOrigin: '50% 100%',
+        style={{ position: 'fixed', left: crumb.right + 8, top: bar.top + 3, width: w, height: h, zIndex: 875, padding: 0, border: 0, background: 'transparent', cursor: 'pointer', transformOrigin: '50% 100%',
           animation: playing ? 'xmFrostyBop 1.1s ease-in-out infinite' : 'none' }}>
         <img src={XART + 'frosty.png'} alt="" aria-hidden="true" draggable="false" width={w} height={h} style={{ display: 'block', userSelect: 'none' }} />
       </button>
@@ -1196,7 +1198,7 @@ function XmButton({ onOpen, onOpenJourney }) {
   const pick = (fn) => { setMenu(false); fn() }
   // ONE button: the 25 Days calendar, with a little menu that also offers The Journey to Christmas (optional Luke readings)
   return (
-    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: boxLeft, width: boxW, zIndex: 880, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
       <div ref={wrapRef} style={{ position: 'relative', pointerEvents: 'auto' }}>
         <button className="xm-btn" onClick={() => (onOpenJourney ? setMenu(m => !m) : onOpen())} aria-haspopup={onOpenJourney ? 'menu' : undefined} aria-expanded={onOpenJourney ? menu : undefined} title="25 Days of Christmas">
           <XImg name="gift" h={22} />
