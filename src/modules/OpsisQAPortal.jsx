@@ -53,6 +53,13 @@ const PORTAL_THEME = {
   colorScheme: 'light', // 11/25: the portal is light-only; the phone/call panel live outside #oqa and were following the computer's dark mode
 }
 
+async function ccInvoke(body) {
+  if (body?.action !== 'phone') return invoke(body)
+  const { data, error } = await supabase.rpc('qa_pv_phone_cc', { p_client: body.client_id || null, p_start: body.start || null, p_end: body.end || null, p_brands: body.brands && body.brands.length ? body.brands : null })
+  if (error) throw new Error(error.message)
+  return data
+}
+
 // exported (11/25) so merged one-platform pages can read a client's data the same way the portal does
 export async function invoke(body) {
   // Reporting (call export + scorecard reports) is served by its own read-only function.
@@ -191,7 +198,10 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       coachDefault: false,
       accounts,
       onSwitchAccount: switchAccount,
-      invoke,
+      // 12/7 (Brittney): inside Command Center, Phone stats reads qa_pv_phone_cc (Configuration › Phone stats + the
+      // Phone stats boxes, checked on the server). GarageCo's own portal keeps the edge function exactly as it was.
+      invoke: embedded ? ccInvoke : invoke,
+      phoneExport: !embedded || opsPerm('phone_stats.export'),
       clientId,
       role: csrSelf ? 'csr' : me.role,
       brandLock: csrSelf ? me.brand : me.brand_lock,

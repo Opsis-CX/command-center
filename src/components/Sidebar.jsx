@@ -164,7 +164,6 @@ const NAV_ONE = [
   ] },
   { group: 'Performance', items: [
     { type: 'link', to: '/w/trends', label: 'Call trends', ic: '📈', perm: '__portal', tag: 'p' },
-    { type: 'link', to: '/w/phone', label: 'Phone stats', ic: '☎️', perm: '__portal', tag: 'p' },
     // /w/csrs (Agents) is now the Agents tab on Scorecard (12/2).
     { type: 'link', to: '/w/calls', label: 'Call reviews', ic: '🎧', perm: '__portal', tag: 'p' },
     { type: 'section', key: 'client-perf', label: 'More client numbers', ic: '📊', tag: 'p', children: [
@@ -204,6 +203,7 @@ const NAV_ONE = [
     { type: 'link', to: '/dialer', label: 'Dialer', ic: '☎️', perm: '__dialer', tag: 'cc' },
     { type: 'link', to: '/campaigns', label: 'Campaigns', ic: '📣', perm: '__caller', tag: 'cc' },
     { type: 'link', to: '/inbound', label: 'Inbound', ic: '📥', perm: '__caller', tag: 'cc' },
+    { type: 'link', to: '/w/phone', label: 'Phone stats', ic: '☎️', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/ai-speed-to-lead', label: 'AI Speed to Lead', ic: '⚡', perm: '__caller', tag: 'b' },
     { type: 'link', to: '/w/receptionist', label: 'AI CSR', ic: '🤖', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/web-chat', label: 'Web Chat', ic: '🌐', perm: 'web_chat', tag: 'cc' },
@@ -344,7 +344,7 @@ export const getNavIndex = () => _navIndex
 // Page → permission keys when the new roles system is on (moved to module scope 11/27 so Admin settings can use it).
 export const NEW_PAGE_PERMS = {
   '/home': 'home.view', '/': ['dashboard.overview', 'dashboard.client'], '/overview': ['dashboard.overview', 'dashboard.client'], '/dashboard': ['dashboard.overview', 'dashboard.client'], '/updates': 'updates.create', '/weekly-sync': 'team.weekly_sync', '/eod': ['team.eod_submit', 'team.eod_view'], '/notes': 'notes.view', '/calendar': 'calendar.view',
-  '/knowledge': 'kb.view', '/chat-support': 'chat.support_manage', '/integrations': ['settings.integrations', 'integrations.view'], '/time': 'schedule.tab_time', '/scorecard/mine': 'scorecard.tab_mine', '/scorecard/agents': 'scorecard.tab_agents', '/w/overview': 'client_dash.view', '/w/reviews': 'biz_review.view', '/w/wallboard': 'wallboard.view', '/w/supervisor': 'supervisor.view', '/w/trends': 'qa.trends_view', '/call-trends/setup': ['qa.trends_setup', 'qa.trends_setup_edit'], '/schedule': ['schedule.tab_schedule', 'schedule.tab_my', 'schedule.tab_trade', 'schedule.tab_staffing', 'schedule.tab_whos_on', 'schedule.tab_time'], '/roles': ['admin.roles', 'admin.assign', 'admin.fence_view', 'admin.fence_edit', 'admin.ws_access_view', 'admin.ws_access_edit', 'pools.view', 'pools.members', 'tags.manage', 'tags.assign'], '/sms-consents': 'settings.sms_consent', '/branding': 'settings.branding', '/alerts': ['settings.alerts', 'alerts.nudges', 'alerts.open', 'alerts.audience'], '/dashboard-settings': 'admin.dashboard_settings', '/schedule-settings': ['settings.schedule_settings', 'schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'], '/schedule-rules': 'schedule.rules_view', '/backend/quotes': 'content.quotes', '/backend/spotlight': 'content.spotlight',
+  '/knowledge': 'kb.view', '/chat-support': 'chat.support_manage', '/integrations': ['settings.integrations', 'integrations.view'], '/time': 'schedule.tab_time', '/scorecard/mine': 'scorecard.tab_mine', '/scorecard/agents': 'scorecard.tab_agents', '/w/overview': 'client_dash.view', '/w/reviews': 'biz_review.view', '/w/wallboard': 'wallboard.view', '/w/supervisor': 'supervisor.view', '/w/trends': 'qa.trends_view', '/w/phone': 'phone_stats.view', '/phone-stats/setup': ['phone_stats.setup', 'phone_stats.setup_edit'], '/call-trends/setup': ['qa.trends_setup', 'qa.trends_setup_edit'], '/schedule': ['schedule.tab_schedule', 'schedule.tab_my', 'schedule.tab_trade', 'schedule.tab_staffing', 'schedule.tab_whos_on', 'schedule.tab_time'], '/roles': ['admin.roles', 'admin.assign', 'admin.fence_view', 'admin.fence_edit', 'admin.ws_access_view', 'admin.ws_access_edit', 'pools.view', 'pools.members', 'tags.manage', 'tags.assign'], '/sms-consents': 'settings.sms_consent', '/branding': 'settings.branding', '/alerts': ['settings.alerts', 'alerts.nudges', 'alerts.open', 'alerts.audience'], '/dashboard-settings': 'admin.dashboard_settings', '/schedule-settings': ['settings.schedule_settings', 'schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'], '/schedule-rules': 'schedule.rules_view', '/backend/quotes': 'content.quotes', '/backend/spotlight': 'content.spotlight',
   '/service-account': 'settings.turri', '/survey': 'people.edit', '/finance': 'finance.view', '/submit-purchase': 'finance.create',
 }
 
