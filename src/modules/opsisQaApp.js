@@ -111,6 +111,10 @@ export function mountOpsisQA(ROOT, cfg) {
   function clOn(g, k) { return !CLCFG || !CLCFG[g] || CLCFG[g][k] !== false; }
   if (CFG.callrevCfg) CFG.callrevCfg.then(function (c) { if (!c) return; CRCFG = c; if (S && S.view === 'calls') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   if (CFG.calibCfg) CFG.calibCfg.then(function (c) { if (!c) return; CLCFG = c; if (S && S.view === 'calib') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
+  // 12/7 (Brittney): Configuration › Practice calls — Command Center only.
+  var PRCFG = null;
+  function prOn(g, k) { return !PRCFG || !PRCFG[g] || PRCFG[g][k] !== false; }
+  if (CFG.practiceCfg) CFG.practiceCfg.then(function (c) { if (!c) return; PRCFG = c; if (S && S.view === 'practice') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   if (CFG.moneyCfg) CFG.moneyCfg.then(function (c) { if (!c) return; RVCFG = c; if (S && S.view === 'money') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   // Multi-brand coach (Becky 11/20): brands this coach may switch between (CFG.myBrands -> RPC my_portal_brands).
   var MYBR = [];
@@ -2662,9 +2666,9 @@ export function mountOpsisQA(ROOT, cfg) {
     if (PR.live) { w.innerHTML = prLiveHtml(); return; }
     if (PR.result) { w.innerHTML = prResultHtml(PR.result); return; }
     var intro = '<div class="oq-card" style="background:#FAF8F4"><h2 class="ttl" style="margin:0 0 4px">Practice calls</h2><p class="sub" style="line-height:1.55;margin:0">Take a 1–3 minute call from an AI customer, then get an instant debrief on the 5-step call flow. A live checklist sits beside every call and nudges you if a step gets missed. Use your computer’s mic and speakers (a headset works best). Practice calls are saved here so you can see progress over time; they never count toward real QA scores.' + (CFG.csrSelf ? '' : ' <b>Pilot</b> — only a few people can see this tab.') + '</p>' +
-      (!d.ready ? '<div class="banner" style="margin-top:10px"><b>Not set up yet.</b> ' + (CFG.staff ? 'Add the ElevenLabs key, then <button class="lnk" data-act="prsetup">set up the practice caller</button>.' : 'Opsis is finishing setup.') + '</div>' : '') +
+      (!d.ready ? '<div class="banner" style="margin-top:10px"><b>Not set up yet.</b> ' + (CFG.staff ? 'Add the ElevenLabs key, then ' + (CFG.practiceVoices === false ? 'ask an admin to set up the practice caller.' : '<button class="lnk" data-act="prsetup">set up the practice caller</button>.') : 'Opsis is finishing setup.') + '</div>' : '') +
       (PR.err ? '<div class="banner" style="margin-top:10px;background:#FDECEC;border-color:#F3C7C7;color:#A61B1B">' + esc(PR.err) + '</div>' : '') + '</div>';
-    if (CFG.staff && d.ready) {
+    if (CFG.staff && d.ready && CFG.practiceVoices !== false && prOn('show', 'voices')) {
       var pvc = (VX.practice || {});
       intro += '<div class="oq-card"><h2 class="ttl" style="margin:0">Caller voices</h2><p class="sub">The voice of the AI customer on female-caller and male-caller scenarios. ▶ Sample plays ElevenLabs’ clip. Saving updates the practice caller right away.' + (VX.err ? ' <span style="color:#A8441A">' + esc(VX.err) + '</span>' : '') + '</p>' +
         '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">' +
@@ -2682,11 +2686,12 @@ export function mountOpsisQA(ROOT, cfg) {
     var redoIds = {}; (d.redos || []).forEach(function (r) { redoIds[r.id] = 1; });
     var ONREDO = S.view === 'redo';
     var hist = (d.sessions || []).filter(function (x) { return (x.status === 'scored' || x.status === 'failed') && (ONREDO ? redoIds[x.scenario_id] : !redoIds[x.scenario_id] && (LOCK || !x.brand || x.brand === prBrandNow())); });
+    if (!ONREDO && CFG.practiceHistAll === false) hist = hist.filter(function (x) { return x.user_id === d.me; });   // 12/7 box
     var names = {}; prAllSc().forEach(function (s) { names[s.id] = s.title; });
     var showWho = hist.some(function (x) { return x.user_id !== d.me; });
     var htbl = '<div class="oq-card"><h2 class="ttl">' + (ONREDO ? 'Redo history' : 'Practice history') + '</h2><p class="sub">' + esc(d.teamLabel || (showWho ? 'Everyone in the pilot' : 'Your practice calls')) + ' · click one to see the debrief.</p>' + (hist.length ? '<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="font-size:13px"><thead><tr><th>When</th>' + (showWho ? '<th>Who</th>' : '') + '<th>Scenario</th>' + (LOCK ? '' : '<th>Brand</th>') + '<th style="text-align:right">Length</th><th style="text-align:right">Booked</th><th style="text-align:right" title="How many checklist steps the live assist had to nudge during the call">Nudges</th><th style="text-align:right">Score</th></tr></thead><tbody>' +
       hist.map(function (x) { return '<tr style="cursor:pointer" data-act="prview" data-id="' + esc(x.id) + '"><td>' + fdate(String(x.started_at).slice(0, 10)) + '</td>' + (showWho ? '<td>' + esc(x.user_name || '') + '</td>' : '') + '<td>' + esc(names[x.scenario_id] || '') + '</td>' + (LOCK ? '' : '<td class="mut">' + esc(short(x.brand || '')) + '</td>') + '<td class="num" style="text-align:right">' + (x.duration_secs ? fsecs(x.duration_secs) : '—') + '</td><td style="text-align:right">' + (x.status === 'failed' ? '<span class="mut">too short</span>' : x.booked ? 'Yes' : 'No') + '</td><td class="num" style="text-align:right">' + (x.assist_nudges == null ? '<span class="mut">—</span>' : x.assist_nudges) + '</td><td style="text-align:right">' + prScoreChip(x.score_pct) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="mut" style="margin-top:8px">No practice calls yet.</p>') + '</div>';
-    var pick = LOCK || CFG.csrSelf ? '' : '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px" class="mut" title="The brand the AI caller asks for on the practice scenarios below. Redo calls always use the real call’s brand.">Practice scenarios as<select id="prbrand" class="oq-field" style="min-width:210px">' + PR_BRANDS.map(function (b) { return '<option' + (PR.brand === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>';
+    var pick = LOCK || CFG.csrSelf || (!ONREDO && (CFG.practiceBrand === false || !prOn('show', 'brand'))) ? '' : '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px" class="mut" title="The brand the AI caller asks for on the practice scenarios below. Redo calls always use the real call’s brand.">Practice scenarios as<select id="prbrand" class="oq-field" style="min-width:210px">' + PR_BRANDS.map(function (b) { return '<option' + (PR.brand === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>';
     var libHead = pick ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px"><h2 class="ttl" style="margin:0">Practice scenarios</h2>' + pick + '</div>' : '';
     if (ONREDO) {
       w.innerHTML = (PR.err ? '<div class="banner" style="background:#FDECEC;border-color:#F3C7C7;color:#A61B1B">' + esc(PR.err) + '</div>' : '') + prRedoSearchHtml() + (prRedoHtml(d) || '<div class="oq-card"><h2 class="ttl" style="margin:0">Redo calls</h2><p class="sub" style="margin:4px 0 0">' + (CFG.csrSelf ? 'None yet. Your coach picks these from your real calls.' : 'None yet. Any real call scored under 80% can be redone: find it by phone number above, or press <b>↻ Redo</b> on the call.') + '</p></div>') + htbl;
@@ -2695,7 +2700,7 @@ export function mountOpsisQA(ROOT, cfg) {
       if (PR.pendingView) { var pv0 = PR.pendingView; PR.pendingView = null; prView(pv0); }
       return;
     }
-    w.innerHTML = intro + libHead + cards + htbl;
+    w.innerHTML = intro + (prOn('show', 'scenarios') ? libHead + cards : '') + (prOn('show', 'history') ? htbl : '');
     var bs = $('prbrand'); if (bs) bs.addEventListener('change', function () { PR.brand = bs.value; try { localStorage.setItem('oqa_pr_brand', bs.value); } catch (x) { } drawPractice(); });
     if (PR.pendingView) { var pv = PR.pendingView; PR.pendingView = null; prView(pv); }
   }
@@ -6892,7 +6897,7 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'askdl') { var am = S.ask.msgs[+d.mi]; if (am && am.downloads) askDownload(am.downloads[+d.di]); }
       else if (a === 'rpweek') { var wk0 = ($('rpwk') || {}).value || lastMon(); RP.week = wk0; RP.wkb = ($('rpwkb') || {}).value || ''; var ww = pdfWin(); if (ww) { RP.busy = 'week'; drawReporting(); opWeek(ww, wk0, RP.wkb || (LOCK || null)).then(function () { RP.busy = ''; drawReporting(); }).catch(function (e) { try { ww.close(); } catch (x) {} RP.busy = ''; drawReporting(); toast(e.message || 'Couldn’t build that report.'); }); } }
       else if (a === 'qsinsedit') { QSE.ins = true; drawQs(); }
-      else if (a === 'prstart') { prStart(d.id); }
+      else if (a === 'prstart') { if (CFG.practiceTake === false && S.view === 'practice') { toast('You don’t have the box to take practice calls.'); return; } prStart(d.id); }
       else if (a === 'rcstart') { rcStart(); }
       else if (a === 'rltog') { var lc = d.loc; RL.open = RL.open === lc ? null : lc; rcLocBox(RL.brand); }
       else if (a === 'rlsave') { rlSave(d.loc); }

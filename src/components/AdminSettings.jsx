@@ -33,6 +33,8 @@ export const ADMIN_NAV = [
     { to: '/supervisor/setup', tab: '/w/supervisor', key: 'supervisor.setup', label: 'Supervisor', perm: '__admin', edit: ['supervisor.setup_basics', 'supervisor.setup_roles', 'supervisor.setup_sections', 'supervisor.setup_live', 'supervisor.setup_agents', 'supervisor.setup_lines', 'supervisor.setup_storm', 'supervisor.setup_reset'] },
     { to: '/chat/setup', tab: '/chat', key: 'chat.setup', label: 'Chat', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
     { to: '/help/setup', tab: '/help', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
+    { to: '/call-qa/setup', tab: '/call-qa', key: 'callqa.setup', label: 'Call QA (AI)', perm: '__admin', edit: ['callqa.setup_edit'] },
+    { to: '/practice/setup', tab: '/w/practice', key: 'practice.setup', label: 'Practice calls', perm: '__admin', edit: ['practice.setup_edit'] },
     { to: '/quality/setup', tab: '/quality', key: 'quality.setup', label: 'Quality audits', perm: '__admin', edit: ['quality.setup_edit'] },
     { to: '/my-call-reviews/setup', tab: '/my-call-reviews', key: 'myreviews.setup', label: 'My call reviews', perm: '__admin', edit: ['myreviews.setup_edit'] },
     { to: '/call-reviews/setup', tab: '/w/calls', key: 'callrev.setup', label: 'Call reviews', perm: '__admin', edit: ['callrev.setup_edit'] },

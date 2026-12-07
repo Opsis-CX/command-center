@@ -289,7 +289,12 @@ export default function CallQA({ portal = false } = {}) {
   const qb = (k) => (portalMode ? false : usingNewPermissions() ? hasPerm(k) : canManage)
   const qa = { rubric: qb('qa.rubric'), settings: qb('qa.settings'), import: qb('qa.import'), rescore: qb('qa.rescore'), exclude: qb('qa.exclude'),
     reviewed: qb('qa.reviewed'), adjust: qb('qa.edit'), setAgent: qb('qa.set_agent'), notes: qb('qa.notes_delete') }
-  const viewAll = canViewAll(appRole) || portalMode       // see all rows + agent names + agent filter
+  const viewAll = (!portalMode && usingNewPermissions() ? hasPerm('callqa.view_all') : canViewAll(appRole)) || portalMode       // see all rows + agent names + agent filter
+  // 12/7 (Brittney): Configuration › Call QA (AI) (callqa_settings) + a box per tab. Client portal logins unchanged.
+  const [qcfg, setQcfg] = useState(null)
+  useEffect(() => { if (portalMode) return; supabase.from('callqa_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => { if (data?.cfg) setQcfg(data.cfg) }) }, [portalMode])
+  const tabOk = (k) => portalMode || ((!qcfg || !qcfg.tabs || qcfg.tabs[k] !== false) && (!usingNewPermissions() || hasPerm('callqa.tab_' + k)))
+  const canExport = portalMode || (usingNewPermissions() ? hasPerm('qa.export') : true)
   const [meName, setMeName] = useState('')
   const [exporting, setExporting] = useState(false)
   const [tab, setTab] = useState(() => (viewAll ? 'briefing' : 'overview'))
@@ -979,7 +984,15 @@ export default function CallQA({ portal = false } = {}) {
     ] : []),
   ]
   const filterText = filterChips.map(([, v]) => v).join(' · ')
-  const TABS = [...(viewAll ? [['briefing', 'Briefing'], ['dashboard', 'Dashboard']] : []), ['overview', 'Overview'], ...(viewAll ? [['scorecards', 'Scorecards'], ['humanai', 'Human vs AI']] : []), ['opportunities', 'Opportunities'], ['missed', 'Large Missed Opps'], ['conversion', 'Conversion'], ['bookings', 'Bookings & Card'], ['calls', 'Calls'], ['fails', 'Lowest Scores'], ...(qa.rubric ? [['rubric', 'Rubric']] : []), ...(qa.settings ? [['settings', 'Settings']] : []), ...(qa.import ? [['import', 'Import']] : [])]
+  // 12/7: settings pick the tab it opens on; if the tab you're on is turned off or you lack its box, move to the first allowed one
+  useEffect(() => {
+    if (!qcfg) return
+    if (qcfg.default_tab && TABS.some(([k]) => k === qcfg.default_tab)) setTab(qcfg.default_tab)
+    if (qcfg.default_days) setDays(+qcfg.default_days)
+  }, [qcfg]) // eslint-disable-line react-hooks/exhaustive-deps
+  const TABS = [...[...(viewAll ? [['briefing', 'Briefing'], ['dashboard', 'Dashboard']] : []), ['overview', 'Overview'], ...(viewAll ? [['scorecards', 'Scorecards'], ['humanai', 'Human vs AI']] : []), ['opportunities', 'Opportunities'], ['missed', 'Large Missed Opps'], ['conversion', 'Conversion'], ['bookings', 'Bookings & Card'], ['calls', 'Calls'], ['fails', 'Lowest Scores']].filter(([k]) => tabOk(k)), ...(qa.rubric ? [['rubric', 'Rubric']] : []), ...(qa.settings ? [['settings', 'Settings']] : []), ...(qa.import ? [['import', 'Import']] : [])]
+  const tabKeys = TABS.map(t => t[0]).join()
+  useEffect(() => { if (TABS.length && !TABS.some(([k]) => k === tab)) setTab(TABS[0][0]) }, [tabKeys, tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div style={{ padding: 20, maxWidth: 1180, margin: '0 auto', color: INK }}>
@@ -990,12 +1003,12 @@ export default function CallQA({ portal = false } = {}) {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {inFlight > 0 && <Pill bg="#fff8e1" fg="#8d6e00">⏳ {inFlight} in queue</Pill>}
-          <select value={exportScope} onChange={(e) => setExportScope(e.target.value)} disabled={exporting} title="What to export (uses the Range / Brand / Agent / Source / Call type filters below)" style={{ padding: '6px 8px', border: '1px solid light-dark(#cbd5e1, #3a464c)', borderRadius: 8, fontSize: 13, background: 'light-dark(#fff, #161d21)', color: INK }}>
+          {canExport && <select value={exportScope} onChange={(e) => setExportScope(e.target.value)} disabled={exporting} title="What to export (uses the Range / Brand / Agent / Source / Call type filters below)" style={{ padding: '6px 8px', border: '1px solid light-dark(#cbd5e1, #3a464c)', borderRadius: 8, fontSize: 13, background: 'light-dark(#fff, #161d21)', color: INK }}>
             <option value="notbooked">Revenue opps — not booked</option>
             <option value="opps">All revenue opportunities</option>
             <option value="all">All scored calls</option>
-          </select>
-          <button onClick={exportCSV} disabled={exporting} style={{ ...btn('ghost'), opacity: exporting ? 0.6 : 1 }}>{exporting ? `Preparing… ${exportCount.toLocaleString()}` : '⬇ Export CSV'}</button>
+          </select>}
+          {canExport && <button onClick={exportCSV} disabled={exporting} style={{ ...btn('ghost'), opacity: exporting ? 0.6 : 1 }}>{exporting ? `Preparing… ${exportCount.toLocaleString()}` : '⬇ Export CSV'}</button>}
           <button onClick={load} style={btn('ghost')}>↻ Refresh</button>
         </div>
       </div>

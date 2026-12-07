@@ -198,3 +198,25 @@ export const CALIB_SPEC = {
     { key: 'per_day', title: 'Calls per weekday choices', items: [['5', '5 calls'], ['8', '8 calls'], ['10', '10 calls'], ['12', '12 calls'], ['15', '15 calls'], ['20', '20 calls']] },
   ],
 }
+
+const CALLQA_TABS = [['briefing', 'Briefing'], ['dashboard', 'Dashboard'], ['overview', 'Overview'], ['scorecards', 'Scorecards'], ['humanai', 'Human vs AI'], ['opportunities', 'Opportunities'], ['missed', 'Large Missed Opps'], ['conversion', 'Conversion'], ['bookings', 'Bookings & Card'], ['calls', 'Calls'], ['fails', 'Lowest Scores']]
+export const CALLQA_SPEC = {
+  title: 'Call QA (AI)', crumb: 'Admin settings › Configuration › QA AI Tools',
+  note: 'Call QA (AI) stays exactly as it looks today, and everything here starts at today’s settings. Scoring rules, campaigns and sources stay on the Rubric and Settings tabs of Call QA (AI). Client portal logins aren’t affected.',
+  table: 'callqa_settings', save: 'callqa_settings_save', editBox: 'callqa.setup_edit', historyBox: 'callqa.setup_history',
+  defaults: { tabs: Object.fromEntries(CALLQA_TABS.map(([k]) => [k, true])), default_tab: 'briefing', default_days: 7 },
+  groups: [
+    { key: 'tabs', title: 'Tabs on the page', items: CALLQA_TABS,
+      picks: [{ key: 'default_days', label: 'Opens on', opts: [1, 7, 30, 90], fmt: n => (n === 1 ? 'Today' : `Last ${n} days`) }] },
+  ],
+}
+
+export const PRACTICE_SPEC = {
+  title: 'Practice calls', crumb: 'Admin settings › Configuration › QA AI Tools',
+  note: 'Practice calls stays exactly as it looks today, and everything here starts at today’s settings. These settings apply inside Command Center only. GarageCo’s portal keeps today’s page untouched.',
+  table: 'practice_settings', save: 'practice_settings_save', editBox: 'practice.setup_edit', historyBox: 'practice.setup_history',
+  defaults: { show: { scenarios: true, history: true, voices: true, brand: true } },
+  groups: [
+    { key: 'show', title: 'On the page', items: [['scenarios', 'Practice scenarios', 'The calls people can take'], ['history', 'Practice history', 'Past calls and their debriefs'], ['voices', 'Caller voices', 'Pick the AI caller’s voices'], ['brand', 'Brand picker', 'Which brand the AI caller asks for']] },
+  ],
+}

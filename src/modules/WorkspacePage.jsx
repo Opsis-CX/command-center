@@ -24,7 +24,7 @@ export default function WorkspacePage() {
 function WorkspaceRoute({ view, navigate }) {
   const { id, clientId } = useWorkspace()
   // pages with their own box (12/3): Client dashboard, Business reviews, Wallboard
-  const VIEW_PERM = { overview: 'client_dash.view', reviews: 'biz_review.view', wallboard: 'wallboard.view', supervisor: 'supervisor.view', trends: 'qa.trends_view', phone: 'phone_stats.view', leadtime: 'lead_time.view', brands: 'brands.view', callbacks: 'callbacks.view', cardcap: 'cardcap.view', pricetalk: 'pricetalk.view', money: 'revenue.view', calls: 'callrev.view', calib: 'calib.view' }[view || 'overview']
+  const VIEW_PERM = { overview: 'client_dash.view', reviews: 'biz_review.view', wallboard: 'wallboard.view', supervisor: 'supervisor.view', trends: 'qa.trends_view', phone: 'phone_stats.view', leadtime: 'lead_time.view', brands: 'brands.view', callbacks: 'callbacks.view', cardcap: 'cardcap.view', pricetalk: 'pricetalk.view', money: 'revenue.view', calls: 'callrev.view', calib: 'calib.view', practice: 'practice.view' }[view || 'overview']
   if (VIEW_PERM && !opsPerm(VIEW_PERM)) return <div className="page"><div className="card" style={{ padding: 18 }}>You don't have access to this page. An administrator can turn it on for your role in Access &amp; Permissions.</div></div>
   if ((view || 'overview') === 'overview' && !id && clientId === OPSIS_CX) return <ClientDashboard />
   return <WorkspaceView view={view || 'overview'} onView={(v) => { if (v && v !== view) navigate('/w/' + v + window.location.hash, { replace: true }) }} />
