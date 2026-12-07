@@ -194,8 +194,8 @@ export function HolidayPickerDock({ value, onChange, options }) {
   if (!wide && free < 120) return null
   const w = wide ? 186 : (free >= 460 ? 176 : 70)
   const style = wide
-    ? { position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: w, zIndex: 2360, display: 'flex', alignItems: 'center', pointerEvents: 'none' }
-    : { position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - w, width: w, zIndex: 2360, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }
+    ? { position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: w, zIndex: 880, display: 'flex', alignItems: 'center', pointerEvents: 'none' }
+    : { position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - w, width: w, zIndex: 880, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }
   return <div style={style}><HolidayPicker value={value} onChange={onChange} options={options} compact={!wide && w < 100} /></div>
 }
 
@@ -265,7 +265,7 @@ function HolidayBanner({ kind }) {
   const heb = kind === 'hanukkah'
   const side = heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
   return (
-    <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 2350, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
+    <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 870, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} />}
       {side}
       <div style={{ textAlign: 'center', lineHeight: 1.05, flexShrink: 0 }}>
