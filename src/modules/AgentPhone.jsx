@@ -262,7 +262,6 @@ export default function AgentPhone() {
         {!showCall && <aside className="ap-col">{upNextCard}
           <div className="ap-card">
             <h2>Get better between calls</h2>
-            <button className="ov-link" onClick={() => navigate('/my-call-reviews')}>My call reviews →</button>
             <button className="ov-link" onClick={() => navigate('/my-scorecard')}>My scorecard →</button>
             <button className="ov-link" onClick={() => navigate('/coaching')}>Coaching →</button>
           </div>

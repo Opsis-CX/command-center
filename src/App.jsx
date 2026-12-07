@@ -69,7 +69,7 @@ import LeadTimeSetup from './modules/LeadTimeSetup'
 import BrandsSetup from './modules/BrandsSetup'
 import CallbacksSetup from './modules/CallbacksSetup'
 import CardCaptureSetup from './modules/CardCaptureSetup'
-import PageSetup, { PRICE_TALK_SPEC, REVENUE_SPEC, QUALITY_SPEC, MYREVIEWS_SPEC, CALLREV_SPEC, CALIB_SPEC, CALLQA_SPEC, PRACTICE_SPEC } from './modules/PageSetup'
+import PageSetup, { PRICE_TALK_SPEC, REVENUE_SPEC, QUALITY_SPEC, CALLREV_SPEC, CALIB_SPEC, CALLQA_SPEC, PRACTICE_SPEC } from './modules/PageSetup'
 import Directory from './modules/Directory'
 import QualityAudit from './modules/QualityAudit'
 import CallQA from './modules/CallQA'
@@ -123,7 +123,6 @@ import AssessmentForm from './modules/AssessmentForm'
 import HiringDashboard from './modules/HiringDashboard'
 import MockCallScheduler from './modules/MockCallScheduler'
 import TradeBoardChannel from './modules/TradeBoardChannel'
-import { MyCallReviews } from './modules/QualityAudit'
 // --- sales pipeline ---
 import SalesDashboard from './modules/SalesDashboard'
 // Website chat inbox - conversations from opsiscx.com, where Turri hands off
@@ -681,7 +680,6 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/call-qa/setup" element={(usingNewPermissions() ? ['callqa.setup', 'callqa.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={CALLQA_SPEC} /> : <NoAccess />} />
               <Route path="/practice/setup" element={(usingNewPermissions() ? ['practice.setup', 'practice.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={PRACTICE_SPEC} /> : <NoAccess />} />
               <Route path="/quality/setup" element={(usingNewPermissions() ? ['quality.setup', 'quality.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={QUALITY_SPEC} /> : <NoAccess />} />
-              <Route path="/my-call-reviews/setup" element={(usingNewPermissions() ? ['myreviews.setup', 'myreviews.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={MYREVIEWS_SPEC} /> : <NoAccess />} />
               <Route path="/call-reviews/setup" element={(usingNewPermissions() ? ['callrev.setup', 'callrev.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={CALLREV_SPEC} /> : <NoAccess />} />
               <Route path="/calibration/setup" element={(usingNewPermissions() ? ['calib.setup', 'calib.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={CALIB_SPEC} /> : <NoAccess />} />
               <Route path="/price-talk/setup" element={(usingNewPermissions() ? ['pricetalk.setup', 'pricetalk.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={PRICE_TALK_SPEC} /> : <NoAccess />} />
@@ -706,7 +704,6 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               {/* GarageCo CSR coaching scorecards — coaches set focus, notes, activities and
                   first-1:1 dates here. Editing is also enforced server-side (can_manage_qa()). */}
               <Route path="/csr-scorecards" element={canAny(appRole, 'quality_audit.call_reviews') ? <CsrScorecard supabase={supabase} mode="staff" /> : <NoAccess />} />
-              <Route path="/my-call-reviews" element={(usingNewPermissions() ? hasPerm('myreviews.view') : canAny(appRole, 'call_reviews.mine')) ? <MyCallReviews /> : <NoAccess />} />
               <Route path="/schedule" element={<Schedule />} />
               <Route path="/chat" element={canAny(appRole, 'chat') ? <Chat /> : <NoAccess />} />
               <Route path="/certifications" element={canAny(appRole, 'certifications.all') ? <Certifications /> : <NoAccess />} />
@@ -776,13 +773,13 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
 }
 function titleFor(path) {
   const map = {
-    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/meetings/setup': 'Meetings setup', '/knowledge/setup': 'Knowledge Base setup', '/profiles/setup': 'Profile setup', '/help/setup': 'Help Center setup', '/call-trends/setup': 'Call trends setup', '/phone-stats/setup': 'Phone stats setup', '/lead-time/setup': 'Booking lead time setup', '/brands/setup': 'Brands setup', '/callbacks/setup': 'Callbacks setup', '/card-capture/setup': 'Card capture setup', '/price-talk/setup': 'Price talk setup', '/revenue/setup': 'Revenue setup', '/quality/setup': 'Quality audits setup', '/call-qa/setup': 'Call QA (AI) setup', '/practice/setup': 'Practice calls setup', '/my-call-reviews/setup': 'My call reviews setup', '/call-reviews/setup': 'Call reviews setup', '/calibration/setup': 'Calibration setup', '/directory': 'Directory', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
+    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/meetings/setup': 'Meetings setup', '/knowledge/setup': 'Knowledge Base setup', '/profiles/setup': 'Profile setup', '/help/setup': 'Help Center setup', '/call-trends/setup': 'Call trends setup', '/phone-stats/setup': 'Phone stats setup', '/lead-time/setup': 'Booking lead time setup', '/brands/setup': 'Brands setup', '/callbacks/setup': 'Callbacks setup', '/card-capture/setup': 'Card capture setup', '/price-talk/setup': 'Price talk setup', '/revenue/setup': 'Revenue setup', '/quality/setup': 'Quality audits setup', '/call-qa/setup': 'Call QA (AI) setup', '/practice/setup': 'Practice calls setup', '/call-reviews/setup': 'Call reviews setup', '/calibration/setup': 'Calibration setup', '/directory': 'Directory', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Alerts', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so

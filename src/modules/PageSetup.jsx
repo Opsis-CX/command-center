@@ -162,22 +162,6 @@ export const QUALITY_SPEC = {
   ],
 }
 
-export const MYREVIEWS_SPEC = {
-  title: 'My call reviews', crumb: 'Admin settings › Configuration › Quality Assurance',
-  note: 'My call reviews stays exactly as it looks today, and everything here starts at today’s settings. The days to finish a review is set when the review is assigned.',
-  table: 'myreviews_settings', save: 'myreviews_settings_save', editBox: 'myreviews.setup_edit', historyBox: 'myreviews.setup_history',
-  defaults: { review_days: 7, well_n: 3, improve_n: 3, show: { done: true, days_left: true }, intro: 'Listen to the call your coach picked, then share 3 things you did well and 3 things you\'d improve.' },
-  groups: [
-    { key: 'show', title: 'The review', items: [['done', 'Show completed reviews', 'Their past answers under the open reviews'], ['days_left', 'Show days left', 'How long they have to finish']],
-      picks: [
-        { key: 'review_days', label: 'Days to finish a review', opts: [3, 5, 7, 10, 14], fmt: n => `${n} days` },
-        { key: 'well_n', label: 'Things they did well', opts: [1, 2, 3, 4, 5], fmt: n => `${n}` },
-        { key: 'improve_n', label: 'Things to improve', opts: [1, 2, 3, 4, 5], fmt: n => `${n}` },
-        { key: 'intro', label: 'Message at the top of the page', text: true, wide: true },
-      ] },
-  ],
-}
-
 export const CALLREV_SPEC = {
   title: 'Call reviews', crumb: 'Admin settings › Configuration › Quality Assurance', note: 'Call reviews stays exactly as it looks today, and everything here starts at today’s settings. These settings apply inside Command Center only. GarageCo’s portal keeps today’s page untouched.',
   table: 'callrev_settings', save: 'callrev_settings_save', editBox: 'callrev.setup_edit', historyBox: 'callrev.setup_history',

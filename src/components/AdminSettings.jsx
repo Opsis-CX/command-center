@@ -36,7 +36,6 @@ export const ADMIN_NAV = [
     { to: '/call-qa/setup', tab: '/call-qa', key: 'callqa.setup', label: 'Call QA (AI)', perm: '__admin', edit: ['callqa.setup_edit'] },
     { to: '/practice/setup', tab: '/w/practice', key: 'practice.setup', label: 'Practice calls', perm: '__admin', edit: ['practice.setup_edit'] },
     { to: '/quality/setup', tab: '/quality', key: 'quality.setup', label: 'Quality audits', perm: '__admin', edit: ['quality.setup_edit'] },
-    { to: '/my-call-reviews/setup', tab: '/my-call-reviews', key: 'myreviews.setup', label: 'My call reviews', perm: '__admin', edit: ['myreviews.setup_edit'] },
     { to: '/call-reviews/setup', tab: '/w/calls', key: 'callrev.setup', label: 'Call reviews', perm: '__admin', edit: ['callrev.setup_edit'] },
     { to: '/calibration/setup', tab: '/w/calib', key: 'calib.setup', label: 'Calibration', perm: '__admin', edit: ['calib.setup_edit'] },
     { to: '/price-talk/setup', tab: '/w/pricetalk', key: 'pricetalk.setup', label: 'Price talk (Call QA)', perm: '__admin', edit: ['pricetalk.setup_edit'] },

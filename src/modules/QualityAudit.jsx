@@ -42,7 +42,7 @@ const typeLabel = (t) => (AUDIT_TYPES.find(x => x[0] === t)?.[1] || t)
 const fmtDate = (v) => (v ? new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
 const fmtDateTime = (v) => (v ? new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—')
 
-// 12/7 (Brittney): Configuration › Quality audits and › My call reviews (quality_settings / myreviews_settings),
+// 12/7 (Brittney): Configuration › Quality audits (quality_settings),
 // and the Quality audits / My call reviews boxes. Defaults are today's numbers. People not on the new
 // permission system keep today's access (the boxes are also enforced by restrictive RLS on the tables).
 let QCFG = { tiers: { great: 90, meets: 80, needs: 70 }, labels: { great: 'Great · Token Eligible', meets: 'Meets Expectations', needs: 'Needs Improvement', low: 'Coaching Offered' }, tabs: {}, types: {}, queue_rows: 500, results_rows: 500 }
@@ -53,10 +53,8 @@ function useQaCfg() {
     let on = true
     Promise.all([
       supabase.from('quality_settings').select('cfg').eq('id', true).maybeSingle(),
-      supabase.from('myreviews_settings').select('cfg').eq('id', true).maybeSingle(),
-    ]).then(([q, r]) => {
+    ]).then(([q]) => {
       if (q.data?.cfg) QCFG = { ...QCFG, ...q.data.cfg, tiers: { ...QCFG.tiers, ...(q.data.cfg.tiers || {}) }, labels: { ...QCFG.labels, ...(q.data.cfg.labels || {}) } }
-      if (r.data?.cfg) RCFG = { ...RCFG, ...r.data.cfg }
       if (on) bump(n => n + 1)
     })
     return () => { on = false }
@@ -762,19 +760,7 @@ const daysLeft = (r) => r.expires_at ? Math.max(0, Math.ceil((new Date(r.expires
 // route in the 2026-08-12 access correction, and this form only lived there —
 // so 12 reviews sat pending with nowhere to complete them. /my-call-reviews
 // (2026-09-03) gives every agent their own page; auditors keep the tab here.
-export function MyCallReviews() {
-  useQaCfg()
-  return (
-    <div>
-      <div style={{ marginBottom: 18 }}>
-        <h1 className="page-title">My Call Reviews</h1>
-        <p className="page-sub">{RCFG.intro || `Listen to the call your coach picked, then share ${RCFG.well_n} things you did well and ${RCFG.improve_n} things you'd improve.`}</p>
-      </div>
-      <CallReviews isAuditor={false} />
-    </div>
-  )
-}
-
+// 12/7 (Brittney): the My call reviews page (/my-call-reviews) was removed.
 function CallReviews({ isAuditor, canAssign = isAuditor, canDelete = isAuditor }) {
   const { user } = useAuth()
   const [me, setMe] = useState(null)
@@ -1005,7 +991,7 @@ function AgentReviewList({ reviews, me, onChanged }) {
 function AgentReviewForm({ review, me, onChanged }) {
   const [well, setWell] = useState(() => Array(+RCFG.well_n || 3).fill(''))
   const [improve, setImprove] = useState(() => Array(+RCFG.improve_n || 3).fill(''))
-  const canRespond = qbox('myreviews.respond', true)
+  const canRespond = true
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
 
