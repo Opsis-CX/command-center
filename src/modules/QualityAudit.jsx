@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import ExternalQA, { ClientRecaps } from './ExternalQA'
-import { canAny } from '../lib/permissions'
+import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
 import { notifyCallReviewAssigned, notifyCallReviewSubmitted } from '../lib/notify'
 import { downloadCSV } from './projectCsv'
 
@@ -42,28 +42,68 @@ const typeLabel = (t) => (AUDIT_TYPES.find(x => x[0] === t)?.[1] || t)
 const fmtDate = (v) => (v ? new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
 const fmtDateTime = (v) => (v ? new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—')
 
+// 12/7 (Brittney): Configuration › Quality audits and › My call reviews (quality_settings / myreviews_settings),
+// and the Quality audits / My call reviews boxes. Defaults are today's numbers. People not on the new
+// permission system keep today's access (the boxes are also enforced by restrictive RLS on the tables).
+let QCFG = { tiers: { great: 90, meets: 80, needs: 70 }, labels: { great: 'Great · Token Eligible', meets: 'Meets Expectations', needs: 'Needs Improvement', low: 'Coaching Offered' }, tabs: {}, types: {}, queue_rows: 500, results_rows: 500 }
+let RCFG = { review_days: 7, well_n: 3, improve_n: 3, show: {}, intro: '' }
+function useQaCfg() {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    let on = true
+    Promise.all([
+      supabase.from('quality_settings').select('cfg').eq('id', true).maybeSingle(),
+      supabase.from('myreviews_settings').select('cfg').eq('id', true).maybeSingle(),
+    ]).then(([q, r]) => {
+      if (q.data?.cfg) QCFG = { ...QCFG, ...q.data.cfg, tiers: { ...QCFG.tiers, ...(q.data.cfg.tiers || {}) }, labels: { ...QCFG.labels, ...(q.data.cfg.labels || {}) } }
+      if (r.data?.cfg) RCFG = { ...RCFG, ...r.data.cfg }
+      if (on) bump(n => n + 1)
+    })
+    return () => { on = false }
+  }, [])
+  return QCFG
+}
+// New system: the box; old system: today's rule.
+const qbox = (k, legacy) => (usingNewPermissions() ? hasPerm(k) : !!legacy)
+const tabOn = (t) => !QCFG.tabs || QCFG.tabs[t] !== false
+
 function scoreColor(score) {
   if (score == null) return { bg: 'var(--canvas)', text: 'var(--ink-soft)' }
-  if (score >= 90) return { bg: 'var(--passed-bg)', text: 'var(--passed)' }
-  if (score >= 80) return { bg: 'var(--accent-bg)', text: 'var(--accent)' }
-  if (score >= 70) return { bg: 'var(--needed-bg)', text: 'var(--needed)' }
+  const T = QCFG.tiers
+  if (score >= T.great) return { bg: 'var(--passed-bg)', text: 'var(--passed)' }
+  if (score >= T.meets) return { bg: 'var(--accent-bg)', text: 'var(--accent)' }
+  if (score >= T.needs) return { bg: 'var(--needed-bg)', text: 'var(--needed)' }
   return { bg: 'var(--failed-bg)', text: 'var(--failed)' }
 }
 function tierText(score) {
   if (score == null) return '—'
-  if (score >= 90) return 'Great · Token Eligible'
-  if (score >= 80) return 'Meets Expectations'
-  if (score >= 70) return 'Needs Improvement'
-  return 'Coaching Offered'
+  const T = QCFG.tiers, L = QCFG.labels
+  if (score >= T.great) return L.great
+  if (score >= T.meets) return L.meets
+  if (score >= T.needs) return L.needs
+  return L.low
 }
 
 export default function QualityAudit() {
   const { appRole } = useAuth()
   const navigate = useNavigate()
-  const isAuditor = canAny(appRole, 'quality_audit')
-  const canSeeResults = canAny(appRole, 'quality_audit.view_own')
+  useQaCfg()
+  const legacyAuditor = canAny(appRole, 'quality_audit')
+  const legacyResults = canAny(appRole, 'quality_audit.view_own')
+  const can = {
+    score: qbox('audits.score', legacyAuditor) && tabOn('new'),
+    queue: qbox('audits.queue', legacyAuditor) && tabOn('queue'),
+    resultsAll: qbox('audits.results_all', legacyAuditor), resultsOwn: qbox('audits.results_own', legacyResults),
+    edit: qbox('audits.edit', legacyAuditor), export: qbox('audits.export', legacyAuditor),
+    reviewsAll: qbox('audits.reviews_all', legacyAuditor), assign: qbox('audits.reviews_assign', legacyAuditor), del: qbox('audits.reviews_delete', legacyAuditor),
+    external: qbox('audits.external', legacyAuditor) && tabOn('external'), recaps: qbox('audits.recaps', legacyAuditor) && tabOn('recaps'),
+    byQuestion: qbox('audits.by_question', legacyAuditor) && tabOn('by_question'),
+  }
+  const isAuditor = can.score || can.queue || can.reviewsAll
+  const canSeeResults = (can.resultsAll || can.resultsOwn) && tabOn('results')
+  const canReviews = tabOn('reviews')
   // Agents land straight on their call reviews; auditors keep their old default.
-  const [tab, setTab] = useState(isAuditor ? 'new' : canSeeResults ? 'results' : 'reviews')
+  const [tab, setTab] = useState(can.score ? 'new' : can.queue ? 'queue' : canSeeResults ? 'results' : 'reviews')
   const [editing, setEditing] = useState(null)  // qa_audits row being corrected
 
   return (
@@ -76,32 +116,32 @@ export default function QualityAudit() {
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 18, flexWrap: 'wrap' }}>
-        {isAuditor && <button className={'btn ' + (tab === 'new' ? 'btn-primary' : 'btn-ghost')} onClick={() => { setEditing(null); setTab('new') }}>New audit</button>}
-        {isAuditor && <button className={'btn ' + (tab === 'queue' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('queue')}>Queue</button>}
+        {can.score && <button className={'btn ' + (tab === 'new' ? 'btn-primary' : 'btn-ghost')} onClick={() => { setEditing(null); setTab('new') }}>New audit</button>}
+        {can.queue && <button className={'btn ' + (tab === 'queue' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('queue')}>Queue</button>}
         {canSeeResults && <button className={'btn ' + (tab === 'results' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('results')}>Results</button>}
-        <button className={'btn ' + (tab === 'reviews' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('reviews')}>Call reviews</button>
-        {isAuditor && <button className={'btn ' + (tab === 'external' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('external')}>External QA</button>}
-        {isAuditor && <button className={'btn ' + (tab === 'recaps' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('recaps')}>Client recaps</button>}
-        {isAuditor && <>
+        {canReviews && <button className={'btn ' + (tab === 'reviews' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('reviews')}>Call reviews</button>}
+        {can.external && <button className={'btn ' + (tab === 'external' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('external')}>External QA</button>}
+        {can.recaps && <button className={'btn ' + (tab === 'recaps' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('recaps')}>Client recaps</button>}
+        {can.byQuestion && <>
           <div style={{ flex: 1 }} />
           <button className="btn btn-ghost" style={{ color: 'var(--accent)' }} onClick={() => navigate('/reporting?report=qa_by_question')} title="Per-question QA breakdown (pass/miss rates, most-missed items) and the per-audit answers export — lives in Reporting → Quality.">📊 QA by Question ↗</button>
         </>}
       </div>
 
-      {tab === 'new' && isAuditor && (
+      {tab === 'new' && (can.score || (can.edit && editing)) && (
         <NewAudit
           key={editing?.id || 'new'}   // remount so the form seeds from the audit being edited
           editAudit={editing}
           onDone={() => { setEditing(null); setTab('results') }}
         />
       )}
-      {tab === 'queue' && isAuditor && <Queue onPick={() => { setEditing(null); setTab('new') }} />}
+      {tab === 'queue' && can.queue && <Queue onPick={() => { setEditing(null); setTab('new') }} />}
       {tab === 'results' && canSeeResults && (
-        <Results isAuditor={isAuditor} onEdit={(a) => { setEditing(a); setTab('new') }} />
+        <Results isAuditor={can.resultsAll} canEdit={can.edit} canExport={can.export} onEdit={(a) => { setEditing(a); setTab('new') }} />
       )}
-      {tab === 'reviews' && <CallReviews isAuditor={isAuditor} />}
-      {tab === 'external' && isAuditor && <ExternalQA />}
-      {tab === 'recaps' && isAuditor && <ClientRecaps />}
+      {tab === 'reviews' && canReviews && <CallReviews isAuditor={can.reviewsAll} canAssign={can.assign} canDelete={can.del} />}
+      {tab === 'external' && can.external && <ExternalQA />}
+      {tab === 'recaps' && can.recaps && <ClientRecaps />}
     </div>
   )
 }
@@ -374,7 +414,7 @@ function NewAudit({ prefill, editAudit, onDone }) {
 
       {/* audit type */}
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {AUDIT_TYPES.map(([k, label]) => (
+        {AUDIT_TYPES.filter(([k]) => !QCFG.types || QCFG.types[k] !== false || k === auditType).map(([k, label]) => (
           <button key={k} className={'btn ' + (auditType === k ? 'btn-primary' : 'btn-ghost')} onClick={() => setAuditType(k)}>{label}</button>
         ))}
       </div>
@@ -425,7 +465,7 @@ function NewAudit({ prefill, editAudit, onDone }) {
               <option value="">Select…</option>
               {((brandsByCampaign[campaign] && brandsByCampaign[campaign].length) ? brandsByCampaign[campaign] : (BRANDS[campaign] || [])).map(b => <option key={b} value={b}>{b}</option>)}
             </select>
-            {auditType === 'conversation' && <button type="button" onClick={() => setManagingBrands(true)} style={{ marginTop: 5, background: 'none', border: 0, color: 'var(--accent)', fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>+ Manage brands…</button>}
+            {auditType === 'conversation' && qbox('audits.brands', true) && <button type="button" onClick={() => setManagingBrands(true)} style={{ marginTop: 5, background: 'none', border: 0, color: 'var(--accent)', fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>+ Manage brands…</button>}
             {managingBrands && <BrandManager campaign={campaign} onClose={() => setManagingBrands(false)} onChanged={load} />}
           </Field>
           <Field label="Call recording">
@@ -521,7 +561,7 @@ function Queue({ onPick }) {
     setLoading(true); setErr('')
     try {
       const [qRes, aRes] = await Promise.all([
-        supabase.from('qa_call_queue').select('*').order('call_date', { ascending: false }).limit(500),
+        supabase.from('qa_call_queue').select('*').order('call_date', { ascending: false }).limit(+QCFG.queue_rows || 500),
         supabase.from('qa_audits').select('call_id'),
       ])
       if (qRes.error) throw qRes.error
@@ -575,7 +615,7 @@ function Queue({ onPick }) {
 }
 
 // ---------------- RESULTS ----------------
-function Results({ isAuditor, onEdit }) {
+function Results({ isAuditor, canEdit = isAuditor, canExport = isAuditor, onEdit }) {
   const [audits, setAudits] = useState([])
   const [auditorMap, setAuditorMap] = useState({})
   const [loading, setLoading] = useState(true)
@@ -584,7 +624,7 @@ function Results({ isAuditor, onEdit }) {
   const load = useCallback(async () => {
     setLoading(true); setErr('')
     const [{ data, error }, { data: profs }] = await Promise.all([
-      supabase.from('qa_audits').select('*').order('created_at', { ascending: false }).limit(500),
+      supabase.from('qa_audits').select('*').order('created_at', { ascending: false }).limit(+QCFG.results_rows || 500),
       supabase.from('profiles').select('id, full_name'),
     ])
     if (error) setErr(error.message)
@@ -627,7 +667,7 @@ function Results({ isAuditor, onEdit }) {
 
   return (
     <div>
-      {isAuditor && (
+      {canExport && (
         <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={{ fontSize: 12.5, color: 'var(--ink-soft)', fontWeight: 600 }}>Disposition corrections ({dispRows().length}):</span>
           <button className="btn btn-ghost" onClick={exportFull}>⭳ Export (full)</button>
@@ -655,7 +695,7 @@ function Results({ isAuditor, onEdit }) {
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 760 }}>
             <thead><tr style={{ background: 'var(--canvas)', textAlign: 'left' }}>
-              <Th>When</Th><Th>Agent</Th><Th>Type</Th><Th>Brand</Th><Th right>Score</Th><Th>Flags</Th>{isAuditor && <Th right>{''}</Th>}
+              <Th>When</Th><Th>Agent</Th><Th>Type</Th><Th>Brand</Th><Th right>Score</Th><Th>Flags</Th>{canEdit && <Th right>{''}</Th>}
             </tr></thead>
             <tbody>
               {audits.map(a => {
@@ -674,7 +714,7 @@ function Results({ isAuditor, onEdit }) {
                           style={{ background: 'var(--needed-bg)', color: 'var(--needed)', marginLeft: 4 }}>edited</span>
                       )}
                     </Td>
-                    {isAuditor && (
+                    {canEdit && (
                       <Td right>
                         <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={() => onEdit?.(a)}>Edit</button>
                       </Td>
@@ -723,18 +763,19 @@ const daysLeft = (r) => r.expires_at ? Math.max(0, Math.ceil((new Date(r.expires
 // so 12 reviews sat pending with nowhere to complete them. /my-call-reviews
 // (2026-09-03) gives every agent their own page; auditors keep the tab here.
 export function MyCallReviews() {
+  useQaCfg()
   return (
     <div>
       <div style={{ marginBottom: 18 }}>
         <h1 className="page-title">My Call Reviews</h1>
-        <p className="page-sub">Listen to the call your coach picked, then share 3 things you did well and 3 things you'd improve.</p>
+        <p className="page-sub">{RCFG.intro || `Listen to the call your coach picked, then share ${RCFG.well_n} things you did well and ${RCFG.improve_n} things you'd improve.`}</p>
       </div>
       <CallReviews isAuditor={false} />
     </div>
   )
 }
 
-function CallReviews({ isAuditor }) {
+function CallReviews({ isAuditor, canAssign = isAuditor, canDelete = isAuditor }) {
   const { user } = useAuth()
   const [me, setMe] = useState(null)
   const [reviews, setReviews] = useState([])
@@ -749,7 +790,7 @@ function CallReviews({ isAuditor }) {
       setMe(meRes.data)
       const [rRes, pRes] = await Promise.all([
         supabase.from('call_reviews').select('*').order('created_at', { ascending: false }),
-        isAuditor
+        (isAuditor || canAssign)
           ? supabase.from('profiles').select('id, full_name, role, is_active').is('client_id', null).eq('is_active', true).order('full_name')
           : Promise.resolve({ data: [] }),
       ])
@@ -757,7 +798,7 @@ function CallReviews({ isAuditor }) {
       setReviews(rRes.data || [])
       setProfiles(pRes.data || [])
     } catch (e) { setErr(e.message) } finally { setLoading(false) }
-  }, [user.id, isAuditor])
+  }, [user.id, isAuditor, canAssign])
   useEffect(() => { load() }, [load])
 
   const nameOf = (id) => profiles.find(p => p.id === id)?.full_name || (id === user.id ? 'You' : 'Someone')
@@ -767,9 +808,9 @@ function CallReviews({ isAuditor }) {
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      {isAuditor && <AssignReview me={me} profiles={profiles} onAssigned={load} />}
+      {canAssign && <AssignReview me={me} profiles={profiles} onAssigned={load} />}
       {isAuditor
-        ? <AuditorReviewList reviews={reviews} nameOf={nameOf} onChanged={load} />
+        ? <AuditorReviewList reviews={reviews} nameOf={nameOf} onChanged={load} canDelete={canDelete} />
         : <AgentReviewList reviews={reviews} me={me} onChanged={load} />}
     </div>
   )
@@ -868,7 +909,7 @@ function AssignReview({ me, profiles, onAssigned }) {
 }
 
 // ---- Auditor: all reviews with status + submitted answers ----
-function AuditorReviewList({ reviews, nameOf, onChanged }) {
+function AuditorReviewList({ reviews, nameOf, onChanged, canDelete = true }) {
   const [openId, setOpenId] = useState(null)
 
   async function remove(r) {
@@ -894,11 +935,11 @@ function AuditorReviewList({ reviews, nameOf, onChanged }) {
                 <b style={{ fontSize: 13.5 }}>{nameOf(r.agent_id)}</b>
                 <span className="page-sub" style={{ fontSize: 12 }}>{fmtDate(r.call_date)} · assigned {fmtDate(r.created_at)}</span>
                 <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: submitted ? 'var(--passed-bg)' : expired ? 'var(--failed-bg, #fee2e2)' : 'var(--needed-bg)', color: submitted ? 'var(--passed)' : expired ? 'var(--failed)' : 'var(--needed)' }}>
-                  {submitted ? 'Submitted' : expired ? 'Expired (7 days)' : `Waiting on agent · ${daysLeft(r) ?? '?'}d left`}
+                  {submitted ? 'Submitted' : expired ? `Expired (${RCFG.review_days} days)` : `Waiting on agent · ${daysLeft(r) ?? '?'}d left`}
                 </span>
                 {submitted && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 9px' }} onClick={() => setOpenId(open ? null : r.id)}>{open ? 'Hide' : 'View answers'}</button>}
-                <button onClick={() => remove(r)} title="Delete review"
-                  style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 13, padding: '2px 4px' }}>🗑</button>
+                {canDelete && <button onClick={() => remove(r)} title="Delete review"
+                  style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 13, padding: '2px 4px' }}>🗑</button>}
               </div>
               {r.note && <div className="page-sub" style={{ fontSize: 12.5, marginTop: 5 }}>Note: {r.note}</div>}
               <audio controls src={r.recording_url} style={{ width: '100%', maxWidth: 420, marginTop: 8 }} />
@@ -938,7 +979,7 @@ function AgentReviewList({ reviews, me, onChanged }) {
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       {pending.map(r => <AgentReviewForm key={r.id} review={r} me={me} onChanged={onChanged} />)}
-      {doneOnes.length > 0 && (
+      {doneOnes.length > 0 && RCFG.show?.done !== false && (
         <div className="card">
           <b style={{ fontSize: 14 }}>Completed reviews</b>
           <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
@@ -962,8 +1003,9 @@ function AgentReviewList({ reviews, me, onChanged }) {
 }
 
 function AgentReviewForm({ review, me, onChanged }) {
-  const [well, setWell] = useState(['', '', ''])
-  const [improve, setImprove] = useState(['', '', ''])
+  const [well, setWell] = useState(() => Array(+RCFG.well_n || 3).fill(''))
+  const [improve, setImprove] = useState(() => Array(+RCFG.improve_n || 3).fill(''))
+  const canRespond = qbox('myreviews.respond', true)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
 
@@ -972,7 +1014,7 @@ function AgentReviewForm({ review, me, onChanged }) {
   async function submit() {
     setErr('')
     if (well.some(x => !x.trim()) || improve.some(x => !x.trim())) {
-      setErr('Please fill in all three strengths and all three improvements.')
+      setErr(`Please fill in all ${well.length} strengths and all ${improve.length} improvements.`)
       return
     }
     setSaving(true)
@@ -998,27 +1040,28 @@ function AgentReviewForm({ review, me, onChanged }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <b style={{ fontSize: 14 }}>Call review — {fmtDate(review.call_date)}</b>
         <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: 'var(--needed-bg)', color: 'var(--needed)' }}>Needs your review</span>
-        {daysLeft(review) != null && <span className="page-sub" style={{ fontSize: 12 }}>· {daysLeft(review) === 0 ? 'expires today' : `${daysLeft(review)} day${daysLeft(review) === 1 ? '' : 's'} left`}</span>}
+        {daysLeft(review) != null && RCFG.show?.days_left !== false && <span className="page-sub" style={{ fontSize: 12 }}>· {daysLeft(review) === 0 ? 'expires today' : `${daysLeft(review)} day${daysLeft(review) === 1 ? '' : 's'} left`}</span>}
       </div>
       {review.note && <p className="page-sub" style={{ fontSize: 12.5, margin: '6px 0 0' }}>Note from your coach: {review.note}</p>}
-      <p className="page-sub" style={{ fontSize: 12.5, margin: '6px 0 10px' }}>Listen to your call, then share 3 things you did well and 3 things you'd improve.</p>
+      <p className="page-sub" style={{ fontSize: 12.5, margin: '6px 0 10px' }}>Listen to your call, then share {well.length} things you did well and {improve.length} things you'd improve.</p>
       <audio controls src={review.recording_url} style={{ width: '100%', maxWidth: 460 }} />
       <div style={{ marginTop: 14, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))' }}>
         <div>
-          <b style={{ fontSize: 13 }}>✅ 3 things I did well</b>
+          <b style={{ fontSize: 13 }}>✅ {well.length} things I did well</b>
           <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
             {well.map((v, i) => <input key={i} style={inputStyle} placeholder={`${i + 1}.`} value={v} onChange={setAt(setWell)(i)} />)}
           </div>
         </div>
         <div>
-          <b style={{ fontSize: 13 }}>🔧 3 things I can improve</b>
+          <b style={{ fontSize: 13 }}>🔧 {improve.length} things I can improve</b>
           <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
             {improve.map((v, i) => <input key={i} style={inputStyle} placeholder={`${i + 1}.`} value={v} onChange={setAt(setImprove)(i)} />)}
           </div>
         </div>
       </div>
       {err && <div style={{ color: 'var(--failed)', fontSize: 12.5, marginTop: 10 }}>{err}</div>}
-      <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={submit} disabled={saving}>{saving ? 'Submitting…' : 'Submit review'}</button>
+      {canRespond ? <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={submit} disabled={saving}>{saving ? 'Submitting…' : 'Submit review'}</button>
+        : <div className="page-sub" style={{ marginTop: 12, fontSize: 12.5 }}>You can see this review, but you don’t have the box to fill it in.</div>}
     </div>
   )
 }

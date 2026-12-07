@@ -15,6 +15,8 @@ const sel = { height: 40, border: '1px solid var(--line)', borderRadius: 8, padd
 const fld = { display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }
 const opt = { border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', display: 'grid', gridTemplateColumns: '20px 1fr', gap: 10, alignItems: 'start', cursor: 'pointer' }
 const clone = (x) => JSON.parse(JSON.stringify(x))
+const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o)
+const setP = (o, p, v) => { const n = clone(o); const ks = p.split('.'); let t = n; ks.slice(0, -1).forEach(k => { t[k] = t[k] ?? {}; t = t[k] }); t[ks[ks.length - 1]] = v; return n }
 
 export default function PageSetup({ spec }) {
   const { isAdmin } = useAuth()
@@ -27,7 +29,7 @@ export default function PageSetup({ spec }) {
   const [busy, setBusy] = useState(false)
   const norm = useCallback((c) => {
     const out = { ...spec.defaults, ...(c || {}) }
-    for (const g of spec.groups) out[g.key] = { ...spec.defaults[g.key], ...((c || {})[g.key] || {}) }
+    for (const k of Object.keys(spec.defaults)) if (spec.defaults[k] && typeof spec.defaults[k] === 'object' && !Array.isArray(spec.defaults[k])) out[k] = { ...spec.defaults[k], ...((c || {})[k] || {}) }
     return out
   }, [spec])
 
@@ -90,12 +92,16 @@ export default function PageSetup({ spec }) {
                 <span><b style={{ fontSize: 13.5 }}>{t}</b>{d && <><br /><span className="page-sub" style={{ fontSize: 12.5 }}>{d}</span></>}</span></label>
             ))}
           </div>
-          {g.key === spec.picksAfter && spec.picks?.length > 0 && (
+          {(g.picks || (g.key === spec.picksAfter ? spec.picks : null))?.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-              {spec.picks.map(p => (
+              {(g.picks || spec.picks).map(p => p.text ? (
+                <label key={p.key} style={{ ...fld, gridColumn: p.wide ? '1 / -1' : undefined }}>{p.label}
+                  <input style={sel} disabled={dis} value={getP(cfg, p.key) ?? ''} placeholder={p.placeholder || ''} onChange={e => setCfg(c => setP(c, p.key, e.target.value))} />
+                </label>
+              ) : (
                 <label key={p.key} style={fld}>{p.label}
-                  <select style={sel} disabled={dis} value={cfg[p.key]} onChange={e => setCfg(c => ({ ...c, [p.key]: Number(e.target.value) }))}>
-                    {[...new Set([...p.opts, cfg[p.key]])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{p.fmt(n)}</option>)}
+                  <select style={sel} disabled={dis} value={getP(cfg, p.key)} onChange={e => setCfg(c => setP(c, p.key, Number(e.target.value)))}>
+                    {[...new Set([...p.opts, getP(cfg, p.key)])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{p.fmt(n)}</option>)}
                   </select>
                 </label>
               ))}
@@ -135,4 +141,60 @@ export const REVENUE_SPEC = {
   ],
   picksAfter: 'sections',
   picks: [{ key: 'top_n', label: 'Biggest controllable misses shows', opts: [10, 15, 25], fmt: n => `${n} calls` }],
+}
+
+const pct = n => `${n}%`
+export const QUALITY_SPEC = {
+  title: 'Quality audits', crumb: 'Admin settings › Configuration › Quality Assurance',
+  note: 'Quality audits stays exactly as it looks today, and everything here starts at today’s settings. Who can do each thing is set by their Quality audits boxes.',
+  table: 'quality_settings', save: 'quality_settings_save', editBox: 'quality.setup_edit', historyBox: 'quality.setup_history',
+  defaults: { tabs: { new: true, queue: true, results: true, reviews: true, external: true, recaps: true, by_question: true }, tiers: { great: 90, meets: 80, needs: 70 }, labels: { great: 'Great · Token Eligible', meets: 'Meets Expectations', needs: 'Needs Improvement', low: 'Coaching Offered' }, types: { conversation: true, voicemail: true, no_answer: true, disposition: true, chat: true }, queue_rows: 500, results_rows: 500 },
+  groups: [
+    { key: 'tabs', title: 'Parts of the page', items: [['new', 'New audit', 'Score a call'], ['queue', 'Queue', 'Calls waiting to be audited'], ['results', 'Results', 'Recent audits and averages'], ['reviews', 'Call reviews', 'Assign and read call reviews'], ['external', 'External QA'], ['recaps', 'Client recaps'], ['by_question', 'QA by Question link', 'Opens the report in Reporting']],
+      picks: [{ key: 'queue_rows', label: 'Queue shows up to', opts: [100, 250, 500, 1000], fmt: n => `${n} calls` }, { key: 'results_rows', label: 'Results shows up to', opts: [100, 250, 500, 1000], fmt: n => `${n} audits` }] },
+    { key: 'types', title: 'Kinds of audit', sub: 'What an auditor can pick on New audit.', items: [['conversation', 'Conversation'], ['voicemail', 'Voicemail'], ['no_answer', 'No Answer / Missed'], ['disposition', 'Disposition Correction'], ['chat', 'Chat']],
+      picks: [
+        { key: 'tiers.great', label: 'Top tier at', opts: [85, 90, 95], fmt: pct }, { key: 'labels.great', label: 'Top tier name', text: true },
+        { key: 'tiers.meets', label: 'Second tier at', opts: [75, 80, 85], fmt: pct }, { key: 'labels.meets', label: 'Second tier name', text: true },
+        { key: 'tiers.needs', label: 'Third tier at', opts: [60, 65, 70, 75], fmt: pct }, { key: 'labels.needs', label: 'Third tier name', text: true },
+        { key: 'labels.low', label: 'Below the third tier', text: true },
+      ] },
+  ],
+}
+
+export const MYREVIEWS_SPEC = {
+  title: 'My call reviews', crumb: 'Admin settings › Configuration › Quality Assurance',
+  note: 'My call reviews stays exactly as it looks today, and everything here starts at today’s settings. The days to finish a review is set when the review is assigned.',
+  table: 'myreviews_settings', save: 'myreviews_settings_save', editBox: 'myreviews.setup_edit', historyBox: 'myreviews.setup_history',
+  defaults: { review_days: 7, well_n: 3, improve_n: 3, show: { done: true, days_left: true }, intro: 'Listen to the call your coach picked, then share 3 things you did well and 3 things you\'d improve.' },
+  groups: [
+    { key: 'show', title: 'The review', items: [['done', 'Show completed reviews', 'Their past answers under the open reviews'], ['days_left', 'Show days left', 'How long they have to finish']],
+      picks: [
+        { key: 'review_days', label: 'Days to finish a review', opts: [3, 5, 7, 10, 14], fmt: n => `${n} days` },
+        { key: 'well_n', label: 'Things they did well', opts: [1, 2, 3, 4, 5], fmt: n => `${n}` },
+        { key: 'improve_n', label: 'Things to improve', opts: [1, 2, 3, 4, 5], fmt: n => `${n}` },
+        { key: 'intro', label: 'Message at the top of the page', text: true, wide: true },
+      ] },
+  ],
+}
+
+export const CALLREV_SPEC = {
+  title: 'Call reviews', crumb: 'Admin settings › Configuration › Quality Assurance', note: 'Call reviews stays exactly as it looks today, and everything here starts at today’s settings. These settings apply inside Command Center only. GarageCo’s portal keeps today’s page untouched.',
+  table: 'callrev_settings', save: 'callrev_settings_save', editBox: 'callrev.setup_edit', historyBox: 'callrev.setup_history',
+  defaults: { filters: { search: true, outcome: true, step: true, transfer: true, score: true }, page: 25, low_line: 40, show: { requests: true, chips: true } },
+  groups: [
+    { key: 'filters', title: 'Filters across the top', items: [['search', 'Search'], ['outcome', 'Outcome'], ['step', 'Missed step'], ['transfer', 'Transfers'], ['score', 'Score']] },
+    { key: 'show', title: 'On the page', items: [['requests', 'Score and review requests card', 'Requests waiting on your team'], ['chips', 'Filter chips', 'The removable chips under the filters']],
+      picks: [{ key: 'page', label: 'Calls per page', opts: [10, 25, 50], fmt: n => `${n} calls` }, { key: 'low_line', label: 'A low score is', opts: [30, 40, 50, 60], fmt: n => `${n}% or under` }] },
+  ],
+}
+
+export const CALIB_SPEC = {
+  title: 'Calibration', crumb: 'Admin settings › Configuration › Quality Assurance', note: 'Calibration stays exactly as it looks today, and everything here starts at today’s settings. Calls per weekday is still picked on the page; here you choose which choices it offers. These settings apply inside Command Center only. GarageCo’s portal keeps today’s page untouched.',
+  table: 'calib_settings', save: 'calib_settings_save', editBox: 'calib.setup_edit', historyBox: 'calib.setup_history',
+  defaults: { tabs: { today: true, results: true }, per_day: { 5: true, 8: true, 10: true, 12: true, 15: true, 20: true } },
+  groups: [
+    { key: 'tabs', title: 'Parts of the page', items: [['today', 'Daily audits', 'The blind audits to do'], ['results', 'AI vs. your team', 'How often the team and the AI agree']] },
+    { key: 'per_day', title: 'Calls per weekday choices', items: [['5', '5 calls'], ['8', '8 calls'], ['10', '10 calls'], ['12', '12 calls'], ['15', '15 calls'], ['20', '20 calls']] },
+  ],
 }

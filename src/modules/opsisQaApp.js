@@ -103,6 +103,14 @@ export function mountOpsisQA(ROOT, cfg) {
   function rvOn(g, k) { return !RVCFG || !RVCFG[g] || RVCFG[g][k] !== false; }
   function ptPage() { return PTCFG && PTCFG.page ? +PTCFG.page : 50; }
   if (CFG.priceCfg) CFG.priceCfg.then(function (c) { if (!c) return; PTCFG = c; if (S && S.view === 'pricetalk') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
+  // 12/7 (Brittney): Configuration › Call reviews and › Calibration — Command Center only.
+  var CRCFG = null, CLCFG = null;
+  function crOn(g, k) { return !CRCFG || !CRCFG[g] || CRCFG[g][k] !== false; }
+  function crPage() { return CRCFG && CRCFG.page ? +CRCFG.page : 25; }
+  function crLow() { return CRCFG && CRCFG.low_line ? +CRCFG.low_line : 40; }
+  function clOn(g, k) { return !CLCFG || !CLCFG[g] || CLCFG[g][k] !== false; }
+  if (CFG.callrevCfg) CFG.callrevCfg.then(function (c) { if (!c) return; CRCFG = c; if (S && S.view === 'calls') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
+  if (CFG.calibCfg) CFG.calibCfg.then(function (c) { if (!c) return; CLCFG = c; if (S && S.view === 'calib') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   if (CFG.moneyCfg) CFG.moneyCfg.then(function (c) { if (!c) return; RVCFG = c; if (S && S.view === 'money') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   // Multi-brand coach (Becky 11/20): brands this coach may switch between (CFG.myBrands -> RPC my_portal_brands).
   var MYBR = [];
@@ -178,7 +186,7 @@ export function mountOpsisQA(ROOT, cfg) {
     (c.agents || []).forEach(function (a) { a.pavg = null; a.prev_avg = null; });
     return c;
   }
-  function api(body) { var pr = apiRaw(body); if (body && (body.action === 'focus' || body.action === 'report')) pr = pr.then(function (r) { return stdStrip(body, r); }); expRec(body, pr); return pr; }
+  function api(body) { if (body && body.action === 'audio' && CFG.callListen === false) return Promise.reject(new Error('You don’t have the box to listen to recordings.')); var pr = apiRaw(body); if (body && (body.action === 'focus' || body.action === 'report')) pr = pr.then(function (r) { return stdStrip(body, r); }); expRec(body, pr); return pr; }
   function apiRaw(body) {
     if (CFG.clientId) body = Object.assign({ client_id: CFG.clientId }, body);
     var k = JSON.stringify(body), cacheable = !!CACHEABLE[body.action];
@@ -348,7 +356,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<label for="askq" class="sr">Ask anything about your calls</label><input id="askq" autocomplete="off" placeholder="Ask anything — “' + esc(askEx()) + '”" style="flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:14px">' +
       '<button class="sel btnd" type="submit" style="min-height:36px;padding:6px 14px">Ask</button></form>' +
       '<div style="flex:1 1 0"></div>' +
-      (/^hub|^help$/.test(S.view) || (S.view === 'phone' && CFG.phoneExport === false) || (S.view === 'leadtime' && CFG.leadExport === false) || ((S.view === 'brands' || S.view === 'brand') && CFG.brandsExport === false) || (S.view === 'callbacks' && CFG.callbacksExport === false) || (S.view === 'cardcap' && CFG.cardExport === false) || (S.view === 'pricetalk' && CFG.priceExport === false) || (S.view === 'money' && CFG.moneyExport === false) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
+      (/^hub|^help$/.test(S.view) || (S.view === 'phone' && CFG.phoneExport === false) || (S.view === 'leadtime' && CFG.leadExport === false) || ((S.view === 'brands' || S.view === 'brand') && CFG.brandsExport === false) || (S.view === 'callbacks' && CFG.callbacksExport === false) || (S.view === 'cardcap' && CFG.cardExport === false) || (S.view === 'pricetalk' && CFG.priceExport === false) || (S.view === 'money' && CFG.moneyExport === false) || (S.view === 'calls' && CFG.callrevExport === false) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
       (LOCK && MYBR.length > 1 ? '<label class="sr" for="mybr">Brand</label><select id="mybr" class="sel" data-mybr="1" title="Switch between your brands" style="cursor:pointer">' + MYBR.map(function (b) { return '<option value="' + esc(b) + '"' + (b === LOCK ? ' selected' : '') + '>' + esc(short(b)) + '</option>'; }).join('') + '</select>'
         : LOCK ? '<span class="sel" style="cursor:default">' + esc(short(LOCK)) + '</span>' : '<button class="sel" data-pop="brands" aria-haspopup="true">' + esc(bl) + ' ▾</button>') +
       (/^hub/.test(S.view) ? (SELF ? '<span class="sel" style="cursor:default" title="The Coaching Hub runs week by week, Monday to Sunday">' + esc((HUB.roster && HUB.roster.week_label) || 'This week') + '</span>' : '<label class="sr" for="hubwk">Week</label><select id="hubwk" class="sel" data-hubweek="1" title="The Coaching Hub runs week by week, Monday to Sunday. Pick a past week to look back." style="cursor:pointer">' + hubWeeks().map(function (w) { return '<option value="' + w[0] + '"' + (HUB.week === w[0] ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>') : '<button class="sel" data-pop="range" aria-haspopup="true">' + esc(rangeLabel()) + ' ▾</button>') +
@@ -1983,7 +1991,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   function vCalls(tok) {
     var c = S.calls, chips = [];
-    var BUCKETNAMES = { upset: 'Upset customers', low: 'Low scores (40% or under)', ctrl: 'Controllable misses (not booked)', other: 'Not booked: outside CSR control' };
+    var BUCKETNAMES = { upset: 'Upset customers', low: 'Low scores (' + crLow() + '% or under)', ctrl: 'Controllable misses (not booked)', other: 'Not booked: outside CSR control' };
     if (c.bucket) chips.push([BUCKETNAMES[c.bucket] || c.bucket, 'bucket']);
     if (S.callsAgent) chips.push(['CSR: ' + S.callsAgent, 'agent']);
     if (c.outcome) chips.push(['Outcome: ' + c.outcome, 'outcome']);
@@ -2000,18 +2008,21 @@ export function mountOpsisQA(ROOT, cfg) {
       '<select id="cs2" class="oq-field" style="width:auto" aria-label="Missed step"><option value="">Any step</option>' + CUR_STEPS.map(function (x) { var k = x[0]; return '<option value="' + k + '"' + (c.step === k ? ' selected' : '') + '>Missed: ' + x[1] + '</option>'; }).join('') + '</select>' +
       '<select id="cxf" class="oq-field" style="width:auto" aria-label="Transfers"><option value="">Any transfer</option><option value="out"' + (c.xfer === 'out' ? ' selected' : '') + '>Transferred out</option><option value="in"' + (c.xfer === 'in' ? ' selected' : '') + '>Transferred in</option></select>' +
       '<select id="csc" class="oq-field" style="width:auto" aria-label="Score"><option value="">Any score</option><option value="max40"' + (c.scoreMax === 40 ? ' selected' : '') + '>40% or lower</option><option value="max70"' + (c.scoreMax === 70 ? ' selected' : '') + '>70% or lower</option><option value="min90"' + (c.scoreMin === 90 ? ' selected' : '') + '>90% or higher</option></select><button class="sel btnd" type="submit">Search</button></form></div>' +
-      (chips.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">' + chips.map(function (ch) { return '<button class="chip on" data-unfilter="' + ch[1] + '" aria-label="Remove filter ' + esc(ch[0]) + '">' + esc(ch[0]) + ' ✕</button>'; }).join('') + '<button class="more" data-unfilter="all">Clear all</button></div>' : '') +
+      (chips.length && crOn('show', 'chips') ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">' + chips.map(function (ch) { return '<button class="chip on" data-unfilter="' + ch[1] + '" aria-label="Remove filter ' + esc(ch[0]) + '">' + esc(ch[0]) + ' ✕</button>'; }).join('') + '<button class="more" data-unfilter="all">Clear all</button></div>' : '') +
       (c.xferWith ? '<div id="xwhy" style="margin-top:12px;background:#F5F3EE;border-radius:12px;padding:12px 14px"></div>' : '') + '<div id="clist" style="margin-top:8px">' + skel(54, 6) + '</div><div id="cpager" class="row" style="justify-content:space-between;align-items:center;margin-top:10px"></div></div>');
-    var body = c.bucket ? Object.assign({ action: 'bucketcalls', bucket: c.bucket }, win({ limit: 25, offset: c.offset })) : Object.assign({ action: 'calls' }, win({ agent: S.callsAgent || null, outcome: c.nocard ? 'Booked' : c.outcome, step_missed: c.nocard ? 'cc_not_asked' : c.step, score_max: c.scoreMax, score_min: c.scoreMin, winnable: c.winnable || null, xfer: c.xfer || null, q: phoneQ(c.q) || c.q || null, limit: 25, offset: c.offset }));
+    var body = c.bucket ? Object.assign({ action: 'bucketcalls', bucket: c.bucket }, win({ limit: crPage(), offset: c.offset })) : Object.assign({ action: 'calls' }, win({ agent: S.callsAgent || null, outcome: c.nocard ? 'Booked' : c.outcome, step_missed: c.nocard ? 'cc_not_asked' : c.step, score_max: c.scoreMax, score_min: c.scoreMin, winnable: c.winnable || null, xfer: c.xfer || null, q: phoneQ(c.q) || c.q || null, limit: crPage(), offset: c.offset }));
+    if (CRCFG) { var crHide = { search: '#cq', outcome: '#co', step: '#cs2', transfer: '#cxf', score: '#csc' }, crCss = '';   // 12/7: Configuration › Call reviews
+      Object.keys(crHide).forEach(function (k) { if (!crOn('filters', k)) crCss += crHide[k] + '{display:none !important}'; });
+      if (crCss) { var crSt = document.createElement('style'); crSt.textContent = crCss; $('main').appendChild(crSt); } }
     if (!c.bucket && phoneQ(c.q)) { body.start = '2025-01-01'; body.end = todayET(); }
-    if (c.ff) body = XKINDS[c.ff.kind] ? Object.assign({ action: 'qaextras', view: 'list', kind: c.ff.kind, value: c.ff.value, agent: S.callsAgent || null }, win({ limit: 25, offset: c.offset })) : Object.assign({ action: 'factcalls', kind: c.ff.kind, value: c.ff.value, agent: S.callsAgent || null, notbooked: !!c.ff.notbooked }, win({ limit: 25, offset: c.offset }));
-    if (c.xferWith) { body = Object.assign({ action: 'xfercalls', dir: c.xfer === 'in' ? 'in' : 'out', with: c.xferWith, agent: S.callsAgent || null }, win({ limit: 25, offset: c.offset })); xferWhy(c); }
-    if (CAN_EDIT) drawReqCard();
+    if (c.ff) body = XKINDS[c.ff.kind] ? Object.assign({ action: 'qaextras', view: 'list', kind: c.ff.kind, value: c.ff.value, agent: S.callsAgent || null }, win({ limit: crPage(), offset: c.offset })) : Object.assign({ action: 'factcalls', kind: c.ff.kind, value: c.ff.value, agent: S.callsAgent || null, notbooked: !!c.ff.notbooked }, win({ limit: crPage(), offset: c.offset }));
+    if (c.xferWith) { body = Object.assign({ action: 'xfercalls', dir: c.xfer === 'in' ? 'in' : 'out', with: c.xferWith, agent: S.callsAgent || null }, win({ limit: crPage(), offset: c.offset })); xferWhy(c); }
+    if (CAN_EDIT && CFG.callrevRequests !== false && crOn('show', 'requests')) drawReqCard();
     api(body).then(function (r) {
       if (tok !== T) return;
       $('ctot').textContent = c.ff ? fmt(r.total) + ' calls · ' + c.ff.label + ' · newest first · press ▶ to listen' : c.xferWith ? fmt(r.total) + (c.xfer === 'in' ? ' calls ' + (S.callsAgent || 'this brand') + ' received from ' + c.xferWith : ' calls ' + (S.callsAgent || 'this brand') + ' transferred to ' + c.xferWith + ' · ' + fmt(r.booked) + ' booked after the transfer') + ' · newest first · press ▶ to listen' : (!c.bucket && phoneQ(c.q)) ? fmt(r.total) + ' calls from this number · all dates, not just the range above · newest first' : c.bucket ? fmt(r.total) + ' customer conversations (transfers counted once) · lowest score first · click one for the full review' : fmt(r.total) + ' calls match · newest first · click one for the full review';
       $('clist').innerHTML = (r.rows || []).map(callRow).join('') || '<p class="mut">No calls match these filters.</p>';
-      var pages = Math.ceil(r.total / 25), pg = Math.floor(c.offset / 25) + 1;
+      var pages = Math.ceil(r.total / crPage()), pg = Math.floor(c.offset / crPage()) + 1;
       $('cpager').innerHTML = r.total > 25 ? '<span class="mut num" style="font-size:12.5px">Page ' + pg + ' of ' + fmt(pages) + '</span><div class="row" style="gap:6px"><button class="sel" data-page="-1"' + (pg <= 1 ? ' disabled' : '') + '>← Newer</button><button class="sel" data-page="1"' + (pg >= pages ? ' disabled' : '') + '>Older →</button></div>' : '';
     }).catch(function (e) { if (tok === T) $('clist').innerHTML = errBox(e); });
   }
@@ -6158,7 +6169,10 @@ export function mountOpsisQA(ROOT, cfg) {
   function vCalib(tok) {
     if (!CAN_CAL) { S.view = 'overview'; return vOverview(tok); }
     if (CAL.item) return drawAuditPage();
-    var tabs = '<div class="seg" role="tablist" style="margin-top:4px">' + [['today', 'Daily audits'], ['results', 'AI vs. your team']].map(function (t) { return '<button role="tab" aria-selected="' + (CAL.tab === t[0]) + '" class="' + (CAL.tab === t[0] ? 'on' : '') + '" data-cal="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var calTabs = [['today', 'Daily audits'], ['results', 'AI vs. your team']].filter(function (t) { return clOn('tabs', t[0]) && (t[0] !== 'results' || CFG.calibResults !== false); });   // 12/7: Configuration › Calibration + boxes
+    if (!calTabs.length) { setMain(crumb([['Calibration']]) + '<div class="oq-card"><p class="mut">Nothing on this page is turned on for you.</p></div>'); return; }
+    if (!calTabs.some(function (t) { return t[0] === CAL.tab; })) CAL.tab = calTabs[0][0];
+    var tabs = '<div class="seg" role="tablist" style="margin-top:4px">' + calTabs.map(function (t) { return '<button role="tab" aria-selected="' + (CAL.tab === t[0]) + '" class="' + (CAL.tab === t[0] ? 'on' : '') + '" data-cal="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
     setMain(crumb([['Calibration']]) + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.02em">Calibration</h1><p class="sub" style="max-width:720px">Your quality team scores a few calls blind every weekday. The AI’s answers stay hidden until you submit, then you see both side by side. Every difference teaches the AI through Suggested scoring rules.</p></div>' + tabs + '</div><div id="calwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
     if (CAL.tab === 'results') return calLoadStats(tok);
     calLoadDay(tok);
@@ -6179,7 +6193,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var picker = '<label class="sr" for="calday">Pick a day</label><input type="date" id="calday" class="oq-field" style="width:auto;padding:4px 8px;min-height:30px;font-size:12.5px" max="' + esc(d.today || '') + '" value="' + esc(d.day || '') + '" title="Pick any day">';
     var dayChips = false ? '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="cap" style="margin-right:4px">Day</span>' + picker + hist.map(function (h) {
       var full = h.done >= h.total - h.skipped && h.total; return '<button class="chip' + (h.day === d.day ? ' on' : '') + '" data-cal="day" data-v="' + h.day + '" style="min-height:30px;padding:4px 10px;font-size:12px">' + esc(fday(h.day)) + ' <span class="num" style="opacity:.75">' + h.done + '/' + (h.total - h.skipped) + (full ? ' ✓' : '') + '</span></button>'; }).join('') + '</div>' : '<div style="display:flex;gap:6px;align-items:center"><span class="cap">Day</span>' + picker + '</div>';
-    var cfg = d.can_config ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="l" for="calper" style="margin:0">Calls per weekday</label><select id="calper" class="oq-field" style="width:auto;padding:6px 10px">' + [5, 8, 10, 12, 15, 20].concat([d.per_day]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; }).map(function (n) { return '<option value="' + n + '"' + (n === d.per_day ? ' selected' : '') + '>' + n + (n === 10 ? ' (suggested)' : '') + '</option>'; }).join('') + '</select><button class="sel" data-cal="saveper" style="min-height:34px;padding:5px 12px">Save</button><span class="mut" style="font-size:12px">Starts with the next day’s set.</span></div>' : '';
+    var cfg = d.can_config && CFG.calibConfig !== false ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="l" for="calper" style="margin:0">Calls per weekday</label><select id="calper" class="oq-field" style="width:auto;padding:6px 10px">' + [5, 8, 10, 12, 15, 20].filter(function (v) { return clOn('per_day', String(v)); }).concat([d.per_day]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; }).map(function (n) { return '<option value="' + n + '"' + (n === d.per_day ? ' selected' : '') + '>' + n + (n === 10 ? ' (suggested)' : '') + '</option>'; }).join('') + '</select><button class="sel" data-cal="saveper" style="min-height:34px;padding:5px 12px">Save</button><span class="mut" style="font-size:12px">Starts with the next day’s set.</span></div>' : '';
     var list;
     if (!d.weekday) list = '<div class="mut" style="padding:14px 0">No audits on weekends. The Monday set covers Friday through Sunday calls.</div>';
     else if (!items.length) list = '<div class="mut" style="padding:14px 0">' + (allItems.length ? 'None of this day’s calls are for the brand you picked. <button class="lnk" data-allbrands="1">Show all brands</button>' : d.enabled ? 'No calls were picked for this day.' : 'Calibration is turned off for this account.') + '</div>';
@@ -6354,6 +6368,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var b = e.target.closest('[data-cal]'); if (!b || !$('oqa') || !$('oqa').contains(b)) return;
     var a = b.getAttribute('data-cal'), v = b.getAttribute('data-v'), k = b.getAttribute('data-k'), F = CAL.form;
     e.preventDefault();
+    if (CFG.calibAudit === false && ['open', 'submit', 'skip', 'skipask', 'ans', 'miss', 'opp', 'verdict', 'why', 'savewhy'].indexOf(a) >= 0) { toast('You can see Calibration, but you don’t have the box to do the audits.'); return; }   // 12/7 box
     if (a === 'tab') { if (CAL.item) calLeave(); CAL.tab = v; render(); }
     else if (a === 'day') { CAL.day = v; CAL.data = null; $('calwrap').innerHTML = '<div class="oq-card">' + skel(36, 6) + '</div>'; calLoadDay(T); }
     else if (a === 'open') { if (CAL.item) { stopAudio(); if (CAL.item.status === 'open' && CAL.item.id !== +v) calRelease(); } CAL.item = null; if (S.view !== 'calib') { S.view = 'calib'; } calOpen(v, b.getAttribute('data-take')); }

@@ -69,7 +69,7 @@ import LeadTimeSetup from './modules/LeadTimeSetup'
 import BrandsSetup from './modules/BrandsSetup'
 import CallbacksSetup from './modules/CallbacksSetup'
 import CardCaptureSetup from './modules/CardCaptureSetup'
-import PageSetup, { PRICE_TALK_SPEC, REVENUE_SPEC } from './modules/PageSetup'
+import PageSetup, { PRICE_TALK_SPEC, REVENUE_SPEC, QUALITY_SPEC, MYREVIEWS_SPEC, CALLREV_SPEC, CALIB_SPEC } from './modules/PageSetup'
 import Directory from './modules/Directory'
 import QualityAudit from './modules/QualityAudit'
 import CallQA from './modules/CallQA'
@@ -678,6 +678,10 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/business-reviews/setup" element={isPortalStaff(isAdmin, appRole) ? <BizReviewSetup /> : <NoAccess />} />
               <Route path="/wallboard/setup" element={isPortalStaff(isAdmin, appRole) ? <WallboardSetup /> : <NoAccess />} />
               <Route path="/supervisor/setup" element={isPortalStaff(isAdmin, appRole) ? <SupervisorSetup /> : <NoAccess />} />
+              <Route path="/quality/setup" element={(usingNewPermissions() ? ['quality.setup', 'quality.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={QUALITY_SPEC} /> : <NoAccess />} />
+              <Route path="/my-call-reviews/setup" element={(usingNewPermissions() ? ['myreviews.setup', 'myreviews.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={MYREVIEWS_SPEC} /> : <NoAccess />} />
+              <Route path="/call-reviews/setup" element={(usingNewPermissions() ? ['callrev.setup', 'callrev.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={CALLREV_SPEC} /> : <NoAccess />} />
+              <Route path="/calibration/setup" element={(usingNewPermissions() ? ['calib.setup', 'calib.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={CALIB_SPEC} /> : <NoAccess />} />
               <Route path="/price-talk/setup" element={(usingNewPermissions() ? ['pricetalk.setup', 'pricetalk.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={PRICE_TALK_SPEC} /> : <NoAccess />} />
               <Route path="/revenue/setup" element={(usingNewPermissions() ? ['revenue.setup', 'revenue.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={REVENUE_SPEC} /> : <NoAccess />} />
               <Route path="/card-capture/setup" element={(usingNewPermissions() ? ['cardcap.setup', 'cardcap.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <CardCaptureSetup /> : <NoAccess />} />
@@ -694,13 +698,13 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/chat/setup" element={(usingNewPermissions() ? ['chat.setup', 'chat.setup_support', 'chat.setup_features', 'chat.setup_limits'].some(k => hasPerm(k)) : isAdmin) ? <ChatSetup /> : <NoAccess />} />
               <Route path="/my-scorecard" element={oneMenu ? <Navigate to="/scorecard/mine" replace /> : <MyScorecard />} />
               <Route path="/help" element={<HelpCenter />} />
-              <Route path="/quality" element={(canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews')) ? <QualityAudit /> : <NoAccess />} />
+              <Route path="/quality" element={(usingNewPermissions() ? hasPerm('audits.view') : (canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews'))) ? <QualityAudit /> : <NoAccess />} />
               {/* Internal Call QA (AI) — full manager view incl. Rubric, all campaigns (GarageCo / Lavin / Open Invoices). */}
               <Route path="/call-qa" element={canAny(appRole, 'quality_audit.call_reviews') ? <CallQA /> : <NoAccess />} />
               {/* GarageCo CSR coaching scorecards — coaches set focus, notes, activities and
                   first-1:1 dates here. Editing is also enforced server-side (can_manage_qa()). */}
               <Route path="/csr-scorecards" element={canAny(appRole, 'quality_audit.call_reviews') ? <CsrScorecard supabase={supabase} mode="staff" /> : <NoAccess />} />
-              <Route path="/my-call-reviews" element={canAny(appRole, 'call_reviews.mine') ? <MyCallReviews /> : <NoAccess />} />
+              <Route path="/my-call-reviews" element={(usingNewPermissions() ? hasPerm('myreviews.view') : canAny(appRole, 'call_reviews.mine')) ? <MyCallReviews /> : <NoAccess />} />
               <Route path="/schedule" element={<Schedule />} />
               <Route path="/chat" element={canAny(appRole, 'chat') ? <Chat /> : <NoAccess />} />
               <Route path="/certifications" element={canAny(appRole, 'certifications.all') ? <Certifications /> : <NoAccess />} />
@@ -770,7 +774,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
 }
 function titleFor(path) {
   const map = {
-    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/meetings/setup': 'Meetings setup', '/knowledge/setup': 'Knowledge Base setup', '/profiles/setup': 'Profile setup', '/help/setup': 'Help Center setup', '/call-trends/setup': 'Call trends setup', '/phone-stats/setup': 'Phone stats setup', '/lead-time/setup': 'Booking lead time setup', '/brands/setup': 'Brands setup', '/callbacks/setup': 'Callbacks setup', '/card-capture/setup': 'Card capture setup', '/price-talk/setup': 'Price talk setup', '/revenue/setup': 'Revenue setup', '/directory': 'Directory', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
+    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/meetings/setup': 'Meetings setup', '/knowledge/setup': 'Knowledge Base setup', '/profiles/setup': 'Profile setup', '/help/setup': 'Help Center setup', '/call-trends/setup': 'Call trends setup', '/phone-stats/setup': 'Phone stats setup', '/lead-time/setup': 'Booking lead time setup', '/brands/setup': 'Brands setup', '/callbacks/setup': 'Callbacks setup', '/card-capture/setup': 'Card capture setup', '/price-talk/setup': 'Price talk setup', '/revenue/setup': 'Revenue setup', '/quality/setup': 'Quality audits setup', '/my-call-reviews/setup': 'My call reviews setup', '/call-reviews/setup': 'Call reviews setup', '/calibration/setup': 'Calibration setup', '/directory': 'Directory', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
