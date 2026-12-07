@@ -33,7 +33,10 @@ export default function MyCourses() {
   }
 
   // No row in the view = never attempted.
-  const statusFor = (id) => status[id] || { attempts_used: 0, attempts_left: 2, has_passed: false }
+  // 12/7: tries per course comes from Configuration › Courses & Certifications (learning_settings.attempts, default 2)
+  const [tries, setTries] = useState(2)
+  useEffect(() => { supabase.from('learning_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => { if (data?.cfg?.attempts) setTries(+data.cfg.attempts) }) }, [])
+  const statusFor = (id) => status[id] || { attempts_used: 0, attempts_left: tries, has_passed: false }
   const progressFor = (id) => progress[id] || { last_lesson_idx: 0, completed_lessons: false }
 
   // Prerequisites are scoped WITHIN a certification: a course opens only once
@@ -114,7 +117,7 @@ export default function MyCourses() {
                     : prereq
                       ? <>Finish <b>{prereq.title}</b> first.</>
                       : outOfAttempts
-                        ? `You have used both attempts. Ask an admin to reset your ${isTyping ? 'typing test' : 'quiz'}.`
+                        ? `You have used all your tries. Ask an admin to reset your ${isTyping ? 'typing test' : 'quiz'}.`
                         : isTyping
                           ? `Type at ${c.typing_min_wpm ?? 35} WPM with ${c.typing_min_accuracy ?? 95}% accuracy in ${c.typing_duration_seconds ?? 60}s. ${s.attempts_used === 0 ? 'You get 2 attempts.' : `${s.attempts_left} attempt${s.attempts_left === 1 ? '' : 's'} remaining.`}`
                           : !c.quiz_required
@@ -350,7 +353,7 @@ function QuizRunner({ course, onDone, onBack }) {
     } catch (e) {
       submittedRef.current = false
       setErr(e.message.includes('Attempt limit')
-        ? 'You have used both attempts on this quiz. Ask an admin to reset it for you.'
+        ? 'You have used all your tries on this quiz. Ask an admin to reset it for you.'
         : e.message.includes('already passed')
           ? 'You have already passed this course.'
           : e.message)
@@ -481,7 +484,7 @@ function TypingRunner({ course, onDone, onBack }) {
     } catch (e) {
       submittedRef.current = false
       setErr(e.message.includes('Attempt limit')
-        ? 'You have used both attempts on this test. Ask an admin to reset it for you.'
+        ? 'You have used all your tries on this test. Ask an admin to reset it for you.'
         : e.message.includes('already passed')
           ? 'You have already passed this test.'
           : e.message)
@@ -600,7 +603,7 @@ function Results({ course, result, onExit }) {
             ? 'Your certification has been recorded.'
             : result?.attempts_left > 0
               ? `You have ${result.attempts_left} attempt remaining.`
-              : `You have used both attempts. Ask an admin to reset your ${isTyping ? 'typing test' : 'quiz'}.`}
+              : `You have used all your tries. Ask an admin to reset your ${isTyping ? 'typing test' : 'quiz'}.`}
         </p>
 
         <button className="btn btn-primary" style={{ marginTop: 22 }} onClick={onExit}>Back to my courses</button>

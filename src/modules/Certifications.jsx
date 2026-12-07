@@ -187,6 +187,9 @@ function StatusChip({ status }) {
 
 function CertMatrix({ records, certs }) {
   const [view, setView] = useState('grid')          // 'grid' | 'roster'
+  // 12/7 (Brittney): Configuration › Courses & Certifications picks which views the matrix offers
+  const [views, setViews] = useState({ grid: true, roster: true })
+  useEffect(() => { supabase.from('learning_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => { const v = data?.cfg?.views; if (v) { setViews({ grid: v.grid !== false, roster: v.roster !== false }); if (v.grid === false && v.roster !== false) setView('roster') } }) }, [])
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')  // all | needed | passed | failed
   const [expanded, setExpanded] = useState(null)    // profile_id whose detail is open
@@ -265,8 +268,8 @@ function CertMatrix({ records, certs }) {
             </p>
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <ToggleBtn value="grid">Grid</ToggleBtn>
-            <ToggleBtn value="roster">Roster</ToggleBtn>
+            {views.grid && views.roster && <><ToggleBtn value="grid">Grid</ToggleBtn>
+            <ToggleBtn value="roster">Roster</ToggleBtn></>}
             <button onClick={exportCsv} className="btn btn-ghost" style={{ fontSize: 12.5, padding: '5px 12px' }}>⬇ CSV</button>
           </div>
         </div>

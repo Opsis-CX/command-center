@@ -29,6 +29,9 @@ export default function MyCertifications() {
   const [courses, setCourses] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
+  // 12/7: Configuration › Courses & Certifications (show scores / expiry dates)
+  const [show, setShow] = useState({})
+  useEffect(() => { supabase.from('learning_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => { if (data?.cfg?.show) setShow(data.cfg.show) }) }, [])
 
   useEffect(() => {
     if (!user) return
@@ -96,9 +99,9 @@ export default function MyCertifications() {
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12, fontSize: 12.5, color: 'var(--ink-soft)' }}>
                 {passed && r.passed_at && <span>Earned {fmtDate(r.passed_at)}</span>}
-                {passed && r.expires_at && <span>Expires {fmtDate(r.expires_at)}</span>}
-                {r.best_score_pct != null && <span>Best score {r.best_score_pct}%</span>}
-                {attempted && r.attempts != null && <span>{r.attempts} attempt{r.attempts === 1 ? '' : 's'}</span>}
+                {passed && r.expires_at && show.mycert_expiry !== false && <span>Expires {fmtDate(r.expires_at)}</span>}
+                {r.best_score_pct != null && show.mycert_scores !== false && <span>Best score {r.best_score_pct}%</span>}
+                {attempted && r.attempts != null && show.mycert_scores !== false && <span>{r.attempts} attempt{r.attempts === 1 ? '' : 's'}</span>}
               </div>
 
               {!passed && (

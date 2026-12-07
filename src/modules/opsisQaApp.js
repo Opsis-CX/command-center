@@ -119,6 +119,13 @@ export function mountOpsisQA(ROOT, cfg) {
   var ACCFG = null;
   function acTabOk(k) { var box = { dash: 'aicsrDash', calls: 'aicsrTest', settings: 'aicsrSettings', reports: 'aicsrReports' }[k]; return (!ACCFG || !ACCFG.tabs || ACCFG.tabs[k] !== false) && (!box || CFG[box] !== false); }
   if (CFG.aicsrCfg) CFG.aicsrCfg.then(function (c) { if (!c) return; ACCFG = c; if (S && S.view === 'receptionist') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
+  // 12/7 (Brittney): Configuration › Coaching Hub and › Coach view — Command Center only.
+  var HBCFG = null, CVCFG = null;
+  function hbOn(k) { return !HBCFG || !HBCFG.show || HBCFG.show[k] !== false; }
+  function cvOn(k) { return !CVCFG || !CVCFG.show || CVCFG.show[k] !== false; }
+  function cvN(k, d) { return CVCFG && CVCFG[k] != null ? +CVCFG[k] : d; }
+  if (CFG.hubCfg) CFG.hubCfg.then(function (c) { if (!c) return; HBCFG = c; if (S && /^hub/.test(S.view)) { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
+  if (CFG.coachviewCfg) CFG.coachviewCfg.then(function (c) { if (!c) return; CVCFG = c; if (S && S.view === 'coach') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   var AC_ACTS = { rcstart: 'aicsrTest', rcsay: 'aicsrTest', rcplay: 'aicsrListen', rcssave: 'aicsrSettings', rcsreset: 'aicsrSettings', rcadd: 'aicsrSettings', rcdel: 'aicsrSettings', rcpsave: 'aicsrSettings', rcrprun: 'aicsrReports', rcrppick: 'aicsrReports', rcrpsum: 'aicsrReports', rcrpcsv: 'aicsrExport' };
   if (CFG.moneyCfg) CFG.moneyCfg.then(function (c) { if (!c) return; RVCFG = c; if (S && S.view === 'money') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   // Multi-brand coach (Becky 11/20): brands this coach may switch between (CFG.myBrands -> RPC my_portal_brands).
@@ -1533,15 +1540,15 @@ export function mountOpsisQA(ROOT, cfg) {
       var pc = function (v) { return v == null ? '—' : v.toFixed(0) + '%'; };
       var hist = function (a) { var h = a.h; if (!h || (!h.sessions && !h.no_shows)) return '<span class="mut">Not coached yet</span>';
         return '<span title="From the Coaching Notes on this CSR’s page">' + h.sessions + ' session' + (h.sessions === 1 ? '' : 's') + (h.no_shows ? ' · <span style="color:#B4432F">' + h.no_shows + ' no-show' + (h.no_shows === 1 ? '' : 's') + '</span>' : '') + (h.last ? '<br><span class="mut" style="font-size:11.5px">last ' + fdate(h.last) + '</span>' : '') + '</span>'; };
-      var noteBtn = function (a) { return '<button class="sel" data-coachnote="' + esc(a.name) + '" style="min-height:30px;padding:4px 10px;font-size:12px">+ Note</button>'; };
+      var noteBtn = function (a) { if (CFG.coachNotes === false) return ''; return '<button class="sel" data-coachnote="' + esc(a.name) + '" style="min-height:30px;padding:4px 10px;font-size:12px">+ Note</button>'; };
       var who = function (a) { return '<div style="display:flex;align-items:center;gap:10px">' + avatar(a.name, 28) + '<div><b style="font-weight:600">' + esc(a.name) + '</b><div class="mut" style="font-size:11.5px">' + esc(short(a.brand || '')) + (RECEP_BRANDS.indexOf(a.brand) >= 0 ? ' · <span title="Rob 11/19: these brands still use receptionists. Check the call type before coaching.">receptionist brand</span>' : '') + '</div></div></div>'; };
       var wire = function (el) { [].forEach.call(el.querySelectorAll('[data-coachnote]'), function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); S.agent = b.getAttribute('data-coachnote'); S.noteOpen = true; go('csr'); }); }); };
 
       // 1) Who needs coaching — pick a metric, lowest first
       var M = {
         card: { l: 'Card ask rate', t: 'Booked service calls where the CSR asked for a card (goal ' + CARD_GOAL + '%)', ok: function (a) { return a.cc != null && a.ccb >= 4; }, v: function (a) { return a.cc; } },
-        qa: { l: 'QA score', t: 'Average call-flow (QA) score, 0–100', ok: function (a) { return a.avg != null && a.calls >= 10; }, v: function (a) { return a.avg; } },
-        book: { l: 'Booking rate', t: 'Booked ÷ booking opportunities', ok: function (a) { return a.rate != null && a.calls >= 10; }, v: function (a) { return a.rate; } }
+        qa: { l: 'QA score', t: 'Average call-flow (QA) score, 0–100', ok: function (a) { return a.avg != null && a.calls >= cvN('min_calls', 10); }, v: function (a) { return a.avg; } },
+        book: { l: 'Booking rate', t: 'Booked ÷ booking opportunities', ok: function (a) { return a.rate != null && a.calls >= cvN('min_calls', 10); }, v: function (a) { return a.rate; } }
       };
       var draw = function () {
         // Becky 11/30: bottom third of each brand (rounded up, so every brand gets at least 1), instead of the lowest 15 overall. Aim ~30 sessions/week on Last 30 days.
@@ -1558,13 +1565,13 @@ export function mountOpsisQA(ROOT, cfg) {
         else h += '<div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="font-size:13.5px"><thead><tr><th>CSR</th><th class="num" title="' + esc(M.card.t) + '">Card ask</th><th class="num" title="' + esc(M.qa.t) + '">QA score</th><th class="num" title="' + esc(M.book.t) + '">Booking rate</th><th class="num">Calls</th><th>Coaching so far</th><th></th></tr></thead><tbody>' +
           list.map(function (a) { var b = function (k, s) { return COACH.m === k ? '<b>' + s + '</b>' : '<span class="mut">' + s + '</span>'; };
             return '<tr class="click" data-agent="' + esc(a.name) + '" tabindex="0"><td>' + who(a) + '</td><td class="num">' + b('card', '<span style="color:' + (a.cc != null && a.cc < CARD_GOAL ? O : 'inherit') + '">' + pc(a.cc) + '</span>') + '</td><td class="num">' + b('qa', a.avg != null ? a.avg.toFixed(1) + '%' : '—') + '</td><td class="num">' + b('book', pc(a.rate)) + '</td><td class="num">' + fmt(a.calls) + '</td><td style="font-size:12.5px">' + hist(a) + '</td><td>' + noteBtn(a) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-        var el = $('coachneed'); el.innerHTML = h; wire(el);
+        var el = $('coachneed'); el.innerHTML = h; wire(el); if (!cvOn('needs')) el.style.display = 'none';
         [].forEach.call(el.querySelectorAll('[data-coachm]'), function (b) { b.addEventListener('click', function () { COACH.m = b.getAttribute('data-coachm'); draw(); }); });
       };
       draw();
 
       // 2) Escalate — coached (or scheduled) 5+ times, or 3+ no-shows, and still under the card ask goal
-      var esc5 = rows.filter(function (a) { var h = a.h; if (!h) return false; var tries = (h.sessions || 0) + (h.no_shows || 0); return (tries >= 5 || (h.no_shows || 0) >= 3) && (a.cc == null || a.cc < CARD_GOAL); })
+      var esc5 = rows.filter(function (a) { var h = a.h; if (!h) return false; var tries = (h.sessions || 0) + (h.no_shows || 0); return (tries >= cvN('esc_sessions', 5) || (h.no_shows || 0) >= cvN('esc_noshows', 3)) && (a.cc == null || a.cc < CARD_GOAL); })
         .sort(function (a, b) { return ((b.h.sessions + b.h.no_shows) - (a.h.sessions + a.h.no_shows)) || ((a.cc == null ? 999 : a.cc) - (b.cc == null ? 999 : b.cc)); });
       var mail = function (subj, body) { return 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body); };
       var eh = '<h2 class="ttl">Bring in their GM or RM</h2><p class="sub">Coached or scheduled 5+ times, or missed 3+ sessions, and still under the ' + CARD_GOAL + '% card ask goal. Rob 11/19: at this point it’s a will issue, not a skill issue.</p>';
@@ -1573,7 +1580,7 @@ export function mountOpsisQA(ROOT, cfg) {
         return '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line2)">' + '<div data-agent="' + esc(a.name) + '" class="click" style="flex:1;min-width:0">' + who(a) + '<div style="font-size:12.5px;margin:4px 0 0 38px">' + hist(a).replace('<br>', ' · ') + ' · card ask <b>' + pc(a.cc) + '</b></div></div>' +
           '<a class="sel" href="' + esc(mail('Coaching follow-up: ' + a.name, body)) + '" style="min-height:30px;padding:4px 10px;font-size:12px;text-decoration:none;flex:none">Draft email</a></div>'; }).join('')
         : '<p class="mut" style="margin-top:10px">Nobody meets this yet.</p>';
-      var ee = $('coachesc'); ee.innerHTML = eh;
+      var ee = $('coachesc'); ee.innerHTML = eh; if (!cvOn('escalate')) ee.style.display = 'none';
 
       // 3) Kudos — at or over the card goal, and most improved QA
       var top = rows.filter(function (a) { return a.cc != null && a.ccb >= 5 && a.cc >= CARD_GOAL; }).sort(function (a, b) { return b.cc - a.cc || (b.avg || 0) - (a.avg || 0); }).slice(0, 6);
@@ -1586,7 +1593,7 @@ export function mountOpsisQA(ROOT, cfg) {
       kh += top.length ? '<div class="cap" style="margin-top:8px">At or over the ' + CARD_GOAL + '% card ask goal</div>' + top.map(function (a) { return kudo(a, 'Card ask rate ' + a.cc.toFixed(0) + '%' + (a.avg != null ? ', QA score ' + a.avg.toFixed(1) + '%' : '') + (a.rate != null ? ', booking rate ' + a.rate.toFixed(0) + '%' : '') + '.'); }).join('') : '';
       kh += up.length ? '<div class="cap" style="margin-top:12px">Most improved QA score</div>' + up.map(function (a) { return kudo(a, 'QA score up ' + (a.avg - a.pavg).toFixed(1) + ' points, to ' + a.avg.toFixed(1) + '%' + '.'); }).join('') : '';
       if (!top.length && !up.length) kh += '<p class="mut" style="margin-top:10px">Nobody yet for this date range.</p>';
-      $('coachkudo').innerHTML = kh;
+      $('coachkudo').innerHTML = kh; if (!cvOn('kudos')) $('coachkudo').style.display = 'none';
 
       // top tiles
       var under = rows.filter(function (a) { return a.cc != null && a.ccb >= 4 && a.cc < CARD_GOAL; }).length;
@@ -4889,6 +4896,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   // Practice + redo use per CSR, last 7 days (Clement 11/25: who's actually using it, and is it working?)
   function hubUseLine(r) {
+    if (!hbOn('usage')) return '';   // 12/7
     var u = HUB.use && HUB.use[r.brand + '|' + String(r.name).toLowerCase().trim()]; if (!HUB.use) return '';
     if (!u || (!u.practice_calls && !u.redos_open && !u.redos_done)) return '<span class="mut" style="font-size:11.5px;width:100%;border-top:1px solid var(--line2);padding-top:6px" title="Practice calls this CSR took in the last 7 days">Practice: none in the last 7 days</span>';
     var g = u.avg_redo_gain;
@@ -5069,6 +5077,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function tpill(t) { var c = TOPIC_COL[t] || TOPIC_COL.Other; return '<span class="pill" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(t) + '</span>'; }
   function vHubQs(tok) {
     if (SELF) { S.view = 'hub'; return vHub(tok); }
+    if (CFG.hubQuestions === false || !hbOn('questions')) { setMain(crumb([['Coaching Hub', 'hub'], ['Questions']]) + '<div class="oq-card"><p class="mut">' + (CFG.hubQuestions === false ? 'You don’t have the box to see CSR questions.' : 'CSR questions are turned off in Configuration › Coaching Hub.') + '</p></div>'); return; }   // 12/7
     if (!LOCK) HQ.brand = S.brands.length === 1 ? S.brands[0] : (S.brands.length ? HQ.brand : '');
     var key = [HQ.days, HQ.brand, HQ.csr || ''].join('|');
     setHub('<div class="oq-crumb"><button data-hubroster="1">Coaching Hub</button><span aria-hidden="true">/</span><span style="color:var(--ink);font-weight:600">What CSRs are asking</span></div><div id="hubqs" style="display:flex;flex-direction:column;gap:16px">' + (HQ.data && HQ.key === key ? '' : skel(50) + skel(200)) + '</div>');
@@ -5309,6 +5318,8 @@ export function mountOpsisQA(ROOT, cfg) {
     if ((x = t.closest('[data-hubreqdone]'))) { x.disabled = true; api({ action: 'hubreq', op: 'done', req: +x.getAttribute('data-hubreqdone') }).then(function () { toast('Marked reviewed. They’ll get a note.'); render(); }).catch(function (e4) { x.disabled = false; toast(e4.message || 'Couldn’t update.'); }); return; }
     if ((x = t.closest('[data-hubact]'))) {
       var a = x.getAttribute('data-hubact'), d = HUB.home[hubCsrId()] && HUB.home[hubCsrId()].data;
+      var hbBox = { kudos: ['hubKudos', 'kudos'], focus: ['hubFocus', 'focus'], cotw: ['hubCotw', 'cotw'] }[a];   // 12/7 boxes + Configuration › Coaching Hub
+      if (hbBox && (CFG[hbBox[0]] === false || !hbOn(hbBox[1]))) { toast(CFG[hbBox[0]] === false ? 'You don’t have the box for that.' : 'That’s turned off in Configuration › Coaching Hub.'); return; }
       if (a === 'review' || a === 'flag') { reqModal(a); return; }
       if (!d) return;
       if (a === 'kudos') kudosModal(d.csr); else if (a === 'focus') focusModal(d); else if (a === 'cotw') cotwModal(d);
@@ -6839,7 +6850,7 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'closepop') { S.pop = null; render(); }
       else if (a === 'pgexp') { pageExport(el.getAttribute('data-fmt')); S.pop = null; render(); }
       else if (a === 'callexp') { callExport(el.getAttribute('data-fmt')); }
-      else if (a === 'huballbrands') { S.brands = []; render(); }
+      else if (a === 'huballbrands') { if (CFG.hubAllBrands === false) { toast('You don’t have the box to see every brand.'); return; } S.brands = []; render(); }
       else if (a === 'copycall') {
         var cid = d.v || S.callId, chref = location.origin + location.pathname + location.search + '#v=calls&call=' + encodeURIComponent(cid), cdone = function () { toast('Link to this call copied. Anyone with a portal login for this brand can open it.'); };
         var cfb = function () { var ta = document.createElement('textarea'); ta.value = chref; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); cdone(); } catch (x) { toast('Copy this link: ' + chref); } ta.remove(); };

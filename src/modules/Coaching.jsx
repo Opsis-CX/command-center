@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { hasPerm, usingNewPermissions } from '../lib/permissions'
 
 // ============================================================
 // COACHING — agents book coaching sessions with their ASC.
@@ -20,7 +21,10 @@ import { useAuth } from '../lib/auth'
 //       get_my_coach, get_coaching_teams.
 // ============================================================
 
-const SLOT_MIN = 30
+// 12/7 (Brittney): Configuration › Coaching (coaching_settings). Defaults = today.
+let SLOT_MIN = 30
+let DAYS_AHEAD = 21
+let CO_CFG = null
 
 function fmtTime(t) {
   if (!t) return ''
@@ -60,16 +64,25 @@ export default function Coaching() {
     })()
   }, [])
   const isMockProvider = !!user && user.id === mockProvider
+  const [, bump] = useState(0)
+  useEffect(() => {
+    supabase.from('coaching_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => {
+      if (data?.cfg) { CO_CFG = data.cfg; SLOT_MIN = +data.cfg.slot_min || 30; DAYS_AHEAD = +data.cfg.days_ahead || 21; bump(n => n + 1) }
+    })
+  }, [])
+  // New system: each tab is its own box; old system: today's rules. Configuration can turn a tab off for everyone.
+  const NEWP = usingNewPermissions()
+  const on = (k, legacy) => (!CO_CFG || !CO_CFG.tabs || CO_CFG.tabs[k] !== false) && (NEWP ? hasPerm({ book: 'coaching.book', calendar: 'coaching.calendar', mine: 'coaching.mine', mock: 'coaching.mock', teams: 'coaching.teams' }[k]) : legacy)
 
   const tabs = useMemo(() => {
     const t = []
-    if (!isAsc && !isMockProvider) t.push({ k: 'book', label: 'Book a session' })
-    if (isAsc) t.push({ k: 'calendar', label: 'My coaching calendar' })
-    if (isAsc || (!isMockProvider)) t.push({ k: 'mine', label: isAsc ? 'All my sessions' : 'My sessions' })
-    if (isMockProvider || isAdmin) t.push({ k: 'mock', label: 'Mock calls' })
-    if (canManage) t.push({ k: 'teams', label: 'Teams' })
+    if (on('book', !isAsc && !isMockProvider)) t.push({ k: 'book', label: 'Book a session' })
+    if (on('calendar', isAsc)) t.push({ k: 'calendar', label: 'My coaching calendar' })
+    if (on('mine', isAsc || (!isMockProvider))) t.push({ k: 'mine', label: isAsc ? 'All my sessions' : 'My sessions' })
+    if (on('mock', isMockProvider || isAdmin)) t.push({ k: 'mock', label: 'Mock calls' })
+    if (on('teams', canManage)) t.push({ k: 'teams', label: 'Teams' })
     return t
-  }, [isAsc, canManage, isMockProvider, isAdmin])
+  }, [isAsc, canManage, isMockProvider, isAdmin, CO_CFG]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tab, setTab] = useState('book')
   useEffect(() => { if (!tabs.some(t => t.k === tab)) setTab(tabs[0]?.k || 'book') }, [tabs, tab])
@@ -78,7 +91,7 @@ export default function Coaching() {
     <div style={{ maxWidth: 900, margin: '0 auto', padding: '8px 12px 40px' }}>
       <h1 style={{ margin: '4px 0 2px' }}>🧑‍🏫 Coaching</h1>
       <p style={{ color: 'var(--muted,#6b7280)', marginTop: 0 }}>
-        Schedule coaching sessions with your Agent Support Coordinator.
+        {CO_CFG?.intro || 'Schedule coaching sessions with your Agent Support Coordinator.'}
       </p>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0 16px' }}>
@@ -88,11 +101,14 @@ export default function Coaching() {
         ))}
       </div>
 
+      {!tabs.length && <p style={{ color: 'var(--muted,#6b7280)' }}>Nothing on this page is turned on for you.</p>}
+      {tabs.some(t => t.k === tab) && <>
       {tab === 'book' && <BookPanel user={user} />}
       {tab === 'calendar' && <SessionsPanel user={user} mode="asc" />}
       {tab === 'mine' && <SessionsPanel user={user} mode={isAsc ? 'asc' : 'agent'} />}
       {tab === 'mock' && <MockCallsPanel user={user} isAdmin={isAdmin} providerId={mockProvider} />}
       {tab === 'teams' && <TeamsPanel />}
+      </>}
     </div>
   )
 }
@@ -142,7 +158,7 @@ function BookPanel({ user }) {
 
   const loadSlots = useCallback(async (id) => {
     if (!id) { setSlots([]); return }
-    const to = new Date(); to.setDate(to.getDate() + 21)
+    const to = new Date(); to.setDate(to.getDate() + DAYS_AHEAD)
     const toStr = `${to.getFullYear()}-${String(to.getMonth() + 1).padStart(2, '0')}-${String(to.getDate()).padStart(2, '0')}`
     const { data, error } = await supabase.rpc('get_coaching_availability', {
       p_asc_id: id, p_from: todayET(), p_to: toStr, p_slot_min: SLOT_MIN,

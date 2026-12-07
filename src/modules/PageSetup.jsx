@@ -224,3 +224,51 @@ export const S2L_SPEC = {
       picks: [{ key: 'default_days', label: 'Opens on', opts: [7, 30, 90], fmt: n => `Last ${n} days` }] },
   ],
 }
+
+export const COACHING_SPEC = {
+  title: 'Coaching', crumb: 'Admin settings › Configuration › Coaching & Training',
+  note: 'Coaching stays exactly as it looks today, and everything here starts at today’s settings. Coaches’ open times still come from the coaching intervals they accept on the Schedule.',
+  table: 'coaching_settings', save: 'coaching_settings_save', editBox: 'coaching.setup_edit', historyBox: 'coaching.setup_history',
+  defaults: { tabs: { book: true, calendar: true, mine: true, mock: true, teams: true }, slot_min: 30, days_ahead: 21, intro: 'Schedule coaching sessions with your Agent Support Coordinator.' },
+  groups: [
+    { key: 'tabs', title: 'Tabs on the page', items: [['book', 'Book a session'], ['calendar', 'My coaching calendar', 'For coaches'], ['mine', 'My sessions'], ['mock', 'Mock calls'], ['teams', 'Teams', 'Which coach each agent is with']],
+      picks: [
+        { key: 'slot_min', label: 'Session length', opts: [15, 30, 45, 60], fmt: n => `${n} minutes` },
+        { key: 'days_ahead', label: 'Agents can book up to', opts: [7, 14, 21, 30], fmt: n => `${n} days ahead` },
+        { key: 'intro', label: 'Message at the top of the page', text: true, wide: true },
+      ] },
+  ],
+}
+
+export const HUB_SPEC = {
+  title: 'Coaching Hub', crumb: 'Admin settings › Configuration › Coaching & Training',
+  note: 'Coaching Hub stays exactly as it looks today, and everything here starts at today’s settings. These settings apply inside Command Center only. GarageCo’s portal keeps today’s page untouched.',
+  table: 'hub_settings', save: 'hub_settings_save', editBox: 'hub.setup_edit', historyBox: 'hub.setup_history',
+  defaults: { show: { usage: true, kudos: true, focus: true, cotw: true, questions: true } },
+  groups: [{ key: 'show', title: 'Turned on', items: [['usage', 'Practice use on each CSR’s card', 'Practice calls and redos in the last 7 days'], ['kudos', 'Kudos'], ['focus', 'Weekly focus'], ['cotw', 'Call of the week'], ['questions', 'CSR questions', 'What CSRs ask their coach']] }],
+}
+
+export const COACHVIEW_SPEC = {
+  title: 'Coach view', crumb: 'Admin settings › Configuration › Coaching & Training',
+  note: 'Coach view stays exactly as it looks today, and everything here starts at today’s settings. These settings apply inside Command Center only. GarageCo’s portal keeps today’s page untouched.',
+  table: 'coachview_settings', save: 'coachview_settings_save', editBox: 'coachview.setup_edit', historyBox: 'coachview.setup_history',
+  defaults: { show: { needs: true, escalate: true, kudos: true }, min_calls: 10, esc_sessions: 5, esc_noshows: 3 },
+  groups: [{ key: 'show', title: 'Sections', items: [['needs', 'Who needs coaching'], ['escalate', 'Bring in their GM or RM', 'Coached many times and still under goal'], ['kudos', 'Kudos', 'Worth a thank-you']],
+    picks: [
+      { key: 'min_calls', label: 'Only list CSRs with at least', opts: [5, 10, 20], fmt: n => `${n} scored calls` },
+      { key: 'esc_sessions', label: 'Bring in the GM after', opts: [3, 5, 8], fmt: n => `${n} coaching tries` },
+      { key: 'esc_noshows', label: '…or after', opts: [2, 3, 5], fmt: n => `${n} missed sessions` },
+    ] }],
+}
+
+export const LEARNING_SPEC = {
+  title: 'Courses & Certifications', crumb: 'Admin settings › Configuration › Coaching & Training',
+  note: 'Certifications, My certifications, the Course builder and My courses stay exactly as they look today, and everything here starts at today’s settings. Pass marks and timers are still set on each course.',
+  table: 'learning_settings', save: 'learning_settings_save', editBox: 'learning.setup_edit', historyBox: 'learning.setup_history',
+  defaults: { attempts: 2, views: { grid: true, roster: true }, show: { mycert_scores: true, mycert_expiry: true } },
+  groups: [
+    { key: 'views', title: 'Certification matrix views', items: [['grid', 'Grid'], ['roster', 'Roster']],
+      picks: [{ key: 'attempts', label: 'Tries per course quiz or typing test', opts: [1, 2, 3, 5], fmt: n => `${n}` }] },
+    { key: 'show', title: 'My certifications shows', items: [['mycert_scores', 'Best score and tries'], ['mycert_expiry', 'Expiry dates']] },
+  ],
+}
