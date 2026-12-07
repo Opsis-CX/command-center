@@ -163,7 +163,6 @@ const NAV_ONE = [
     { type: 'link', to: '/w/reviews', label: 'Business reviews', ic: '🗓️', perm: '__portal', tag: 'b' },
   ] },
   { group: 'Performance', items: [
-    { type: 'link', to: '/w/trends', label: 'Call trends', ic: '📈', perm: '__portal', tag: 'p' },
     // /w/csrs (Agents) is now the Agents tab on Scorecard (12/2).
     { type: 'link', to: '/w/calls', label: 'Call reviews', ic: '🎧', perm: '__portal', tag: 'p' },
     { type: 'section', key: 'client-perf', label: 'More client numbers', ic: '📊', tag: 'p', children: [
@@ -185,6 +184,7 @@ const NAV_ONE = [
   ] },
   { group: 'Quality & coaching', items: [
     { type: 'link', to: '/call-qa', label: 'Call QA (AI)', ic: '🤖', perm: 'quality_audit.call_reviews', tag: 'b' },
+    { type: 'link', to: '/w/trends', label: 'Call trends', ic: '📈', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/calib', label: 'Calibration', ic: '⚖️', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/hub', label: 'Coaching Hub', ic: '🏅', perm: '__portal', tag: 'b' },
     { type: 'link', to: '/w/coach', label: 'Coach view', ic: '🧭', perm: '__portal', tag: 'p' },
