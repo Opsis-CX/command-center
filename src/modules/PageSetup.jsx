@@ -384,3 +384,42 @@ export const CLIENTRPT_SPEC = {
     { key: 'show', title: 'Export calls', items: [['export', 'Export calls card', 'A spreadsheet of every matching call'], ['transcripts', '“Include full transcripts” option']] },
   ],
 }
+
+// ---------------- Reporting (Brittney 12/7) ----------------
+const RPT_ITEMS = [
+  ['person', 'Hours by Person (Payroll)', 'Time & Schedule'], ['client', 'Hours by Client (Invoicing)', 'Time & Schedule'], ['compare', 'Scheduled vs Worked', 'Time & Schedule'],
+  ['schedule', 'Schedule Hours', 'Time & Schedule'], ['sched_agent', 'Agent Schedule Summary', 'Time & Schedule'], ['attendance', 'Attendance', 'Time & Schedule'],
+  ['payroll_week', 'Weekly Payroll (Five9 + Coaching)', 'Time & Schedule'], ['chat', 'Messages by Person', 'Chat'], ['projects', 'Tasks', 'Project Management'],
+  ['tasks_person', 'Tasks by Person', 'Project Management'], ['offclock', 'Off-Clock Task Time', 'Project Management'], ['quality', 'QA Audits', 'Quality'],
+  ['qa_by_question', 'QA by Question', 'Quality'], ['ai_qa_by_question', 'AI QA by Question', 'Quality'], ['dispositions', 'Call Dispositions', 'Quality'],
+  ['dispo_corrections', 'Disposition Corrections', 'Quality'], ['certifications', 'Certification Scores', 'Certifications'], ['cert_quiz', 'Cert Quiz Questions', 'Certifications'],
+  ['scorecard', 'Agent Productivity', 'Scorecard'], ['ai_qa_spend', 'AI QA Spend vs Billing', 'AI QA'], ['ai_qa_billing', 'AI QA Client Billing', 'AI QA'],
+  ['support', 'Support Tickets', 'Help Center'], ['kb', 'Article Reads', 'Knowledge Base'], ['tokens', 'Token Activity', 'Tokens'], ['sales', 'Sales Pipeline', 'Sales'],
+  ['sales_directory', 'Prospect Directory', 'Sales'], ['rsn', 'RSN Pipeline', 'RSN Pipeline'], ['hiring', 'Hiring Pipeline', 'Hiring'], ['people', 'People & Tags', 'People & Tags'],
+  ['clients', 'Clients', 'Clients'], ['positions', 'Positions', 'Positions'], ['rawdata', 'Raw Data Export', 'Raw Data'],
+]
+export const REPORTING_SPEC = {
+  title: 'Reporting hub', crumb: 'Admin settings › Configuration › Reporting',
+  note: 'The Reporting hub stays exactly as it looks today, and everything starts on. Turning a report off here hides it for everyone; the boxes in Access & Permissions decide who sees the reports that are on.',
+  table: 'reporting_settings', save: 'reporting_settings_save', editBox: 'reporting.setup_edit', historyBox: 'reporting.setup_history',
+  defaults: { reports: Object.fromEntries(RPT_ITEMS.map(([k]) => [k, true])), show: { custom: true, saved: true, search: true, filters: true }, default_preset: 'week' },
+  groups: [
+    { key: 'reports', title: 'Reports', sub: 'Grouped the way the page groups them.', items: RPT_ITEMS.map(([k, n, c]) => [k, n, c]) },
+    { key: 'show', title: 'Also on the page', items: [['custom', 'Custom report builder'], ['saved', 'Saved reports', 'And the “Save as report” button'], ['search', 'Report search'], ['filters', 'Person, tag, role and client filters']],
+      picks: [{ key: 'default_preset', label: 'Opens on', str: true, opts: ['week', 'last7', 'last30', 'month', 'lastmonth'], fmt: v => ({ week: 'This week', last7: 'Last 7 days', last30: 'Last 30 days', month: 'This month', lastmonth: 'Last month' })[v] }] },
+  ],
+}
+
+export const HOURLY_SPEC = {
+  title: 'Hourly', crumb: 'Admin settings › Configuration › Reporting',
+  note: 'Hourly Reports stays exactly as it works today. Posts still go to #GarageCo Reporting.',
+  table: 'hourly_settings', save: 'hourly_settings_save', editBox: 'hourly.setup_edit', historyBox: 'hourly.setup_history',
+  defaults: { reports: { affiliate: true, openinv: true, webleads: true }, modes: { hourly: true, eod: true, alltime: true }, default_report: 'affiliate', default_mode: 'hourly', show: { refresh: true, copy: true, post: true, commentary: true } },
+  groups: [
+    { key: 'reports', title: 'Reports', items: [['affiliate', 'Affiliate Hourly Report'], ['openinv', 'Open Invoices Report'], ['webleads', 'Web Leads Report']],
+      picks: [{ key: 'default_report', label: 'Opens on', str: true, opts: ['affiliate', 'openinv', 'webleads'], fmt: v => ({ affiliate: 'Affiliate Hourly Report', openinv: 'Open Invoices Report', webleads: 'Web Leads Report' })[v] }] },
+    { key: 'modes', title: 'Views', items: [['hourly', 'Hourly Reporting'], ['eod', 'EOD Summary'], ['alltime', 'All Time']],
+      picks: [{ key: 'default_mode', label: 'Opens on', str: true, opts: ['hourly', 'eod', 'alltime'], fmt: v => ({ hourly: 'Hourly Reporting', eod: 'EOD Summary', alltime: 'All Time' })[v] }] },
+    { key: 'show', title: 'Buttons and boxes', items: [['refresh', '↻ Refresh from Five9'], ['copy', '📋 Copy text'], ['post', '📣 Post to Reporting'], ['commentary', 'Commentary and update preview']] },
+  ],
+}

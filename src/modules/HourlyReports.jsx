@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePageCfg, pbox } from '../lib/pageCfg'
 import { RichEditor, sanitizeHtml, htmlToText, isEmptyHtml } from '../lib/RichEditor'
 
 // Hourly production dashboards, rebuilt natively from Five9 call_log (BigQuery).
@@ -73,9 +74,21 @@ const tdL = { ...td, textAlign: 'left', fontWeight: 600 }
 
 const selStyle = { padding: '8px 12px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: 'var(--surface)', color: 'var(--ink)', cursor: 'pointer' }
 
+// Hourly setup (Admin settings › Configuration › Hourly) + boxes hourly.* — Brittney 12/7. Old permission system = today's page.
+export const HOURLY_DEF = { reports: { affiliate: true, openinv: true, webleads: true }, modes: { hourly: true, eod: true, alltime: true }, default_report: 'affiliate', default_mode: 'hourly', show: { refresh: true, copy: true, post: true, commentary: true } }
+let HRCFG = HOURLY_DEF   // set by <HourlyReports> before its children render
+const H_REPORTS = [['affiliate', 'Affiliate Hourly Report'], ['openinv', 'Open Invoices Report'], ['webleads', 'Web Leads Report']]
+const H_MODES = [['hourly', 'Hourly Reporting'], ['eod', 'EOD Summary'], ['alltime', 'All Time']]
+
 export default function HourlyReports() {
-  const [tab, setTab] = useState('affiliate')
-  const [mode, setMode] = useState('hourly') // 'hourly' | 'eod' | 'alltime'
+  HRCFG = usePageCfg('hourly_settings', HOURLY_DEF)
+  const reports = H_REPORTS.filter(([k]) => HRCFG.reports[k] !== false && pbox('hourly.r_' + k))
+  const modes = H_MODES.filter(([k]) => HRCFG.modes[k] !== false && pbox('hourly.m_' + k))
+  const [pickTab, setTab] = useState(null)
+  const [pickMode, setMode] = useState(null)
+  const tab = reports.some(([k]) => k === pickTab) ? pickTab : (reports.find(([k]) => k === HRCFG.default_report) || reports[0] || [null])[0]
+  const mode = modes.some(([k]) => k === pickMode) ? pickMode : (modes.find(([k]) => k === HRCFG.default_mode) || modes[0] || [null])[0]
+  if (!tab || !mode) return <div><h1 className="page-title">Hourly Reports</h1><p className="page-sub">Nothing on this page is turned on for you.</p></div>
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, marginBottom: 18, flexWrap: 'wrap' }}>
@@ -84,16 +97,12 @@ export default function HourlyReports() {
           <p className="page-sub">Live call performance from Five9. Review the numbers, add your commentary, post to #GarageCo Reporting.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <select value={tab} onChange={e => setTab(e.target.value)} style={selStyle}>
-            <option value="affiliate">Affiliate Hourly Report</option>
-            <option value="openinv">Open Invoices Report</option>
-            <option value="webleads">Web Leads Report</option>
-          </select>
-          <select value={mode} onChange={e => setMode(e.target.value)} style={selStyle}>
-            <option value="hourly">Hourly Reporting</option>
-            <option value="eod">EOD Summary</option>
-            <option value="alltime">All Time</option>
-          </select>
+          {reports.length > 1 && <select value={tab} onChange={e => setTab(e.target.value)} style={selStyle}>
+            {reports.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>}
+          {modes.length > 1 && <select value={mode} onChange={e => setMode(e.target.value)} style={selStyle}>
+            {modes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>}
         </div>
       </div>
       {tab === 'openinv' ? <OpenInvoicesView mode={mode} /> : tab === 'webleads' ? <WebLeadsView mode={mode} /> : <AffiliateView mode={mode} />}
@@ -301,10 +310,11 @@ function ControlsBar({ day, setDay, data, syncing, onRefresh, onCopy, copied, on
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
       <input type="date" value={day} onChange={e => setDay(e.target.value)}
         style={{ padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: 'var(--canvas)' }} />
-      <button className="btn btn-ghost" onClick={onRefresh} disabled={syncing}>{syncing ? '⏳ Syncing…' : '↻ Refresh from Five9'}</button>
+      {HRCFG.show.refresh !== false && pbox('hourly.refresh') && <button className="btn btn-ghost" onClick={onRefresh} disabled={syncing}>{syncing ? '⏳ Syncing…' : '↻ Refresh from Five9'}</button>}
       <span className="page-sub" style={{ fontSize: 12 }}>{data?.is_today ? `as of ${nowEt} · ` : ''}synced {syncedLabel}</span>
-      <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={onCopy}>{copied ? '✓ Copied' : '📋 Copy text'}</button>
-      <button className="btn btn-primary" onClick={onPost} disabled={posting}>{posted ? '✓ Posted to Reporting' : posting ? 'Posting…' : '📣 Post to Reporting'}</button>
+      <span style={{ marginLeft: 'auto' }} />
+      {HRCFG.show.copy !== false && pbox('hourly.copy') && <button className="btn btn-ghost" onClick={onCopy}>{copied ? '✓ Copied' : '📋 Copy text'}</button>}
+      {HRCFG.show.post !== false && pbox('hourly.post') && <button className="btn btn-primary" onClick={onPost} disabled={posting}>{posted ? '✓ Posted to Reporting' : posting ? 'Posting…' : '📣 Post to Reporting'}</button>}
     </div>
   )
 }
@@ -1299,6 +1309,7 @@ function WebLeadsView({ mode }) {
 }
 
 function Commentary({ label, value, onChange, preview }) {
+  if (HRCFG.show.commentary === false) return null
   return (
     <>
       <div className="card" style={{ marginBottom: 16 }}>
@@ -1317,6 +1328,7 @@ function Commentary({ label, value, onChange, preview }) {
 // box: a wrap-up of the day, and what to focus on tomorrow. Shared across all
 // three deals' EOD views.
 function EodCommentary({ daySummary, onDaySummary, tomorrowFocus, onTomorrowFocus, preview, rich, profiles }) {
+  if (HRCFG.show.commentary === false) return null
   return (
     <>
       <div className="card" style={{ marginBottom: 16 }}>

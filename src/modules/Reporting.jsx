@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { ROLES, can, canAny } from '../lib/permissions'
+import { ROLES, can, canAny, usingNewPermissions } from '../lib/permissions'
+import { usePageCfg, pbox } from '../lib/pageCfg'
 import RawDataExport from './RawDataExport'
 import { SALES_STAGES, RSN_STAGES } from './PipelineBoard'
 
@@ -22,6 +23,7 @@ function csvEscape(v) {
   return /[",\n]/.test(s) ? `"${s}"` : s
 }
 function downloadCSV(filename, rows) {
+  if (!pbox('reporting.export')) return   // 12/7: "Export report data" box (old permission system: everyone, as before)
   const csv = rows.map(r => r.map(csvEscape).join(',')).join('\r\n')
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -232,9 +234,25 @@ const etDateShort = (d) => d
   ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
   : ''
 
+// Reporting hub setup (Admin settings › Configuration › Reporting hub) + boxes reporting.* — Brittney 12/7.
+// New permission system: each report is its own box (reporting.r_<key>); old system: today's role rules.
+export const REPORTING_DEF = { reports: Object.fromEntries(CATALOG.flatMap(c => c.items.map(it => [it.key, true]))), show: { custom: true, saved: true, search: true, filters: true }, default_preset: 'week' }
+
 export default function Reporting() {
   const { isAdmin, appRole } = useAuth()
+  const pcfg = usePageCfg('reporting_settings', REPORTING_DEF)
+  const NEWP = usingNewPermissions()
+  const rOk = (key) => key === 'builder' ? (pcfg.show.custom !== false && pbox('reporting.create'))
+    : pcfg.reports[key] !== false && (NEWP ? pbox('reporting.r_' + key) : (isAdmin || reportAllowed(appRole, key)))
+  const showCustom = pcfg.show.custom !== false || pcfg.show.saved !== false
   const [range, setRange] = useState(defaultRange())
+  const presetApplied = useRef(false)
+  useEffect(() => {
+    if (presetApplied.current || !pcfg.default_preset || pcfg.default_preset === 'week') return
+    presetApplied.current = true
+    if (new URLSearchParams(window.location.search).get('report')) return
+    const r = presetRange(pcfg.default_preset); if (r) setRange(r)
+  }, [pcfg.default_preset])
   // Opens straight to a report when deep-linked via ?report=<key> (e.g. the
   // "QA by Question" link on the Quality tab); otherwise the catalog landing.
   const [view, setView] = useState(() => {
@@ -322,7 +340,7 @@ export default function Reporting() {
     if (!name) return
     setSavingReport(true)
     const { data: { user } } = await supabase.auth.getUser()
-    const shared = window.confirm('Share this report with the whole team?\n\nOK = shared · Cancel = just me')
+    const shared = pbox('reporting.manage') ? window.confirm('Share this report with the whole team?\n\nOK = shared · Cancel = just me') : false
     const { error } = await supabase.from('report_definitions').insert({
       owner_id: user?.id, owner_name: undefined, name, folder: shared ? 'Shared Reports' : 'My Reports',
       report_key: view, is_shared: shared,
@@ -743,16 +761,16 @@ export default function Reporting() {
           <div style={{ padding: 12, borderBottom: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
               <button onClick={() => setMode('standard')} style={railTab(mode === 'standard')}>Standard</button>
-              <button onClick={() => setMode('custom')} style={railTab(mode === 'custom')}>Custom{savedReports.length ? ` (${savedReports.length})` : ''}</button>
+              {showCustom && <button onClick={() => setMode('custom')} style={railTab(mode === 'custom')}>Custom{savedReports.length && pcfg.show.saved !== false ? ` (${savedReports.length})` : ''}</button>}
             </div>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search reports…"
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)', color: 'var(--ink)', boxSizing: 'border-box' }} />
+            {pcfg.show.search !== false && <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search reports…"
+              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)', color: 'var(--ink)', boxSizing: 'border-box' }} />}
           </div>
           <div style={{ overflowY: 'auto', flex: 1, padding: '8px 0' }}>
-            {mode === 'standard' ? (() => {
+            {(mode === 'standard' || !showCustom) ? (() => {
               const q = search.trim().toLowerCase()
-              const cats = CATALOG.filter(cat => isAdmin || catAllowed(appRole, cat.label))
-                .map(cat => ({ cat, items: cat.items.filter(it => !q || it.name.toLowerCase().includes(q) || (it.q || '').toLowerCase().includes(q) || cat.label.toLowerCase().includes(q)) }))
+              const cats = CATALOG
+                .map(cat => ({ cat, items: cat.items.filter(it => rOk(it.key)).filter(it => !q || it.name.toLowerCase().includes(q) || (it.q || '').toLowerCase().includes(q) || cat.label.toLowerCase().includes(q)) }))
                 .filter(x => x.items.length)
               if (!cats.length) return <div style={{ padding: '10px 16px', color: 'var(--ink-soft)', fontSize: 13 }}>No reports match “{search}”.</div>
               return cats.map(({ cat, items }) => (
@@ -765,15 +783,15 @@ export default function Reporting() {
               ))
             })() : (
               <div>
-                <button onClick={newCustomReport} style={{ ...railItem(view === 'builder'), fontWeight: 700, color: 'var(--accent)' }}>＋ New custom report</button>
-                <div style={{ padding: '8px 16px 4px', fontSize: 10.5, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>Saved</div>
-                {savedReports.filter(r => r.report_key === 'builder' || isAdmin || reportAllowed(appRole, r.report_key)).length === 0 && <div style={{ padding: '6px 16px', color: 'var(--ink-soft)', fontSize: 12.5 }}>Nothing saved yet.</div>}
-                {savedReports.filter(r => r.report_key === 'builder' || isAdmin || reportAllowed(appRole, r.report_key)).map(r => (
+                {rOk('builder') && <button onClick={newCustomReport} style={{ ...railItem(view === 'builder'), fontWeight: 700, color: 'var(--accent)' }}>＋ New custom report</button>}
+                {pcfg.show.saved !== false && <><div style={{ padding: '8px 16px 4px', fontSize: 10.5, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>Saved</div>
+                {savedReports.filter(r => rOk(r.report_key)).length === 0 && <div style={{ padding: '6px 16px', color: 'var(--ink-soft)', fontSize: 12.5 }}>Nothing saved yet.</div>}
+                {savedReports.filter(r => rOk(r.report_key)).map(r => (
                   <div key={r.id} style={{ display: 'flex', alignItems: 'center' }}>
                     <button onClick={() => openSaved(r)} style={{ ...railItem(false), flex: 1 }}>{r.name}<div style={{ fontSize: 10.5, color: 'var(--ink-soft)', fontWeight: 400 }}>{r.report_key === 'builder' ? 'Custom report' : (REPORT_META[r.report_key]?.name || r.report_key)}{r.is_shared ? ' · shared' : ''}</div></button>
-                    <button onClick={() => deleteSaved(r)} title="Delete" style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 14, padding: '0 12px' }}>✕</button>
+                    {pbox('reporting.edit') && <button onClick={() => deleteSaved(r)} title="Delete" style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 14, padding: '0 12px' }}>✕</button>}
                   </div>
-                ))}
+                ))}</>}
               </div>
             )}
           </div>
@@ -787,7 +805,7 @@ export default function Reporting() {
               <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)' }}>Pick a report to begin</div>
               <div style={{ fontSize: 13, maxWidth: 360, marginTop: 6, lineHeight: 1.5 }}>Browse the categories on the left or search by name. Need something specific? Switch to <b>Custom</b> and build your own.</div>
             </div>
-          ) : !(view === 'builder' || isAdmin || reportAllowed(appRole, view)) ? (
+          ) : !rOk(view) ? (
             <div className="card" style={{ padding: 24, color: 'var(--ink-soft)' }}>You don't have access to this report.</div>
           ) : (
         <>
@@ -821,7 +839,7 @@ export default function Reporting() {
             </div>
           </>
         )}
-        {FILTERABLE.has(view) && (
+        {FILTERABLE.has(view) && pcfg.show.filters !== false && (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <label style={lbl}>Person</label>
@@ -852,8 +870,8 @@ export default function Reporting() {
           </>
         )}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-          {view !== 'builder' && <button onClick={saveAsCustom} disabled={savingReport} style={{ ...tabBtn(false), border: '1px solid var(--line)', borderRadius: 8 }}>☆ Save as report</button>}
-          {SHARED_EXPORT.has(view) && (
+          {view !== 'builder' && pbox('reporting.create') && pcfg.show.saved !== false && <button onClick={saveAsCustom} disabled={savingReport} style={{ ...tabBtn(false), border: '1px solid var(--line)', borderRadius: 8 }}>☆ Save as report</button>}
+          {SHARED_EXPORT.has(view) && pbox('reporting.export') && (
             <button className="btn btn-primary"
               onClick={view === 'person' ? exportPersonCSV : view === 'client' ? exportClientCSV : view === 'quality' ? exportQualityCSV : view === 'people' ? exportPeopleCSV : exportCompareCSV}>
               Export {view === 'person' ? 'Payroll' : view === 'client' ? 'Invoicing' : view === 'quality' ? 'Quality' : view === 'people' ? 'Roster' : 'Comparison'} CSV
@@ -1322,7 +1340,7 @@ function ScheduleHoursView({ range }) {
           <button onClick={() => setMode('coverage')} style={tabBtn(mode === 'coverage')}>Coverage</button>
           <button onClick={() => setMode('roster')} style={tabBtn(mode === 'roster')}>Roster</button>
         </div>
-        <button className="btn btn-primary" style={{ marginLeft: 'auto' }} onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
+        {pbox('reporting.export') && <button className="btn btn-primary" style={{ marginLeft: 'auto' }} onClick={exportCsv} disabled={!rows.length}>Export CSV</button>}
       </div>
 
       {err && <div style={{ color: 'var(--failed)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
@@ -1408,7 +1426,7 @@ function SupportReport({ range }) {
         <Tile label="Resolved / closed" value={resolved} />
         <Tile label="Avg first response" value={avgFr == null ? '—' : avgFr + ' min'} />
         <Tile label="Still open" value={tickets.filter(t => t.status === 'open' || t.status === 'pending').length} />
-        <button className="btn btn-primary" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={exportCsv} disabled={!tickets.length}>Export CSV</button>
+        {pbox('reporting.export') && <button className="btn btn-primary" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={exportCsv} disabled={!tickets.length}>Export CSV</button>}
       </div>
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         {tickets.length === 0 ? <p className="page-sub" style={{ padding: 20 }}>No tickets created in this range.</p> : (
@@ -1461,7 +1479,7 @@ function ProjectsReport({ range }) {
         <Tile label="Tasks created" value={tasks.length} />
         <Tile label="Done" value={done} />
         <Tile label="Overdue (open)" value={overdue} />
-        <button className="btn btn-primary" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={exportCsv} disabled={!tasks.length}>Export CSV</button>
+        {pbox('reporting.export') && <button className="btn btn-primary" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={exportCsv} disabled={!tasks.length}>Export CSV</button>}
       </div>
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         {tasks.length === 0 ? <p className="page-sub" style={{ padding: 20 }}>No tasks created in this range.</p> : (
@@ -1525,7 +1543,7 @@ function AttendanceReport({ range }) {
         <Tile label="People scheduled" value={rows.length} />
         <Tile label="No-shows" value={tot.ns} />
         <Tile label="Late check-ins" value={tot.late} />
-        <button className="btn btn-primary" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
+        {pbox('reporting.export') && <button className="btn btn-primary" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={exportCsv} disabled={!rows.length}>Export CSV</button>}
       </div>
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         {rows.length === 0 ? <p className="page-sub" style={{ padding: 20 }}>No scheduled shifts in this range.</p> : (
@@ -1591,7 +1609,7 @@ function ChatReport({ range, profiles, allowedIds }) {
         <Tile label="Direct messages" value={totals.dm} />
         <Tile label="Active senders" value={totals.people} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', fontWeight: 600 }}>By person</div>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -1669,7 +1687,7 @@ function TokensReport({ range, profiles, allowedIds }) {
         <Tile label="Tokens redeemed" value={totals.used} />
         <Tile label="People active" value={totals.people} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><Th>Person</Th><Th r>Received</Th><Th r>Used</Th><Th r>Net</Th><Th r>Banked (now)</Th></tr></thead>
@@ -1780,7 +1798,7 @@ function DealsReport({ range, pipeline, allowedIds }) {
         <Tile label="Lost" value={totals.lost} />
         <Tile label="Pipeline value" value={fmt$(totals.value)} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><Th>Stage</Th><Th r>Deals</Th><Th r>Value</Th></tr></thead>
@@ -1845,7 +1863,7 @@ function HiringReport({ range }) {
         <Tile label="Advancing" value={totals.advancing} />
         <Tile label="Rejected / out" value={totals.rejected} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', fontWeight: 600 }}>By stage</div>
@@ -1945,8 +1963,8 @@ function CertificationsReport({ range, profiles, allowedIds }) {
         <Tile label="People" value={overall.people} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <button className="btn" onClick={exportDetail}>Export detail</button>
-        <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>
+        {pbox('reporting.export') && <button className="btn" onClick={exportDetail}>Export detail</button>}
+        {pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}
       </div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', fontWeight: 600 }}>By person &amp; quiz <span className="page-sub" style={{ fontWeight: 400 }}>— attempts, which they failed, and full completion</span></div>
@@ -2086,7 +2104,7 @@ function CertQuizReport({ range, allowedIds }) {
         <Tile label="Distinct questions" value={overall.questions} />
         <Tile label="Overall correct" value={overall.correctPct == null ? '—' : overall.correctPct + '%'} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <QTable title="Most missed (lowest correct %)" list={missed} />
       <QTable title="Most correct (highest correct %)" list={best} />
       <p className="page-sub" style={{ fontSize: 12 }}>A question is "correct" when the selected option is flagged correct. Ranked across all attempts in the range; top 15 each.</p>
@@ -2238,7 +2256,7 @@ function AiQaByQuestionReport({ range }) {
         <button className="btn btn-ghost" onClick={() => setShowAudits(v => !v)} disabled={!questions.length}>
           {showAudits ? '▾ Hide per-audit breakdown' : '▸ Show per-audit breakdown'}
         </button>
-        <button className="btn btn-ghost" onClick={exportCsv} disabled={!questions.length}>⬇ Export CSV</button>
+        {pbox('reporting.export') && <button className="btn btn-ghost" onClick={exportCsv} disabled={!questions.length}>⬇ Export CSV</button>}
       </div>
 
       {err && <div className="card" style={{ padding: 16, color: 'var(--failed)' }}>Error: {err}</div>}
@@ -2327,7 +2345,7 @@ function AiQaByQuestionReport({ range }) {
                   {audits?.truncated ? ' · showing the 2,000 most recent — narrow the date range for the full set' : ''}
                 </span>
                 <div style={{ flex: 1 }} />
-                <button className="btn btn-ghost" onClick={exportAuditsCsv} disabled={!audits?.audits?.length}>⬇ Export per-audit CSV</button>
+                {pbox('reporting.export') && <button className="btn btn-ghost" onClick={exportAuditsCsv} disabled={!audits?.audits?.length}>⬇ Export per-audit CSV</button>}
               </div>
               {auditErr && <div style={{ padding: 16, color: 'var(--failed)' }}>Error: {auditErr}</div>}
               {!auditErr && audits == null && <p className="page-sub" style={{ padding: '0 16px 16px' }}>Loading audits…</p>}
@@ -2436,7 +2454,7 @@ function AiQaSpendReport({ range }) {
         <div style={{ flex: 1, minWidth: 220, fontSize: 12.5, color: 'var(--ink-soft)' }}>
           Cost model (per call): Deepgram ${cfg.dg_per_min}/audio min · Claude ${cfg.claude_in_per_mtok}/M in · ${cfg.claude_out_per_mtok}/M out. Direct vendor cost only — excludes hosting and human review time.
         </div>
-        <button className="btn" onClick={exportCsv}>Export CSV</button>
+        {pbox('reporting.export') && <button className="btn" onClick={exportCsv}>Export CSV</button>}
       </div>
 
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -2643,8 +2661,8 @@ function QaByQuestionReport({ range, profiles, allowedIds }) {
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn btn-ghost" onClick={exportAnswers} disabled={!filtered.length} title="One row per audit — every question answered on the same line.">⬇ Answers (per audit)</button>
-        <button className="btn btn-primary" onClick={exportSummary} disabled={!perQuestion.length}>⬇ Per-question CSV</button>
+        {pbox('reporting.export') && <button className="btn btn-ghost" onClick={exportAnswers} disabled={!filtered.length} title="One row per audit — every question answered on the same line.">⬇ Answers (per audit)</button>}
+        {pbox('reporting.export') && <button className="btn btn-primary" onClick={exportSummary} disabled={!perQuestion.length}>⬇ Per-question CSV</button>}
       </div>
 
       {perQuestion.length === 0 ? (
@@ -2724,7 +2742,7 @@ function ScorecardReport() {
         <Tile label="Calls (30d)" value={totals.calls30} />
         <Tile label="Avg conversion (30d)" value={totals.conv == null ? '—' : totals.conv + '%'} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
           <thead><tr><Th>Agent</Th><Th r>Calls 7d</Th><Th r>Calls 30d</Th><Th r>AHT min</Th><Th r>Bookings</Th><Th r>Conv %</Th><Th r>Serviced hrs</Th><Th r>ACW %</Th><Th r>NR %</Th></tr></thead>
@@ -2822,7 +2840,7 @@ function DispositionsReport() {
         <Tile label="Agents" value={agentRows.length} />
         <Tile label="Deals" value={dealRows.length} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', fontWeight: 600 }}>By disposition</div>
@@ -2941,8 +2959,8 @@ function DispoCorrectionsReport({ range }) {
         <Tile label="Agents" value={agentCount} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <button className="btn btn-primary" onClick={exportFull}>Export CSV (full)</button>
-        <button className="btn btn-primary" onClick={exportSlim}>Export CSV (Call ID + dispositions)</button>
+        {pbox('reporting.export') && <button className="btn btn-primary" onClick={exportFull}>Export CSV (full)</button>}
+        {pbox('reporting.export') && <button className="btn btn-primary" onClick={exportSlim}>Export CSV (Call ID + dispositions)</button>}
       </div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -3013,7 +3031,7 @@ function ClientsReport({ range }) {
         <Tile label="Use Five9" value={totals.five9} />
         <Tile label="Added in range" value={totals.added} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><Th>Client</Th><Th>Five9</Th><Th r>Added</Th></tr></thead>
@@ -3079,7 +3097,7 @@ function PositionsReport() {
         <Tile label="Positions in use" value={rows.length} />
         <Tile label="Active staff" value={totalPeople} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><Th>Position</Th><Th r>Level</Th><Th r>People</Th></tr></thead>
@@ -3131,7 +3149,7 @@ function SalesDirectoryReport() {
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         <Tile label="Prospects" value={data.length} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden', overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
@@ -3236,7 +3254,7 @@ function PayrollWeekReport({ range }) {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <div className="page-sub" style={{ maxWidth: 620 }}>Set the range to a Mon–Sun week. Scheduled = claimed interval hours · Worked = Five9 login hours · Coaching = one paid session/week ($15/hr up to 30 min), only once held &amp; recorded.</div>
-        <button className="btn" onClick={exportCsv} disabled={!byAgent.length}>Export Payroll CSV</button>
+        {pbox('reporting.export') && <button className="btn" onClick={exportCsv} disabled={!byAgent.length}>Export Payroll CSV</button>}
       </div>
       <div style={{ display: 'flex', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
         <div style={tile}><div style={{ fontSize: 12, color: 'var(--ink-soft,#6b7280)' }}>Scheduled hrs</div><div style={{ fontSize: 22, fontWeight: 800 }}>{totals.sched.toFixed(1)}</div></div>
@@ -3374,7 +3392,7 @@ function SchedAgentReport({ range, profiles, allowedIds }) {
         <Tile label="Intervals" value={rows.reduce((s, r) => s + r.intervals, 0)} />
         <Tile label="Scheduled hrs" value={hoursFromMinutes(rows.reduce((s, r) => s + r.schedMin, 0))} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
           <thead><tr><Th>Person</Th><Th>Role</Th>{showDate && <Th>Date</Th>}{showHour && <Th>Hour</Th>}{showIntervals && <Th r>Intervals</Th>}<Th r>Scheduled</Th><Th r>Checked-in</Th><Th r>On-task</Th><Th r title="Five9 occupancy = login − not ready">Occupancy</Th></tr></thead>
@@ -3459,7 +3477,7 @@ function TasksByPersonReport({ range, profiles, allowedIds }) {
         <Tile label="People with tasks" value={rows.length} />
         <Tile label="Overdue" value={rows.reduce((s, r) => s + r.overdue, 0)} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><Th>Person</Th><Th r>Assigned</Th><Th r>Open</Th><Th r>Overdue</Th><Th r>Done</Th><Th r>Avg/day</Th></tr></thead>
@@ -3545,7 +3563,7 @@ function OffClockReport({ range, profiles, allowedIds }) {
         <Tile label="Off-clock hrs" value={hoursFromMinutes(totalOff)} />
         <Tile label="People" value={rows.length} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><Th>Person</Th><Th r>Total task</Th><Th r>On-clock</Th><Th r>Off-clock</Th><Th r>Off-clock %</Th></tr></thead>
@@ -3619,7 +3637,7 @@ function KbReport({ profiles, allowedIds }) {
         <Tile label="People who've read ≥1" value={readers} />
         <Tile label="Avg read coverage" value={avgPct + '%'} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" onClick={exportCsv}>Export CSV</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{pbox('reporting.export') && <button className="btn btn-primary" onClick={exportCsv}>Export CSV</button>}</div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', fontWeight: 600 }}>By person</div>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -4000,7 +4018,7 @@ function CustomBuilder({ range, profiles, allowedIds, initial, onSaved }) {
         {/* Actions */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-primary" onClick={run} disabled={busy}>{busy ? 'Running…' : 'Run report'}</button>
-          <button className="btn btn-ghost" onClick={exportCsv} disabled={!output} style={{ opacity: output ? 1 : 0.5 }}>Export CSV</button>
+          {pbox('reporting.export') && <button className="btn btn-ghost" onClick={exportCsv} disabled={!output} style={{ opacity: output ? 1 : 0.5 }}>Export CSV</button>}
           <button className="btn btn-ghost" onClick={save} disabled={!ran}>☆ Save report</button>
         </div>
       </div>
@@ -4167,7 +4185,7 @@ function AiQaBillingReport({ range }) {
             </div>
           )}
         </div>
-        <button className="btn btn-ghost" onClick={exportCSV}>Export Billing CSV</button>
+        {pbox('reporting.export') && <button className="btn btn-ghost" onClick={exportCSV}>Export Billing CSV</button>}
       </div>
 
       <div className="card" style={{ padding: '12px 14px', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
