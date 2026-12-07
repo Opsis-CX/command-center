@@ -176,23 +176,27 @@ const BADGES = [
   { key: "hot5", name: "Hot streak", how: "80 or better 5 days in a row", goal: 5 },
   { key: "framer", name: "Price framer", how: "Get the details before the price on 10 calls", goal: 10 },
   { key: "discovery", name: "Detective", how: "Collect the full details on 15 calls", goal: 15 },
-  { key: "card", name: "Card on file", how: "Take a card on 10 booked calls in a row", goal: 10 },
+  { key: "card", name: "Card on file", how: "Ask for a card on 10 card-eligible bookings in a row", goal: 10 },
   { key: "save", name: "Save artist", how: "Book a caller who pushed back", goal: 1 },
   { key: "calm", name: "Calm in the storm", how: "Turn an upset caller around", goal: 1 },
   { key: "perfect", name: "Perfect call", how: "Score 100 on a call", goal: 1 },
   { key: "machine", name: "Booking machine", how: "Book 5 calls in one day", goal: 5 },
   { key: "cotw", name: "Call of the week", how: "Have your call picked as your brand's best", goal: 1 },
 ];
-// Each earned badge remembers the call that earned it (the call that reached the goal; for day badges the best call that day).
-function badges(revs: any[], cotwCount: number, cotwDate: string | null, cotwRid: string | null = null) {
+// Badges are held on a rolling 30 days (Becky, Dec 7, 2026): a badge counts as earned only if it was hit in the
+// 30 days up to asOf, and progress toward it counts only those 30 days. A badge hit before that window keeps its
+// call ("Last earned ...", hear the call) but has to be earned again. Each hit remembers its MOST RECENT call.
+const BADGE_DAYS = 30;
+function badgeScan(revs: any[], cotwDate: string | null, cotwRid: string | null) {
   const got: Record<string, { at: string | null; n: number; rid: string | null }> = {};
-  const hit = (k: string, n: number, d: string, rid: string | null) => { const b = BADGES.find((x) => x.key === k)!; const g = got[k] = got[k] || { at: null, n: 0, rid: null }; g.n = Math.max(g.n, n); if (!g.at && n >= b.goal) { g.at = d; g.rid = rid; } };
+  const hit = (k: string, n: number, d: string, rid: string | null) => { const b = BADGES.find((x) => x.key === k)!; const g = got[k] = got[k] || { at: null, n: 0, rid: null }; g.n = Math.max(g.n, n); if (n >= b.goal && (!g.at || d >= g.at)) { g.at = d; g.rid = rid; } };
   let ask = 0, framer = 0, disc = 0, card = 0, dayRun = 0;
   for (const r of revs) {
     if (r.opp) { ask = r.ab ? ask + 1 : 0; hit("closer", ask, r.d, r.id); }
     if (r.ibp === "yes") { framer++; hit("framer", framer, r.d, r.id); }
     if (stepAns(r, "collect_info") === "yes") { disc++; hit("discovery", disc, r.d, r.id); }
-    if (r.outcome === "Booked") { card = r.acc ? card + 1 : 0; hit("card", card, r.d, r.id); }
+    // Card on file = the ASK, not the capture (Becky, Dec 7, 2026), on card-eligible bookings only (residential repair, not exempt, not commercial).
+    if (r.outcome === "Booked" && r.cel) { card = r.acc ? card + 1 : 0; hit("card", card, r.d, r.id); }
     if (r.outcome === "Booked" && r.obj > 0) hit("save", 1, r.d, r.id);
     if (r.upset && (r.outcome === "Booked" || r.score >= 80)) hit("calm", 1, r.d, r.id);
     if (r.score >= 100) hit("perfect", 1, r.d, r.id);
@@ -205,13 +209,25 @@ function badges(revs: any[], cotwCount: number, cotwDate: string | null, cotwRid
     const bk = days[d].filter((r) => r.outcome === "Booked");
     hit("machine", bk.length, d, (bk.slice().sort((x, y) => y.score - x.score)[0] || best)?.id || null);
   }
-  if (cotwCount) hit("cotw", 1, cotwDate || todayET(), cotwRid);
+  if (cotwDate) hit("cotw", 1, cotwDate, cotwRid);
   // current progress for locked badges = the current run (streak badges) or the running total
   const cur: Record<string, number> = { closer: ask, card, hot5: dayRun, framer, discovery: disc };
+  return { got, cur };
+}
+// cotwDate / cotwRid = the CSR's most recent call of the week (if any).
+function badges(revs: any[], cotwCount: number, cotwDate: string | null, cotwRid: string | null = null, asOf: string = todayET()) {
+  const from = addDays(asOf, -(BADGE_DAYS - 1));
+  const cd = cotwCount ? (cotwDate || asOf) : null;
+  const all = badgeScan(revs.filter((r) => r.d <= asOf), cd, cotwRid);
+  const rec = badgeScan(revs.filter((r) => r.d >= from && r.d <= asOf), cd && cd >= from ? cd : null, cotwRid);
   return BADGES.map((b) => {
-    const g = got[b.key]; const earned = !!g?.at;
-    const now = cur[b.key] ?? (g?.n || 0);
-    return { key: b.key, name: b.name, how: b.how, earned, at: g?.at || null, review_id: earned ? g!.rid : null, when: earned ? "Earned " + fmtDay(g!.at!) : null, progress: earned ? b.goal : Math.min(now, b.goal), goal: b.goal };
+    const g = rec.got[b.key], old = all.got[b.key]; const earned = !!g?.at;
+    const now = rec.cur[b.key] ?? (g?.n || 0);
+    const past = !earned && !!old?.at;
+    return { key: b.key, name: b.name, how: b.how, earned, past, at: earned ? g!.at : (past ? old!.at : null),
+      review_id: earned ? g!.rid : (past ? old!.rid : null),
+      when: earned ? "Earned " + fmtDay(g!.at!) : (past ? "Last earned " + fmtDay(old!.at!) : null),
+      progress: earned ? b.goal : Math.min(now, b.goal), goal: b.goal };
   });
 }
 
@@ -234,7 +250,7 @@ async function focusFor(csr: Csr, week: string, revs: any[], create: boolean) {
   const cap = f.step_key === "capture_payment" || /capture payment|card on file/i.test(String(f.title || ""));
   const key = cap ? "sell_appointment" : STEPS[f.step_key] ? f.step_key : (STEP_KEYS.find((k) => STEPS[k].old.includes(f.step_key)) || null);
   const wk = revs.filter((r) => r.d >= week);
-  const bk = wk.filter((r) => r.outcome === "Booked");
+  const bk = wk.filter((r) => r.outcome === "Booked" && r.cel);
   const prog = cap ? { done: bk.filter((r) => r.acc).length, app: bk.length } : key ? stepRate(wk, key) : null;
   let setBy: string | null = null;
   if (f.created_by) { const { data: pb } = await db.from("profiles").select("full_name").eq("id", f.created_by).maybeSingle(); setBy = (pb as any)?.full_name || null; }
@@ -242,7 +258,7 @@ async function focusFor(csr: Csr, week: string, revs: any[], create: boolean) {
   const body = legacy ? (cap ? "Once they pick a time, ask for a card to hold it. Short and simple." : null) : f.body;
   const say = (cap && (!f.say || legacy)) ? "Which credit card would you like to put on file?" : (f.say || (key ? fill(STEPS[key].say, csr) : null));
   return { step_key: key, step_label: key ? STEPS[key].label : null, title: f.title, body, say, goal_pct: f.goal_pct || 80, auto: !!f.auto, set_by: setBy,
-    done: prog?.done ?? null, of: prog?.app ?? null, metric: cap ? "Took a card on booked calls" : key === "sell_appointment" ? "Asked to book" : (key ? `${STEPS[key].label} done` : null) };
+    done: prog?.done ?? null, of: prog?.app ?? null, metric: cap ? "Asked for a card on card-eligible bookings" : key === "sell_appointment" ? "Asked to book" : (key ? `${STEPS[key].label} done` : null) };
 }
 function focusOptions(csr: Csr, week: string, revs: any[]) {
   const pool = revs.filter((r) => r.d >= addDays(week, -14) && r.d < week);
@@ -388,7 +404,7 @@ async function improvedFor(C: Ctx, csr: Csr, week: string) {
 // ---------- pages ----------
 async function home(C: Ctx, p: any) {
   const csr = await csrFor(C, p), week = pickWeek(p), isNow = week === monday(todayET());
-  const revs0 = await reviewsFor(csr, isNow ? 120 : Math.min(300, 120 + Math.round((Date.parse(monday(todayET())) - Date.parse(week)) / 86400e3)));
+  const revs0 = await reviewsFor(csr, isNow ? 180 : Math.min(360, 180 + Math.round((Date.parse(monday(todayET())) - Date.parse(week)) / 86400e3)));
   const revs = isNow ? revs0 : revs0.filter((r: any) => r.d < addDays(week, 7));
   const focus = await focusFor(csr, week, revs, isNow);
   const [picks, cotw, kudos, improved, cw, reqs] = await Promise.all([
@@ -396,12 +412,13 @@ async function home(C: Ctx, p: any) {
     cotwFor(C, csr.portal_brand, week, isNow),
     kudosFor(csr, C.kind === "csr"),
     improvedFor(C, csr, week),
-    db.from("qa_call_of_week").select("week_start, review_id", { count: "exact" }).eq("csr_id", csr.id).order("week_start", { ascending: true }).limit(1),
+    db.from("qa_call_of_week").select("week_start, review_id", { count: "exact" }).eq("csr_id", csr.id).lte("week_start", week).order("week_start", { ascending: false }).limit(1),
     isMgr(C) ? db.from("qa_portal_log").select("id, ref, detail, at").eq("client_id", C.client).eq("kind", "csr_review_request").order("at", { ascending: false }).limit(40) : Promise.resolve({ data: [] } as any),
   ]);
   const wk = byWeek(revs), thisW = wk[week] || [], lastW = wk[addDays(week, -7)] || [];
   const st = streaks(revs, week), pb = bests(revs);
-  const bd = badges(revs, (cw as any).count || 0, ((cw as any).data || [])[0]?.week_start || null, ((cw as any).data || [])[0]?.review_id || null);
+  const asOf = isNow ? todayET() : addDays(week, 6);
+  const bd = badges(revs, ((cw as any).data || []).length, ((cw as any).data || [])[0]?.week_start || null, ((cw as any).data || [])[0]?.review_id || null, asOf);
   const earned = bd.filter((b) => b.earned).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const next = bd.filter((b) => !b.earned && b.goal > 1).sort((a, b) => b.progress / b.goal - a.progress / a.goal)[0] || null;
   const score = avg(thisW.map((r) => r.score)), last = avg(lastW.map((r) => r.score));
@@ -415,7 +432,7 @@ async function home(C: Ctx, p: any) {
     focus, focus_options: isMgr(C) ? focusOptions(csr, week, revs) : undefined,
     score: { now: score, n: thisW.length, last, delta: score != null && last != null ? score - last : null, best_week: pb[0].raw, booked, opps: opps.length },
     streak: st[0], streaks: st, picks, cotw, kudos, improved,
-    badges: { earned: earned.slice(0, 8), total: earned.length, next }, requests,
+    badges: { earned, past: bd.filter((b) => b.past), total: earned.length, days: BADGE_DAYS, next }, requests,
     questions: isMgr(C) ? recentQs.map((q: any) => ({ id: q.id, mode: q.mode, topic: q.topic, question: q.question, at: q.created_at, by_manager: q.asker_kind !== "csr" })) : undefined,
   };
 }
@@ -423,12 +440,12 @@ async function wins(C: Ctx, p: any) {
   const csr = await csrFor(C, p), week = pickWeek(p), isNow = week === monday(todayET());
   const revs0 = await reviewsFor(csr, 180 + Math.round((Date.parse(monday(todayET())) - Date.parse(week)) / 86400e3));
   const revs = isNow ? revs0 : revs0.filter((r: any) => r.d < addDays(week, 7));
-  const { data: cw, count } = await db.from("qa_call_of_week").select("week_start, review_id", { count: "exact" }).eq("csr_id", csr.id).order("week_start", { ascending: true }).limit(1);
+  const { data: cw } = await db.from("qa_call_of_week").select("week_start, review_id").eq("csr_id", csr.id).lte("week_start", week).order("week_start", { ascending: false }).limit(1);
   const wk = byWeek(revs);
   const trend = []; for (let i = 7; i >= 0; i--) { const w = addDays(week, -7 * i); const rs = wk[w] || []; trend.push({ week: w, label: fmtDay(w), avg: avg(rs.map((r) => r.score)), n: rs.length }); }
-  const bd = badges(revs, count || 0, (cw || [])[0]?.week_start || null, (cw || [])[0]?.review_id || null);
+  const bd = badges(revs, (cw || []).length, (cw || [])[0]?.week_start || null, (cw || [])[0]?.review_id || null, isNow ? todayET() : addDays(week, 6));
   return { csr: { id: csr.id, name: csr.full_name, first: firstName(csr.full_name), brand_short: shortBrand(csr.portal_brand) }, viewer: C.kind,
-    streaks: streaks(revs, week), bests: bests(revs), trend, badges: bd, earned: bd.filter((b) => b.earned).length, improved: await improvedFor(C, csr, week) };
+    streaks: streaks(revs, week), bests: bests(revs), trend, badges: bd, badge_days: BADGE_DAYS, earned: bd.filter((b) => b.earned).length, improved: await improvedFor(C, csr, week) };
 }
 async function roster(C: Ctx, p: any = {}) {
   needMgr(C);
