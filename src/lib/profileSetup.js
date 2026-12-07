@@ -48,6 +48,7 @@ export function useProfileSetup() {
     checklist: { show: checklist.show !== false, photo: checklist.photo !== false, gtky: checklist.gtky !== false },
     questions: (st.gtky?.questions || DEFAULT_QUESTIONS),
     directory: st.directory || { on: true },
+    availability: { on: st.availability?.on !== false, edit: st.availability?.edit || 'self', see: st.availability?.see || 'directory', checklist: !!st.availability?.checklist, show_now: st.availability?.show_now !== false },
   }
 }
 

@@ -6,6 +6,7 @@ import { fmtDate, panel } from './financeBits'
 import { quoteFor } from './Calendar'
 import { FavoritesEditor, FavoritesDetails } from './TeamFavorites'
 import { useProfileSetup, profBox } from '../lib/profileSetup'
+import { DAY_KEYS, DAY_NAMES } from '../lib/availability'
 import { PD_CSS, ProfileHeader, Drawer, CalendarPanel, NotesPanel, UpdatesPanel, WeeklySyncPanel, EodPanel, RemindersPanel, reminderBadgeCount, MyWeek, MyMeetings, Section, openSection } from './ProfileDashboard'
 
 // ============================================================
@@ -117,7 +118,7 @@ export default function Profile({ profileId }) {
 
       <div className="pd-grid">
         <div className="pd-main">
-          {isSelf && ps.section('checklist') && <Checklist person={person} hasFavs={hasFavs} ps={ps} />}
+          {isSelf && ps.section('checklist') && <Checklist person={person} hasFavs={hasFavs} ps={ps} hasAvail={data.has_availability} />}
           {isSelf && ps.section('walk') && <WalkNudge />}{/* moved here from the Dashboard (2026-11-04) */}
           {ps.section('week') && <MyWeek profileId={isSelf ? null : person.id} isSelf={isSelf} firstName={first} tz={isSelf ? person.timezone : null} />}
           {isSelf && ps.section('meetings') && <MyMeetings userId={user?.id} tz={person.timezone} refreshKey={meetKey} onOpenCalendar={(opts) => setPanel({ kind: 'calendar', ...opts })} />}
@@ -133,6 +134,9 @@ export default function Profile({ profileId }) {
           </Section>}
           {ps.section('about') && <Section id="about" icon="👤" title={isSelf ? 'About Me' : `About ${first}`} summary={[person.job_title, person.team].filter(Boolean).join(' · ') || person.full_name}>
             <About person={person} roles={roles} isSelf={isSelf} onPatch={patchPerson} ps={ps} />
+          </Section>}
+          {ps.availability.on && <Section id="availability" icon="🕘" title={isSelf ? 'My Availability' : `${first}’s Availability`} summary="Usual weekly hours">
+            <Availability personId={person.id} isSelf={isSelf} first={first} ps={ps} onSaved={(has) => setData(d => ({ ...d, has_availability: has }))} />
           </Section>}
           {ps.section('gtky') && <Section id="gtky" icon="💗" iconColor="#EC4899" title={isSelf ? 'Get to Know Me' : `Get to Know ${first}`} summary="Favorites, fun facts and more">
             <GetToKnow personId={person.id} firstName={first} isSelf={isSelf} bare onSaved={() => setData(d => ({ ...d, has_favorites: true }))} />
@@ -628,7 +632,10 @@ function Anniversary({ startDate, firstName, isSelf }) {
 }
 
 // ---------- "complete your profile" ----------
-function Checklist({ person, hasFavs, ps }) {
+function Checklist({ person, hasFavs, ps, hasAvail }) {
+  const [availDone, setAvailDone] = useState(hasAvail)
+  useEffect(() => { if (hasAvail !== undefined) { setAvailDone(hasAvail); return }
+    if (ps.availability.on && ps.availability.checklist) supabase.rpc('availability_get', { p_profile: null }).then(({ data }) => setAvailDone(!!data && Object.keys(data.days || {}).length > 0)) }, [hasAvail, ps.availability.on, ps.availability.checklist])
   // 12/7: what's on it comes from Configuration › Profiles (required About fields + photo + card)
   if (!ps.checklist.show) return null
   const req = (k) => ps.field(k).show && ps.field(k).req
@@ -640,6 +647,7 @@ function Checklist({ person, hasFavs, ps }) {
     req('job_title') && { done: !!person.job_title, label: 'Add your job title', hint: 'In About, below.' },
     req('team') && { done: !!person.team, label: 'Add your team', hint: 'In About, below.' },
     ps.checklist.gtky && ps.section('gtky') && { done: !!hasFavs, label: 'Fill out your Get to Know You card', href: '#get-to-know-you' },
+    ps.availability.on && ps.availability.checklist && { done: !!availDone, label: 'Add your availability', hint: 'The hours you usually work, below.' },
   ]
   const items = all.filter(Boolean)
   const required = items.filter(i => !i.optional)
@@ -805,6 +813,78 @@ function WalkNudge() {
         Have you taken your 15-minute walk today? A little movement is good for the body and mind — we care about your wellbeing.
       </span>
       <button className="btn btn-primary" style={{ fontSize: 12.5 }} onClick={markDone}>I took my walk ✓</button>
+    </div>
+  )
+}
+
+
+// ---------- Availability (12/7): the hours someone usually works, shown in the Directory ----------
+function Availability({ personId, isSelf, first, ps, onSaved }) {
+  const { isAdmin } = useAuth()
+  const edit = ps.availability.edit
+  const canEdit = isSelf ? ['self', 'both'].includes(edit) || profBox('directory.edit_availability', false)
+    : edit !== 'self' && profBox('directory.edit_availability', isAdmin)
+  const [av, setAv] = useState(undefined)
+  const [days, setDays] = useState({})
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    supabase.rpc('availability_get', { p_profile: isSelf ? null : personId }).then(({ data }) => {
+      setAv(data || null); setDays(data?.days || {}); setNote(data?.note || '')
+    })
+  }, [personId, isSelf])
+  if (av === undefined) return <p className="page-sub" style={{ margin: 0 }}>Loading…</p>
+  if (av === null) return <p className="page-sub" style={{ margin: 0 }}>Not shared with you.</p>
+  const setDay = (d, blocks) => setDays(x => { const n = { ...x }; if (blocks.length) n[d] = blocks; else delete n[d]; return n })
+  const changed = JSON.stringify(days) !== JSON.stringify(av.days || {}) || note !== (av.note || '')
+  async function save() {
+    setBusy(true); setErr(''); setMsg('')
+    const { data, error } = await supabase.rpc('availability_save', { p_profile: isSelf ? null : personId, p_days: days, p_note: note, p_timezone: null })
+    setBusy(false)
+    if (error) return setErr(error.message)
+    setAv(a => ({ ...a, days: data.days, note: data.note })); setDays(data.days); setMsg('Saved.'); setTimeout(() => setMsg(''), 3000)
+    onSaved && onSaved(Object.keys(data.days || {}).length > 0)
+  }
+  const t = { ...inputSt, width: 116 }
+  return (
+    <div>
+      {!canEdit && !Object.keys(av.days || {}).length ? <p className="page-sub" style={{ margin: 0 }}>{isSelf ? 'Your manager fills this in.' : `${first} hasn’t added their availability yet.`}</p> : DAY_KEYS.map(d => {
+        const blocks = days[d] || []
+        return (
+          <div key={d} style={{ ...row, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 130 }}>
+              {canEdit && <input type="checkbox" aria-label={`Working ${DAY_NAMES[d]}`} checked={blocks.length > 0} onChange={e => setDay(d, e.target.checked ? [{ from: '09:00', to: '17:00' }] : [])} />}
+              <b style={{ fontWeight: 600 }}>{DAY_NAMES[d]}</b>
+            </span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
+              {blocks.length === 0 && <span className="page-sub" style={{ margin: 0 }}>Not available</span>}
+              {blocks.map((b, i) => canEdit ? (
+                <span key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <input type="time" aria-label={`${DAY_NAMES[d]} from`} value={b.from} onChange={e => setDay(d, blocks.map((x, j) => j === i ? { ...x, from: e.target.value } : x))} style={t} />
+                  to
+                  <input type="time" aria-label={`${DAY_NAMES[d]} to`} value={b.to} onChange={e => setDay(d, blocks.map((x, j) => j === i ? { ...x, to: e.target.value } : x))} style={t} />
+                  {blocks.length > 1 && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 8px' }} aria-label="Remove these hours" onClick={() => setDay(d, blocks.filter((_, j) => j !== i))}>✕</button>}
+                  {i === blocks.length - 1 && blocks.length < 3 && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 8px' }} onClick={() => setDay(d, [...blocks, { from: b.to < '23:00' ? b.to : '13:00', to: '17:00' }])}>+ Split</button>}
+                </span>
+              ) : <span key={i}>{new Date('2000-01-01T' + b.from).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} – {new Date('2000-01-01T' + b.to).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>)}
+            </span>
+          </div>
+        )
+      })}
+      <div style={{ ...row, alignItems: 'center' }}>
+        <span style={{ color: 'var(--ink-soft)' }}>Note for teammates</span>
+        {canEdit ? <input value={note} maxLength={140} onChange={e => setNote(e.target.value)} placeholder="e.g. Best reached by chat" style={{ ...inputSt, width: 260 }} />
+          : <span>{av.note || '—'}</span>}
+      </div>
+      <div className="page-sub" style={{ fontSize: 12.5, margin: '8px 0 0' }}>Times are in {av.timezone}{isSelf ? ' (your time zone in Settings)' : ''}.</div>
+      {canEdit && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingTop: 10, flexWrap: 'wrap' }}>
+        <button className="btn btn-ghost" style={{ fontSize: 12.5 }} disabled={!(days.mon || []).length} onClick={() => setDays(x => ({ ...x, tue: x.mon, wed: x.mon, thu: x.mon, fri: x.mon }))}>Copy Monday to weekdays</button>
+        <button className="btn btn-primary" style={{ fontSize: 12.5, padding: '5px 14px' }} onClick={save} disabled={busy || !changed}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>}
+      {err && <div role="alert" className="login-err" style={{ marginTop: 6 }}>{err}</div>}
+      {msg && <div role="status" style={{ fontSize: 13, color: 'var(--passed)', marginTop: 6 }}>{msg}</div>}
     </div>
   )
 }

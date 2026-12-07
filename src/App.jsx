@@ -664,7 +664,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/business-reviews/setup" element={isPortalStaff(isAdmin, appRole) ? <BizReviewSetup /> : <NoAccess />} />
               <Route path="/wallboard/setup" element={isPortalStaff(isAdmin, appRole) ? <WallboardSetup /> : <NoAccess />} />
               <Route path="/supervisor/setup" element={isPortalStaff(isAdmin, appRole) ? <SupervisorSetup /> : <NoAccess />} />
-              <Route path="/profiles/setup" element={(usingNewPermissions() ? ['profile.setup', 'profile.setup_sections', 'profile.setup_fields', 'profile.setup_gtky', 'profile.setup_checklist', 'profile.setup_directory'].some(k => hasPerm(k)) : isAdmin) ? <ProfileSetup /> : <NoAccess />} />
+              <Route path="/profiles/setup" element={(usingNewPermissions() ? ['profile.setup', 'profile.setup_sections', 'profile.setup_fields', 'profile.setup_gtky', 'profile.setup_checklist', 'profile.setup_directory', 'profile.setup_availability'].some(k => hasPerm(k)) : isAdmin) ? <ProfileSetup /> : <NoAccess />} />
               <Route path="/directory" element={<Directory />} />{/* the server checks the box + Directory on/off */}
               <Route path="/knowledge/setup" element={(usingNewPermissions() ? ['kb.setup', 'kb.setup_features', 'kb.setup_new', 'kb.setup_trash_limits', 'kb.manage'].some(k => hasPerm(k)) : isAdmin) ? <KnowledgeBaseSetup /> : <NoAccess />} />
               <Route path="/meetings/setup" element={(usingNewPermissions() ? ['meetings.setup', 'meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'].some(k => hasPerm(k)) : isAdmin) ? <MeetingsSetup /> : <NoAccess />} />

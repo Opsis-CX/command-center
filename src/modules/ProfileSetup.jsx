@@ -31,7 +31,7 @@ const FIELDS = [['email', 'Email'], ['phone', 'Phone'], ['pronouns', 'Pronouns']
 const SEE = [['everyone', 'Everyone'], ['managers', 'Managers and the person'], ['self', 'Only the person']]
 const EDIT = [['self', 'The person'], ['managers', 'Managers'], ['both', 'Both']]
 const CARD = [['photo', 'Photo'], ['job_title', 'Job title'], ['team', 'Team'], ['languages', 'Languages'], ['status', 'Status'], ['pronouns', 'Pronouns']]
-const PART_LABEL = { sections: 'Profile sections', fields: 'About fields', gtky: 'Get to Know You questions', checklist: 'Checklist and personal touches', directory: 'Directory' }
+const PART_LABEL = { sections: 'Profile sections', fields: 'About fields', gtky: 'Get to Know You questions', checklist: 'Checklist and personal touches', directory: 'Directory', availability: 'Availability' }
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12 }
 const sel = { height: 36, border: '1px solid var(--line)', borderRadius: 8, padding: '0 8px', font: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)', width: '100%' }
 const opt = { border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', display: 'grid', gridTemplateColumns: '20px 1fr', gap: 10, alignItems: 'start', cursor: 'pointer' }
@@ -42,7 +42,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x))
 export default function ProfileSetup() {
   const { isAdmin } = useAuth()
   const can = (k) => usingNewPermissions() ? hasPerm(k) : !!isAdmin
-  const parts = { sections: can('profile.setup_sections'), fields: can('profile.setup_fields'), gtky: can('profile.setup_gtky'), checklist: can('profile.setup_checklist'), directory: can('profile.setup_directory'), history: can('profile.setup_history') }
+  const parts = { sections: can('profile.setup_sections'), fields: can('profile.setup_fields'), gtky: can('profile.setup_gtky'), checklist: can('profile.setup_checklist'), directory: can('profile.setup_directory'), availability: can('profile.setup_availability'), history: can('profile.setup_history') }
   const [saved, setSaved] = useState(null)
   const [cfg, setCfg] = useState(null)
   const [hist, setHist] = useState(null)
@@ -61,7 +61,7 @@ export default function ProfileSetup() {
 
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const changed = (part) => part === 'checklist' ? !same(cfg.checklist, saved.checklist) || !same(cfg.touches, saved.touches) : !same(cfg[part], saved[part])
-  const dirtyParts = ['sections', 'fields', 'gtky', 'checklist', 'directory'].filter(changed)
+  const dirtyParts = ['sections', 'fields', 'gtky', 'checklist', 'directory', 'availability'].filter(changed)
   const save = async () => {
     setBusy(true); setMsg(null)
     const { data, error } = await supabase.rpc('profile_settings_save', { p_cfg: cfg, p_parts: dirtyParts })
@@ -84,6 +84,7 @@ export default function ProfileSetup() {
   const addQ = () => set(['gtky', 'questions'], [...qs, { key: 'c_' + Math.random().toString(36).slice(2, 9), label: '', show: true, see: 'everyone' }])
   const removeQ = (i) => { if (window.confirm('Remove this question? Answers people already gave are kept and come back if you add it again.')) set(['gtky', 'questions'], qs.filter((_, j) => j !== i)) }
   const dir = cfg.directory || {}
+  const av = cfg.availability || {}
 
   return (
     <div style={{ display: 'grid', gap: 16, maxWidth: 1080 }}>
@@ -206,11 +207,6 @@ export default function ProfileSetup() {
                 <option value="internal">Everyone internal (staff and agents)</option><option value="tag_internal">Only people tagged Internal</option><option value="tags">Only the tags I pick</option>
               </select>
             </label>
-            <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>Agents see
-              <select style={{ ...sel, height: 40 }} value={dir.agents_see || 'all'} onChange={e => set(['directory', 'agents_see'], e.target.value)}>
-                <option value="all">Everyone in the directory</option><option value="pools">Only people in their pools and their managers</option>
-              </select>
-            </label>
           </div>
           {dir.who === 'tags' && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {tags.map(t => { const on = (dir.tags || []).includes(t.id); return (
@@ -222,8 +218,35 @@ export default function ProfileSetup() {
               <label key={k} style={opt}><input type="checkbox" checked={k === 'pronouns' ? dir.card?.[k] === true : dir.card?.[k] !== false} onChange={e => set(['directory', 'card', k], e.target.checked)} style={{ width: 18, height: 18, marginTop: 1 }} /><b style={{ fontSize: 13.5 }}>{l}</b></label>
             ))}
           </div>
-          <div className="page-sub" style={{ fontSize: 12.5 }}>A field only shows here if its “Who can see it” above allows the person looking.</div>
+          <div className="page-sub" style={{ fontSize: 12.5 }}>A field only shows here if its “Who can see it” above allows the person looking. Who can open the Directory, filter it and see each tab of a person’s card are boxes in Access &amp; Permissions → Directory (agents don’t get it).</div>
           {viewOnly(parts.directory, 'Change the Directory')}
+        </div>
+      </fieldset>
+
+      <fieldset disabled={!parts.availability} style={fs(parts.availability)}>
+        <div style={{ ...box, padding: 18, display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 420px' }}><h2 style={{ margin: 0, fontSize: 17 }}>Availability</h2><div className="page-sub" style={{ fontSize: 12.5, marginTop: 4 }}>People’s usual weekly hours, on their profile and in the Directory. Everyone starts blank.</div></div>
+            <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+              <input type="checkbox" checked={av.on !== false} onChange={e => set(['availability', 'on'], e.target.checked)} style={{ width: 20, height: 20 }} /> {av.on !== false ? 'On' : 'Off'}
+            </label>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+            <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>Who fills it in
+              <select style={{ ...sel, height: 40 }} value={av.edit || 'self'} onChange={e => set(['availability', 'edit'], e.target.value)}>
+                <option value="self">The person</option><option value="managers">Managers</option><option value="both">Both</option>
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>Who can see it
+              <select style={{ ...sel, height: 40 }} value={av.see || 'directory'} onChange={e => set(['availability', 'see'], e.target.value)}>
+                <option value="directory">Everyone with the Directory’s Availability box</option><option value="managers">Managers and the person</option>
+              </select>
+            </label>
+          </div>
+          <label style={{ ...opt, maxWidth: 560 }}><input type="checkbox" checked={!!av.checklist} onChange={e => set(['availability', 'checklist'], e.target.checked)} style={{ width: 18, height: 18, marginTop: 1 }} /><b style={{ fontSize: 13.5 }}>Put it on the “Complete your profile” checklist</b></label>
+          <label style={{ ...opt, maxWidth: 560 }}><input type="checkbox" checked={av.show_now !== false} onChange={e => set(['availability', 'show_now'], e.target.checked)} style={{ width: 18, height: 18, marginTop: 1 }} />
+            <span><b style={{ fontSize: 13.5 }}>Show “Available now / Back at…” in the Directory</b><br /><span className="page-sub" style={{ fontSize: 12.5 }}>Worked out from their hours and time zone</span></span></label>
+          {viewOnly(parts.availability, 'Change availability settings')}
         </div>
       </fieldset>
     </div>

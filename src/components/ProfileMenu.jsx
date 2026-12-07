@@ -38,7 +38,7 @@ export default function ProfileMenu() {
   const [open, setOpen] = useState(false)
   // 12/7 Directory (Configuration › Profiles): the "See the Directory" box; people not on the new system = internal staff
   const profSetup = useProfileSetup()
-  const showDirectory = profSetup.directory?.on !== false && (usingNewPermissions() ? hasPerm('people.view') : !['client', 'csr'].includes(String(appRole || '').toLowerCase()))
+  const showDirectory = profSetup.directory?.on !== false && (usingNewPermissions() ? hasPerm('people.view') : !['client', 'csr', 'agent', 'trainee'].includes(String(appRole || '').toLowerCase()))   // agents don't get the Directory
   const [me, setMe] = useState({ full_name: '', avatar_url: '' })
   const [sub, setSub] = useState(null)                // 'viewas' | 'portals' | 'tools' | 'reports' | 'settings' | null
   const [accounts, setAccounts] = useState(null)
