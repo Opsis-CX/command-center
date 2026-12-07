@@ -204,3 +204,23 @@ export const PRACTICE_SPEC = {
     { key: 'show', title: 'On the page', items: [['scenarios', 'Practice scenarios', 'The calls people can take'], ['history', 'Practice history', 'Past calls and their debriefs'], ['voices', 'Caller voices', 'Pick the AI caller’s voices'], ['brand', 'Brand picker', 'Which brand the AI caller asks for']] },
   ],
 }
+
+export const AICSR_SPEC = {
+  title: 'AI CSR', crumb: 'Admin settings › Configuration › Quality Assurance',
+  note: 'AI CSR stays exactly as it looks today. What the AI says (greeting, transfers, prices, voice) is still set on the AI CSR page’s own Settings tab; here you choose which parts of the page show. These settings apply inside Command Center only. GarageCo’s portal keeps today’s page untouched.',
+  table: 'aicsr_settings', save: 'aicsr_settings_save', editBox: 'aicsr.setup_edit', historyBox: 'aicsr.setup_history',
+  defaults: { tabs: { dash: true, calls: true, settings: true, reports: true } },
+  groups: [{ key: 'tabs', title: 'Tabs on the page', items: [['dash', 'Dashboard'], ['calls', 'Test calls'], ['settings', 'Settings', 'What the AI says and does'], ['reports', 'Reports']] }],
+}
+
+export const S2L_SPEC = {
+  title: 'AI Speed to Lead', crumb: 'Admin settings › Configuration › Quality Assurance',
+  note: 'AI Speed to Lead stays exactly as it looks today. The AI’s own rules (calling window, retries, callbacks) are still set on its Settings tab; here you choose what the page shows. Client portal logins aren’t affected.',
+  table: 's2lpage_settings', save: 's2lpage_settings_save', editBox: 's2l.setup_edit', historyBox: 's2l.setup_history',
+  defaults: { tabs: { live: true, perf: true, test: true, settings: true }, show: { kpis: true, funnel: true }, default_days: 30 },
+  groups: [
+    { key: 'tabs', title: 'Tabs on the page', items: [['live', 'Live feed'], ['perf', 'Performance'], ['test', 'Test the AI'], ['settings', 'Settings', 'The AI’s calling rules']] },
+    { key: 'show', title: 'Across the top', items: [['kpis', 'Number tiles', 'Time to first call, leads, reached, booked, transfers, after hours'], ['funnel', 'Funnel']],
+      picks: [{ key: 'default_days', label: 'Opens on', opts: [7, 30, 90], fmt: n => `Last ${n} days` }] },
+  ],
+}

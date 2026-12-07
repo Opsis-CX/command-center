@@ -69,7 +69,7 @@ import LeadTimeSetup from './modules/LeadTimeSetup'
 import BrandsSetup from './modules/BrandsSetup'
 import CallbacksSetup from './modules/CallbacksSetup'
 import CardCaptureSetup from './modules/CardCaptureSetup'
-import PageSetup, { PRICE_TALK_SPEC, REVENUE_SPEC, QUALITY_SPEC, CALLREV_SPEC, CALIB_SPEC, CALLQA_SPEC, PRACTICE_SPEC } from './modules/PageSetup'
+import PageSetup, { PRICE_TALK_SPEC, REVENUE_SPEC, QUALITY_SPEC, CALLREV_SPEC, CALIB_SPEC, CALLQA_SPEC, PRACTICE_SPEC, AICSR_SPEC, S2L_SPEC } from './modules/PageSetup'
 import Directory from './modules/Directory'
 import QualityAudit from './modules/QualityAudit'
 import CallQA from './modules/CallQA'
@@ -662,7 +662,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/test-lead" element={<TestLead />} />
               {/* Call Reports — managers (report_data RPC checks can_manage_dialer()). */}
               <Route path="/workforce" element={(canPlaceCalls(appRole) || isPortalStaff(isAdmin, appRole)) ? <WorkforcePage /> : <NoAccess />} />
-              <Route path="/ai-speed-to-lead" element={canPlaceCalls(appRole) ? <AiSpeedToLead /> : <NoAccess />} />
+              <Route path="/ai-speed-to-lead" element={(usingNewPermissions() ? hasPerm('s2l.view') : canPlaceCalls(appRole)) ? <AiSpeedToLead /> : <NoAccess />} />
               <Route path="/reporting/calls" element={canPlaceCalls(appRole) ? <CallReports /> : <NoAccess />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/knowledge" element={<KnowledgeBase />} />
@@ -677,6 +677,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/business-reviews/setup" element={isPortalStaff(isAdmin, appRole) ? <BizReviewSetup /> : <NoAccess />} />
               <Route path="/wallboard/setup" element={isPortalStaff(isAdmin, appRole) ? <WallboardSetup /> : <NoAccess />} />
               <Route path="/supervisor/setup" element={isPortalStaff(isAdmin, appRole) ? <SupervisorSetup /> : <NoAccess />} />
+              <Route path="/ai-csr/setup" element={(usingNewPermissions() ? ['aicsr.setup', 'aicsr.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={AICSR_SPEC} /> : <NoAccess />} />
+              <Route path="/ai-speed-to-lead/setup" element={(usingNewPermissions() ? ['s2l.setup', 's2l.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={S2L_SPEC} /> : <NoAccess />} />
               <Route path="/call-qa/setup" element={(usingNewPermissions() ? ['callqa.setup', 'callqa.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={CALLQA_SPEC} /> : <NoAccess />} />
               <Route path="/practice/setup" element={(usingNewPermissions() ? ['practice.setup', 'practice.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={PRACTICE_SPEC} /> : <NoAccess />} />
               <Route path="/quality/setup" element={(usingNewPermissions() ? ['quality.setup', 'quality.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={QUALITY_SPEC} /> : <NoAccess />} />
@@ -773,7 +775,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
 }
 function titleFor(path) {
   const map = {
-    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/meetings/setup': 'Meetings setup', '/knowledge/setup': 'Knowledge Base setup', '/profiles/setup': 'Profile setup', '/help/setup': 'Help Center setup', '/call-trends/setup': 'Call trends setup', '/phone-stats/setup': 'Phone stats setup', '/lead-time/setup': 'Booking lead time setup', '/brands/setup': 'Brands setup', '/callbacks/setup': 'Callbacks setup', '/card-capture/setup': 'Card capture setup', '/price-talk/setup': 'Price talk setup', '/revenue/setup': 'Revenue setup', '/quality/setup': 'Quality audits setup', '/call-qa/setup': 'Call QA (AI) setup', '/practice/setup': 'Practice calls setup', '/call-reviews/setup': 'Call reviews setup', '/calibration/setup': 'Calibration setup', '/directory': 'Directory', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
+    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/meetings/setup': 'Meetings setup', '/knowledge/setup': 'Knowledge Base setup', '/profiles/setup': 'Profile setup', '/help/setup': 'Help Center setup', '/call-trends/setup': 'Call trends setup', '/phone-stats/setup': 'Phone stats setup', '/lead-time/setup': 'Booking lead time setup', '/brands/setup': 'Brands setup', '/callbacks/setup': 'Callbacks setup', '/card-capture/setup': 'Card capture setup', '/price-talk/setup': 'Price talk setup', '/revenue/setup': 'Revenue setup', '/quality/setup': 'Quality audits setup', '/call-qa/setup': 'Call QA (AI) setup', '/ai-csr/setup': 'AI CSR setup', '/ai-speed-to-lead/setup': 'AI Speed to Lead setup', '/practice/setup': 'Practice calls setup', '/call-reviews/setup': 'Call reviews setup', '/calibration/setup': 'Calibration setup', '/directory': 'Directory', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',

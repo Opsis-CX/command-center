@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { hasPerm, usingNewPermissions } from '../lib/permissions'
 
 // ============================================================
 // AI SPEED TO LEAD (2026-11-09)
@@ -100,6 +101,14 @@ export default function AiSpeedToLead({ data = supabaseData, portal = false }) {
   const [stats, setStats] = useState(null)
   const [open, setOpen] = useState(null)
   const [err, setErr] = useState('')
+  // 12/7 (Brittney): Configuration › AI Speed to Lead (s2lpage_settings) + the AI Speed to Lead boxes. Command Center only;
+  // the client portal (portal = true) is unchanged. s2l_ai_feed / s2l_ai_stats also check "See AI Speed to Lead" on the server.
+  const [pcfg, setPcfg] = useState(null)
+  useEffect(() => { if (portal) return; supabase.from('s2lpage_settings').select('cfg').eq('id', true).maybeSingle().then(({ data: r }) => { if (r?.cfg) { setPcfg(r.cfg); if (r.cfg.default_days) setDays(+r.cfg.default_days) } }) }, [portal])
+  const box = (k) => portal || !usingNewPermissions() || hasPerm(k)
+  const tabOn = (k) => portal || !pcfg || !pcfg.tabs || pcfg.tabs[k] !== false
+  const showOn = (k) => portal || !pcfg || !pcfg.show || pcfg.show[k] !== false
+  useEffect(() => { if (!pcfg) return; const ok = ['live', 'perf', 'test', 'settings'].filter(k => tabOn(k) && (k !== 'test' || box('s2l.test')) && (k !== 'settings' || box('s2l.settings'))); if (ok.length && !ok.includes(tab)) setTab(ok[0]) }, [pcfg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadCfg = useCallback(() => call('settings_get').then(setCfg).catch(e => setErr(e.message)), [])
   const load = useCallback(async () => {
@@ -137,26 +146,26 @@ export default function AiSpeedToLead({ data = supabaseData, portal = false }) {
 
       {err && <div className="card" style={{ padding: 12, color: 'var(--failed)', background: 'var(--failed-bg)' }} onClick={() => setErr('')}>{err}</div>}
 
-      <div style={S.kpis}>
+      {showOn('kpis') && <div style={S.kpis}>
         <Kpi n={fmtSec(st.median_sec_to_dial)} l="Median time to first call" tone="var(--accent)" />
         <Kpi n={st.leads ?? '—'} l={`Leads · ${pct(st.ai_called || 0, st.leads)} called by the AI`} />
         <Kpi n={pct(reached, st.ai_called)} l={`Reached a person · ${reached} leads`} />
         <Kpi n={pct(st.booked || 0, reached)} l={`Booked of reached · ${st.booked || 0} jobs`} tone="var(--passed)" />
         <Kpi n={st.transferred ?? 0} l="Warm transfers to a live agent" />
         <Kpi n={st.after_hours ?? 0} l="After-hours & weekend leads covered" />
-      </div>
+      </div>}
 
-      <Funnel st={st} />
+      {showOn('funnel') && <Funnel st={st} />}
 
       <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
-        {[['live', 'Live feed'], ['perf', 'Performance']].concat(cfg?.can_test === false ? [] : [['test', 'Test the AI']]).concat(cfg?.can_edit === false ? [] : [['settings', 'Settings']]).map(([k, l]) => <button key={k} style={S.tab(tab === k)} onClick={() => setTab(k)}>{l}</button>)}
+        {[['live', 'Live feed'], ['perf', 'Performance']].concat(cfg?.can_test === false || !box('s2l.test') ? [] : [['test', 'Test the AI']]).concat(cfg?.can_edit === false || !box('s2l.settings') ? [] : [['settings', 'Settings']]).filter(([k]) => tabOn(k)).map(([k, l]) => <button key={k} style={S.tab(tab === k)} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
-      {tab === 'live' && <Feed feed={feed} onOpen={setOpen} live={live} />}
-      {tab === 'perf' && <Performance st={st} days={days} />}
-      {tab === 'test' && <TestAi cfg={cfg} brand={brand} onStarted={() => { setTab('live'); setTimeout(load, 1500) }} />}
-      {tab === 'settings' && <Settings cfg={cfg} brand={brand} onSaved={loadCfg} />}
-      {open && <LeadDrawer lead={open} canRetry={cfg?.can_test !== false} onClose={() => setOpen(null)} onRetry={async () => { try { await call('retry', { lead_id: open.id }); setOpen(null); load() } catch (e) { setErr(e.message) } }} />}
+      {tab === 'live' && tabOn('live') && <Feed feed={feed} onOpen={box('s2l.leads') ? setOpen : () => setErr('You don’t have the box to open a lead.')} live={live} />}
+      {tab === 'perf' && tabOn('perf') && <Performance st={st} days={days} />}
+      {tab === 'test' && tabOn('test') && box('s2l.test') && <TestAi cfg={cfg} brand={brand} onStarted={() => { setTab('live'); setTimeout(load, 1500) }} />}
+      {tab === 'settings' && tabOn('settings') && box('s2l.settings') && <Settings cfg={cfg} brand={brand} onSaved={loadCfg} />}
+      {open && <LeadDrawer lead={open} canRetry={cfg?.can_test !== false && box('s2l.test')} onClose={() => setOpen(null)} onRetry={async () => { try { await call('retry', { lead_id: open.id }); setOpen(null); load() } catch (e) { setErr(e.message) } }} />}
     </div>
     </DataCtx.Provider>
   )

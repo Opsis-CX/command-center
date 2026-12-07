@@ -115,6 +115,11 @@ export function mountOpsisQA(ROOT, cfg) {
   var PRCFG = null;
   function prOn(g, k) { return !PRCFG || !PRCFG[g] || PRCFG[g][k] !== false; }
   if (CFG.practiceCfg) CFG.practiceCfg.then(function (c) { if (!c) return; PRCFG = c; if (S && S.view === 'practice') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
+  // 12/7 (Brittney): Configuration › AI CSR + AI CSR boxes — Command Center only.
+  var ACCFG = null;
+  function acTabOk(k) { var box = { dash: 'aicsrDash', calls: 'aicsrTest', settings: 'aicsrSettings', reports: 'aicsrReports' }[k]; return (!ACCFG || !ACCFG.tabs || ACCFG.tabs[k] !== false) && (!box || CFG[box] !== false); }
+  if (CFG.aicsrCfg) CFG.aicsrCfg.then(function (c) { if (!c) return; ACCFG = c; if (S && S.view === 'receptionist') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
+  var AC_ACTS = { rcstart: 'aicsrTest', rcsay: 'aicsrTest', rcplay: 'aicsrListen', rcssave: 'aicsrSettings', rcsreset: 'aicsrSettings', rcadd: 'aicsrSettings', rcdel: 'aicsrSettings', rcpsave: 'aicsrSettings', rcrprun: 'aicsrReports', rcrppick: 'aicsrReports', rcrpsum: 'aicsrReports', rcrpcsv: 'aicsrExport' };
   if (CFG.moneyCfg) CFG.moneyCfg.then(function (c) { if (!c) return; RVCFG = c; if (S && S.view === 'money') { try { render(); } catch (e) { /* not mounted */ } } }).catch(function () {});
   // Multi-brand coach (Becky 11/20): brands this coach may switch between (CFG.myBrands -> RPC my_portal_brands).
   var MYBR = [];
@@ -2941,7 +2946,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<div class="oq-card"><details open><summary style="cursor:pointer;font-weight:600">Transcript</summary><div style="margin-top:8px">' + tx + '</div></details></div>';
   }
   function rcTabs() {
-    var t = (CFG.recepDash ? [['dash', 'Dashboard']] : []).concat([['calls', 'Test calls'], ['settings', 'Settings'], ['reports', 'Reports']]);
+    var t = (CFG.recepDash ? [['dash', 'Dashboard']] : []).concat([['calls', 'Test calls'], ['settings', 'Settings'], ['reports', 'Reports']]).filter(function (x) { return acTabOk(x[0]); });
     return '<div style="display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap">' + t.map(function (x) { var on = RC.tab === x[0]; return '<button class="sel' + (on ? ' btnd' : '') + '" data-act="rctab" data-t="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
   function rcBrandSel(id, val, all) {
@@ -2957,6 +2962,7 @@ export function mountOpsisQA(ROOT, cfg) {
       return;
     }
     if (RC.res) { w.innerHTML = rcResultHtml(RC.res); return; }
+    if (!acTabOk(RC.tab)) { var okT = ['dash', 'calls', 'settings', 'reports'].filter(function (k) { return acTabOk(k) && (k !== 'dash' || CFG.recepDash); }); if (!okT.length) { w.innerHTML = '<div class="oq-card"><p class="mut">Nothing on this page is turned on for you.</p></div>'; return; } RC.tab = okT[0]; }   // 12/7
     if (RC.tab === 'settings') { w.innerHTML = rcTabs() + '<div id="rcset"></div>'; drawRcSettings(); return; }
     if (RC.tab === 'reports') { w.innerHTML = rcTabs() + '<div id="rcrep"></div>'; drawRcReport(); return; }
     if (RC.tab === 'dash' && CFG.recepDash) { w.innerHTML = rcTabs() + '<div id="rddash"></div>'; drawRecepDash(); return; }
@@ -6898,6 +6904,7 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'rpweek') { var wk0 = ($('rpwk') || {}).value || lastMon(); RP.week = wk0; RP.wkb = ($('rpwkb') || {}).value || ''; var ww = pdfWin(); if (ww) { RP.busy = 'week'; drawReporting(); opWeek(ww, wk0, RP.wkb || (LOCK || null)).then(function () { RP.busy = ''; drawReporting(); }).catch(function (e) { try { ww.close(); } catch (x) {} RP.busy = ''; drawReporting(); toast(e.message || 'Couldn’t build that report.'); }); } }
       else if (a === 'qsinsedit') { QSE.ins = true; drawQs(); }
       else if (a === 'prstart') { if (CFG.practiceTake === false && S.view === 'practice') { toast('You don’t have the box to take practice calls.'); return; } prStart(d.id); }
+      else if (AC_ACTS[a] && CFG[AC_ACTS[a]] === false) { toast('You don’t have the box for that.'); }   // 12/7 AI CSR boxes
       else if (a === 'rcstart') { rcStart(); }
       else if (a === 'rltog') { var lc = d.loc; RL.open = RL.open === lc ? null : lc; rcLocBox(RL.brand); }
       else if (a === 'rlsave') { rlSave(d.loc); }
