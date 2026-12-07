@@ -4,6 +4,18 @@ import { useAuth } from '../lib/auth'
 import { usingNewPermissions, hasPerm } from '../lib/permissions'
 // 12/4: each Meetings action is its own box (old rules when the new system is off)
 const mBox = (k, old) => usingNewPermissions() ? hasPerm(k) : old
+// 12/7: company switches from Admin settings › Configuration › Meetings (loaded once, shared)
+let _msCache = null
+function useMeetSetup() {
+  const [ms, setMs] = useState(_msCache)
+  useEffect(() => {
+    if (_msCache) return
+    supabase.from('meeting_settings').select('notetaker_on, apps, add_upload, add_paste, share_links').eq('id', true).maybeSingle()
+      .then(({ data }) => { _msCache = data || {}; setMs(_msCache) })
+  }, [])
+  const m = ms || {}
+  return { botOn: m.notetaker_on !== false, uploadOn: m.add_upload !== false, pasteOn: m.add_paste !== false, shareOn: m.share_links !== false }
+}
 
 // ============================================================
 // Meetings — in-app notetaker (Phase 1). Upload audio or paste a transcript;
@@ -77,8 +89,9 @@ function StatusBadge({ status }) {
 // live inside the clickable meeting rows without nesting buttons.
 function CopyShareLink({ meeting, compact }) {
   const [copied, setCopied] = useState(false)
+  const { shareOn } = useMeetSetup()
   const url = shareUrl(meeting)
-  if (!url || !hasRecording(meeting) || !mBox('meetings.share', true)) return null
+  if (!url || !hasRecording(meeting) || !shareOn || !mBox('meetings.share', true)) return null
 
   async function onCopy(e) {
     e.preventDefault()
@@ -120,6 +133,11 @@ export default function Meetings() {
   const [note, setNote] = useState('')
   const [q, setQ] = useState('')                  // meetings search box
   const [contentHits, setContentHits] = useState(null)   // ids whose summary/transcript match q (null = not searched)
+  const setup = useMeetSetup()
+  const canBot = setup.botOn && mBox('meetings.notetaker_add', true)
+  const canUpload = setup.uploadOn && mBox('meetings.upload', true), canPaste = setup.pasteOn && mBox('meetings.paste', true)
+  const canOwnAcc = mBox('meetings.own_account', false)
+  const [showAcc, setShowAcc] = useState(false)
 
   const load = useCallback(async () => {
     const [{ data: m }, { data: c }] = await Promise.all([
@@ -185,8 +203,9 @@ export default function Meetings() {
           <p className="page-sub">The notetaker joins your calendar meetings automatically. For an impromptu call, click 🎙️ Add notetaker and paste the link. You can also upload a recording or paste a transcript. Every meeting gets a summary, decisions, action items and a 🔗 shareable recording link.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" onClick={() => { setShowBot(true); setShowNew(false); setErr(''); setNote('') }}>🎙️ Add notetaker</button>
-          <button className="btn btn-ghost" onClick={() => { setShowNew(true); setShowBot(false); setErr(''); setNote('') }}>+ Upload / paste</button>
+          {canBot && <button className="btn btn-primary" onClick={() => { setShowBot(true); setShowNew(false); setErr(''); setNote('') }}>🎙️ Add notetaker</button>}
+          {(canUpload || canPaste) && <button className="btn btn-ghost" onClick={() => { setShowNew(true); setShowBot(false); setErr(''); setNote('') }}>{canUpload && canPaste ? '+ Upload / paste' : canUpload ? '+ Upload recording' : '+ Paste transcript'}</button>}
+          {canOwnAcc && <button className="btn btn-ghost" onClick={() => setShowAcc(v => !v)}>🔗 My meeting accounts</button>}
         </div>
       </div>
 
@@ -202,8 +221,11 @@ export default function Meetings() {
         />
       )}
 
+      {showAcc && <MyMeetingAccounts userId={user?.id} onClose={() => setShowAcc(false)} />}
+
       {showNew && (
         <NewMeeting
+          canUpload={canUpload} canPaste={canPaste}
           clients={clients} userId={user?.id} busy={busy} setBusy={setBusy}
           onCancel={() => setShowNew(false)}
           onDone={async (id) => { setShowNew(false); await load(); setSelId(id) }}
@@ -338,12 +360,12 @@ function AddNotetaker({ myFirstName, onCancel, onDone, onError }) {
 }
 
 // ---------- New meeting form ----------
-function NewMeeting({ clients, userId, busy, setBusy, onCancel, onDone, onError }) {
+function NewMeeting({ clients, userId, busy, setBusy, onCancel, onDone, onError, canUpload = true, canPaste = true }) {
   const [title, setTitle] = useState('')
   const [date, setDate] = useState(todayISO())
   const [participants, setParticipants] = useState('')
   const [clientId, setClientId] = useState('')
-  const [mode, setMode] = useState('transcript')   // 'transcript' | 'audio'
+  const [mode, setMode] = useState(canPaste ? 'transcript' : 'audio')   // 'transcript' | 'audio'
   const [transcript, setTranscript] = useState('')
   const [file, setFile] = useState(null)
 
@@ -413,8 +435,8 @@ function NewMeeting({ clients, userId, busy, setBusy, onCancel, onDone, onError 
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-        <button className="btn" onClick={() => setMode('transcript')} style={{ border: '1px solid var(--line)', background: mode === 'transcript' ? 'var(--accent, #2563eb)' : 'transparent', color: mode === 'transcript' ? '#fff' : 'inherit', borderRadius: 8 }}>Paste transcript</button>
-        <button className="btn" onClick={() => setMode('audio')} style={{ border: '1px solid var(--line)', background: mode === 'audio' ? 'var(--accent, #2563eb)' : 'transparent', color: mode === 'audio' ? '#fff' : 'inherit', borderRadius: 8 }}>Upload audio</button>
+        {canPaste && <button className="btn" onClick={() => setMode('transcript')} style={{ border: '1px solid var(--line)', background: mode === 'transcript' ? 'var(--accent, #2563eb)' : 'transparent', color: mode === 'transcript' ? '#fff' : 'inherit', borderRadius: 8 }}>Paste transcript</button>}
+        {canUpload && <button className="btn" onClick={() => setMode('audio')} style={{ border: '1px solid var(--line)', background: mode === 'audio' ? 'var(--accent, #2563eb)' : 'transparent', color: mode === 'audio' ? '#fff' : 'inherit', borderRadius: 8 }}>Upload audio</button>}
       </div>
 
       {mode === 'transcript'
@@ -436,7 +458,8 @@ function NewMeeting({ clients, userId, busy, setBusy, onCancel, onDone, onError 
 // ---------- Shareable recording link ----------
 function ShareCard({ meeting }) {
   const url = shareUrl(meeting)
-  if (!mBox('meetings.share', true)) return null
+  const { shareOn } = useMeetSetup()
+  if (!shareOn || !mBox('meetings.share', true)) return null
   const has = hasRecording(meeting)
 
   if (!has) {
@@ -469,8 +492,16 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
   const { meeting, items } = detail
   const { isAdmin: wasAdmin, user } = useAuth()
   const isAdmin = mBox('meetings.tasks', wasAdmin)   // action items / Turri auto-assign
+  const setup = useMeetSetup()
+  const can = {
+    recording: mBox('meetings.recording', true), transcript: mBox('meetings.transcript', true),
+    bot: setup.botOn && mBox('meetings.notetaker_add', true), cancelBot: mBox('meetings.notetaker_cancel', true),
+    turriMode: mBox('meetings.setup_ai', wasAdmin), approve: mBox('meetings.turri_approve', wasAdmin),
+    done: mBox('meetings.items_done', true), dismiss: mBox('meetings.items_dismiss', wasAdmin),
+  }
   const mineM = !!meeting?.created_by && meeting.created_by === user?.id
   const canEditM = mineM || mBox('meetings.edit', true), canDelM = mineM || mBox('meetings.delete_any', wasAdmin)
+  const canResum = mBox('meetings.resummarize', canEditM)
   const [showTranscript, setShowTranscript] = useState(false)
   // Turri auto-assign (2026-10-28): proposals per item, admin review, preview/live switch
   const usesTurri = items.some(i => i.auto_status && i.auto_status !== 'manual')
@@ -493,7 +524,7 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
   const clientOf = (id) => look.clients.find(c => c.id === id)?.name
   const projectOf = (id) => look.projects.find(c => c.id === id)?.name
   async function setMode(mode) {
-    const { error } = await supabase.from('automation_settings').update({ value: mode, updated_at: new Date().toISOString() }).eq('key', 'meeting_autotasks_mode')
+    const { error } = await supabase.rpc('meeting_settings_save', { p_cfg: { turri_mode: mode }, p_parts: ['ai'] })
     if (error) return onError(error.message)
     setLook(l => ({ ...l, mode }))
   }
@@ -528,7 +559,8 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
     } catch (e) { onError(String(e.message || e)) } finally { setBusy('') }
   }
   async function toggleDone(item) {
-    await supabase.from('meeting_action_items').update({ done: !item.done }).eq('id', item.id)
+    const { error } = await supabase.from('meeting_action_items').update({ done: !item.done }).eq('id', item.id)
+    if (error) return onError(error.message)
     await onRefresh()
   }
   async function del() {
@@ -556,9 +588,9 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
 
   const chip = { display: 'inline-block', padding: '2px 10px', borderRadius: 999, background: 'var(--canvas, #f1f5f9)', border: '1px solid var(--line)', fontSize: 12, marginRight: 6, marginBottom: 6 }
   const working = busy === 'processing' || busy === 'tasks' || busy === 'cancelling' || busy === 'sending'
-  const canRemoveBot = meeting.source === 'recall' && meeting.recall_bot_id && ['new', 'transcribing'].includes(meeting.status)
+  const canRemoveBot = can.cancelBot && meeting.source === 'recall' && meeting.recall_bot_id && ['new', 'transcribing'].includes(meeting.status)
   // Retry / send: any meeting with a video link whose bot failed, was removed, or never got one.
-  const canSendBot = !!meeting.meeting_url && !meeting.transcript &&
+  const canSendBot = can.bot && !!meeting.meeting_url && !meeting.transcript &&
     (['error', 'cancelled'].includes(meeting.status) || (meeting.status === 'new' && !meeting.recall_bot_id))
 
   return (
@@ -574,11 +606,11 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <StatusBadge status={meeting.status} />
-            {hasRecording(meeting) && (
+            {hasRecording(meeting) && can.recording && (
               <a className="btn btn-ghost" href={shareUrl(meeting)} target="_blank" rel="noopener noreferrer"
                 title="Open the recording in a new tab" style={{ textDecoration: 'none' }}>▶ Play recording</a>
             )}
-            {canEditM && <button className="btn btn-ghost" onClick={reprocess} disabled={working} title="Re-run summary + action items">
+            {canResum && <button className="btn btn-ghost" onClick={reprocess} disabled={working} title="Re-run summary + action items">
               {busy === 'processing' ? 'Working…' : '↻ Re-summarize'}
             </button>}
             {canSendBot && (
@@ -626,12 +658,12 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 10, flexWrap: 'wrap' }}>
           <div style={{ fontWeight: 700 }}>Action items {items.length ? `(${items.length})` : ''}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {isAdmin && (
+            {can.turriMode && (
               <div title="Turri auto-assign: Preview shows what Turri would do without creating anything. Live creates the tasks." style={{ display: 'inline-flex', border: '1px solid var(--line)', borderRadius: 999, padding: 2, fontSize: 12 }}>
                 <span style={{ padding: '3px 8px', color: 'var(--ink-soft)' }}>🪼 Turri</span>
-                {['preview', 'live'].map(k => (
+                {['off', 'preview', 'live'].map(k => (
                   <button key={k} onClick={() => setMode(k)} style={{ border: 0, borderRadius: 999, padding: '3px 10px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 600,
-                    background: look.mode === k ? (k === 'live' ? '#059669' : 'var(--accent)') : 'transparent', color: look.mode === k ? '#fff' : 'var(--ink-soft)' }}>{k === 'live' ? 'Live' : 'Preview'}</button>
+                    background: look.mode === k ? (k === 'live' ? '#059669' : k === 'off' ? '#64748b' : 'var(--accent)') : 'transparent', color: look.mode === k ? '#fff' : 'var(--ink-soft)' }}>{k === 'live' ? 'Live' : k === 'off' ? 'Off' : 'Preview'}</button>
                 ))}
               </div>
             )}
@@ -645,7 +677,7 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
         {usesTurri && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>Turri only assigns people who joined: {look.joined.map(p => p.full_name).join(', ') || '—'}</div>}
         {items.length === 0 && <div className="page-sub">No action items{meeting.status === 'done' ? ' were found in this meeting.' : ' yet.'}</div>}
         {visibleItems.map(item => (
-          <ActionItemRow key={item.id} item={item} isAdmin={isAdmin} look={look} nameOf={nameOf} clientOf={clientOf} projectOf={projectOf}
+          <ActionItemRow key={item.id} item={item} isAdmin={isAdmin || (can.approve && item.auto_status === 'proposed')} canDismiss={can.dismiss} canDone={can.done || item.owner_id === user?.id} look={look} nameOf={nameOf} clientOf={clientOf} projectOf={projectOf}
             onToggle={() => toggleDone(item)} onAssign={(f) => reviewAssign(item, f)} onDismiss={() => reviewDismiss(item)} />
         ))}
         {removed.length > 0 && (
@@ -654,14 +686,14 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
               {showRemoved ? '▾' : '▸'} Removed ({removed.length})
             </button>
             {showRemoved && removed.map(item => (
-              <ActionItemRow key={item.id} item={item} isAdmin={false} look={look} nameOf={nameOf} clientOf={clientOf} projectOf={projectOf}
+              <ActionItemRow key={item.id} item={item} isAdmin={false} canDismiss={false} canDone={can.done || item.owner_id === user?.id} look={look} nameOf={nameOf} clientOf={clientOf} projectOf={projectOf}
                 onToggle={() => toggleDone(item)} onAssign={() => {}} onDismiss={() => {}} />
             ))}
           </div>
         )}
       </div>
 
-      {meeting.transcript && (
+      {meeting.transcript && can.transcript && (
         <div className="card" style={{ padding: 16 }}>
           <button className="btn btn-ghost" onClick={() => setShowTranscript(s => !s)} style={{ padding: 0 }}>
             {showTranscript ? '▾ Hide transcript' : '▸ Show transcript'}
@@ -677,7 +709,7 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
 
 
 // One action item: what Turri did / proposes, plus admin review controls when it needs a person.
-function ActionItemRow({ item, isAdmin, look, nameOf, clientOf, projectOf, onToggle, onAssign, onDismiss }) {
+function ActionItemRow({ item, isAdmin, canDismiss = isAdmin, canDone = true, look, nameOf, clientOf, projectOf, onToggle, onAssign, onDismiss }) {
   const st = item.auto_status || 'manual'
   // any item that hasn't become a task can be reviewed (old meetings included)
   const open = !item.task_id && st !== 'dismissed'
@@ -688,7 +720,7 @@ function ActionItemRow({ item, isAdmin, look, nameOf, clientOf, projectOf, onTog
   const joinedIds = new Set(look.joined.map(p => p.id))
   return (
     <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', borderTop: '1px solid var(--line)', opacity: st === 'dismissed' ? .55 : 1 }}>
-      <input type="checkbox" checked={!!item.done} onChange={onToggle} style={{ marginTop: 3 }} />
+      <input type="checkbox" checked={!!item.done} onChange={onToggle} disabled={!canDone} style={{ marginTop: 3 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ textDecoration: item.done || st === 'dismissed' ? 'line-through' : 'none' }}>{item.text}</span>
@@ -729,17 +761,66 @@ function ActionItemRow({ item, isAdmin, look, nameOf, clientOf, projectOf, onTog
             {f.owner && !joinedIds.has(f.owner) && <div style={{ fontSize: 12, color: 'light-dark(#B45309, #e07524)' }}>⚠ This person didn’t join the meeting. They’ll get the task but <b>can’t</b> open the meeting.</div>}
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn btn-primary" style={{ fontSize: 12.5 }} onClick={() => onAssign(f)}>✓ Assign task</button>
-              <button className="btn btn-ghost" style={{ fontSize: 12.5, color: 'var(--failed)' }} onClick={onDismiss}>🗑 Remove</button>
+              {canDismiss && <button className="btn btn-ghost" style={{ fontSize: 12.5, color: 'var(--failed)' }} onClick={onDismiss}>🗑 Remove</button>}
               {st !== 'needs_review' && <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => setEditing(false)}>Cancel</button>}
             </div>
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
             <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 10px' }} onClick={() => setEditing(true)}>👤 Assign</button>
-            <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 10px', color: 'var(--failed)' }} onClick={onDismiss}>🗑 Remove</button>
+            {canDismiss && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 10px', color: 'var(--failed)' }} onClick={onDismiss}>🗑 Remove</button>}
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+
+// ---------- My meeting accounts (box: "Connect their own Zoom or Teams account") ----------
+function MyMeetingAccounts({ userId, onClose }) {
+  const [list, setList] = useState(null)
+  const [f, setF] = useState({ app: 'zoom', name: '', ics_url: '', auto_join: true })
+  const [err, setErr] = useState('')
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('meeting_accounts').select('id, app, name, status, last_error, auto_join').is('hidden_at', null).eq('owner_id', userId).order('created_at')
+    setList(data || [])
+  }, [userId])
+  useEffect(() => { load() }, [load])
+  const inp = { padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--bg, #fff)', width: '100%' }
+  async function add() {
+    setErr('')
+    const { error } = await supabase.rpc('meeting_account_save', { p: { ...f, scope: 'person', owner_id: userId, connect_method: 'calendar_link' } })
+    if (error) return setErr(error.message)
+    setF({ app: 'zoom', name: '', ics_url: '', auto_join: true }); load()
+  }
+  async function remove(a) {
+    if (!window.confirm(`Remove “${a.name}”? The notetaker stops joining its calls.`)) return
+    const { error } = await supabase.rpc('meeting_account_remove', { p_id: a.id })
+    if (error) return setErr(error.message)
+    load()
+  }
+  return (
+    <div className="card" style={{ padding: 16, marginBottom: 16, display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong>🔗 My meeting accounts</strong>
+        <button className="btn btn-ghost" onClick={onClose}>Close</button>
+      </div>
+      <div className="page-sub" style={{ fontSize: 12.5 }}>Connect your own Zoom or Teams calendar and the notetaker joins those calls on its own.</div>
+      {err && <div style={{ color: 'var(--failed, #b42318)', fontSize: 13 }}>{err}</div>}
+      {(list || []).map(a => (
+        <div key={a.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--line)', paddingTop: 8, fontSize: 13.5 }}>
+          <b style={{ minWidth: 120 }}>{a.app === 'teams' ? 'Microsoft Teams' : 'Zoom'}</b>
+          <span style={{ flex: 1 }}>{a.name} <span className="page-sub" style={{ fontSize: 12 }}>· {a.status === 'connected' ? 'Connected' : a.status === 'error' ? `Problem: ${a.last_error || 'calendar link failed'}` : 'Waiting for sign-in'}</span></span>
+          <button className="btn btn-ghost" onClick={() => remove(a)}>Remove</button>
+        </div>
+      ))}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+        <select style={inp} value={f.app} onChange={e => setF({ ...f, app: e.target.value })} aria-label="App"><option value="zoom">Zoom</option><option value="teams">Microsoft Teams</option></select>
+        <input style={inp} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Name, e.g. My Zoom" aria-label="Account name" />
+        <input style={{ ...inp, gridColumn: '1 / -1' }} value={f.ics_url} onChange={e => setF({ ...f, ics_url: e.target.value })} placeholder="Calendar link (https://… or webcal://…)" aria-label="Calendar link" />
+      </div>
+      <div><button className="btn btn-primary" onClick={add}>Connect</button></div>
     </div>
   )
 }

@@ -31,6 +31,7 @@ export const ADMIN_NAV = [
     { to: '/wallboard/setup', key: 'wallboard.setup', label: 'Wallboard', perm: '__admin' },
     { to: '/supervisor/setup', key: 'supervisor.setup', label: 'Supervisor', perm: '__admin', edit: ['supervisor.setup_basics', 'supervisor.setup_roles', 'supervisor.setup_sections', 'supervisor.setup_live', 'supervisor.setup_agents', 'supervisor.setup_lines', 'supervisor.setup_storm', 'supervisor.setup_reset'] },
     { to: '/chat/setup', key: 'chat.setup', label: 'Chat', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
+    { to: '/meetings/setup', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
     { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only', edit: ['clients.edit', 'clients.add', 'clients.archive', 'clients.restore', 'clients.usage_types', 'workspace.create', 'workspace.brand', 'workspace.hide'] },
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
