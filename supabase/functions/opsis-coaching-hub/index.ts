@@ -372,8 +372,14 @@ async function improvedFor(C: Ctx, csr: Csr, week: string) {
   const peers = await brandCsrs(C.client, csr.portal_brand);
   if (!peers.length) return [];
   const st: any = await rpc("hub_roster_stats", { p_ids: peers.map((p) => p.id), p_week: week }) || {};
-  const ranked = peers.map((p) => { const s = st[p.id] || {}; const ok = s.r4_n >= 5 && s.p4_n >= 5; return { id: p.id, name: p.id === csr.id && C.kind === "csr" ? "You" : shortName(p.full_name), gain: ok ? Math.round((Number(s.r4_avg) - Number(s.p4_avg)) * 10) / 10 : null, me: p.id === csr.id }; })
-    .filter((r) => r.gain != null).sort((a, b) => (b.gain as number) - (a.gain as number)).map((r, i) => ({ ...r, rank: i + 1 }));
+  // Dec 7, 2026 (Becky): one row per person (a CSR can have both a login row and an auto roster row),
+  // and only people whose score went UP can be "most improved".
+  const seen = new Set<string>();
+  const ranked = peers.map((p) => { const s = st[p.id] || {}; const ok = s.r4_n >= 5 && s.p4_n >= 5; const me = p.id === csr.id || (!!csr.full_name && String(p.full_name).trim().toLowerCase() === String(csr.full_name).trim().toLowerCase()); return { id: p.id, name: me && C.kind === "csr" ? "You" : shortName(p.full_name), key: String(p.full_name || "").trim().toLowerCase(), gain: ok ? Math.round((Number(s.r4_avg) - Number(s.p4_avg)) * 10) / 10 : null, me }; })
+    .filter((r) => r.gain != null && (r.gain as number) > 0)
+    .sort((a, b) => (b.gain as number) - (a.gain as number) || Number(b.me) - Number(a.me))
+    .filter((r) => { if (seen.has(r.key)) return false; seen.add(r.key); return true; })
+    .map((r, i) => ({ id: r.id, name: r.name, gain: r.gain, me: r.me, rank: i + 1 }));
   const top = ranked.slice(0, 3); const mine = ranked.find((r) => r.me);
   if (mine && !top.includes(mine)) top.push(mine);
   return top;
@@ -409,7 +415,7 @@ async function home(C: Ctx, p: any) {
     focus, focus_options: isMgr(C) ? focusOptions(csr, week, revs) : undefined,
     score: { now: score, n: thisW.length, last, delta: score != null && last != null ? score - last : null, best_week: pb[0].raw, booked, opps: opps.length },
     streak: st[0], streaks: st, picks, cotw, kudos, improved,
-    badges: { earned: earned.slice(0, 3), total: earned.length, next }, requests,
+    badges: { earned: earned.slice(0, 8), total: earned.length, next }, requests,
     questions: isMgr(C) ? recentQs.map((q: any) => ({ id: q.id, mode: q.mode, topic: q.topic, question: q.question, at: q.created_at, by_manager: q.asker_kind !== "csr" })) : undefined,
   };
 }
