@@ -1,6 +1,10 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { usePageCfg, pbox } from '../lib/pageCfg'
+
+// Web Chat setup (Admin settings › Configuration › Web Chat) + boxes webchat.* — Brittney 12/7. Old permission system = today's page.
+export const WEBCHAT_DEF = { tabs: { inbox: true, gaps: true, knowledge: true }, show: { availability: true } }
 
 // Web Chat — the inbox for conversations coming from opsiscx.com.
 //
@@ -62,6 +66,10 @@ const ago = (ts) => {
 export default function WebChat() {
   const { user, isAdmin } = useAuth()
   const [tab, setTab] = useState('inbox')
+  const pcfg = usePageCfg('webchat_page_settings', WEBCHAT_DEF)
+  const ok = { inbox: pcfg.tabs.inbox !== false && pbox('webchat.inbox'), gaps: pcfg.tabs.gaps !== false && pbox('webchat.gaps'), knowledge: pcfg.tabs.knowledge !== false && pbox('webchat.knowledge', isAdmin) }
+  const cur = ok[tab] ? tab : ['inbox', 'gaps', 'knowledge'].find(k => ok[k])
+  const showBar = pcfg.show.availability !== false && (pbox('webchat.go_on_chat') || pbox('webchat.live_switch', isAdmin))
 
   return (
     <div>
@@ -72,26 +80,27 @@ export default function WebChat() {
         </p>
       </div>
 
-      <AvailabilityBar userId={user?.id} isAdmin={isAdmin} />
+      {showBar && <AvailabilityBar userId={user?.id} isAdmin={pbox('webchat.live_switch', isAdmin)} canGoOn={pbox('webchat.go_on_chat')} />}
 
       <div style={{ display: 'flex', gap: 6, margin: '18px 0', flexWrap: 'wrap' }}>
-        <button className={'btn ' + (tab === 'inbox' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('inbox')}>Inbox</button>
-        <button className={'btn ' + (tab === 'gaps' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('gaps')}>Unanswered</button>
-        {isAdmin && (
-          <button className={'btn ' + (tab === 'knowledge' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('knowledge')}>What Turri knows</button>
+        {ok.inbox && <button className={'btn ' + (cur === 'inbox' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('inbox')}>Inbox</button>}
+        {ok.gaps && <button className={'btn ' + (cur === 'gaps' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('gaps')}>Unanswered</button>}
+        {ok.knowledge && (
+          <button className={'btn ' + (cur === 'knowledge' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('knowledge')}>What Turri knows</button>
         )}
       </div>
 
-      {tab === 'inbox' && <Inbox userId={user?.id} />}
-      {tab === 'gaps' && <Unanswered isAdmin={isAdmin} />}
-      {tab === 'knowledge' && isAdmin && <Knowledge />}
+      {!cur && <p className="page-sub">Nothing on this page is turned on for you.</p>}
+      {cur === 'inbox' && <Inbox userId={user?.id} />}
+      {cur === 'gaps' && <Unanswered isAdmin={ok.knowledge} />}
+      {cur === 'knowledge' && <Knowledge />}
     </div>
   )
 }
 
 /* ---------------------------------------------------------------- presence */
 
-function AvailabilityBar({ userId, isAdmin }) {
+function AvailabilityBar({ userId, isAdmin, canGoOn = true }) {
   const [on, setOn] = useState(false)
   const [until, setUntil] = useState(null)
   const [liveEnabled, setLiveEnabled] = useState(null)
@@ -159,7 +168,7 @@ function AvailabilityBar({ userId, isAdmin }) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
+      {canGoOn && <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
         {on ? (
           <button className="btn btn-ghost" disabled={busy} onClick={() => setAvailability(0)}>Go off chat</button>
         ) : (
@@ -168,7 +177,7 @@ function AvailabilityBar({ userId, isAdmin }) {
             <button className="btn btn-ghost" disabled={busy} onClick={() => setAvailability(240)}>4h</button>
           </>
         )}
-      </div>
+      </div>}
 
       {isAdmin && liveEnabled !== null && (
         <div style={{ width: '100%', borderTop: '1px solid var(--line)', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth'
 // Shared Configuration page for simple page settings (12/7): checkbox groups + number pickers, a single-row
 // <name>_settings table, <name>_settings_history and <name>_settings_save(p_cfg). Used by Price talk and Revenue.
 // spec = { title, crumb, note, table, save, editBox, historyBox, defaults, groups: [{ key, title, sub, items: [[k, label, desc]] }],
-//          picks: [{ key, label, opts, fmt }] }
+//          picks: [{ key, label, opts, fmt, str? }] }  (str: the options are words, not numbers)
 // ============================================================
 
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: 18, display: 'grid', gap: 12 }
@@ -100,8 +100,8 @@ export default function PageSetup({ spec }) {
                 </label>
               ) : (
                 <label key={p.key} style={fld}>{p.label}
-                  <select style={sel} disabled={dis} value={getP(cfg, p.key)} onChange={e => setCfg(c => setP(c, p.key, Number(e.target.value)))}>
-                    {[...new Set([...p.opts, getP(cfg, p.key)])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{p.fmt(n)}</option>)}
+                  <select style={sel} disabled={dis} value={getP(cfg, p.key)} onChange={e => setCfg(c => setP(c, p.key, p.str ? e.target.value : Number(e.target.value)))}>
+                    {(p.str ? p.opts : [...new Set([...p.opts, getP(cfg, p.key)])].sort((a, b) => a - b)).map(n => <option key={n} value={n}>{p.fmt(n)}</option>)}
                   </select>
                 </label>
               ))}
@@ -270,5 +270,62 @@ export const LEARNING_SPEC = {
     { key: 'views', title: 'Certification matrix views', items: [['grid', 'Grid'], ['roster', 'Roster']],
       picks: [{ key: 'attempts', label: 'Tries per course quiz or typing test', opts: [1, 2, 3, 5], fmt: n => `${n}` }] },
     { key: 'show', title: 'My certifications shows', items: [['mycert_scores', 'Best score and tries'], ['mycert_expiry', 'Expiry dates']] },
+  ],
+}
+
+// ---------------- Telephony (Brittney 12/7) ----------------
+export const MYPHONE_SPEC = {
+  title: 'My phone', crumb: 'Admin settings › Configuration › Telephony',
+  note: 'My phone stays exactly as it looks today, and everything here starts on. The phone itself, calls and wrap-up always show.',
+  table: 'myphone_settings', save: 'myphone_settings_save', editBox: 'myphone.setup_edit', historyBox: 'myphone.setup_history',
+  defaults: { show: { upnext: true, links: true, assist: true, checklist: true } },
+  groups: [{ key: 'show', title: 'What the page shows', items: [['upnext', 'Up next', 'Outbound work waiting in the agent’s lists'], ['links', 'Get better between calls', 'Links to My scorecard and Coaching'], ['assist', 'Assist', 'AI suggestions during the call'], ['checklist', 'Checklist', 'QA call-flow steps that tick as the AI hears them']] }],
+}
+
+export const DIALER_SPEC = {
+  title: 'Dialer', crumb: 'Admin settings › Configuration › Telephony',
+  note: 'The Dialer stays exactly as it works today. A campaign’s own countdown (progressive mode, on the Campaigns page) still wins over the one here.',
+  table: 'dialer_settings', save: 'dialer_settings_save', editBox: 'dialer.setup_edit', historyBox: 'dialer.setup_history',
+  defaults: { pop_secs: 15, show: { ai_notes: true, history: true, pause_after: true } },
+  groups: [{ key: 'show', title: 'What agents see', items: [['ai_notes', 'AI assistant notes', 'On inbound calls the AI took first'], ['history', 'Earlier calls from this caller', 'On inbound calls'], ['pause_after', '“Not ready after this call” button']],
+    picks: [{ key: 'pop_secs', label: 'Next outbound call dials after', opts: [5, 10, 15, 20, 30], fmt: n => `${n} seconds` }] }],
+}
+
+export const CAMPAIGNS_SPEC = {
+  title: 'Campaigns', crumb: 'Admin settings › Configuration › Telephony',
+  note: 'Campaigns stays exactly as it looks today. A campaign’s Settings always open when you create one.',
+  table: 'campaigns_settings', save: 'campaigns_settings_save', editBox: 'campaigns.setup_edit', historyBox: 'campaigns.setup_history',
+  defaults: { tabs: { settings: true, agents: true, queue: true, results: true, hubspot: true } },
+  groups: [{ key: 'tabs', title: 'Tabs inside a campaign', items: [['settings', 'Settings'], ['agents', 'Agents'], ['queue', 'Queue'], ['results', 'Results'], ['hubspot', 'HubSpot']] }],
+}
+
+export const INBOUND_SPEC = {
+  title: 'Inbound', crumb: 'Admin settings › Configuration › Telephony',
+  note: 'Inbound stays exactly as it looks today. Turning a tab off here hides it for everyone; the boxes in Access & Permissions decide who sees the tabs that are on.',
+  table: 'inbound_page_settings', save: 'inbound_page_settings_save', editBox: 'inbound.setup_edit', historyBox: 'inbound.setup_history',
+  defaults: { tabs: { calls: true, settings: true, holidays: true, people: true, setup: true } },
+  groups: [{ key: 'tabs', title: 'Tabs on the page', items: [['calls', 'Calls'], ['settings', 'Settings', 'Menus, scripts, hours'], ['holidays', 'Holidays & closures'], ['people', 'Who answers'], ['setup', 'Setup', 'New lines']] }],
+}
+
+export const PHONEDIR_SPEC = {
+  title: 'Team directory', crumb: 'Admin settings › Configuration › Telephony',
+  note: 'The Team directory stays exactly as it looks today. Phone numbers are never shown here, only names.',
+  table: 'phonedir_settings', save: 'phonedir_settings_save', editBox: 'phonedir.setup_edit', historyBox: 'phonedir.setup_history',
+  defaults: { filters: { all: true, agent: true, staff: true }, default_filter: 'agent', show: { recent: true, role: true, missing: true } },
+  groups: [
+    { key: 'filters', title: 'Filter buttons', items: [['all', 'Everyone'], ['agent', 'Agents'], ['staff', 'Staff']],
+      picks: [{ key: 'default_filter', label: 'Opens on', str: true, opts: ['all', 'agent', 'staff'], fmt: v => ({ all: 'Everyone', agent: 'Agents', staff: 'Staff' })[v] }] },
+    { key: 'show', title: 'What the page shows', items: [['recent', 'Recent calls'], ['role', 'Each person’s role'], ['missing', '“No phone on file yet” note']] },
+  ],
+}
+
+export const WEBCHAT_SPEC = {
+  title: 'Web Chat', crumb: 'Admin settings › Configuration › Telephony',
+  note: 'Web Chat stays exactly as it looks today. What Turri says to visitors is still set on the page’s “What Turri knows” tab.',
+  table: 'webchat_page_settings', save: 'webchat_page_settings_save', editBox: 'webchat.setup_edit', historyBox: 'webchat.setup_history',
+  defaults: { tabs: { inbox: true, gaps: true, knowledge: true }, show: { availability: true } },
+  groups: [
+    { key: 'tabs', title: 'Tabs on the page', items: [['inbox', 'Inbox'], ['gaps', 'Unanswered'], ['knowledge', 'What Turri knows']] },
+    { key: 'show', title: 'Across the top', items: [['availability', 'On chat bar', 'Go on chat, and the site-wide live chat switch']] },
   ],
 }

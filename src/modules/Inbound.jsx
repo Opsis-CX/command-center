@@ -17,6 +17,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import AgentStatus from '../components/AgentStatus'
+import { usePageCfg, pbox } from '../lib/pageCfg'
+import { usingNewPermissions } from '../lib/permissions'
+
+// Inbound setup (Admin settings › Configuration › Inbound) + boxes inbound.* — Brittney 12/7.
+// Old permission system = today's rule (managers get every tab, line members get Calls).
+export const INBOUND_DEF = { tabs: { calls: true, settings: true, holidays: true, people: true, setup: true } }
+const INBOUND_BOX = { calls: 'inbound.calls', settings: 'inbound.settings', holidays: 'inbound.holidays', people: 'inbound.people', setup: 'inbound.lines' }
 
 // Uses whichever database this site is set to (live or staging) — never hard-code the live address.
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/voice-inbound`
@@ -43,17 +50,19 @@ function dur(s) { if (!s) return '—'; return s >= 60 ? `${Math.floor(s / 60)}m
 export default function Inbound() {
   const [me, setMe] = useState(null)
   const [tab, setTab] = useState('calls')
+  const pcfg = usePageCfg('inbound_page_settings', INBOUND_DEF)
 
   useEffect(() => {
     supabase.rpc('inbound_my_status').then(({ data }) => setMe(data || { member: false, manager: false }))
   }, [])
 
   if (!me) return <div style={S.page}>Loading…</div>
-  if (!me.member && !me.manager) {
+  const all = [['calls', 'Calls'], ['settings', 'Settings'], ['holidays', 'Holidays & closures'], ['people', 'Who answers'], ['setup', 'Setup']]
+  const tabs = all.filter(([k]) => pcfg.tabs[k] !== false && pbox(INBOUND_BOX[k], me.manager || k === 'calls'))
+  const cur = tabs.some(([k]) => k === tab) ? tab : tabs[0]?.[0]
+  if (usingNewPermissions() ? tabs.length === 0 : (!me.member && !me.manager)) {
     return <div style={S.page}><h2 style={S.h2}>Inbound</h2><p>You're not on an inbound line yet. Ask the Opsis CX Support team to add you under Inbound → Who answers.</p></div>
   }
-
-  const tabs = me.manager ? [['calls', 'Calls'], ['settings', 'Settings'], ['holidays', 'Holidays & closures'], ['people', 'Who answers'], ['setup', 'Setup']] : [['calls', 'Calls']]
 
   return (
     <div style={S.page}>
@@ -65,13 +74,13 @@ export default function Inbound() {
         Callers pick an option (or say it), then ring everyone who's ready for that option. No one ready, no answer, or after hours → the AI assistant takes the details and drops a callback into the <Link to="/campaigns" style={S.link}>Callbacks campaign</Link>.
       </p>
       <div style={S.tabs}>
-        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ ...S.tab, ...(tab === k ? S.tabOn : {}) }}>{l}</button>)}
+        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ ...S.tab, ...(cur === k ? S.tabOn : {}) }}>{l}</button>)}
       </div>
-      {tab === 'calls' && <Calls />}
-      {tab === 'settings' && <Settings />}
-      {tab === 'holidays' && <Holidays />}
-      {tab === 'people' && <People />}
-      {tab === 'setup' && <Setup />}
+      {cur === 'calls' && <Calls />}
+      {cur === 'settings' && <Settings />}
+      {cur === 'holidays' && <Holidays />}
+      {cur === 'people' && <People />}
+      {cur === 'setup' && <Setup />}
     </div>
   )
 }

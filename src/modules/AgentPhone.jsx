@@ -21,6 +21,10 @@ import { useVoice } from '../lib/voice'
 import { cxControl, cxAssistNow, cxWrapNow } from '../lib/cx'
 import { PHONE_PAGE, TransferBox } from '../components/CxCallPanel'
 import CsrPhone from './CsrPhone'
+import { usePageCfg } from '../lib/pageCfg'
+
+// My phone setup (Admin settings › Configuration › My phone) — Brittney 12/7. Everything starts on = today's page.
+export const MYPHONE_DEF = { show: { upnext: true, links: true, assist: true, checklist: true } }
 
 const A = '#0089A6'
 const mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`
@@ -76,6 +80,8 @@ export default function AgentPhone() {
   const [xfer, setXfer] = useState(false)
   const [, tick] = useState(0)
   const trBox = useRef(null)
+  const pcfg = usePageCfg('myphone_settings', MYPHONE_DEF)
+  const on = (k) => pcfg.show[k] !== false
 
   // the floating live-call panel stays out of the way while this page is open
   useEffect(() => { PHONE_PAGE.on = true; return () => { PHONE_PAGE.on = false } }, [])
@@ -114,7 +120,7 @@ export default function AgentPhone() {
     : plainCall ? <span className="ap-pill ap-live"><i />On a call · {mmss(voice.seconds || 0)}</span>
       : cx.ended && i ? <span className="ap-pill ap-wrap"><i />Call ended · wrap up</span> : null
 
-  const upNextCard = (
+  const upNextCard = !on('upnext') ? null : (
     <div className="ap-card">
       <h2>Up next<Info text="Outbound work waiting in your lists, in the order your admin set. It comes to you between calls when you're Ready." /></h2>
       {upNext === null && <p className="ap-mut">Loading…</p>}
@@ -223,7 +229,7 @@ export default function AgentPhone() {
 
           {/* ---- assist, checklist, up next ---- */}
           <section className="ap-col">
-            <div className="ap-card ap-assist">
+            {on('assist') && <div className="ap-card ap-assist">
               <h2>Assist<Info text="AI suggestions from what's said on the call and your knowledge base. Only you can see these." /></h2>
               {!liveNow ? <p className="ap-mut">Assist runs during the call.</p> : assist ? (<>
                 <div className="ap-tip"><b>Do this now:</b> {assist.next}</div>
@@ -239,15 +245,15 @@ export default function AgentPhone() {
                   <button className="ap-btn ap-sm" onClick={() => window.open('/knowledge', '_blank', 'noopener')}>Search knowledge base</button>
                 </div>
               </>) : <p className="ap-mut">{i.transcribing ? 'Suggestions appear a few seconds after the caller starts talking.' : 'Turn on live transcript to get suggestions.'}</p>}
-            </div>
-            <div className="ap-card">
+            </div>}
+            {on('checklist') && <div className="ap-card">
               <h2>Checklist<Info text="Your QA call-flow steps. They tick on their own as the AI hears each one." /></h2>
               {(assist?.checklist || []).length === 0
                 ? <p className="ap-mut">{liveNow ? 'Shows once the AI starts listening.' : '—'}</p>
                 : assist.checklist.map(c => (
                   <div key={c.key || c.label} className="ap-step"><span className={c.done ? 'done' : ''}>{c.done ? '✓' : ''}</span>{c.label}</div>
                 ))}
-            </div>
+            </div>}
             {upNextCard}
           </section>
         </div>
@@ -260,11 +266,11 @@ export default function AgentPhone() {
       <div className={showCall ? '' : 'ap-home'}>
         <div className="ap-phone"><CsrPhone accent="#021116" /></div>
         {!showCall && <aside className="ap-col">{upNextCard}
-          <div className="ap-card">
+          {on('links') && <div className="ap-card">
             <h2>Get better between calls</h2>
             <button className="ov-link" onClick={() => navigate('/my-scorecard')}>My scorecard →</button>
             <button className="ov-link" onClick={() => navigate('/coaching')}>Coaching →</button>
-          </div>
+          </div>}
         </aside>}
       </div>
     </div>

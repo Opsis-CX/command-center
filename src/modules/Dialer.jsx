@@ -20,6 +20,7 @@ import { supabase } from '../lib/supabase'
 import { useVoice } from '../lib/voice'
 import CallScreen, { prettyPhone } from '../components/CallScreen'
 import AgentStatus from '../components/AgentStatus'
+import { usePageCfg, pbox } from '../lib/pageCfg'
 
 const POLL_MS = 15000
 const AUTO_POLL_MS = 4000
@@ -29,7 +30,10 @@ const POP_SECS = 15   // auto-dial (speed-to-lead) campaigns look for new leads 
 // Auto-dial = progressive with a 0-second countdown: calls go out as soon as a lead is handed over.
 const isAutoDial = c => !!c && c.mode === 'progressive' && Number(c.progressive_delay_sec) === 0
 // 11/29 (Becky): the countdown before each call follows the campaign's setting (Cheney: 20 seconds); 15s if none
-const popSecs = c => (c && c.mode === 'progressive' && Number(c.progressive_delay_sec) > 0 ? Math.min(60, Number(c.progressive_delay_sec)) : POP_SECS)
+// Dialer setup (Admin settings › Configuration › Dialer) + boxes dialer.* — Brittney 12/7. Old permission system = today's page.
+export const DIALER_DEF = { pop_secs: POP_SECS, show: { ai_notes: true, history: true, pause_after: true } }
+let DCFG = DIALER_DEF   // set by <Dialer> from dialer_settings before its children render
+const popSecs = c => (c && c.mode === 'progressive' && Number(c.progressive_delay_sec) > 0 ? Math.min(60, Number(c.progressive_delay_sec)) : (Number(DCFG.pop_secs) > 0 ? Number(DCFG.pop_secs) : POP_SECS))
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 function mmss(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 function fmt(ts) { return ts ? new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '' }
@@ -48,6 +52,7 @@ function scriptFor(campaign) {
 export default function Dialer({ embedded = false } = {}) {
   const voice = useVoice()
   const [me, setMe] = useState({ name: '', first: '' })
+  DCFG = usePageCfg('dialer_settings', DIALER_DEF)
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data?.user?.id
@@ -70,7 +75,8 @@ export default function Dialer({ embedded = false } = {}) {
       </div>}
       {voice.inboundCall
         ? <InboundWork key={voice.inboundCall.id || voice.inboundCall.answeredAt} call={voice.inboundCall} me={me} />
-        : <OutboundWork me={me} />}
+        : pbox('dialer.outbound') ? <OutboundWork me={me} />
+          : <div className="card"><div className="page-sub" style={{ margin: 0 }}>Inbound calls ring you here when you're Ready. Outbound calling isn't turned on for you.</div></div>}
     </div>
   )
 }
@@ -106,7 +112,7 @@ function InboundWork({ call, me }) {
     if (!call.id || contact || !['in-call', 'ended'].includes(voice.status)) return
     let alive = true
     ;(async () => {
-      for (let i = 0; i < 5 && alive; i++) {
+      for (let i = 0; i < 5 && alive && pbox('dialer.contact_info'); i++) {
         const { data, error } = await supabase.rpc('call_contact_info', { p_kind: 'inbound', p_ref: call.id })
         if (!error && data) { setContact(data); return }
         await sleep(1500)
@@ -183,7 +189,7 @@ function InboundWork({ call, me }) {
 
   const extra = (
     <>
-      {(ctx?.ai_summary || f.callback_time || f.urgency) && (
+      {DCFG.show.ai_notes !== false && (ctx?.ai_summary || f.callback_time || f.urgency) && (
         <div style={S.card}>
           <div style={S.cardTitle}>AI assistant notes</div>
           {ctx?.ai_summary && <div style={{ fontSize: 14 }}>{ctx.ai_summary}</div>}
@@ -191,7 +197,7 @@ function InboundWork({ call, me }) {
           {f.urgency && <div style={{ ...S.small, marginTop: 2 }}>Urgency: {f.urgency}</div>}
         </div>
       )}
-      {(ctx?.history || []).length > 0 && (
+      {DCFG.show.history !== false && (ctx?.history || []).length > 0 && (
         <div style={S.card}>
           <div style={S.cardTitle}>Earlier calls from this caller</div>
           {ctx.history.map((h, i) => (
@@ -326,7 +332,7 @@ function OutboundWork({ me }) {
     if (phase !== 'calling' || info || !contact || !['ringing', 'in-call'].includes(voice.status)) return
     let alive = true
     ;(async () => {
-      for (let i = 0; i < 4 && alive; i++) {
+      for (let i = 0; i < 4 && alive && pbox('dialer.contact_info'); i++) {
         const { data, error } = await supabase.rpc('call_contact_info', { p_kind: 'queue', p_ref: contact.queue_id })
         if (!error && data) { setInfo(data); return }
         await sleep(1500)
@@ -429,7 +435,7 @@ function OutboundWork({ me }) {
     { label: 'Attempt', value: String((contact.attempts || 0) + (['preview', 'countdown'].includes(phase) ? 1 : 0)) },
   ]
 
-  const notReadyBtn = (
+  const notReadyBtn = DCFG.show.pause_after === false ? null : (
     <button onClick={() => setPauseAfter(v => !v)} aria-pressed={pauseAfter} title="No next call: you go Not ready when you save this call"
       style={{ ...S.btn, width: '100%', fontWeight: 700, borderColor: '#b45309', background: pauseAfter ? 'light-dark(#fef3c7, #393213)' : 'transparent', color: 'light-dark(#b45309, #e07524)' }}>
       {pauseAfter ? '✓ Going Not ready after this call (tap to undo)' : 'Not ready after this call'}

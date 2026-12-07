@@ -8,6 +8,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useVoice, CallButton } from '../lib/voice'
+import { usePageCfg, pbox } from '../lib/pageCfg'
+
+// Team directory setup (Admin settings › Configuration › Team directory) + boxes phonedir.* — Brittney 12/7.
+export const PHONEDIR_DEF = { filters: { all: true, agent: true, staff: true }, default_filter: 'agent', show: { recent: true, role: true, missing: true } }
 
 const STATUS_LABEL = { completed: 'Completed', answered: 'Completed', 'no-answer': 'No answer', busy: 'Busy', failed: 'Failed', canceled: 'Canceled', dialing: 'In progress' }
 const ROLE_FILTERS = [['all', 'Everyone'], ['agent', 'Agents'], ['staff', 'Staff']]
@@ -25,7 +29,12 @@ export default function Phone() {
   const [people, setPeople] = useState([])
   const [calls, setCalls] = useState([])
   const [search, setSearch] = useState('')
-  const [roleFilter, setRoleFilter] = useState('agent')
+  const pcfg = usePageCfg('phonedir_settings', PHONEDIR_DEF)
+  const [pick, setPick] = useState(null)
+  const filters = ROLE_FILTERS.filter(([k]) => pcfg.filters[k] !== false)
+  const roleFilter = pick || (filters.some(([k]) => k === pcfg.default_filter) ? pcfg.default_filter : (filters[0]?.[0] || 'all'))
+  const setRoleFilter = setPick
+  const canCall = pbox('phonedir.call')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -60,26 +69,26 @@ export default function Phone() {
           <h2 style={S.h2}>Directory</h2>
           <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
             <input placeholder="Search name or email" value={search} onChange={e => setSearch(e.target.value)} style={{ ...S.input, flex: 1, minWidth: 160 }} />
-            {ROLE_FILTERS.map(([k, l]) => (
+            {filters.length > 1 && filters.map(([k, l]) => (
               <button key={k} onClick={() => setRoleFilter(k)} style={{ ...S.chip, ...(roleFilter === k ? S.chipOn : {}) }}>{l}</button>
             ))}
           </div>
-          {missing > 0 && <div style={S.note}>{missing} {missing === 1 ? 'person has' : 'people have'} no phone on file yet — they'll appear once they complete the SMS consent form or an admin adds a number.</div>}
+          {pcfg.show.missing !== false && missing > 0 && <div style={S.note}>{missing} {missing === 1 ? 'person has' : 'people have'} no phone on file yet — they'll appear once they complete the SMS consent form or an admin adds a number.</div>}
           <div style={S.list}>
             {loading ? <div style={S.muted}>Loading…</div> : filtered.map(p => (
               <div key={p.profile_id} style={{ ...S.row, opacity: p.has_phone ? 1 : 0.55 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{p.full_name || p.email}</div>
-                  <div style={S.small}>{p.role}{p.has_phone ? '' : ' · no phone on file'}</div>
+                  <div style={S.small}>{pcfg.show.role !== false ? p.role : ''}{p.has_phone ? '' : `${pcfg.show.role !== false ? ' · ' : ''}no phone on file`}</div>
                 </div>
-                <CallButton profileId={p.profile_id} name={p.full_name} label="Call" hasPhone={p.has_phone} />
+                {canCall && <CallButton profileId={p.profile_id} name={p.full_name} label="Call" hasPhone={p.has_phone} />}
               </div>
             ))}
             {!loading && !filtered.length && <div style={S.muted}>No one matches.</div>}
           </div>
         </section>
 
-        <section>
+        {pcfg.show.recent !== false && <section>
           <h2 style={S.h2}>Recent calls</h2>
           <div style={S.list}>
             {calls.map(c => (
@@ -90,7 +99,7 @@ export default function Phone() {
                     {fmtDate(c.created_at)} · by {c.caller_name || 'someone'} · {STATUS_LABEL[c.status] || c.status}{c.duration_sec ? ` · ${fmtDur(c.duration_sec)}` : ''}
                   </div>
                 </div>
-                {c.to_profile_id
+                {!canCall ? null : c.to_profile_id
                   ? <CallButton profileId={c.to_profile_id} name={c.to_name} label="Call back" />
                   : voice?.canDialNumbers && c.typed_number
                     ? <button disabled={voice.busy} onClick={() => voice.callNumber(c.typed_number)} style={S.btnGhost}>Call back</button>
@@ -99,7 +108,7 @@ export default function Phone() {
             ))}
             {!calls.length && !loading && <div style={S.muted}>No calls yet.</div>}
           </div>
-        </section>
+        </section>}
       </div>
     </div>
   )

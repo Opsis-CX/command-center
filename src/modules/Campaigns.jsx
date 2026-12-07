@@ -15,6 +15,10 @@
 // ============================================================
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePageCfg, pbox } from '../lib/pageCfg'
+
+// Campaigns setup (Admin settings › Configuration › Campaigns) + boxes campaigns.* — Brittney 12/7. Old permission system = today's page.
+export const CAMPAIGNS_DEF = { tabs: { settings: true, agents: true, queue: true, results: true, hubspot: true } }
 
 // Uses whichever database this site is set to (live or staging) — never hard-code the live address.
 const FN_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`
@@ -88,7 +92,7 @@ export default function Campaigns() {
           <h1 className="page-title">Campaigns</h1>
           <p className="page-sub">Outbound calling campaigns. HubSpot (or a list upload) fills the queue; agents work it from the Dialer.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => { setSelId('new'); setTab('settings') }}>+ New campaign</button>
+        {pbox('campaigns.create') && <button className="btn btn-primary" onClick={() => { setSelId('new'); setTab('settings') }}>+ New campaign</button>}
       </div>
       {err && <div style={S.error}>{err}</div>}
 
@@ -127,7 +131,7 @@ export default function Campaigns() {
           <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, marginTop: 10 }}>
             <input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived
           </label>
-          <DncPanel clients={clients} />
+          {pbox('campaigns.queue') && <DncPanel clients={clients} />}
         </>
       )}
     </div>
@@ -140,7 +144,12 @@ function Stat({ n, l }) {
 
 function CampaignDetail({ campaign, clients, tab, setTab, onBack, onSaved }) {
   const isNew = !campaign
-  const tabs = isNew ? [['settings', 'Settings']] : [['settings', 'Settings'], ['agents', 'Agents'], ['queue', 'Queue'], ['results', 'Results'], ['hubspot', 'HubSpot']]
+  const pcfg = usePageCfg('campaigns_settings', CAMPAIGNS_DEF)
+  // A tab shows when it's on in Configuration and the person has its box. A new campaign always opens on Settings
+  // (seeing a campaign's settings comes with Open Campaigns; saving them needs "Change a campaign's settings").
+  const ok = (k) => pcfg.tabs[k] !== false && (k === 'settings' || pbox('campaigns.' + k))
+  const tabs = isNew ? [['settings', 'Settings']] : [['settings', 'Settings'], ['agents', 'Agents'], ['queue', 'Queue'], ['results', 'Results'], ['hubspot', 'HubSpot']].filter(([k]) => ok(k))
+  useEffect(() => { if (!isNew && tabs.length && !tabs.some(([k]) => k === tab)) setTab(tabs[0][0]) }, [isNew, tabs.map(t => t[0]).join(), tab]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
       <button onClick={onBack} style={{ ...S.btn, marginBottom: 12 }}>← All campaigns</button>
@@ -148,11 +157,12 @@ function CampaignDetail({ campaign, clients, tab, setTab, onBack, onSaved }) {
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
         {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ ...S.chip, ...(tab === k ? S.chipOn : {}) }}>{l}</button>)}
       </div>
-      {tab === 'settings' && <SettingsTab campaign={campaign} clients={clients} onSaved={onSaved} />}
-      {tab === 'agents' && !isNew && <AgentsTab campaign={campaign} />}
-      {tab === 'queue' && !isNew && <QueueTab campaign={campaign} />}
-      {tab === 'results' && !isNew && <ResultsTab campaign={campaign} />}
-      {tab === 'hubspot' && !isNew && <HubspotTab campaign={campaign} onSaved={onSaved} />}
+      {!isNew && tabs.length === 0 && <p className="page-sub">Nothing about this campaign is turned on for you.</p>}
+      {tab === 'settings' && (isNew || ok('settings')) && <SettingsTab campaign={campaign} clients={clients} onSaved={onSaved} />}
+      {tab === 'agents' && !isNew && ok('agents') && <AgentsTab campaign={campaign} />}
+      {tab === 'queue' && !isNew && ok('queue') && <QueueTab campaign={campaign} />}
+      {tab === 'results' && !isNew && ok('results') && <ResultsTab campaign={campaign} />}
+      {tab === 'hubspot' && !isNew && ok('hubspot') && <HubspotTab campaign={campaign} onSaved={onSaved} />}
     </div>
   )
 }
@@ -277,7 +287,8 @@ function SettingsTab({ campaign, clients, onSaved }) {
       <DispositionEditor value={defaultDispos} onChange={setDispos} />
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : campaign ? 'Save changes' : 'Create campaign'}</button>
+        {pbox(campaign ? 'campaigns.settings' : 'campaigns.create') ? <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : campaign ? 'Save changes' : 'Create campaign'}</button>
+          : <span className="page-sub" style={{ fontSize: 12.5 }}>View only — you don’t have the “Change a campaign’s settings” box.</span>}
         {msg && <span style={{ fontSize: 13 }}>{msg}</span>}
       </div>
     </div>
