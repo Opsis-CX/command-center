@@ -55,6 +55,7 @@ export const ADMIN_NAV = [
     { to: '/inbound/setup', tab: '/inbound', key: 'inbound.setup', label: 'Inbound (Telephony)', perm: '__admin', edit: ['inbound.setup_edit'] },
     { to: '/phone/setup', tab: '/phone', key: 'phonedir.setup', label: 'Team directory (Telephony)', perm: '__admin', edit: ['phonedir.setup_edit'] },
     { to: '/web-chat/setup', tab: '/web-chat', key: 'webchat.setup', label: 'Web Chat (Telephony)', perm: '__admin', edit: ['webchat.setup_edit'] },
+    { to: '/client-reports/setup', tab: '/w/reporting', key: 'clientrpt.setup', label: 'Client reports', perm: '__admin', edit: ['clientrpt.setup_edit'] },
     { to: '/tasks/setup', tab: '/w/tasks', key: 'cftasks.setup', label: 'Client follow-up tasks', perm: '__admin', edit: ['cftasks.setup_edit'] },
     { to: '/finance/setup', tab: '/finance', key: 'finance.setup', label: 'Finance (Business)', perm: '__admin', edit: ['finance.setup_edit'] },
     { to: '/submit-purchase/setup', tab: '/submit-purchase', key: 'purchase.setup', label: 'Submit a purchase (Business)', perm: '__admin', edit: ['purchase.setup_edit'] },

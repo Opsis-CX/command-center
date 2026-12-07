@@ -211,6 +211,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       callbacksExport: !embedded || opsPerm('callbacks.export'),
       // 12/7: Configuration › Card capture and the Card capture boxes (Command Center only)
       // Tasks (Brittney 12/7): Configuration › Client follow-up tasks + tasks.* boxes, Command Center only.
+      // Client reports (Brittney 12/7): Configuration › Client reports + clientrpt.* boxes, Command Center only.
+      reportsCfg: embedded ? supabase.from('clientrpt_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => data?.cfg || null) : null,
+      rptDownload: !embedded || opsPerm('clientrpt.download'), rptExport: !embedded || opsPerm('clientrpt.export'), rptTrans: !embedded || opsPerm('clientrpt.transcripts'),
       tasksCfg: embedded ? supabase.from('tasks_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => data?.cfg || null) : null,
       taskWork: !embedded || opsPerm('cftasks.work'), taskAssign: !embedded || opsPerm('cftasks.assign'), taskRules: !embedded || opsPerm('cftasks.rules'),
       taskDue: !embedded || opsPerm('cftasks.due'), taskAi: !embedded || opsPerm('cftasks.ai'),

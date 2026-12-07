@@ -4011,6 +4011,12 @@ export function mountOpsisQA(ROOT, cfg) {
 
   // ---------- Reporting & exports (same options as the classic portal) ----------
   var RP = { sc: null, bill: null, key: '', busy: '', n: 0, scope: 'notbooked', allTypes: false, trans: false, agent: '', team: '', csr: '' };
+  // Client reports setup + boxes (Brittney 12/7): Command Center embed only (CFG.reportsCfg / CFG.rpt* flags). GarageCo's portal
+  // sends none of these, so its Reporting page is unchanged.
+  var RPCFG = null;
+  function rpOn(g, k) { return !RPCFG || !RPCFG[g] || RPCFG[g][k] !== false; }
+  var RP_DL = CFG.rptDownload !== false, RP_EXP = CFG.rptExport !== false, RP_TR = CFG.rptTrans !== false;
+  if (CFG.reportsCfg) CFG.reportsCfg.then(function (c) { if (!c) return; RPCFG = c; if (S && S.view === 'reporting') { try { drawReporting(); } catch (e) { /* not mounted yet */ } } }).catch(function () {});
   var RP_SCOPES = [['notbooked', 'Revenue opportunities — not booked', 'The list to check against your CRM. Includes customer name and phone.'], ['opps', 'All revenue opportunities', 'Booked and not booked.'], ['all', 'All scored calls', 'Every call the AI scored.']];
   var RP_COLS = ['call_date', 'call_time', 'recording_link', 'brand', 'agent', 'customer_name', 'customer_phone', 'customer_phone_10', 'customer_state', 'direction', 'duration_sec', 'call_type',
     'call_leg', 'leg_no', 'legs', 'transferred', 'journey', 'customer_type', 'commercial', 'opportunity', 'outcome', 'not_booked_reason', 'fcr', 'first_person_resolution', 'sentiment', 'sentiment_score',
@@ -4342,7 +4348,7 @@ export function mountOpsisQA(ROOT, cfg) {
     Promise.all([api(Object.assign({ action: 'scorecards' }, rpWin())), Promise.resolve(null)]).then(function (r) { if (tok !== T) return; RP.sc = r[0] || {}; RP.bill = r[1]; RP.key = key; drawReporting(); })
       .catch(function (e) { if (tok === T && $('rpwrap')) $('rpwrap').innerHTML = errBox(e); });
   }
-  function rpBtns(id) { return '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sel" data-act="rpdl" data-r="' + id + '" data-f="pdf"' + (RP.busy ? ' disabled' : '') + '>PDF</button><button class="sel" data-act="rpdl" data-r="' + id + '" data-f="xlsx"' + (RP.busy ? ' disabled' : '') + '>Excel</button><button class="sel" data-act="rpdl" data-r="' + id + '" data-f="csv"' + (RP.busy ? ' disabled' : '') + '>CSV</button></div>'; }
+  function rpBtns(id) { if (!RP_DL) return ''; return '<div style="display:flex;gap:6px;flex-wrap:wrap">' + [['pdf', 'PDF'], ['xlsx', 'Excel'], ['csv', 'CSV']].filter(function (f) { return rpOn('formats', f[0]); }).map(function (f) { return '<button class="sel" data-act="rpdl" data-r="' + id + '" data-f="' + f[0] + '"' + (RP.busy ? ' disabled' : '') + '>' + f[1] + '</button>'; }).join('') + '</div>'; }
   function drawReporting() {
     var w = $('rpwrap'); if (!w || !RP.sc) return; var sc = RP.sc;
     var brands = (sc.brands || []).map(function (b) { return b.brand; }).filter(function (b) { return b && b !== '—'; }).sort();
@@ -4350,12 +4356,12 @@ export function mountOpsisQA(ROOT, cfg) {
     var agents = (sc.agents || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name) || a.brand.localeCompare(b.brand); });
     if (!RP.csr || !agents.some(function (a) { return a.name + '|||' + a.brand === RP.csr; })) RP.csr = agents.length ? agents[0].name + '|||' + agents[0].brand : '';
     var names = agents.map(function (a) { return a.name; }).filter(function (n, i, L) { return L.indexOf(n) === i; });
-    var row = function (title, sub, ctl, id) { return '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding:14px 0;border-top:1px solid var(--line2)"><div style="flex:1 1 260px"><b>' + title + '</b><div class="mut" style="font-size:12.5px;margin-top:2px">' + sub + '</div>' + (ctl || '') + '</div>' + rpBtns(id) + '</div>'; };
+    var row = function (title, sub, ctl, id) { if (!rpOn('reports', id)) return ''; return '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding:14px 0;border-top:1px solid var(--line2)"><div style="flex:1 1 260px"><b>' + title + '</b><div class="mut" style="font-size:12.5px;margin-top:2px">' + sub + '</div>' + (ctl || '') + '</div>' + rpBtns(id) + '</div>'; };
     var exp = '<div class="oq-card" style="flex:1 1 380px;align-self:flex-start"><h2 class="ttl">Export Calls</h2><p class="sub">A spreadsheet of every matching call — date, a link to hear the recording, brand, CSR, customer, outcome, score, each step and the AI’s notes. Uses the date range and brands at the top.</p>' +
       '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px" role="radiogroup" aria-label="Which calls">' + RP_SCOPES.map(function (s) { return '<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid ' + (RP.scope === s[0] ? '#14302A' : 'var(--line2)') + ';border-radius:10px;cursor:pointer"><input type="radio" name="rpscope" data-rpscope="' + s[0] + '"' + (RP.scope === s[0] ? ' checked' : '') + ' style="margin-top:3px;accent-color:#14302A"><span><b style="font-size:13.5px">' + s[1] + '</b><span class="mut" style="display:block;font-size:12px">' + s[2] + '</span></span></label>'; }).join('') + '</div>' +
       '<div style="margin-top:12px"><label class="l" for="rpag">CSR</label><select id="rpag" class="oq-field" data-rpagent><option value="">All CSRs</option>' + names.map(function (n) { return '<option' + (RP.agent === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></div>' +
       '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input type="checkbox" style="accent-color:#14302A" data-rptypes' + (RP.allTypes ? ' checked' : '') + '> Include voicemail, IVR, wrong-number and spam calls</label>' +
-      '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" style="accent-color:#14302A" data-rptrans' + (RP.trans ? ' checked' : '') + '> Include full transcripts <span class="mut" style="font-size:12px">(bigger file, slower)</span></label>' +
+      (!(RP_TR && rpOn('show', 'transcripts')) ? '' : '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" style="accent-color:#14302A" data-rptrans' + (RP.trans ? ' checked' : '') + '> Include full transcripts <span class="mut" style="font-size:12px">(bigger file, slower)</span></label>') +
       '<button class="sel btnd" data-act="rpexport" style="margin-top:14px;width:100%;justify-content:center"' + (RP.busy ? ' disabled' : '') + '>' + (RP.busy === 'export' ? 'Preparing… ' + RP.n.toLocaleString() + ' calls' : 'Download CSV') + '</button>' +
       '<div class="mut" style="font-size:12px;margin-top:8px">' + esc(rpFilterText()) + '</div></div>';
     var reps = '<div class="oq-card" style="flex:999 1 480px;align-self:flex-start"><h2 class="ttl">Scorecard Reports</h2><p class="sub">Download as PDF, Excel or CSV. ' + esc(rpFilterText()) + '.</p><div style="margin-top:8px">' +
@@ -4363,17 +4369,18 @@ export function mountOpsisQA(ROOT, cfg) {
       (brands.length ? row('Brand one-pager', 'The executive summary for one brand, plus its call flow step by step and what callers wanted.', brands.length > 1 ? '<select class="oq-field" data-rpteam aria-label="Brand" style="margin-top:8px;max-width:280px">' + brands.map(function (b) { return '<option' + (RP.team === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select>' : '', 'team') : '') +
       (agents.length ? row('CSR scorecard', 'One CSR’s roll-up: headline numbers, the call flow step by step and what to coach. Excel and CSV also list every call.', '<select class="oq-field" data-rpcsr aria-label="CSR" style="margin-top:8px;max-width:280px">' + agents.map(function (a) { var k = a.name + '|||' + a.brand; return '<option value="' + esc(k) + '"' + (RP.csr === k ? ' selected' : '') + '>' + esc(a.name) + (LOCK ? '' : ' — ' + esc(a.brand)) + '</option>'; }).join('') + '</select>', 'csr') : '') +
       row('Human vs AI CSRs', 'Your CSRs next to the AI CSRs, by brand.', '', 'hai') +
-      '<div style="padding:14px 0;border-top:1px solid var(--line2)"><b>Weekly call-flow scorecard</b><div class="mut" style="font-size:12.5px;margin-top:2px">Every CSR on every call-flow step for one week, colour-coded, with the change vs the week before. Pick the Monday the week starts.</div>' +
-      '<div class="row" style="gap:8px;margin-top:8px;align-items:center"><label class="sr" for="rpwk">Week starting</label><input id="rpwk" type="date" class="oq-field" style="max-width:170px" value="' + esc(RP.week || lastMon()) + '">' + (brands.length > 1 ? '<select class="oq-field" id="rpwkb" aria-label="Brand" style="max-width:240px"><option value="">Every brand</option>' + brands.map(function (b) { return '<option' + (RP.wkb === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select>' : '') + '<button class="sel" data-act="rpweek"' + (RP.busy ? ' disabled' : '') + '>Preview PDF</button></div></div>' +
+      (!(RP_DL && rpOn('reports', 'weekly')) ? '' : '<div style="padding:14px 0;border-top:1px solid var(--line2)"><b>Weekly call-flow scorecard</b><div class="mut" style="font-size:12.5px;margin-top:2px">Every CSR on every call-flow step for one week, colour-coded, with the change vs the week before. Pick the Monday the week starts.</div>' +
+      '<div class="row" style="gap:8px;margin-top:8px;align-items:center"><label class="sr" for="rpwk">Week starting</label><input id="rpwk" type="date" class="oq-field" style="max-width:170px" value="' + esc(RP.week || lastMon()) + '">' + (brands.length > 1 ? '<select class="oq-field" id="rpwkb" aria-label="Brand" style="max-width:240px"><option value="">Every brand</option>' + brands.map(function (b) { return '<option' + (RP.wkb === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select>' : '') + '<button class="sel" data-act="rpweek"' + (RP.busy ? ' disabled' : '') + '>Preview PDF</button></div></div>') +
       '<div class="mut" style="font-size:12.5px;padding-top:14px;border-top:1px solid var(--line2)">Need one call? Open it in Call reviews and choose <b>Print / save PDF</b>.</div></div></div>';
     var bc = null; // billing statement removed from the client portal (Becky, 2026-10-26)
+    if (!(RP_EXP && rpOn('show', 'export'))) exp = '';
     w.innerHTML = '<div class="row" style="align-items:flex-start">' + exp + reps + '</div>' + (bc ? '<div class="row" style="margin-top:16px">' + bc + '</div>' : '') + '<div id="exaudit"></div>';
     exAuditCard();
   }
   // Ask-panel downloads (2026-11-05): the AI returns { report, format, brand, agent, scope, start, end }; the file is built here
   // with the Reporting page's own builders, for the date range at the top of the page (the AI is told to use that range).
   function askDownload(dl) {
-    if (!dl || RP.busy) return;
+    if (!dl || RP.busy || !RP_DL) return;
     if (dl.start !== S.start || dl.end !== S.end) { toast('The dates at the top changed. Ask again for a download of the new range.'); return; }
     var bset = dl.report === 'brand' && dl.brand && !S.brands.length ? [dl.brand] : (S.brands.length ? S.brands : null);
     var key = S.start + '|' + S.end + '|' + (bset || []).join(',');
@@ -4393,13 +4400,14 @@ export function mountOpsisQA(ROOT, cfg) {
         if (!ag.length) { toast('No scored calls for ' + dl.agent + ' in this date range'); return; }
         RP.csr = ag[0].name + '|||' + ag[0].brand; rpDownload('csr', dl.format); return;
       }
-      if (dl.report === 'calls') { RP.scope = dl.scope || 'notbooked'; RP.agent = dl.agent || ''; RP.allTypes = false; RP.trans = false; rpExport(); return; }
+      if (dl.report === 'calls') { if (!RP_EXP) return; RP.scope = dl.scope || 'notbooked'; RP.agent = dl.agent || ''; RP.allTypes = false; RP.trans = false; rpExport(); return; }
       rpDownload(dl.report === 'human_vs_ai' ? 'hai' : 'exec', dl.format);
     }).catch(function (e) { toast(e.message || 'Couldn’t build that download. Try again.'); });
   }
   function rpExport() {
     if (RP.busy) return; RP.busy = 'export'; RP.n = 0; drawReporting();
     var tick = function (n) { RP.n = n; var b = document.querySelector('#oqa [data-act="rpexport"]'); if (b) b.textContent = 'Preparing… ' + n.toLocaleString() + ' calls'; };
+    if (!RP_TR) RP.trans = false;
     rpPull({ scope: RP.scope, agent: RP.agent || null, all_types: RP.allTypes, transcript: RP.trans }, tick).then(function (rows) {
       RP.busy = ''; drawReporting();
       if (!rows.length) { toast('No calls match these filters'); return; }
@@ -6910,17 +6918,17 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'kbdelno') { KBS.del = null; drawKb(); }
       else if (a === 'kbdelyes') { kbWrite({ op: 'remove', id: KBS.list[+d.i].id }, 'Removed', el); }
       else if (a === 'kbadd') { var t3 = $('kbt').value.trim(), b3 = $('kbb').value.trim(); if (!t3 || !b3) { toast('Add a title and the details'); return; } kbWrite({ op: 'add', title: t3, category: $('kbc').value, body: b3 }, 'Added — used when scoring new calls', el); }
-      else if (a === 'rpexport') { rpExport(); }
+      else if (a === 'rpexport') { if (RP_EXP) rpExport(); }
       else if (a === 'mnbucket') { MN.bucket = MN.bucket === +d.i ? null : +d.i; drawMoney(); }
       else if (a === 'jvedit') { MN.edit = d.jt; drawMoney(); var jv = $('jvv'); if (jv) jv.focus(); }
       else if (a === 'jvcancel') { MN.edit = null; drawMoney(); }
       else if (a === 'jvsave') { jvSave(d.jt); }
-      else if (a === 'rpdl') { rpDownload(d.r, d.f); }
+      else if (a === 'rpdl') { if (RP_DL) rpDownload(d.r, d.f); }
       else if (a === 'askexp') { askExport(+d.mi, d.fmt); }
       else if (a === 'sessbuild') { sessOpen(d.sa); }
       else if (a === 'sessexp') { var sa = d.sa; if (SESS[sa]) askExport(null, 'pdf', SESS[sa]); else api({ action: 'coachplan', op: 'get', agent: sa }).then(function (r) { if (r && r.plan) { SESS[sa] = sessMsg(r.plan); sessLabel(sa); askExport(null, 'pdf', SESS[sa]); } else toast('Build the session first, then export it here.'); }).catch(function () { toast('Couldn’t load the session. Try again.'); }); }
       else if (a === 'askdl') { var am = S.ask.msgs[+d.mi]; if (am && am.downloads) askDownload(am.downloads[+d.di]); }
-      else if (a === 'rpweek') { var wk0 = ($('rpwk') || {}).value || lastMon(); RP.week = wk0; RP.wkb = ($('rpwkb') || {}).value || ''; var ww = pdfWin(); if (ww) { RP.busy = 'week'; drawReporting(); opWeek(ww, wk0, RP.wkb || (LOCK || null)).then(function () { RP.busy = ''; drawReporting(); }).catch(function (e) { try { ww.close(); } catch (x) {} RP.busy = ''; drawReporting(); toast(e.message || 'Couldn’t build that report.'); }); } }
+      else if (a === 'rpweek' && RP_DL) { var wk0 = ($('rpwk') || {}).value || lastMon(); RP.week = wk0; RP.wkb = ($('rpwkb') || {}).value || ''; var ww = pdfWin(); if (ww) { RP.busy = 'week'; drawReporting(); opWeek(ww, wk0, RP.wkb || (LOCK || null)).then(function () { RP.busy = ''; drawReporting(); }).catch(function (e) { try { ww.close(); } catch (x) {} RP.busy = ''; drawReporting(); toast(e.message || 'Couldn’t build that report.'); }); } }
       else if (a === 'qsinsedit') { QSE.ins = true; drawQs(); }
       else if (a === 'prstart') { if (CFG.practiceTake === false && S.view === 'practice') { toast('You don’t have the box to take practice calls.'); return; } prStart(d.id); }
       else if (AC_ACTS[a] && CFG[AC_ACTS[a]] === false) { toast('You don’t have the box for that.'); }   // 12/7 AI CSR boxes

@@ -372,3 +372,15 @@ export const HIRING_SPEC = {
     { key: 'show', title: 'Also on the page', items: [['hold_filter', 'On hold filter'], ['screened', 'Show screened-out switch'], ['login_location', 'Last login location', 'On a candidate’s details']] },
   ],
 }
+
+export const CLIENTRPT_SPEC = {
+  title: 'Client reports', crumb: 'Admin settings › Configuration',
+  note: 'Client reports stays exactly as it looks today. Turned off for Opsis CX in Tools on/off. GarageCo’s portal is untouched.',
+  table: 'clientrpt_settings', save: 'clientrpt_settings_save', editBox: 'clientrpt.setup_edit', historyBox: 'clientrpt.setup_history',
+  defaults: { reports: { exec: true, team: true, csr: true, hai: true, weekly: true }, formats: { pdf: true, xlsx: true, csv: true }, show: { export: true, transcripts: true } },
+  groups: [
+    { key: 'reports', title: 'Scorecard reports', items: [['exec', 'Executive summary'], ['team', 'Brand one-pager'], ['csr', 'CSR scorecard'], ['hai', 'Human vs AI CSRs'], ['weekly', 'Weekly call-flow scorecard']] },
+    { key: 'formats', title: 'Download as', items: [['pdf', 'PDF'], ['xlsx', 'Excel'], ['csv', 'CSV']] },
+    { key: 'show', title: 'Export calls', items: [['export', 'Export calls card', 'A spreadsheet of every matching call'], ['transcripts', '“Include full transcripts” option']] },
+  ],
+}
