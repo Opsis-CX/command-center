@@ -20,7 +20,7 @@ const blank = { name: '', description: '' }
 export default function Pools() {
   const can = {
     create: hasPerm('pools.create'), edit: hasPerm('pools.edit'), members: hasPerm('pools.members'),
-    hide: hasPerm('pools.hide'), history: hasPerm('pools.history'), schedules: hasPerm('pools.schedules'),
+    hide: hasPerm('pools.hide'), history: hasPerm('pools.history'), schedules: hasPerm('pools.schedules'), chat: hasPerm('pools.chat'), kb: hasPerm('pools.kb'),
   }
   const [pools, setPools] = useState([])
   const [members, setMembers] = useState([])
@@ -32,6 +32,11 @@ export default function Pools() {
   const [mine, setMine] = useState({ all: false, clients: [], projects: [] })
   const [schedules, setSchedules] = useState([])
   const [invites, setInvites] = useState([])
+  const [channels, setChannels] = useState([])
+  const [chanInv, setChanInv] = useState([])
+  const [folders, setFolders] = useState([])
+  const [kbGrants, setKbGrants] = useState([])
+  const [useQ, setUseQ] = useState('')
   const [selId, setSelId] = useState(null)   // pool id, or 'new'
   const [draft, setDraft] = useState(null)
   const [open, setOpen] = useState({})
@@ -44,7 +49,7 @@ export default function Pools() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
-    const [po, pm, pr, cl, pj, my, t, sc, sp] = await Promise.all([
+    const [po, pm, pr, cl, pj, my, t, sc, sp, ch, cp, kf, kg] = await Promise.all([
       supabase.from('pools').select('*').order('name'),
       supabase.from('pool_members').select('pool_id, profile_id'),
       supabase.from('profiles').select('id, full_name, job_title, role').eq('is_active', true).is('client_id', null).order('full_name'),
@@ -54,10 +59,15 @@ export default function Pools() {
       loadAccountTags(),
       supabase.from('schedules').select('id, week_start_date, status, client_id, project_id, call_type_id').order('week_start_date', { ascending: false }),
       supabase.from('schedule_pools').select('schedule_id, pool_id'),
+      supabase.from('channels').select('id, name, is_dm, schedule_id, support_line_id').eq('is_dm', false).order('name'),
+      supabase.from('channel_pools').select('channel_id, pool_id'),
+      supabase.from('kb_folders').select('id, name, parent_id').order('name'),
+      supabase.from('kb_grants').select('object_id, principal_id').eq('object_type', 'folder').eq('principal_type', 'pool'),
     ])
     setPools(po.data || []); setMembers(pm.data || []); setPeople(pr.data || []); setClients(cl.data || []); setProjects(pj.data || [])
     setMine(my.data || { all: false, clients: [], projects: [] }); setTags(t.tags); setByPerson(t.byPerson)
     setSchedules(sc.data || []); setInvites(sp.data || [])
+    setChannels((ch.data || []).filter(c => !c.support_line_id)); setChanInv(cp.data || []); setFolders(kf.data || []); setKbGrants(kg.data || [])
     return po.data || []
   }, [])
   useEffect(() => { load() }, [load])
@@ -107,6 +117,15 @@ export default function Pools() {
       on ? `Added ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.` : 'Removed.')
     if (res) { setAddPick(new Set()); await load() }
   }
+  const setChannel = async (channelId, on) => {
+    const res = await run(() => supabase.rpc('channel_pool_set', { p_channel: channelId, p_pool: sel.id, p_on: on }), on ? 'Added to the channel.' : 'Taken out of the channel.')
+    if (res) await load()
+  }
+  const setFolder = async (folderId, on) => {
+    const res = await run(() => supabase.rpc('kb_pool_folder_set', { p_folder: folderId, p_pool: sel.id, p_on: on }), on ? 'Folder shared with the pool.' : 'Folder taken away.')
+    if (res) await load()
+  }
+  const folderPath = (f) => { const names = []; let x = f, hops = 0; while (x && hops++ < 8) { names.unshift(x.name); x = folders.find(y => y.id === x.parent_id) } return names.join(' › ') }
   const setInvite = async (scheduleId, on) => {
     const res = await run(() => supabase.rpc('schedule_pool_set', { p_schedule: scheduleId, p_pool: sel.id, p_on: on }), on ? 'Invited to the schedule.' : 'Taken off the schedule.')
     if (res) await load()
@@ -152,7 +171,9 @@ export default function Pools() {
   const invitedIds = sel ? invites.filter(i => i.pool_id === sel.id).map(i => i.schedule_id) : []
   const histText = (h) => ({ created: 'created the pool', changed: 'changed the pool', hidden: 'hid the pool', restored: 'brought it back',
     members_added: `added ${(h.detail?.people || []).length} member(s)`, members_removed: `removed ${(h.detail?.people || []).length} member(s)`,
-    schedule_invited: 'invited it to a schedule', schedule_removed: 'took it off a schedule' }[h.kind] || h.kind)
+    schedule_invited: 'invited it to a schedule', schedule_removed: 'took it off a schedule',
+    channel_invited: 'added it to a chat channel', channel_removed: 'took it out of a chat channel',
+    kb_folder_added: 'shared a knowledge base folder with it', kb_folder_removed: 'took away a knowledge base folder' }[h.kind] || h.kind)
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -245,7 +266,32 @@ export default function Pools() {
                   ))}
                   {!can.schedules && <span className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to invite pools to schedules.</span>}
                 </div>
-                <div className="page-sub" style={{ fontSize: 12.5 }}>Knowledge base folders, chat, polls, courses, certifications and the dialer will be able to use pools next.</div>
+                <div style={{ display: 'grid', gap: 6, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+                  <b style={{ fontSize: 13.5 }}>Chat channels</b>
+                  <span className="page-sub" style={{ fontSize: 12.5 }}>Everyone in the pool is added to the channel, and taken out when they leave the pool. People added by hand stay.</span>
+                  <input style={{ ...inp, maxWidth: 260 }} placeholder="Search channels and folders…" value={useQ} onChange={e => setUseQ(e.target.value)} aria-label="Search channels and folders" />
+                  <div style={{ maxHeight: 180, overflow: 'auto', display: 'grid', gap: 4 }}>
+                    {channels.filter(c => chanInv.some(i => i.channel_id === c.id && i.pool_id === sel.id) || !useQ || (c.name || '').toLowerCase().includes(useQ.toLowerCase())).slice(0, 60).map(c => (
+                      <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5 }}>
+                        <input type="checkbox" disabled={!can.chat || busy} checked={chanInv.some(i => i.channel_id === c.id && i.pool_id === sel.id)} onChange={e => setChannel(c.id, e.target.checked)} />#{c.name}
+                      </label>
+                    ))}
+                  </div>
+                  {!can.chat && <span className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to add pools to channels.</span>}
+                </div>
+                <div style={{ display: 'grid', gap: 6, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+                  <b style={{ fontSize: 13.5 }}>Knowledge base folders</b>
+                  <span className="page-sub" style={{ fontSize: 12.5 }}>Members can open and download what's in the folder (and the folders inside it). Agents also see open folders for the clients and projects whose schedules they're on; locked folders need to be shared here.</span>
+                  <div style={{ maxHeight: 200, overflow: 'auto', display: 'grid', gap: 4 }}>
+                    {folders.filter(f => kbGrants.some(g => g.object_id === f.id && g.principal_id === sel.id) || !useQ || folderPath(f).toLowerCase().includes(useQ.toLowerCase())).slice(0, 80).map(f => (
+                      <label key={f.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5 }}>
+                        <input type="checkbox" disabled={!can.kb || busy} checked={kbGrants.some(g => g.object_id === f.id && g.principal_id === sel.id)} onChange={e => setFolder(f.id, e.target.checked)} />{folderPath(f)}
+                      </label>
+                    ))}
+                  </div>
+                  {!can.kb && <span className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to share folders with pools.</span>}
+                </div>
+                <div className="page-sub" style={{ fontSize: 12.5 }}>Polls, courses, certifications and the dialer will be able to use pools next.</div>
               </div>
             )}
 

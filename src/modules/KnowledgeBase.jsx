@@ -794,22 +794,23 @@ const presetsFor = (t) => { const all = actsFor(t), pick = (f) => all.filter(f)
   const editor = [...contrib, ...pick(k => k === 'publish' || k === 'edit_folder' || k.startsWith('move_') || k.startsWith('delete_'))]
   return [['viewer', 'Can view', see], ['contrib', 'Can contribute', contrib], ['editor', 'Can edit & organize', editor], ['full', 'Full control', all]] }
 const presetOfT = (acts, t) => (presetsFor(t).find(p => p[2].length === acts.length && p[2].every(a => acts.includes(a))) || ['custom'])[0]
-const PTYPES = [['everyone', 'Everyone'], ['role', 'Role'], ['team', 'Team / tag'], ['person', 'Person'], ['client', "A client's people"], ['project', "A project's people"]]
+const PTYPES = [['everyone', 'Everyone'], ['role', 'Role'], ['team', 'Team / tag'], ['pool', 'Pool (agents)'], ['person', 'Person'], ['client', "A client's people"], ['project', "A project's people"]]
 function AccessModal({ ctx, objType, objId, name, onClose }) {
   const { kb, reload } = ctx
   const table = { section: 'kb_sections', folder: 'kb_folders', article: 'kb_articles', file: 'kb_files' }[objType]
   const [restricted, setRestricted] = useState(null), [rows, setRows] = useState(null), [orig, setOrig] = useState([])
-  const [opts, setOpts] = useState({ role: [], team: [], person: [], client: [], project: [] })
+  const [opts, setOpts] = useState({ role: [], team: [], pool: [], person: [], client: [], project: [] })
   const [add, setAdd] = useState({ type: 'role', id: '', preset: 'viewer' })
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [open, setOpen] = useState(null)
   useEffect(() => { (async () => {
-    const [o, g, r, t, p] = await Promise.all([supabase.from(table).select('restricted').eq('id', objId).maybeSingle(), supabase.from('kb_grants').select('*').eq('object_type', objType).eq('object_id', objId),
+    const [o, g, r, t, p, pl] = await Promise.all([supabase.from(table).select('restricted').eq('id', objId).maybeSingle(), supabase.from('kb_grants').select('*').eq('object_type', objType).eq('object_id', objId),
       supabase.from('access_roles').select('id, name').is('archived_at', null).order('sort'), supabase.from('tags').select('id, name, namespace').order('namespace').order('name'),
-      supabase.from('profiles').select('id, full_name').eq('is_active', true).order('full_name')])
+      supabase.from('profiles').select('id, full_name').eq('is_active', true).order('full_name'),
+      supabase.from('pools').select('id, name').is('archived_at', null).order('name')])
     if (g.error) { setErr("You don't have permission to manage access here."); setRows([]); return }
     setRestricted(!!o.data?.restricted); setRows((g.data || []).map(x => ({ ...x, actions: x.principal_type === 'legacy_role' ? x.actions : expandActs(x.actions, objType) }))); setOrig(g.data || [])
     setOpts({ role: (r.data || []).map(x => ({ id: x.id, name: x.name })), team: (t.data || []).map(x => ({ id: x.id, name: `${x.namespace ? x.namespace[0].toUpperCase() + x.namespace.slice(1) + ': ' : ''}${x.name}` })),
-      person: (p.data || []).map(x => ({ id: x.id, name: x.full_name })), client: kb.clients, project: kb.projects })
+      person: (p.data || []).map(x => ({ id: x.id, name: x.full_name })), pool: (pl.data || []).map(x => ({ id: x.id, name: x.name })), client: kb.clients, project: kb.projects })
   })() }, [objType, objId]) // eslint-disable-line react-hooks/exhaustive-deps
   const label = (g) => g.principal_type === 'everyone' ? 'Everyone' : g.principal_type === 'legacy_role' ? `Old job role: ${g.principal_id}` :
     `${PTYPES.find(x => x[0] === g.principal_type)?.[1]}: ${(opts[g.principal_type] || []).find(o => o.id === g.principal_id)?.name || '…'}`

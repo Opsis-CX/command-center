@@ -476,7 +476,7 @@ export default function AccessPermissions() {
   // 12/3: "Client & project access" (the fence) sits between Roles and People; View as history has its own box
   const canFence = hasPerm('admin.fence_view') || hasPerm('admin.fence_edit') || hasPerm('admin.ws_access_view') || hasPerm('admin.ws_access_edit')
   // 12/4: Pools (agent side) between Client & project access and People; Account tags sit on the People tab
-  const canPools = ['pools.view', 'pools.create', 'pools.edit', 'pools.covers', 'pools.members', 'pools.hide', 'pools.history', 'pools.schedules'].some(k => hasPerm(k))
+  const canPools = ['pools.view', 'pools.create', 'pools.edit', 'pools.covers', 'pools.members', 'pools.hide', 'pools.history', 'pools.schedules', 'pools.chat', 'pools.kb'].some(k => hasPerm(k))
   const canTags = hasPerm('tags.manage') || hasPerm('tags.assign')
   const tabs = [['roles', '🛡️ Roles'], ...(canFence ? [['fence', '🏢 Client & project access']] : []), ...(canPools ? [['pools', '🧩 Pools']] : []), ...((canPeople || canTags) ? [['people', '👥 People']] : []),
     ...(hasPerm('admin.audit') ? [['history', '📜 History']] : []), ...(hasPerm('viewas.history') ? [['viewas', '👁️ View as history']] : [])]
