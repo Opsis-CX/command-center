@@ -214,6 +214,14 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       cardAgents: !embedded || opsPerm('cardcap.csrs'),
       cardCalls: !embedded || opsPerm('cardcap.calls'),
       cardExport: !embedded || opsPerm('cardcap.export'),
+      // 12/7: Configuration › Price talk / › Revenue and their boxes (Command Center only)
+      priceCfg: embedded ? supabase.from('pricetalk_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => data?.cfg || null) : null,
+      priceAgents: !embedded || opsPerm('pricetalk.csrs'),
+      priceCalls: !embedded || opsPerm('pricetalk.calls'),
+      priceExport: !embedded || opsPerm('pricetalk.export'),
+      moneyCfg: embedded ? supabase.from('revenue_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => data?.cfg || null) : null,
+      moneyCalls: !embedded || opsPerm('revenue.calls'),
+      moneyExport: !embedded || opsPerm('revenue.export'),
       clientId,
       role: csrSelf ? 'csr' : me.role,
       brandLock: csrSelf ? me.brand : me.brand_lock,
@@ -356,8 +364,8 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         const { error } = await supabase.rpc(embedded ? 'qa_callback_owner_set_cc' : 'qa_callback_owner_set', { p_client: clientId || me.client, p_brand: brand, p_emails: emails })
         if (error) throw new Error(error.message || 'Could not save.')
       },
-      infoFirst: csrSelf ? null : async ({ end, brands }) => {
-        const { data, error } = await supabase.rpc('qa_info_first_trend', { p_client: clientId || me.client, p_to: end, p_weeks: 8, p_brands: brands && brands.length ? brands : null })
+      infoFirst: csrSelf ? null : async ({ end, brands, weeks }) => {
+        const { data, error } = await supabase.rpc('qa_info_first_trend', { p_client: clientId || me.client, p_to: end, p_weeks: weeks || 8, p_brands: brands && brands.length ? brands : null })
         if (error) throw new Error(error.message)
         return data
       },

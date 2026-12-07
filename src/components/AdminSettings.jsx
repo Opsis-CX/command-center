@@ -33,6 +33,8 @@ export const ADMIN_NAV = [
     { to: '/supervisor/setup', tab: '/w/supervisor', key: 'supervisor.setup', label: 'Supervisor', perm: '__admin', edit: ['supervisor.setup_basics', 'supervisor.setup_roles', 'supervisor.setup_sections', 'supervisor.setup_live', 'supervisor.setup_agents', 'supervisor.setup_lines', 'supervisor.setup_storm', 'supervisor.setup_reset'] },
     { to: '/chat/setup', tab: '/chat', key: 'chat.setup', label: 'Chat', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
     { to: '/help/setup', tab: '/help', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
+    { to: '/price-talk/setup', tab: '/w/pricetalk', key: 'pricetalk.setup', label: 'Price talk (Call QA)', perm: '__admin', edit: ['pricetalk.setup_edit'] },
+    { to: '/revenue/setup', tab: '/w/money', key: 'revenue.setup', label: 'Revenue (Call QA)', perm: '__admin', edit: ['revenue.setup_edit'] },
     { to: '/card-capture/setup', tab: '/w/cardcap', key: 'cardcap.setup', label: 'Card capture (Call QA)', perm: '__admin', edit: ['cardcap.setup_edit'] },
     { to: '/brands/setup', tab: '/w/brands', key: 'brands.setup', label: 'Brands (Call QA)', perm: '__admin', edit: ['brands.setup_edit'] },
     { to: '/lead-time/setup', tab: '/w/leadtime', key: 'lead_time.setup', label: 'Booking lead time', perm: '__admin', edit: ['lead_time.setup_edit'] },
