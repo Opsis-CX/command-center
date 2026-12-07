@@ -423,3 +423,24 @@ export const HOURLY_SPEC = {
     { key: 'show', title: 'Buttons and boxes', items: [['refresh', '↻ Refresh from Five9'], ['copy', '📋 Copy text'], ['post', '📣 Post to Reporting'], ['commentary', 'Commentary and update preview']] },
   ],
 }
+
+// ---------------- Sales + Social (Brittney 12/7) ----------------
+export const SALES_SPEC = {
+  title: 'Sales', crumb: 'Admin settings › Configuration › Business',
+  note: 'Sales stays exactly as it looks today. Pipeline stages, stage emails and sprint goals are still set inside Sales. The RSN Pipeline keeps its own rules.',
+  table: 'sales_page_settings', save: 'sales_page_settings_save', editBox: 'sales.setup_edit', historyBox: 'sales.setup_history',
+  defaults: { tabs: { dashboard: true, scorecard: true, prospects: true, discovery: true, pipeline: true } },
+  groups: [{ key: 'tabs', title: 'Tabs on the page', items: [['pipeline', 'Pipeline'], ['dashboard', 'Dashboard', 'All-time numbers'], ['scorecard', 'Sprint Scorecard'], ['prospects', 'Prospects', 'The dialer’s workspace'], ['discovery', 'Discovery Notes']] }],
+}
+
+export const SOCIAL_SPEC = {
+  title: 'Social', crumb: 'Admin settings › Configuration › Business',
+  note: 'Social stays exactly as it works today. Facebook and Instagram accounts are still connected on the page itself.',
+  table: 'social_settings', save: 'social_settings_save', editBox: 'social.setup_edit', historyBox: 'social.setup_history',
+  defaults: { tabs: { upcoming: true, drafts: true, posted: true, failed: true }, show: { link: true, campaign: true, post_now: true, duplicate: true }, hours_ahead: 1 },
+  groups: [
+    { key: 'tabs', title: 'Lists on the page', items: [['upcoming', 'Upcoming'], ['drafts', 'Drafts'], ['posted', 'Posted'], ['failed', 'Needs attention']] },
+    { key: 'show', title: 'On a post', items: [['link', 'Link field', 'Added on Facebook'], ['campaign', 'Campaign tag'], ['post_now', '“Post now” and “Retry”'], ['duplicate', 'Duplicate button']],
+      picks: [{ key: 'hours_ahead', label: 'A new post is scheduled for', opts: [1, 2, 4, 24], fmt: n => (n === 24 ? 'Tomorrow, same hour' : `${n} hour${n === 1 ? '' : 's'} from now`) }] },
+  ],
+}

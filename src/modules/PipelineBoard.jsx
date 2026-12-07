@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useMemo, Fragment } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { pbox } from '../lib/pageCfg'
 import ProposalBuilder from './ProposalBuilder'
 import SalesEmailTemplates from './SalesEmailTemplates'
 import SalesSprintReport from './SalesSprintReport'
@@ -179,7 +180,10 @@ export default function PipelineBoard({ heading = 'Sales pipeline', stages: STAG
   const { user, appRole, isAdmin } = useAuth()
   // Which stages actually email, read from the templates table. Off = silent.
   const { emailForStage, templateForDeal, reload: reloadEmailConfig } = useSalesEmailConfig()
-  const canEditEmails = isAdmin || ['admin', 'marketing'].includes(String(appRole || '').toLowerCase())
+  // 12/7 (Brittney): Sales boxes apply to the Sales pipeline only (RSN keeps its own rules). Old permission system = today.
+  const SB = (k, legacy = true) => pipelineKey === 'sales' ? pbox(k, legacy) : legacy
+  const canEditEmails = SB('sales.manage', isAdmin || ['admin', 'marketing'].includes(String(appRole || '').toLowerCase()))
+  const canWork = SB('sales.edit'), canImport = SB('sales.import'), canSprint = SB('sales.sprint_report')
   const [editingEmails, setEditingEmails] = useState(false)
   const [showReport, setShowReport] = useState(false)
   // status -> column indirection, derived from this board's stage set.
@@ -439,6 +443,7 @@ export default function PipelineBoard({ heading = 'Sales pipeline', stages: STAG
     if (dragOverCol !== colKey) setDragOverCol(colKey)
   }
   function onColDrop(e, colKey) {
+    if (!canWork) return
     e.preventDefault()
     const id = dragId || e.dataTransfer.getData('text/plain')
     setDragId(null); setDragOverCol(null)
@@ -499,19 +504,19 @@ export default function PipelineBoard({ heading = 'Sales pipeline', stages: STAG
               </button>
             ))}
           </div>
-          <button onClick={() => setCreating(true)}
+          {canWork ? <button onClick={() => setCreating(true)}
             style={{ border: 0, borderRadius: 8, background: 'var(--accent)', color: '#fff', fontSize: 13.5, fontWeight: 700, padding: '8px 14px', cursor: 'pointer', fontFamily: 'inherit' }}>
             ＋ New lead
-          </button>
-          <button onClick={() => setImporting(true)}
+          </button> : <span className="page-sub" style={{ fontSize: 12.5 }}>View only</span>}
+          {canImport && canWork && <button onClick={() => setImporting(true)}
             style={{ border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', color: 'var(--ink)', fontSize: 13.5, fontWeight: 700, padding: '8px 14px', cursor: 'pointer', fontFamily: 'inherit' }}>
             ⭱ Import CSV
-          </button>
-          <button onClick={() => setShowReport(true)}
+          </button>}
+          {canSprint && <button onClick={() => setShowReport(true)}
             title="Activity and incentive payouts per person"
             style={{ border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', color: 'var(--ink)', fontSize: 13.5, fontWeight: 700, padding: '8px 14px', cursor: 'pointer', fontFamily: 'inherit' }}>
             ⌁ Sprint report
-          </button>
+          </button>}
           {canEditEmails && (
             <button onClick={() => setEditingEmails(true)}
               title="Edit the emails this board sends, and turn each one on or off"

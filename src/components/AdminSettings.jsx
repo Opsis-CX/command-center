@@ -62,6 +62,8 @@ export const ADMIN_NAV = [
     { to: '/hiring/setup', tab: '/hiring', key: 'hiring.setup', label: 'Hiring (Business)', perm: '__admin', edit: ['hiring.setup_edit'] },
     { to: '/reporting/setup', tab: '/reporting', key: 'reporting.setup', label: 'Reporting hub (Reporting)', perm: '__admin', edit: ['reporting.setup_edit'] },
     { to: '/reporting/hourly/setup', tab: '/reporting/hourly', key: 'hourly.setup', label: 'Hourly (Reporting)', perm: '__admin', edit: ['hourly.setup_edit'] },
+    { to: '/sales-setup', tab: '/sales', key: 'sales.setup', label: 'Sales (Business)', perm: '__admin', edit: ['sales.setup_edit'] },
+    { to: '/social/setup', tab: '/social', key: 'social.setup', label: 'Social (Business)', perm: '__admin', edit: ['social.setup_edit'] },
     { to: '/callbacks/setup', tab: '/w/callbacks', key: 'callbacks.setup', label: 'Callbacks (Telephony)', perm: '__admin', edit: ['callbacks.setup_edit'] },
     { to: '/phone-stats/setup', tab: '/w/phone', key: 'phone_stats.setup', label: 'Phone stats (Telephony)', perm: '__admin', edit: ['phone_stats.setup_edit'] },
     { to: '/call-trends/setup', tab: '/w/trends', key: 'qa.trends_setup', label: 'Call trends (Call QA)', perm: '__admin', edit: ['qa.trends_setup_edit'] },

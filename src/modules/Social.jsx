@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Toast, panel } from './financeBits'
+import { usePageCfg, pbox } from '../lib/pageCfg'
+
+// 12/7 (Brittney): Configuration › Social + boxes social.*. Old permission system = today (everyone who can open Social can do everything).
+export const SOCIAL_DEF = { tabs: { upcoming: true, drafts: true, posted: true, failed: true }, show: { link: true, campaign: true, post_now: true, duplicate: true }, hours_ahead: 1 }
+let SOCFG = SOCIAL_DEF
 
 // ============================================================
 // SOCIAL (2026-12-03, Becky)
@@ -35,7 +40,7 @@ const fmtWhen = d => d ? new Date(d).toLocaleString([], { weekday: 'short', mont
 const dayKey = d => d ? new Date(d).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) : 'Unscheduled'
 
 const blank = () => {
-  const t = new Date(Date.now() + 60 * 60 * 1000); t.setMinutes(0, 0, 0)
+  const t = new Date(Date.now() + (Number(SOCFG.hours_ahead) || 1) * 60 * 60 * 1000); t.setMinutes(0, 0, 0)
   return { id: null, caption: '', image_urls: [], link_url: '', account_ids: [], when: toLocalInput(t), campaign: '' }
 }
 
@@ -58,8 +63,12 @@ export default function Social() {
   const [accounts, setAccounts] = useState([])
   const [posts, setPosts] = useState([])
   const [configured, setConfigured] = useState(null)
-  const canConnect = true // anyone who can open Social can connect/disconnect accounts (2026-12-04)
-  const [tab, setTab] = useState('upcoming')
+  SOCFG = usePageCfg('social_settings', SOCIAL_DEF)
+  const canConnect = pbox('social.accounts') // old system: anyone who can open Social (2026-12-04)
+  const canBrands = pbox('social.brands'), canPostNow = pbox('social.post_now') && SOCFG.show.post_now !== false, canDelete = pbox('social.delete')
+  const myTabs = TABS.filter(t => SOCFG.tabs[t[0]] !== false)
+  const [pickTab, setTab] = useState('upcoming')
+  const tab = myTabs.some(t => t[0] === pickTab) ? pickTab : (myTabs[0] || TABS[0])[0]
   const [f, setF] = useState(blank())
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -215,7 +224,7 @@ export default function Social() {
           {!brands.length && <option value="">No brands yet</option>}
           {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-        {brandDraft === null
+        {!canBrands ? null : brandDraft === null
           ? <button style={btn} onClick={() => setBrandDraft('')}>+ New brand</button>
           : <span style={{ display: 'inline-flex', gap: 6 }}>
               <input autoFocus value={brandDraft} onChange={e => setBrandDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') newBrand(); if (e.key === 'Escape') setBrandDraft(null) }}
@@ -276,8 +285,8 @@ export default function Social() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 12 }}>
-              <label style={{ fontSize: 13 }}>Link (optional, added on Facebook)<input value={f.link_url} onChange={e => set('link_url', e.target.value)} placeholder="https://mystory2color.com" style={input} /></label>
-              <label style={{ fontSize: 13 }}>Campaign tag (optional)<input value={f.campaign} onChange={e => set('campaign', e.target.value)} placeholder="Christmas 2026" style={input} /></label>
+              {SOCFG.show.link !== false && <label style={{ fontSize: 13 }}>Link (optional, added on Facebook)<input value={f.link_url} onChange={e => set('link_url', e.target.value)} placeholder="https://mystory2color.com" style={input} /></label>}
+              {SOCFG.show.campaign !== false && <label style={{ fontSize: 13 }}>Campaign tag (optional)<input value={f.campaign} onChange={e => set('campaign', e.target.value)} placeholder="Christmas 2026" style={input} /></label>}
               <label style={{ fontSize: 13 }}>Post at<input type="datetime-local" value={f.when} onChange={e => set('when', e.target.value)} style={input} /></label>
             </div>
 
@@ -296,7 +305,7 @@ export default function Social() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button style={primary} disabled={!!busy} onClick={() => save('scheduled')}>{f.id ? 'Save & schedule' : 'Schedule'}</button>
               <button style={btn} disabled={!!busy} onClick={() => save('draft')}>Save draft</button>
-              <button style={btn} disabled={!!busy} onClick={() => window.confirm('Post this right now?') && save('scheduled', true)}>Post now</button>
+              {canPostNow && <button style={btn} disabled={!!busy} onClick={() => window.confirm('Post this right now?') && save('scheduled', true)}>Post now</button>}
               <button style={{ ...btn, marginLeft: 'auto' }} disabled={!!busy} onClick={closeEditor}>Cancel</button>
             </div>
           </div>
@@ -304,7 +313,7 @@ export default function Social() {
           )}
 
           <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            {TABS.map(([k, label]) => (
+            {myTabs.map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)} style={{ ...btn, ...(tab === k ? { background: 'var(--ink)', color: '#fff', borderColor: 'transparent' } : {}) }}>
                 {label} {count(k) ? `(${count(k)})` : ''}
               </button>
@@ -346,9 +355,9 @@ export default function Social() {
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 'none' }}>
                       {['draft', 'scheduled', 'failed'].includes(p.status) && <button style={btn} onClick={() => edit(p)}>Edit</button>}
-                      {['failed', 'partial'].includes(p.status) && <button style={btn} disabled={busy === p.id} onClick={() => retry(p)}>{busy === p.id ? 'Posting…' : 'Retry'}</button>}
-                      <button style={btn} onClick={() => edit(p, true)}>Duplicate</button>
-                      {p.status !== 'publishing' && <button style={btn} onClick={() => remove(p)}>Delete</button>}
+                      {['failed', 'partial'].includes(p.status) && canPostNow && <button style={btn} disabled={busy === p.id} onClick={() => retry(p)}>{busy === p.id ? 'Posting…' : 'Retry'}</button>}
+                      {SOCFG.show.duplicate !== false && <button style={btn} onClick={() => edit(p, true)}>Duplicate</button>}
+                      {p.status !== 'publishing' && canDelete && <button style={btn} onClick={() => remove(p)}>Delete</button>}
                     </div>
                   </div>
                 )

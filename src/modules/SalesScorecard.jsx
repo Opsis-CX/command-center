@@ -12,6 +12,7 @@
 // ============================================================================
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { pbox } from '../lib/pageCfg'
 import { useAuth } from '../lib/auth'
 import {
   S, Tile, loadActivity, sumRows, todayET, prevWorkday, addDays, daysBetween, fmtDate, fmtMoney, pct,
@@ -90,7 +91,7 @@ export default function SalesScorecard() {
   const sprintDay = sprint ? Math.min(daysBetween(sprint.start_date, today) + 1, daysBetween(sprint.start_date, sprint.end_date) + 1) : 0
   const sprintLen = sprint ? daysBetween(sprint.start_date, sprint.end_date) + 1 : 0
   const bonus = Number(sprint?.meeting_bonus || 0)
-  const canEdit = ['admin', 'marketing', 'sales'].some(r => (appRole || '').includes(r))
+  const canEdit = pbox('sales.manage', ['admin', 'marketing', 'sales'].some(r => (appRole || '').includes(r)))   // 12/7: Sales boxes
 
   return (
     <div style={S.page}>
