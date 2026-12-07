@@ -208,6 +208,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       brandsOpen: !embedded || opsPerm('brands.open'),
       brandsAsk: !embedded || opsPerm('brands.ask'),
       brandsExport: !embedded || opsPerm('brands.export'),
+      callbacksExport: !embedded || opsPerm('callbacks.export'),
       clientId,
       role: csrSelf ? 'csr' : me.role,
       brandLock: csrSelf ? me.brand : me.brand_lock,
@@ -342,12 +343,12 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       },
       // Callback list + never-score numbers + excluded-call audit (Rob 11/23, items 4, 10, 11)
       callbacks: csrSelf ? null : async ({ start, end, brands }) => {
-        const { data, error } = await supabase.rpc('qa_callback_list', { p_client: clientId || me.client, p_from: start, p_to: end, p_brands: brands && brands.length ? brands : null })
+        const { data, error } = await supabase.rpc(embedded ? 'qa_callback_list_cc' : 'qa_callback_list', { p_client: clientId || me.client, p_from: start, p_to: end, p_brands: brands && brands.length ? brands : null })
         if (error) throw new Error(error.message || 'Could not load the callback list.')
         return data
       },
       callbackOwnerSet: csrSelf ? null : async (brand, emails) => {
-        const { error } = await supabase.rpc('qa_callback_owner_set', { p_client: clientId || me.client, p_brand: brand, p_emails: emails })
+        const { error } = await supabase.rpc(embedded ? 'qa_callback_owner_set_cc' : 'qa_callback_owner_set', { p_client: clientId || me.client, p_brand: brand, p_emails: emails })
         if (error) throw new Error(error.message || 'Could not save.')
       },
       infoFirst: csrSelf ? null : async ({ end, brands }) => {

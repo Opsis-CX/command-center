@@ -35,6 +35,7 @@ export const ADMIN_NAV = [
     { to: '/help/setup', tab: '/help', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
     { to: '/brands/setup', tab: '/w/brands', key: 'brands.setup', label: 'Brands (Call QA)', perm: '__admin', edit: ['brands.setup_edit'] },
     { to: '/lead-time/setup', tab: '/w/leadtime', key: 'lead_time.setup', label: 'Booking lead time', perm: '__admin', edit: ['lead_time.setup_edit'] },
+    { to: '/callbacks/setup', tab: '/w/callbacks', key: 'callbacks.setup', label: 'Callbacks (Telephony)', perm: '__admin', edit: ['callbacks.setup_edit'] },
     { to: '/phone-stats/setup', tab: '/w/phone', key: 'phone_stats.setup', label: 'Phone stats (Telephony)', perm: '__admin', edit: ['phone_stats.setup_edit'] },
     { to: '/call-trends/setup', tab: '/w/trends', key: 'qa.trends_setup', label: 'Call trends (Call QA)', perm: '__admin', edit: ['qa.trends_setup_edit'] },
     { to: '/profiles/setup', key: 'profile.setup', label: 'Profiles', perm: '__admin', edit: ['profile.setup_sections', 'profile.setup_fields', 'profile.setup_gtky', 'profile.setup_checklist', 'profile.setup_directory', 'profile.setup_availability'] },
