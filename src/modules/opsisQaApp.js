@@ -3849,6 +3849,12 @@ export function mountOpsisQA(ROOT, cfg) {
   // Every customer follow-up the platform creates (AI CSR messages and requests, queue callbacks, callers who hung up
   // waiting, CSR callbacks), each assigned to a person, closed with a one-line outcome. RPCs: cx_task_* (CFG.tasks).
   var TK = { view: 'open', d: null, busy: false, close: null, set: null, showSet: false, hist: {}, histOpen: {}, ai: null };
+  // Tasks setup + boxes (Brittney 12/7): Command Center embed only (CFG.tasksCfg / CFG.task* flags). GarageCo's portal sends
+  // none of these, so its Tasks page is unchanged.
+  var TKCFG = null;
+  function tkOn(g, k) { return !TKCFG || !TKCFG[g] || TKCFG[g][k] !== false; }
+  var TK_WORK = CFG.taskWork !== false, TK_ASSIGN = CFG.taskAssign !== false, TK_RULES = CFG.taskRules !== false, TK_DUE = CFG.taskDue !== false, TK_AI = CFG.taskAi !== false;
+  if (CFG.tasksCfg) CFG.tasksCfg.then(function (c) { if (!c) return; TKCFG = c; if (TK.d) { if (!tkOn('views', TK.view)) { TK.view = ['open', 'overdue', 'mine', 'done'].filter(function (k) { return tkOn('views', k); })[0] || 'open'; tkLoad(); } else drawTasks(); } }).catch(function () {});
   var TK_KIND = { ai_csr: 'AI CSR message', billing: 'Billing / collections', phone_callback: 'Queue callback', abandoned: 'Hung up waiting', csr_callback: 'CSR callback', s2l: 'Speed to lead', manual: 'Added by hand' };
   var TK_KINDS = ['phone_callback', 'abandoned', 'ai_csr', 'billing', 'csr_callback', 's2l'];
   function tkDue(t) {
@@ -3892,32 +3898,32 @@ export function mountOpsisQA(ROOT, cfg) {
     var w = $('tkwrap'), d = TK.d; if (!w || !d) return;
     var c = d.counts || {}, dis = TK.busy ? ' disabled' : '';
     var stat = function (l, v, warn) { return '<div style="min-width:110px"><div class="cap" style="font-size:11px">' + l + '</div><div style="font-size:26px;font-weight:600;letter-spacing:-0.02em;' + (warn && v ? 'color:#9A3412' : '') + '">' + fmt(v || 0) + '</div></div>'; };
-    var tabs = [['open', 'Open'], ['overdue', 'Overdue'], ['mine', 'Mine'], ['done', 'Done (14 days)']].map(function (t) { return '<button class="sel' + (TK.view === t[0] ? ' btnd' : '') + '" data-tkview="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+    var tabs = [['open', 'Open'], ['overdue', 'Overdue'], ['mine', 'Mine'], ['done', 'Done (14 days)']].filter(function (t) { return tkOn('views', t[0]); }).map(function (t) { return '<button class="sel' + (TK.view === t[0] ? ' btnd' : '') + '" data-tkview="' + t[0] + '">' + t[1] + '</button>'; }).join('');
     var people = d.people || [];
     var rows = (d.tasks || []).map(function (t, i) {
-      var owner = d.can_manage && t.status !== 'done' && t.status !== 'cant_reach'
+      var owner = d.can_manage && TK_ASSIGN && t.status !== 'done' && t.status !== 'cant_reach'
         ? '<label class="sr" for="tko-' + i + '">Owner</label><select id="tko-' + i + '" class="oq-field" style="padding:5px 8px;font-size:12.5px;width:auto;max-width:180px" data-tkown="' + i + '"' + dis + '><option value="">Unassigned</option>' + tkPeople(t.brand, t.location).concat(people.filter(function (p) { return p.id === t.assigned_to && !(p.brand && tkBrandOk(p, t.brand)); })).map(function (p) { return '<option value="' + p.id + '"' + (p.id === t.assigned_to ? ' selected' : '') + '>' + esc(p.name || '') + '</option>'; }).join('') + '</select>'
         : esc(t.assignee || 'Unassigned');
       var open = t.status === 'open' || t.status === 'in_progress';
       var act = !open ? '<div style="font-size:12.5px"><b>' + (t.status === 'done' ? 'Done' : 'Couldn’t reach') + '</b> · ' + esc(t.outcome || '') + (t.closed_by ? '<div class="mut">' + esc(t.closed_by) + '</div>' : '') + '</div>'
         // Viewers see the task's status only, no Start / Done / Can't reach (TASK-05, Becky 11/24).
-        : (!CAN_EDIT || CFG.portalRole === 'viewer') ? (t.status === 'in_progress' ? '<span class="pill" style="background:#E8F0FC;color:#1E4E9C">In progress</span>' : '<span class="pill">Open</span>')
+        : (!CAN_EDIT || CFG.portalRole === 'viewer' || !TK_WORK) ? (t.status === 'in_progress' ? '<span class="pill" style="background:#E8F0FC;color:#1E4E9C">In progress</span>' : '<span class="pill">Open</span>')
         : TK.close && TK.close.i === i ? '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label class="sr" for="tkout">Outcome</label><input id="tkout" class="oq-field" style="padding:6px 8px;font-size:12.5px;min-width:200px" placeholder="' + (TK.close.st === 'done' ? 'What happened? e.g. booked Tue 9–12' : 'Tried how many times?') + '"><button class="sel btnd" data-tkdo="1"' + dis + '>Save</button><button class="sel" data-tkcancel="1">Cancel</button></div>'
         : '<div style="display:flex;gap:6px;flex-wrap:wrap">' + (t.status === 'open' ? '<button class="sel" data-tkst="in_progress" data-i="' + i + '" style="padding:5px 10px;font-size:12px"' + dis + '>Start</button>' : '<span class="pill" style="background:#E8F0FC;color:#1E4E9C">In progress</span>') +
           '<button class="sel btnd" data-tkclose="done" data-i="' + i + '" style="padding:5px 10px;font-size:12px">Done</button><button class="sel" data-tkclose="cant_reach" data-i="' + i + '" style="padding:5px 10px;font-size:12px">Can’t reach</button></div>';
       return '<tr><td style="white-space:nowrap">' + tkDue(t) + (t.urgent ? '<div><span class="pill" style="background:#FBE9E4;color:#9A3412">Urgent</span></div>' : '') + '</td>' +
         '<td><b style="font-weight:600">' + esc(t.name || 'Unknown caller') + '</b>' + (t.phone ? '<div><a href="tel:+1' + esc(t.phone) + '" style="font-size:12.5px">' + esc(tkPhone(t.phone)) + '</a></div>' : '') + '<div class="mut" style="font-size:12px">' + esc(short(t.brand || '') + (t.location ? ' · ' + t.location : '')) + '</div></td>' +
         '<td><div style="font-size:12px" class="mut">' + esc(TK_KIND[t.kind] || t.kind) + (t.calls > 1 ? ' · ' + t.calls + ' calls' : '') + '</div><div style="font-weight:500">' + esc(t.reason || '') + '</div>' + (t.summary ? '<div class="mut" style="font-size:12.5px;max-width:420px">' + esc(t.summary) + '</div>' : '') +
-        (t.kind === 's2l' ? '<button class="sel" data-tkhist="' + i + '" style="padding:3px 9px;font-size:12px;margin-top:6px">' + (TK.histOpen[t.id] ? 'Hide AI calls' : 'AI calls so far') + '</button>' + (TK.histOpen[t.id] ? tkHistHtml(TK.hist[t.id]) : '') : '') + '</td>' +
+        (t.kind === 's2l' && TK_AI ? '<button class="sel" data-tkhist="' + i + '" style="padding:3px 9px;font-size:12px;margin-top:6px">' + (TK.histOpen[t.id] ? 'Hide AI calls' : 'AI calls so far') + '</button>' + (TK.histOpen[t.id] ? tkHistHtml(TK.hist[t.id]) : '') : '') + '</td>' +
         '<td>' + owner + '</td><td>' + act +
-        (t.kind === 's2l' && open && CAN_EDIT && CFG.portalRole !== 'viewer' && CFG.tasks.s2lToAi ? (TK.ai === i
+        (t.kind === 's2l' && open && CAN_EDIT && TK_AI && CFG.portalRole !== 'viewer' && CFG.tasks.s2lToAi ? (TK.ai === i
           ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><span class="mut" style="font-size:12px">AI calls:</span><button class="sel" data-tkaigo="now" style="padding:4px 9px;font-size:12px"' + dis + '>Now</button><button class="sel" data-tkaigo="1h" style="padding:4px 9px;font-size:12px"' + dis + '>In 1 hour</button><button class="sel" data-tkaigo="tomorrow" style="padding:4px 9px;font-size:12px"' + dis + '>Tomorrow morning</button><button class="sel" data-tkaix="1" style="padding:4px 9px;font-size:12px">Cancel</button></div>'
           : '<div style="margin-top:6px"><button class="sel" data-tkai="' + i + '" style="padding:4px 9px;font-size:12px">Send back to the AI</button></div>') : '') + '</td></tr>';
     }).join('');
     var empty = '<div class="mut" style="padding:28px 4px;text-align:center">' + (TK.view === 'done' ? 'Nothing closed in the last 14 days.' : TK.view === 'mine' ? 'Nothing assigned to you right now.' : 'No open tasks. New ones appear here as calls come in.') + '</div>';
     w.innerHTML = '<div style="display:flex;flex-direction:column;gap:16px"><div class="oq-card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h2 class="ttl">Tasks</h2><p class="sub">Callbacks and follow-ups from AI CSR, the phone queue and CSR calls. Each has an owner and closes with an outcome.</p></div>' +
-      (d.can_settings ? '<button class="sel" data-tkset="1">' + (TK.showSet ? 'Hide settings' : 'Settings') + '</button>' : '') + '</div>' +
-      '<div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:14px">' + stat('Open', c.open) + stat('Overdue', c.overdue, true) + stat('Unassigned', c.unassigned, true) + stat('Closed today', c.done_today) + '</div></div>' +
+      (d.can_settings && (TK_RULES || TK_DUE) ? '<button class="sel" data-tkset="1">' + (TK.showSet ? 'Hide settings' : 'Settings') + '</button>' : '') + '</div>' +
+      '<div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:14px">' + (tkOn('tiles', 'open') ? stat('Open', c.open) : '') + (tkOn('tiles', 'overdue') ? stat('Overdue', c.overdue, true) : '') + (tkOn('tiles', 'unassigned') ? stat('Unassigned', c.unassigned, true) : '') + (tkOn('tiles', 'done_today') ? stat('Closed today', c.done_today) : '') + '</div></div>' +
       (TK.showSet ? '<div class="oq-card" id="tkset">' + (TK.set ? tkSetHtml() : skel(30, 4)) + '</div>' : '') +
       '<div class="oq-card"><div class="row" style="gap:8px;flex-wrap:wrap">' + tabs + '</div>' +
       ((d.tasks || []).length ? '<div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="font-size:13.5px;text-align:left"><thead><tr><th style="text-align:left">Due</th><th style="text-align:left">Customer</th><th style="text-align:left">Why</th><th style="text-align:left">Owner</th><th style="text-align:left"></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</div></div>';
@@ -3937,7 +3943,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var locList = X.location ? [X.location] : Object.keys(locs).sort();
     if (TK.rl && locList.indexOf(TK.rl) < 0) TK.rl = '';
     var who = tkPeople(TK.rb, X.location || TK.rl);
-    return '<h2 class="ttl">Task settings</h2>' +
+    return '<h2 class="ttl">Task settings</h2>' + (!TK_RULES ? '' :
       '<div class="cap" style="margin-top:12px">Who gets each kind of task</div><p class="mut" style="font-size:12.5px;margin:4px 0 8px">The most specific match wins: a location and kind beats a location, which beats the whole brand. New tasks with no match stay unassigned.</p>' +
       (rules ? '<div style="overflow-x:auto"><table class="tbl" style="font-size:13px;text-align:left"><thead><tr><th style="text-align:left">Brand</th><th style="text-align:left">Location</th><th style="text-align:left">Kind</th><th style="text-align:left">Goes to</th><th></th></tr></thead><tbody>' + rules + '</tbody></table></div>' : '<p class="mut" style="font-size:12.5px">No owners set yet.</p>') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">' +
@@ -3945,13 +3951,14 @@ export function mountOpsisQA(ROOT, cfg) {
       '<div><label class="l" for="tkrl">Location</label><select id="tkrl" class="oq-field" style="padding:6px 8px;width:auto" data-tkrf="1">' + (X.location ? '' : '<option value="">Every location</option>') + locList.map(function (l) { return '<option value="' + esc(l) + '"' + (l === TK.rl ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></div>' +
       '<div><label class="l" for="tkrk">Kind</label><select id="tkrk" class="oq-field" style="padding:6px 8px;width:auto"><option value="">Every kind</option>' + TK_KINDS.map(function (k) { return '<option value="' + k + '">' + esc(TK_KIND[k]) + '</option>'; }).join('') + '</select></div>' +
       '<div><label class="l" for="tkrp">Goes to</label><select id="tkrp" class="oq-field" style="padding:6px 8px;width:auto">' + (who.length ? who.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name || '') + (p.location && !(X.location || TK.rl) ? ' · ' + esc(p.location) : '') + '</option>'; }).join('') : '<option value="">No one at ' + esc(short(TK.rb) + ((X.location || TK.rl) ? ' · ' + (X.location || TK.rl) : '')) + '</option>') + '</select></div>' +
-      '<button class="sel btnd" data-tkradd="1"' + (who.length ? '' : ' disabled') + '>Add</button></div>' +
+      '<button class="sel btnd" data-tkradd="1"' + (who.length ? '' : ' disabled') + '>Add</button></div>') + (!TK_DUE ? '' :
       '<div class="cap" style="margin-top:20px">How fast each kind is due</div>' + (X.can_due ? '' : '<p class="mut" style="font-size:12.5px;margin:4px 0">Only account admins can change these.</p>') +
       '<div style="overflow-x:auto;margin-top:6px"><table class="tbl" style="font-size:13px;text-align:left"><tbody>' + due + '</tbody></table></div>' +
-      '<p class="mut" style="font-size:12px;margin-top:6px">Business hours are Monday–Friday, 8 am–5 pm Central.</p>';
+      '<p class="mut" style="font-size:12px;margin-top:6px">Business hours are Monday–Friday, 8 am–5 pm Central.</p>');
   }
   function tkAct(el) {
     var d = el.dataset, D = TK.d; if (!D) return false;
+    if ((d.tkdue && !TK_DUE) || ((d.tkradd || d.tkrdel) && !TK_RULES) || ((d.tkst || d.tkdo || d.tkclose) && !TK_WORK) || ((d.tkai || d.tkaigo || d.tkhist) && !TK_AI)) return true;
     if (d.tkview) { TK.view = d.tkview; TK.close = null; tkLoad(); return true; }
     if (d.tkset) { TK.showSet = !TK.showSet; drawTasks(); if (TK.showSet && !TK.set) tkLoadSet(); return true; }
     if (d.tkcancel) { TK.close = null; drawTasks(); return true; }
@@ -3983,6 +3990,7 @@ export function mountOpsisQA(ROOT, cfg) {
     return false;
   }
   function tkOwn(el) {
+    if (!TK_ASSIGN) return;
     var t = TK.d && TK.d.tasks[+el.dataset.tkown]; if (!t) return;
     TK.busy = true; CFG.tasks.set(el.value ? { id: t.id, assign: el.value } : { id: t.id, unassign: true }).then(function () { TK.busy = false; toast('Owner changed'); tkLoad(); }).catch(function (e) { TK.busy = false; toast(e.message || 'Couldn’t save.'); drawTasks(); });
   }

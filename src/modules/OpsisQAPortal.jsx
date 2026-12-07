@@ -210,6 +210,10 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       brandsExport: !embedded || opsPerm('brands.export'),
       callbacksExport: !embedded || opsPerm('callbacks.export'),
       // 12/7: Configuration › Card capture and the Card capture boxes (Command Center only)
+      // Tasks (Brittney 12/7): Configuration › Client follow-up tasks + tasks.* boxes, Command Center only.
+      tasksCfg: embedded ? supabase.from('tasks_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => data?.cfg || null) : null,
+      taskWork: !embedded || opsPerm('cftasks.work'), taskAssign: !embedded || opsPerm('cftasks.assign'), taskRules: !embedded || opsPerm('cftasks.rules'),
+      taskDue: !embedded || opsPerm('cftasks.due'), taskAi: !embedded || opsPerm('cftasks.ai'),
       cardCfg: embedded ? supabase.from('cardcap_settings').select('cfg').eq('id', true).maybeSingle().then(({ data }) => data?.cfg || null) : null,
       cardAgents: !embedded || opsPerm('cardcap.csrs'),
       cardCalls: !embedded || opsPerm('cardcap.calls'),

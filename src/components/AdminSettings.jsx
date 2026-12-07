@@ -55,6 +55,7 @@ export const ADMIN_NAV = [
     { to: '/inbound/setup', tab: '/inbound', key: 'inbound.setup', label: 'Inbound (Telephony)', perm: '__admin', edit: ['inbound.setup_edit'] },
     { to: '/phone/setup', tab: '/phone', key: 'phonedir.setup', label: 'Team directory (Telephony)', perm: '__admin', edit: ['phonedir.setup_edit'] },
     { to: '/web-chat/setup', tab: '/web-chat', key: 'webchat.setup', label: 'Web Chat (Telephony)', perm: '__admin', edit: ['webchat.setup_edit'] },
+    { to: '/tasks/setup', tab: '/w/tasks', key: 'cftasks.setup', label: 'Client follow-up tasks', perm: '__admin', edit: ['cftasks.setup_edit'] },
     { to: '/callbacks/setup', tab: '/w/callbacks', key: 'callbacks.setup', label: 'Callbacks (Telephony)', perm: '__admin', edit: ['callbacks.setup_edit'] },
     { to: '/phone-stats/setup', tab: '/w/phone', key: 'phone_stats.setup', label: 'Phone stats (Telephony)', perm: '__admin', edit: ['phone_stats.setup_edit'] },
     { to: '/call-trends/setup', tab: '/w/trends', key: 'qa.trends_setup', label: 'Call trends (Call QA)', perm: '__admin', edit: ['qa.trends_setup_edit'] },

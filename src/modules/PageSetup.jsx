@@ -329,3 +329,14 @@ export const WEBCHAT_SPEC = {
     { key: 'show', title: 'Across the top', items: [['availability', 'On chat bar', 'Go on chat, and the site-wide live chat switch']] },
   ],
 }
+
+export const TASKS_SPEC = {
+  title: 'Client follow-up tasks', crumb: 'Admin settings › Configuration',
+  note: 'Client follow-up tasks stays exactly as it looks today. Who gets each kind of task and how fast it’s due are still set on the page’s Settings. Turned off for Opsis CX in Tools on/off. GarageCo’s portal is untouched.',
+  table: 'tasks_settings', save: 'tasks_settings_save', editBox: 'cftasks.setup_edit', historyBox: 'cftasks.setup_history',
+  defaults: { views: { open: true, overdue: true, mine: true, done: true }, tiles: { open: true, overdue: true, unassigned: true, done_today: true } },
+  groups: [
+    { key: 'views', title: 'Lists on the page', items: [['open', 'Open'], ['overdue', 'Overdue'], ['mine', 'Mine'], ['done', 'Done (14 days)']] },
+    { key: 'tiles', title: 'Numbers across the top', items: [['open', 'Open'], ['overdue', 'Overdue'], ['unassigned', 'Unassigned'], ['done_today', 'Closed today']] },
+  ],
+}
