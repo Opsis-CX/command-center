@@ -457,9 +457,19 @@ HOW YOU HANDLE IT
 - Don't tag or name the approvers in your reply text; they're added automatically.${opts.settingsNote ? `\n\nSETTINGS YOU CAN PROPOSE (key: label, current value, allowed)\n${opts.settingsNote}` : ""}
 - Never reveal secrets, keys, internal ids, or how permissions work under the hood. Only help with Command Center and Opsis work.`;
 
+  // Issue #118 (12/7, Kerri/Becky): weekly CSR email drafts for CPOD and Apple linked "open X's scorecard" to
+  // app.opsiscx.com (staff-only Command Center). CSRs and client managers only have the GarageCo client portal,
+  // whose CSR scorecard is garageco.opsiscx.com/#v=csr&agent=<CSR name> (see readHash in src/modules/opsisQaApp.js).
+  const linkPart = `LINKS TO CSR SCORECARDS
+- Whenever you link to a CSR's scorecard for GarageCo or any of its brands (including Cedar Park Overhead Door / CPOD and Apple), for example "open [name]'s scorecard" in a weekly CSR email draft, use the GarageCo client portal, never Command Center: https://garageco.opsiscx.com/#v=csr&agent=<the CSR's full name exactly as it appears in the call QA data, URL-encoded, spaces as %20>
+  Example: [open Jane's scorecard](https://garageco.opsiscx.com/#v=csr&agent=Jane%20Smith)
+- Never use app.opsiscx.com (or any other Command Center address) for these links: CSRs and client managers can't log in there.`;
+
   const system = `${intro}
 
 ${mode === "chat" ? chatPart : mode === "mention" ? mentionPart : postPart}
+
+${linkPart}
 
 DATA YOU CAN READ
 ${catalog}
