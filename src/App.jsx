@@ -58,6 +58,7 @@ import ClientDashboardSetup from './modules/ClientDashboardSetup'
 import BizReviewSetup from './modules/BizReviewSetup'
 import WallboardSetup from './modules/WallboardSetup'
 import SupervisorSetup from './modules/SupervisorSetup'
+import ChatSetup from './modules/ChatSetup'
 import QualityAudit from './modules/QualityAudit'
 import CallQA from './modules/CallQA'
 // Opsis QA client portal v2 (2026-10-20): new look for garageco.opsiscx.com. Client logins get it
@@ -659,6 +660,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/business-reviews/setup" element={isPortalStaff(isAdmin, appRole) ? <BizReviewSetup /> : <NoAccess />} />
               <Route path="/wallboard/setup" element={isPortalStaff(isAdmin, appRole) ? <WallboardSetup /> : <NoAccess />} />
               <Route path="/supervisor/setup" element={isPortalStaff(isAdmin, appRole) ? <SupervisorSetup /> : <NoAccess />} />
+              <Route path="/chat/setup" element={(usingNewPermissions() ? ['chat.setup', 'chat.setup_support', 'chat.setup_features', 'chat.setup_limits'].some(k => hasPerm(k)) : isAdmin) ? <ChatSetup /> : <NoAccess />} />
               <Route path="/my-scorecard" element={oneMenu ? <Navigate to="/scorecard/mine" replace /> : <MyScorecard />} />
               <Route path="/help" element={<HelpCenter />} />
               <Route path="/quality" element={(canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews')) ? <QualityAudit /> : <NoAccess />} />
@@ -737,7 +739,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
 }
 function titleFor(path) {
   const map = {
-    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
+    '/': 'Overview', '/admin': 'Admin settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools on/off', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agents', '/overview': 'Overview', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',

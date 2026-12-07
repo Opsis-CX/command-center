@@ -913,8 +913,12 @@ export default function Chat() {
     supabase.rpc('chat_support_powers').then(({ data }) => { if (data) setSupPw({ agent: !!data.agent, owner: !!data.owner, admin: !!data.admin }) })
     supabase.rpc('chat_support_options').then(({ data }) => setSupportOpts(Array.isArray(data) ? data : []))
   }, [])
-  const canMuteSupport = isAdmin || isOwner || supPw.admin   // only admins + owners can mute agent chats
+  // 12/7: boxes "Mute agent support chats" and "Don't let agents message me directly"; Configuration → Chat can switch agent support off
+  const canMuteSupport = powers ? !!powers.support_mute : (isAdmin || isOwner || supPw.admin)
   const canLeaveSupport = canMuteSupport                      // ...or leave them
+  const canBlockAgents = powers ? !!powers.dm_block_agents : canMuteSupport
+  const supportOff = !!powers && powers.agent_support === false
+  const agentStaffOff = supportOff && powers.off_mode === 'none'
   const isMobile = useIsMobile()
   const { counts: unreadCounts, markRead } = useUnread()
   const [me, setMe] = useState(null)
@@ -1236,6 +1240,11 @@ export default function Chat() {
   const legacyAgentDmFor = (channelId) => {
     const c = channels.find(x => x.id === channelId)
     if (!c?.is_dm || c.support_line_id) return null
+    if (supportOff) {
+      const peer = dmPeers[c.id] ? profiles.find(p => p.id === dmPeers[c.id]) : null
+      const mixed = peer && (supPw.agent ? !isAgentProfile(peer) : isAgentProfile(peer))
+      return agentStaffOff && mixed ? { text: 'Messages between agents and staff are turned off.', label: null } : null
+    }
     if (supPw.agent) return {
       text: 'Direct messages now go to your project\'s support team, so anyone on the team can help you.',
       label: supportOpts.length === 1 ? `Message ${supportOpts[0].name}` : supportOpts.length ? 'Start a message' : null,
@@ -1247,6 +1256,19 @@ export default function Chat() {
       return { text: `Messages with ${first} now go through Agent Support, so the whole team can see them.`, label: `Open ${first}'s support chat`, onAction: () => openAgentSupport(ag.id) }
     }
     return null
+  }
+
+  async function renameChannel(c) {
+    const name = await uiPrompt(`New name for #${c.name}`)
+    if (name === null) return
+    const description = await uiPrompt('Description (optional — what\u2019s this channel for?)')
+    const patch = {}
+    if (name.trim()) patch.name = name.trim()
+    if (description !== null) patch.description = description.trim() || null
+    if (!Object.keys(patch).length) return
+    const { error } = await supabase.from('channels').update(patch).eq('id', c.id)
+    if (error) { window.alert(error.message); return }
+    setChannels(cs => cs.map(x => x.id === c.id ? { ...x, ...patch } : x))
   }
 
   async function setAgentBlocked(agentId, blocked) {
@@ -1524,7 +1546,7 @@ export default function Chat() {
             ? menuItem('👁 Unhide', () => { unhideItem(c); close() })
             : menuItem('🙈 Hide', () => { hideItem(c); close() })}
           {c.is_dm && <div style={{ borderTop: '1px solid var(--line)', margin: '4px 0' }} />}
-          {amStaff && canMuteSupport && agentPeer(c) && (() => {
+          {amStaff && canBlockAgents && agentPeer(c) && (() => {
             const ag = agentPeer(c), off = agentBlocked(ag.id), first = (ag.full_name || 'this agent').split(' ')[0]
             return menuItem(off ? `🔔 Turn on messages from ${first}` : `🔕 Turn off messages from ${first}`, () => { setAgentBlocked(ag.id, !off); close() })
           })()}
@@ -1535,6 +1557,7 @@ export default function Chat() {
           {c.support_line_id && supportMeta[c.id] && canLeaveSupport && menuItem('🚪 Leave conversation', () => { close(); leaveSupport(c) })}
           {c.is_dm && !supportMeta[c.id] && (!agentPeer(c) || canMuteSupport) && menuItem('✕ Remove conversation', () => { close(); deleteDmForMe(c) })}
           {isOwner && !c.is_dm && <div style={{ borderTop: '1px solid var(--line)', margin: '4px 0' }} />}
+          {!c.is_dm && powers?.channel_edit && menuItem('✏️ Rename / edit description', () => { close(); renameChannel(c) })}
           {(powers ? (c.is_dm ? powers.delete_dm : powers.delete_channel) : isOwner) && menuItem(c.is_dm ? '⚠ Delete for everyone' : '🗑 Delete channel for everyone', () => { close(); deleteChannel(c) }, { danger: true })}
         </>)
       }
@@ -1609,7 +1632,7 @@ export default function Chat() {
 
             {(dmList.length > 0 || canCreateDMs || supportOpts.length > 0) && renderHeader({
               key: 'h-dm', label: 'Direct messages', icon: '💬', collapsed: builtinCollapsed.dms, onToggle: () => toggleBuiltin('dms'),
-              right: canCreateDMs && !supPw.agent ? <button className="btn btn-ghost" style={{ padding: '2px 7px', fontSize: 11 }} onClick={() => setShowDM(true)}>+ DM</button>
+              right: canCreateDMs && (!supPw.agent || (supportOff && !agentStaffOff)) ? <button className="btn btn-ghost" style={{ padding: '2px 7px', fontSize: 11 }} onClick={() => setShowDM(true)}>+ DM</button>
                 : supPw.agent && supportOpts.length ? <button className="btn btn-ghost" style={{ padding: '2px 7px', fontSize: 11 }} onClick={startAgentDM} title="Message your project's support team">+ DM</button> : null,
             })}
             {whenCollapsed(dmList, builtinCollapsed.dms).map(c => renderRow(c))}
@@ -1802,7 +1825,10 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
   const afterCleared = (q) => clearedAt ? q.gt('created_at', clearedAt) : q
   const { appRole } = useAuth()
   // Who can post an @update (require-read) message: admins + non-agent staff (the moderator tier).
-  const canPostUpdate = isAdmin || String(appRole || 'agent').trim().toLowerCase() !== 'agent'
+  const cpw = useChatPowers()   // 12/7: Chat boxes + Configuration → Chat switches
+  const canPostUpdate = cpw ? !!cpw.post_update : (isAdmin || String(appRole || 'agent').trim().toLowerCase() !== 'agent')
+  const canTrackAcks = cpw ? !!cpw.ack : canPostUpdate
+  const allow = (k) => !cpw || cpw[k] !== false
   const [messages, setMessages] = useState([])
   const [senders, setSenders] = useState({})
   const [acks, setAcks] = useState([])           // all acknowledgments for messages in view
@@ -2132,6 +2158,8 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
   }
 
   function addFiles(fileList) {
+    if (cpw && cpw.files === false) { window.alert('Attaching files is turned off for you.'); return }
+    if (cpw?.max_file_mb && [...(fileList || [])].some(f => f.size > cpw.max_file_mb * 1048576)) { window.alert(`Files can be up to ${cpw.max_file_mb} MB.`); return }
     const arr = Array.from(fileList || [])
     const tooBig = arr.find(f => f.size > MAX_FILE_BYTES)
     if (tooBig) { setErr(`"${tooBig.name}" is over 50MB.`); return }
@@ -2147,6 +2175,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
       setReactions(prev => prev.filter(r => r !== mine))
       await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('profile_id', me.id).eq('emoji', emoji)
     } else {
+      if (cpw && cpw.react === false) { window.alert("You don't have permission to react to messages."); return }
       const optimistic = { id: 'temp-' + Date.now(), message_id: messageId, profile_id: me.id, emoji }
       setReactions(prev => [...prev, optimistic])
       const { data, error } = await supabase.from('message_reactions').insert({ message_id: messageId, profile_id: me.id, emoji }).select().single()
@@ -2574,7 +2603,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
           {channel?.description && !channel?.is_dm && <div className="page-sub" style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{channel.description}</div>}
           {channel?.is_dm && <div className="page-sub" style={{ fontSize: 12 }}>{(dmName || '').includes(',') ? `Group message · ${(dmName || '').split(',').length + 1} people` : 'Direct message'}</div>}
         </div>
-        {(String(me?.role || '').toLowerCase() !== 'agent' || me?.is_admin) && (
+        {(cpw ? !!cpw.video : (String(me?.role || '').toLowerCase() !== 'agent' || me?.is_admin)) && (
           <button className="btn btn-ghost" style={{ fontSize: 12, padding: isMobile ? '6px 9px' : '5px 10px', flex: 'none' }}
             onClick={startVideoCall} disabled={callBusy} title="Start a video call">{callBusy ? '…' : (isMobile ? '📹' : '📹 Call')}</button>
         )}
@@ -2654,9 +2683,9 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
             const name = m.sender_id === me.id ? 'You' : (senders[m.sender_id] || 'Someone')
             const authorP = profiles.find(p => p.id === m.sender_id)
             const authorStatus = effStatus(authorP)
-            const canDelete = !m._optimistic && (m.sender_id === me.id || canModerate)
+            const canDelete = !m._optimistic && ((m.sender_id === me.id && allow('delete_own')) || canModerate)
             // @update posts can be edited too (2026-10-28). Confirmations are kept and the post shows "(edited)".
-            const canEdit = !m._optimistic && m.sender_id === me.id
+            const canEdit = !m._optimistic && m.sender_id === me.id && allow('edit_own')
             const canPin = !m._optimistic && canPinMsgs
             const readerIds = m._optimistic ? [] : readersOf(m, readState, members, me.id)
             const readerNames = readerIds.map(pid => senders[pid] || profiles.find(p => p.id === pid)?.full_name).filter(Boolean)
@@ -2697,7 +2726,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
                         : <button className="btn btn-cta" style={{ fontSize: 12.5 }} onClick={() => confirmRead(m.id)}>Confirm you've read this</button>}
                       <div style={{ marginTop: 8, display: 'flex', gap: 12, alignItems: 'center' }}>
                         <span style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{confirmCount(m.id)}/{members.length} confirmed</span>
-                        {canPostUpdate && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px' }} onClick={() => setTrackFor(m.id)}>View who</button>}
+                        {canTrackAcks && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 8px' }} onClick={() => setTrackFor(m.id)}>View who</button>}
                       </div>
                     </div>
                   ) : (
@@ -2780,7 +2809,12 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
 
       <TypingLine store={typingStore} />
 
-      {legacyAgentDm ? (
+      {(cpw && cpw.post === false) || (channel?.support_line_id && cpw && cpw.agent_support === false) ? (
+        <div style={{ borderTop: '1px solid var(--line)', padding: '14px 16px', flex: 'none', background: 'var(--canvas)', display: 'flex', gap: 10, alignItems: 'center', fontSize: 13.5 }}>
+          <span style={{ fontSize: 18 }}>🔒</span>
+          {cpw.post === false ? "You can read this conversation, but you don't have permission to send messages." : 'Agent support chat is turned off. You can still read past messages here.'}
+        </div>
+      ) : legacyAgentDm ? (
         <div style={{ borderTop: '1px solid var(--line)', padding: '14px 16px', flex: 'none', background: 'var(--canvas)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 18 }}>🎧</span>
           <div style={{ fontSize: 13.5, lineHeight: 1.5, flex: 1, minWidth: 200 }}>{legacyAgentDm.text}</div>
@@ -2839,10 +2873,10 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
               </label>
             )}
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', flex: 'none' }}>
-              <button type="button" className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 10px', flex: 'none', whiteSpace: 'nowrap' }}
+              {allow('schedule') && <button type="button" className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 10px', flex: 'none', whiteSpace: 'nowrap' }}
                 onClick={() => { setSchedOpen(o => { const n = !o; if (n && !schedAt) setSchedAt(defaultSchedAt()); return n }) }}>
                 🕗 {schedOpen ? (isMobile ? 'Cancel' : 'Cancel schedule') : (isMobile ? 'Schedule' : 'Schedule send')}
-              </button>
+              </button>}
               {schedOpen && (
                 <>
                   <input type="datetime-local" value={schedAt} onChange={e => setSchedAt(e.target.value)}
@@ -2876,7 +2910,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
               <div onMouseDown={e => { if (e.target.tagName !== 'INPUT') e.preventDefault() }}>
                 <EmojiPanel title="Add an emoji" autoFocusSearch={false}
                   onPick={(e) => { composerRef.current?.insertText(CUSTOM_RE.test(e) ? e + ' ' : e); setShowPicker(false) }}
-                  onPickGif={(g) => { setShowPicker(false); sendGif(g) }}
+                  onPickGif={allow('gifs') ? (g) => { setShowPicker(false); sendGif(g) } : undefined}
                   onClose={() => setShowPicker(false)} />
               </div>
             </FloatingLayer>
@@ -2888,8 +2922,8 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
           {/* Desktop: icons sit left of the editor. Mobile: they move below it. */}
           {!isMobile && (
             <>
-              <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"
-                style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 17, padding: '0 10px', flex: 'none' }}>📎</button>
+              {allow('files') && <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"
+                style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 17, padding: '0 10px', flex: 'none' }}>📎</button>}
               <button type="button" ref={emojiBtnRef} onMouseDown={e => { e.preventDefault(); setShowPicker(p => !p) }} title="Emoji & GIFs"
                 style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 18, padding: '0 10px', flex: 'none' }}>😀</button>
             </>
@@ -2915,8 +2949,8 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
 
           {isMobile ? (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"
-                style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 17, width: 42, height: 42, padding: 0, flex: 'none', display: 'grid', placeItems: 'center' }}>📎</button>
+              {allow('files') && <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"
+                style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 17, width: 42, height: 42, padding: 0, flex: 'none', display: 'grid', placeItems: 'center' }}>📎</button>}
               <button type="button" ref={emojiBtnRef} onMouseDown={e => { e.preventDefault(); setShowPicker(p => !p) }} title="Emoji & GIFs"
                 style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 18, width: 42, height: 42, padding: 0, flex: 'none', display: 'grid', placeItems: 'center' }}>😀</button>
               <div style={{ flex: 1 }} />
@@ -3407,7 +3441,8 @@ async function prepareEmojiImage(file) {
 function CustomEmojiModal({ onClose }) {
   const { user, isAdmin, appRole } = useAuth()
   const list = useCustomEmojis()
-  const canAdd = isStaffProfile({ role: appRole, is_admin: isAdmin })
+  const cpw = useChatPowers()
+  const canAdd = cpw ? !!cpw.emoji_add : isStaffProfile({ role: appRole, is_admin: isAdmin })
   const [name, setName] = useState('')
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -3672,6 +3707,8 @@ function ReplyAffordance({ count, unseen = 0, onOpen }) {
 }
 
 function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel, members = [], canModerate = false, onClose, onSeen, highlightId }) {
+  const cpw = useChatPowers()
+  const allow = (k) => !cpw || cpw[k] !== false
   // Drag the panel's left edge to resize; the width sticks (localStorage)
   // so it opens the way you like it next time.
   const [panelW, setPanelW] = useState(() => {
@@ -3824,6 +3861,8 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
   }, [loading, highlightId])
 
   function addFiles(fileList) {
+    if (cpw && cpw.files === false) { window.alert('Attaching files is turned off for you.'); return }
+    if (cpw?.max_file_mb && [...(fileList || [])].some(f => f.size > cpw.max_file_mb * 1048576)) { window.alert(`Files can be up to ${cpw.max_file_mb} MB.`); return }
     const arr = Array.from(fileList || [])
     const tooBig = arr.find(f => f.size > MAX_FILE_BYTES)
     if (tooBig) { setUploadErr(`"${tooBig.name}" is over 50MB.`); return }
@@ -3901,6 +3940,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
       setTReactions(prev => prev.filter(r => r !== mine))
       await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('profile_id', me.id).eq('emoji', emoji)
     } else {
+      if (cpw && cpw.react === false) { window.alert("You don't have permission to react to messages."); return }
       const optimistic = { id: 'temp-' + Date.now(), message_id: messageId, profile_id: me.id, emoji }
       setTReactions(prev => [...prev, optimistic])
       const { data, error } = await supabase.from('message_reactions').insert({ message_id: messageId, profile_id: me.id, emoji }).select().single()
@@ -3952,8 +3992,8 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
             <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 8 }}>{replies.length} repl{replies.length === 1 ? 'y' : 'ies'}</div>
             {replies.map(r => {
               const flash = highlightId === r.id
-              const canEdit = !r._optimistic && r.sender_id === me.id
-              const canDelete = !r._optimistic && (r.sender_id === me.id || canModerate)
+              const canEdit = !r._optimistic && r.sender_id === me.id && allow('edit_own')
+              const canDelete = !r._optimistic && ((r.sender_id === me.id && allow('delete_own')) || canModerate)
               return (
                 <div key={r.id} id={'thread-msg-' + r.id} className="chat-msg-row"
                   style={{ display: 'flex', gap: 9, marginBottom: 10, opacity: r._optimistic ? 0.6 : 1, position: 'relative',
@@ -4010,8 +4050,8 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
         <FileDropZone onFiles={addFiles} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
           <input ref={fileInputRef} type="file" multiple style={{ display: 'none' }}
             onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
-          <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"
-            style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 16, padding: '7px 10px', flex: 'none' }}>📎</button>
+          {allow('files') && <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach file"
+            style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 8, cursor: 'pointer', fontSize: 16, padding: '7px 10px', flex: 'none' }}>📎</button>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <RichEditor
               variant="chat"
@@ -4042,6 +4082,8 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
 
 // Admin tracking panel: who confirmed, who hasn't, nudge
 function TrackPanel({ messageId, me, members, profiles, acks, onClose }) {
+  const cpw = useChatPowers()
+  const canNudge = !cpw || !!cpw.ack
   const [nudged, setNudged] = useState({})
   const confirmedIds = new Set(acks.filter(a => a.message_id === messageId).map(a => a.profile_id))
   const memberProfiles = members.map(id => profiles.find(p => p.id === id)).filter(Boolean)
@@ -4067,17 +4109,17 @@ function TrackPanel({ messageId, me, members, profiles, acks, onClose }) {
           <div style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <b style={{ fontSize: 13, color: 'var(--failed)' }}>Not yet confirmed ({pending.length})</b>
-              <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '4px 9px' }} onClick={nudgeAll}>Nudge all</button>
+              {canNudge && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '4px 9px' }} onClick={nudgeAll}>Nudge all</button>}
             </div>
             {pending.map(p => (
               <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
                 <Av name={p.full_name} size={26} fontSize={10.5} />
                 <span style={{ fontSize: 13, flex: 1 }}>{p.full_name}</span>
-                <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 10px' }}
+                {canNudge && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 10px' }}
                   disabled={nudged[p.id] === 'sending' || nudged[p.id] === 'sent'}
                   onClick={() => nudge(p.id)}>
                   {nudged[p.id] === 'sent' ? 'Nudged ✓' : nudged[p.id] === 'sending' ? '…' : 'Nudge'}
-                </button>
+                </button>}
               </div>
             ))}
           </div>
@@ -4106,6 +4148,8 @@ function TrackPanel({ messageId, me, members, profiles, acks, onClose }) {
 }
 
 function CreateDMModal({ me, profiles, onClose, onCreated }) {
+  const cpw = useChatPowers()
+  const supportOff = !!cpw && cpw.agent_support === false
   // Start a DM with one or MORE people (group DM, Slack-style).
   // Reuses an existing DM with exactly the same set of people if one exists.
   const [search, setSearch] = useState('')
@@ -4125,9 +4169,13 @@ function CreateDMModal({ me, profiles, onClose, onCreated }) {
   async function start() {
     const personIds = [...picked]
     if (!personIds.length) return
+    if (personIds.length > 1 && cpw && cpw.group_dm === false) { setErr('Group messages are turned off — pick one person.'); return }
     // Agents are messaged through Agent Support (the support team sees it too)
     const agentsPicked = personIds.filter(id => isAgentProfile(profiles.find(p => p.id === id)))
-    if (agentsPicked.length) {
+    if (supportOff && cpw.off_mode === 'none' && agentsPicked.length && (agentsPicked.length < personIds.length || !isAgentProfile(me))) {
+      setErr('Messages between agents and staff are turned off.'); return
+    }
+    if (agentsPicked.length && !supportOff) {
       if (personIds.length > 1) { setErr('Agents are messaged one at a time through Agent Support — pick just the agent.'); return }
       setSaving(true); setErr('')
       const { data: opts } = await supabase.rpc('chat_support_options', { p_agent: agentsPicked[0] })
