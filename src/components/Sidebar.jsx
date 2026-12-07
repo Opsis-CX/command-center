@@ -165,14 +165,13 @@ const NAV_ONE = [
   { group: 'Performance', items: [
     // /w/csrs (Agents) is now the Agents tab on Scorecard (12/2).
     { type: 'link', to: '/w/calls', label: 'Call reviews', ic: '🎧', perm: '__portal', tag: 'p' },
-    { type: 'section', key: 'client-perf', label: 'More client numbers', ic: '📊', tag: 'p', children: [
-      { to: '/w/brands', label: 'Brands', perm: '__portal' },
-      { to: '/w/callbacks', label: 'Callbacks', perm: '__portal' },
-      { to: '/w/cardcap', label: 'Card capture', perm: '__portal' },
-      { to: '/w/pricetalk', label: 'Price talk', perm: '__portal' },
-      { to: '/w/money', label: 'Revenue', perm: '__portal' },
-      { to: '/w/leadtime', label: 'Booking lead time', perm: '__portal' },
-    ] },
+    // 12/7 (Brittney): the "More client numbers" folder is gone — the six pages sit in the menu like GCo's portal.
+    { type: 'link', to: '/w/brands', label: 'Brands', ic: '🏷️', perm: '__portal', tag: 'p' },
+    { type: 'link', to: '/w/callbacks', label: 'Callbacks', ic: '↩️', perm: '__portal', tag: 'p' },
+    { type: 'link', to: '/w/cardcap', label: 'Card capture', ic: '💳', perm: '__portal', tag: 'p' },
+    { type: 'link', to: '/w/pricetalk', label: 'Price talk', ic: '💬', perm: '__portal', tag: 'p' },
+    { type: 'link', to: '/w/money', label: 'Revenue', ic: '💵', perm: '__portal', tag: 'p' },
+    { type: 'link', to: '/w/leadtime', label: 'Booking lead time', ic: '📅', perm: '__portal', tag: 'p' },
     // Scorecard merge (Brittney 12/2, staging): the old Scorecard is gone from this menu. Managers use the newer
     // CSR Scorecards (/w/csrs, "Agents"); agents get their own card here.
     // 12/2: Scorecard is a dropdown with My scorecard and Agents under it (Brittney).
