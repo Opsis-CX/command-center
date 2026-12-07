@@ -3,6 +3,22 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { RichEditor, RichContent, isEmptyHtml } from '../lib/RichEditor'
+import { hasPerm, usingNewPermissions } from '../lib/permissions'
+
+// 12/7: company switches from Admin settings › Configuration › Knowledge Base (loaded once, shared).
+// The server enforces them too (kb_can, upload/favorite/follow guards); this only hides buttons.
+let _kbsCache = null
+function useKbSetup() {
+  const [s, setS] = useState(_kbsCache)
+  useEffect(() => {
+    if (_kbsCache) return
+    supabase.from('kb_settings').select('features, new_folders, new_articles').eq('id', true).maybeSingle()
+      .then(({ data }) => { _kbsCache = data || {}; setS(_kbsCache) })
+  }, [])
+  const f = s?.features || {}
+  return { on: (k) => f[k] !== false, newArticles: s?.new_articles || 'draft' }
+}
+const kbBox = (k) => usingNewPermissions() ? (hasPerm(k) || hasPerm('kb.manage')) : true
 
 // Access is enforced by the database (kb_can) — see the KNOWLEDGE BASE v2 note below.
 
@@ -39,7 +55,9 @@ async function uploadKbFile(file, meta, uploaderId) {
   return data
 }
 async function downloadKbFile(fileId) {
-  const { data, error } = await supabase.functions.invoke('kb-file-url', { body: { fileId } })
+  let { data, error } = await supabase.functions.invoke('kb-file-url', { body: { fileId } })
+  // can see it but not download it (box, or Downloads turned off) → open it in the browser instead
+  if (error || !data?.url) ({ data, error } = await supabase.functions.invoke('kb-file-url', { body: { fileId, inline: true } }))
   if (error || !data?.url) throw new Error(data?.error || error?.message || 'Download unavailable')
   window.open(data.url, '_blank')
 }
@@ -246,6 +264,8 @@ function folderOptions(folders) {
 function FavFollow({ type, id, compact = false }) {
   const { user } = useAuth()
   const [fav, setFav] = useState(false), [fol, setFol] = useState(false)
+  const kbs = useKbSetup()
+  const showFav = kbs.on('favorites') && kbBox('kb.favorite'), showFol = kbs.on('follow') && kbBox('kb.follow')
   useEffect(() => { if (!user) return
     supabase.from('kb_favorites').select('object_id').eq('profile_id', user.id).eq('object_type', type).eq('object_id', id).maybeSingle().then(({ data }) => setFav(!!data))
     supabase.from('kb_follows').select('object_id').eq('profile_id', user.id).eq('object_type', type).eq('object_id', id).maybeSingle().then(({ data }) => setFol(!!data))
@@ -258,8 +278,8 @@ function FavFollow({ type, id, compact = false }) {
     window.dispatchEvent(new Event('kb-favs-changed'))
   }
   return <>
-    <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => flip('kb_favorites', fav, setFav)} aria-pressed={fav}>{fav ? '★' : '☆'}{compact ? '' : ' Favorite'}</button>
-    <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => flip('kb_follows', fol, setFol)} aria-pressed={fol} title="Get notified when this changes">{fol ? '🔔 Following' : '🔔 Follow'}</button>
+    {showFav && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => flip('kb_favorites', fav, setFav)} aria-pressed={fav}>{fav ? '★' : '☆'}{compact ? '' : ' Favorite'}</button>}
+    {showFol && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => flip('kb_follows', fol, setFol)} aria-pressed={fol} title="Get notified when this changes">{fol ? '🔔 Following' : '🔔 Follow'}</button>}
   </>
 }
 // a small "⋯" or "+ New" dropdown that closes on outside click
@@ -402,6 +422,7 @@ function allItems(kb) {
 const PAGE = 10
 
 function Scope({ ctx, type, id }) {
+  const kbs = useKbSetup()
   const { kb, go, setModal, reload } = ctx
   const node = type === 'section' ? kb.sections.find(s => s.id === id) : kb.folders.find(f => f.id === id)
   const [pw, setPw] = useState({})
@@ -461,7 +482,7 @@ function Scope({ ctx, type, id }) {
               <Drop label={<>＋ New ▾</>} className="btn btn-primary">
                 {pw.create_folder && <MI icon="📁" onClick={() => setModal({ kind: 'folder', parentType: type, parentId: id })} sub={type === 'section' ? 'A top-level folder in this section' : 'A sub-folder here'}>Folder</MI>}
                 {pw.create_article && type === 'folder' && <MI icon="📄" onClick={() => go({ view: 'new', folder: id })} sub="Start from a blank page">Article</MI>}
-                {pw.create_article && type === 'folder' && <MI icon="📝" onClick={() => setModal({ kind: 'pickTemplate', folderId: id })} sub="Start from one of your templates">Article from a template</MI>}
+                {pw.create_article && type === 'folder' && kbs.on('templates') && <MI icon="📝" onClick={() => setModal({ kind: 'pickTemplate', folderId: id })} sub="Start from one of your templates">Article from a template</MI>}
                 {pw.upload_file && type === 'folder' && <MI icon="⬆" onClick={() => fileRef.current?.click()} sub="PDFs, docs, images, spreadsheets…">Upload files</MI>}
                 {pw.upload_recording && type === 'folder' && <MI icon="🎬" onClick={() => recRef.current?.click()} sub="Audio or video (call examples, trainings)">Upload a recording</MI>}
                 {type === 'section' && pw.create_folder && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', padding: '6px 10px' }}>Articles, files and recordings go inside folders.</div>}
@@ -1174,6 +1195,8 @@ function ArticleReader({ id, onBack, onEdit, onOpenFolder }) {
 function ArticleEditor({ id, folderId, templateId, onDone, onCancel }) {
   const { user } = useAuth()
   const [canPublish, setCanPublish] = useState(false)   // 12/4: publishing is its own box
+  const kbs = useKbSetup()
+  const publishFirst = !id && canPublish && kbs.newArticles === 'published'   // 12/7: "New articles start as published"
   const [loading, setLoading] = useState(!!id)
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState('draft')
@@ -1307,10 +1330,10 @@ function ArticleEditor({ id, folderId, templateId, onDone, onCancel }) {
       <div className="card" style={{ padding: 20, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <label style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)' }}>Attachments</label>
-          <label className="btn btn-ghost" style={{ fontSize: 12.5, cursor: 'pointer' }}>
+          {kbs.on('uploads') && <label className="btn btn-ghost" style={{ fontSize: 12.5, cursor: 'pointer' }}>
             {uploading ? 'Uploading…' : '+ Add files'}
             <input type="file" multiple hidden onChange={onPickFiles} disabled={uploading} />
-          </label>
+          </label>}
         </div>
         {files.length === 0 ? <div style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>No files attached.</div> : files.map(f => <FileRow key={f.id} f={f} onDelete={removeFile} />)}
       </div>
@@ -1331,8 +1354,9 @@ function ArticleEditor({ id, folderId, templateId, onDone, onCancel }) {
       </div>
 
       <div style={{ display: 'flex', gap: 10, position: 'sticky', bottom: 0, background: 'var(--canvas)', padding: '12px 0' }}>
-        <button className="btn btn-ghost" onClick={() => save(false)} disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button>
-        {canPublish ? <button className="btn btn-primary" onClick={() => save(true)} disabled={busy}>Publish</button>
+        {publishFirst && <button className="btn btn-primary" onClick={() => save(true)} disabled={busy}>{busy ? 'Saving…' : 'Publish'}</button>}
+        <button className="btn btn-ghost" onClick={() => save(false)} disabled={busy}>{busy ? 'Saving…' : publishFirst ? 'Save as draft instead' : 'Save draft'}</button>
+        {publishFirst ? null : canPublish ? <button className="btn btn-primary" onClick={() => save(true)} disabled={busy}>Publish</button>
           : <span className="page-sub" style={{ alignSelf: 'center', fontSize: 12.5 }}>Saved as a draft — someone with the Publish box makes it visible.</span>}
         {id && <button className="btn btn-ghost" style={{ marginLeft: 'auto', color: 'var(--failed)' }} disabled={busy} onClick={async () => {
           if (!window.confirm('Move this article to Trash?\n\nIts attached files go with it. Editors can restore it from 🗑 Trash for 60 days.')) return
@@ -1374,6 +1398,7 @@ function KbHero({ q, setQ, onSearch, inputRef }) {
 }
 // the row under the banner: All Resources · your sections · Favorites · Recently Updated · + New
 function KbNav({ ctx, active, hideNew = false }) {
+  const kbs = useKbSetup()
   const { kb, go, setModal } = ctx
   const [secPw, setSecPw] = useState({})
   useEffect(() => { kb.sections.forEach(s => supabase.rpc('kb_can', { p_action: 'create', p_type: 'section', p_id: s.id }).then(({ data }) => setSecPw(p => ({ ...p, [s.id]: !!data })))) }, [kb.sections])
@@ -1391,7 +1416,7 @@ function KbNav({ ctx, active, hideNew = false }) {
           {canFolder.map(s => <MI key={s.id} icon="📁" onClick={() => setModal({ kind: 'folder', parentType: 'section', parentId: s.id })} sub={`A top-level folder in ${s.name}`}>Folder in {s.name}</MI>)}
           {kb.folders.length > 0 && <>
             <MI icon="📄" onClick={() => go({ view: 'new' })} sub="Pick the folder as you write">Article</MI>
-            <MI icon="📝" onClick={() => setModal({ kind: 'pickFolder', then: 'template' })} sub="Start from one of your templates">Article from a template</MI>
+            {kbs.on('templates') && <MI icon="📝" onClick={() => setModal({ kind: 'pickFolder', then: 'template' })} sub="Start from one of your templates">Article from a template</MI>}
             <MI icon="⬆" onClick={() => setModal({ kind: 'pickFolder', then: 'file' })} sub="PDFs, docs, images, spreadsheets…">Upload files</MI>
             <MI icon="🎬" onClick={() => setModal({ kind: 'pickFolder', then: 'recording' })} sub="Audio or video">Upload a recording</MI>
           </>}
