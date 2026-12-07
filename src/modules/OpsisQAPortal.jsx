@@ -432,7 +432,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
             {kind === 'supervisor' ? <SupervisorDashboard clientId={clientId} brands={pick.brands} locations={pick.locations} />
               : kind === 'wallboard' ? <SupervisorWallboard clientId={clientId} brands={pick.brands} locations={pick.locations} />
               : kind === 'phonesetup' ? <PhoneSetup clientId={clientId} />
-              : kind === 'trends' ? <CxTrends clientId={clientId} />
+              : kind === 'trends' ? <CxTrends clientId={clientId} cc={embedded} />
               : kind === 'coachclips' ? <CoachingDesk />
               : kind === 'mycoach' ? <CoachingInbox />
               : kind === 'intraday' ? <WfmIntraday clientId={clientId} />

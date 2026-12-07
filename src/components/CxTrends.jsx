@@ -3,25 +3,29 @@
 //  (LightSpeed, Five9 and the phone engine): topics rising or falling this week vs the brand's normal,
 //  top topics. (11/16: weekly lines, objections, not-booked reasons and booking rate by week removed — repeated the dashboard.)
 //  Data: cx_trends(p_days, p_brand, p_client) — scoped to the login's client / brand.
+//  12/7 (Brittney): inside Command Center (cc) it calls cx_trends_cc instead, which applies Configuration › Call trends
+//  (trends_settings) and the Call trends boxes (qa.trends_view / qa.trends_brand / qa.trends_window). Client portals are unchanged.
 // ============================================================
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 const G = '#14302A', UP = '#A8441A', DOWN = '#2F7D5B', BAR = '#2F7D5B', MUTE = '#94a3b8'
 const fmtWeek = d => new Date(d + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' })
 
-export default function CxTrends({ clientId = null }) {
-  const [days, setDays] = useState(28)
+export default function CxTrends({ clientId = null, cc = false }) {
+  const [days, setDays] = useState(cc ? null : 28)
   const [brand, setBrand] = useState('')
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const skip = useRef(false)   // cc: the window the server picked is already loaded
   const load = useCallback(async () => {
+    if (skip.current) { skip.current = false; return }
     setBusy(true)
-    const { data, error } = await supabase.rpc('cx_trends', { p_days: days, p_brand: brand || null, ...(clientId ? { p_client: clientId } : {}) })
+    const { data, error } = await supabase.rpc(cc ? 'cx_trends_cc' : 'cx_trends', { p_days: days, p_brand: brand || null, ...(clientId ? { p_client: clientId } : {}) })
     setBusy(false)
-    if (error) setErr(error.message); else { setD(data); setErr('') }
-  }, [days, brand, clientId])
+    if (error) setErr(error.message); else { setD(data); setErr(''); if (cc && days == null && data?.cc?.days) { skip.current = true; setDays(data.cc.days) } }
+  }, [days, brand, clientId, cc])
   useEffect(() => { load() }, [load])
 
   const weekly = useMemo(() => {
@@ -43,14 +47,16 @@ export default function CxTrends({ clientId = null }) {
           <div style={S.mut}>{(d.calls || 0).toLocaleString()} scored calls in the last {d.days} days. “This week” = the last 7 days, compared with the weekly average before that.</div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          {(d.brands || []).length > 1 && (
+          {(d.brands || []).length > 1 && (!d.cc || d.cc.can_brand) && (
             <select value={brand} onChange={e => setBrand(e.target.value)} style={S.input}>
               <option value="">All brands</option>{d.brands.map(b => <option key={b}>{b}</option>)}
             </select>
           )}
-          <select value={days} onChange={e => setDays(Number(e.target.value))} style={S.input}>
-            {[14, 28, 56, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}
-          </select>
+          {(!d.cc || (d.cc.can_window && (d.cc.windows || []).length > 1)) && (
+            <select value={days ?? d.days} onChange={e => setDays(Number(e.target.value))} style={S.input}>
+              {(d.cc?.windows || [14, 28, 56, 90]).map(n => <option key={n} value={n}>Last {n} days</option>)}
+            </select>
+          )}
           {busy && <span style={S.mut}>Updating…</span>}
         </div>
       </div>
