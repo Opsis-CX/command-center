@@ -281,6 +281,12 @@ export default function App() {
   // Opsis QA portal v2 preview for Opsis QA staff — exactly what a client account admin sees
   // (GarageCo by default). Full-screen, outside the Command Center shell. Changes made here are real.
 const isQaStaff = isAdmin || ['owner', 'admin', 'asc', 'certification', 'quality', 'marketing', 'support'].includes(String(appRole || '').toLowerCase())
+  // 12/7 (Brittney/Kerri): a portal scorecard link (garageco.opsiscx.com/#v=csr&agent=…, e.g. from Turri's
+  // weekly CSR posts) opened by Opsis staff used to land on Command Center's home page. Staff now go straight to
+  // the same view in the portal preview; client logins keep getting their own portal, as before.
+  if (location.pathname === '/' && isQaStaff && !inTraining && /^#v=/.test(location.hash || '')) {
+    return <Navigate to={{ pathname: '/opsis-qa', hash: location.hash }} replace />
+  }
   if (location.pathname === '/opsis-qa' && isQaStaff && !inTraining) {
     // ?client=<id> picks the portal (Portals ▾ menu); no param = GarageCo, as before.
     // the Thanksgiving banner shows here too, so staff can see exactly what the client portal shows
