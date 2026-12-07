@@ -136,7 +136,7 @@ async function uploadAvatar(file, userId) {
 // ============================================================
 // HEADER
 // ============================================================
-export function ProfileHeader({ person, isSelf, userId, projectCount, openTasks, onPhotoChanged, onEditProfile, badges = {}, onOpen, weekStats, bg = {}, onBgChange, canProjects = true, canWeeklySync = false, canEod = false }) {
+export function ProfileHeader({ person, isSelf, userId, projectCount, openTasks, onPhotoChanged, onEditProfile, badges = {}, onOpen, weekStats, bg = {}, onBgChange, canProjects = true, canWeeklySync = false, canEod = false, touches = {} }) {
   const [bgOpen, setBgOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -172,13 +172,13 @@ export function ProfileHeader({ person, isSelf, userId, projectCount, openTasks,
   return (
     <div style={{ position: 'relative' }}>
     {bgOpen && <BackgroundPicker bg={bg} userId={userId} onChange={onBgChange} onClose={() => setBgOpen(false)} />}
-    <header className="pd-hdr" aria-label="Profile" style={headerBgStyle(bg)}>
+    <header className="pd-hdr" aria-label="Profile" style={headerBgStyle(touches.header_bg === false ? {} : bg)}>
       <SeasonHeaderDecor />
       <div style={{ position: 'relative', flex: 'none' }}>
         {person.avatar_url
           ? <img src={person.avatar_url} alt={person.full_name} style={{ width: 104, height: 104, borderRadius: '50%', objectFit: 'cover', boxShadow: '0 0 0 3px rgba(255,255,255,.85)' }} />
           : <span aria-label={`${person.full_name} (no photo)`} style={{ width: 104, height: 104, borderRadius: '50%', background: 'rgba(255,255,255,.12)', fontSize: 36, fontWeight: 700, display: 'grid', placeItems: 'center', boxShadow: '0 0 0 3px rgba(255,255,255,.6)' }}>{initials}</span>}
-        {isSelf && (
+        {isSelf && touches.photo !== false && (
           <>
             <button onClick={() => person.avatar_url ? setPhotoMenu(v => !v) : fileRef.current?.click()} disabled={busy} aria-label={person.avatar_url ? 'Change profile photo' : 'Add profile photo'} title="Change profile photo"
               style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: '50%', border: '2px solid #0E3A48', background: 'light-dark(#fff, #161d21)', color: 'light-dark(#0E3A48, #259bc0)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
@@ -202,9 +202,9 @@ export function ProfileHeader({ person, isSelf, userId, projectCount, openTasks,
         </h1>
         <div style={{ fontSize: 16, marginTop: 4, color: '#E6F4F6' }}>{person.job_title || <span style={{ color: '#9FBFC6' }}>No job title yet</span>}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 8, fontSize: 13.5, color: '#CFE7EA' }}>
-          {(person.status_emoji || person.status_text) && <span><StatusEmoji emoji={person.status_emoji} size={14} /> {person.status_text}</span>}
+          {touches.status !== false && (person.status_emoji || person.status_text) && <span><StatusEmoji emoji={person.status_emoji} size={14} /> {person.status_text}</span>}
           {isSelf && <button onClick={onEditProfile} style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, color: '#9FF3F0', textDecoration: 'underline', textUnderlineOffset: 3 }}><Icon d={I.pen} size={14} />Edit profile</button>}
-          {isSelf && <button onClick={() => setBgOpen(v => !v)} aria-label="Change header background" aria-expanded={bgOpen} style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, color: '#9FF3F0', textDecoration: 'underline', textUnderlineOffset: 3 }}>🎨 Background</button>}
+          {isSelf && touches.header_bg !== false && <button onClick={() => setBgOpen(v => !v)} aria-label="Change header background" aria-expanded={bgOpen} style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, color: '#9FF3F0', textDecoration: 'underline', textUnderlineOffset: 3 }}>🎨 Background</button>}
         </div>
         {err && <div role="alert" style={{ marginTop: 6, fontSize: 12.5, color: '#FCA5A5' }}>{err}</div>}
       </div>

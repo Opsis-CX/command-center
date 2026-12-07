@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { useProfileSetup, BUILTIN_QUESTIONS, QUESTION_ICON } from '../lib/profileSetup'
 
 // ============================================================
 // GET TO KNOW YOU — a team "favorites" directory.
@@ -174,17 +175,18 @@ export default function TeamFavorites() {
 }
 
 // The "My favorites" form + save, shared with the profile page.
+// 12/7: the questions (labels, order, hidden ones, your own added ones) come from Configuration › Profiles.
+// Built-in answers live in their own columns; added questions (keys "c_…") live in team_favorites.extra.
 export function FavoritesEditor({ userId, row, onClose, onSaved }) {
-  const [form, setForm] = useState(() => ({
-    favorite_colors: row?.favorite_colors || '', favorite_drinks: row?.favorite_drinks || '',
-    favorite_food: row?.favorite_food || '', favorite_restaurant: row?.favorite_restaurant || '',
-    favorite_ice_cream: row?.favorite_ice_cream || '', favorite_candy: row?.favorite_candy || '',
-    favorite_snack: row?.favorite_snack || '', favorite_scent: row?.favorite_scent || '',
-    coffee_order: row?.coffee_order || '', hobbies: row?.hobbies || '',
-    allergies_dietary: row?.allergies_dietary || '', fun_fact: row?.fun_fact || '',
-    tshirt_size: row?.tshirt_size || '', hoodie_size: row?.hoodie_size || '',
-    birthday_month: row?.birthday_month || '', birthday_day: row?.birthday_day || '',
-  }))
+  const ps = useProfileSetup()
+  const qs = ps.questions.filter(q => q.show !== false)
+  const [form, setForm] = useState(() => {
+    const f = {}
+    BUILTIN_QUESTIONS.forEach(([k]) => { if (k !== 'birthday') f[k] = row?.[k] || '' })
+    f.birthday_month = row?.birthday_month || ''; f.birthday_day = row?.birthday_day || ''
+    Object.entries(row?.extra || {}).forEach(([k, v]) => { f[k] = v || '' })
+    return f
+  })
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
@@ -192,40 +194,51 @@ export function FavoritesEditor({ userId, row, onClose, onSaved }) {
     if (!userId) return
     setSaving(true); setErr('')
     const payload = { profile_id: userId }
-    ;['favorite_colors', 'favorite_drinks', 'favorite_food', 'favorite_restaurant', 'favorite_ice_cream', 'favorite_candy',
-      'favorite_snack', 'favorite_scent', 'coffee_order', 'hobbies', 'allergies_dietary', 'fun_fact', 'tshirt_size', 'hoodie_size']
-      .forEach(k => { payload[k] = clean(form[k]) })
-    payload.birthday_month = form.birthday_month ? Number(form.birthday_month) : null
-    payload.birthday_day = form.birthday_day ? Number(form.birthday_day) : null
+    const extra = { ...(row?.extra || {}) }
+    qs.forEach(q => {
+      if (q.key === 'birthday') {
+        payload.birthday_month = form.birthday_month ? Number(form.birthday_month) : null
+        payload.birthday_day = form.birthday_day ? Number(form.birthday_day) : null
+      } else if (q.key.startsWith('c_')) extra[q.key] = clean(form[q.key])
+      else payload[q.key] = clean(form[q.key])
+    })
+    payload.extra = extra
     const { data, error } = await supabase.from('team_favorites')
-      .upsert(payload, { onConflict: 'profile_id' }).select().single()
+      .upsert(payload, { onConflict: 'profile_id' }).select('profile_id').single()
+    if (error) { setSaving(false); setErr(error.message || 'Could not save. Please try again.'); return }
+    const { data: card } = await supabase.rpc('gtky_card', { p_profile: data.profile_id })
     setSaving(false)
-    if (error) { setErr(error.message || 'Could not save. Please try again.'); return }
-    onSaved && onSaved(data)
+    onSaved && onSaved(card || { ...payload })
   }
-  return <EditModal form={form} set={set} saving={saving} err={err} onClose={onClose} onSave={save} />
+  return <EditModal qs={qs} form={form} set={set} saving={saving} err={err} onClose={onClose} onSave={save} />
 }
 
 // Birthday / sizes pills + the favorites list, shared with the profile page.
 export function FavoritesDetails({ fav }) {
-  const bday = fav.birthday_month ? `${MONTHS[fav.birthday_month]} ${fav.birthday_day || ''}`.trim() : null
-  const rows = CARD_FIELDS.filter(([k]) => fav[k])
+  const ps = useProfileSetup()
+  const qs = ps.questions.filter(q => q.show !== false)
+  const val = (k) => k.startsWith('c_') ? fav.extra?.[k] : fav[k]
+  const pills = []
+  qs.forEach(q => {
+    if (q.key === 'birthday' && fav.birthday_month) pills.push(['birthday', `🎂 ${MONTHS[fav.birthday_month]} ${fav.birthday_day || ''}`.trim()])
+    if (q.key === 'tshirt_size' && fav.tshirt_size) pills.push(['tee', `👕 ${q.label} ${fav.tshirt_size}`])
+    if (q.key === 'hoodie_size' && fav.hoodie_size) pills.push(['hoodie', `🧥 ${q.label} ${fav.hoodie_size}`])
+  })
+  const rows = qs.filter(q => !['birthday', 'tshirt_size', 'hoodie_size'].includes(q.key) && val(q.key))
   return (
     <>
-      {(bday || fav.tshirt_size || fav.hoodie_size) && (
+      {pills.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {bday && <Pill>🎂 {bday}</Pill>}
-          {fav.tshirt_size && <Pill>👕 Tee {fav.tshirt_size}</Pill>}
-          {fav.hoodie_size && <Pill>🧥 Hoodie {fav.hoodie_size}</Pill>}
+          {pills.map(([k, t]) => <Pill key={k}>{t}</Pill>)}
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {rows.map(([k, label, ic]) => (
-          <div key={k} style={{ display: 'flex', gap: 8, fontSize: 13.5, lineHeight: 1.35 }}>
-            <span style={{ flexShrink: 0 }}>{ic}</span>
+        {rows.map(q => (
+          <div key={q.key} style={{ display: 'flex', gap: 8, fontSize: 13.5, lineHeight: 1.35 }}>
+            <span style={{ flexShrink: 0 }}>{QUESTION_ICON[q.key] || '💬'}</span>
             <span>
-              <span style={{ color: 'var(--ink-soft)' }}>{label}: </span>
-              <span style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{fav[k]}</span>
+              <span style={{ color: 'var(--ink-soft)' }}>{q.label}: </span>
+              <span style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{val(q.key)}</span>
             </span>
           </div>
         ))}
@@ -271,8 +284,9 @@ function Pill({ children }) {
   )
 }
 
-function EditModal({ form, set, saving, err, onClose, onSave }) {
+function EditModal({ qs, form, set, saving, err, onClose, onSave }) {
   const days = Array.from({ length: 31 }, (_, i) => i + 1)
+  const LONG = new Set(['hobbies', 'allergies_dietary', 'fun_fact'])
   return (
     <div className="modal-back" onClick={onClose} style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 1000,
@@ -284,64 +298,38 @@ function EditModal({ form, set, saving, err, onClose, onSave }) {
       }}>
         <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>My favorites</h2>
         <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--ink-soft)' }}>
-          Fill in whatever you like — every field is optional. Only you can edit
-          your card, but everyone can see it.
+          Fill in whatever you like — every field is optional. Only you can edit your card.
         </p>
-
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
-          <div className="field">
-            <label>Birthday month</label>
-            <select value={form.birthday_month} onChange={set('birthday_month')}>
-              <option value="">—</option>
-              {MONTHS.slice(1).map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label>Birthday day</label>
-            <select value={form.birthday_day} onChange={set('birthday_day')}>
-              <option value="">—</option>
-              {days.map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label>T‑shirt size</label>
-            <select value={form.tshirt_size} onChange={set('tshirt_size')}>
-              <option value="">—</option>
-              {SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label>Hoodie size</label>
-            <select value={form.hoodie_size} onChange={set('hoodie_size')}>
-              <option value="">—</option>
-              {SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
+          {qs.some(q => q.key === 'birthday') && <>
+            <div className="field">
+              <label>Birthday month</label>
+              <select value={form.birthday_month} onChange={set('birthday_month')}>
+                <option value="">—</option>
+                {MONTHS.slice(1).map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label>Birthday day</label>
+              <select value={form.birthday_day} onChange={set('birthday_day')}>
+                <option value="">—</option>
+                {days.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+          </>}
+          {qs.filter(q => ['tshirt_size', 'hoodie_size'].includes(q.key)).map(q => (
+            <div className="field" key={q.key}>
+              <label>{q.label}</label>
+              <select value={form[q.key] || ''} onChange={set(q.key)}>
+                <option value="">—</option>
+                {SIZES.map(sz => <option key={sz} value={sz}>{sz}</option>)}
+              </select>
+            </div>
+          ))}
         </div>
-
-        <Text label="Favorite color(s)" v={form.favorite_colors} on={set('favorite_colors')} ph="Teal, sage green…" />
-        <Text label="Favorite drink(s)" v={form.favorite_drinks} on={set('favorite_drinks')} ph="Iced chai, Diet Coke…" />
-        <Text label="Favorite food" v={form.favorite_food} on={set('favorite_food')} ph="Tacos, sushi…" />
-        <Text label="Favorite restaurant" v={form.favorite_restaurant} on={set('favorite_restaurant')} />
-        <Text label="Favorite ice cream" v={form.favorite_ice_cream} on={set('favorite_ice_cream')} />
-        <Text label="Favorite candy" v={form.favorite_candy} on={set('favorite_candy')} />
-        <Text label="Favorite snack" v={form.favorite_snack} on={set('favorite_snack')} />
-        <Text label="Favorite scent" v={form.favorite_scent} on={set('favorite_scent')} ph="Vanilla, fresh linen…" />
-        <Text label="Coffee / drink order" v={form.coffee_order} on={set('coffee_order')} ph="If someone's doing a coffee run…" />
-
-        <div className="field">
-          <label>Hobbies & interests</label>
-          <textarea value={form.hobbies} onChange={set('hobbies')} />
-        </div>
-        <div className="field">
-          <label>Allergies / dietary needs</label>
-          <textarea value={form.allergies_dietary} onChange={set('allergies_dietary')}
-            placeholder="Helps when we order food for the team" />
-        </div>
-        <div className="field">
-          <label>Fun fact about you</label>
-          <textarea value={form.fun_fact} onChange={set('fun_fact')} />
-        </div>
+        {qs.filter(q => !['birthday', 'tshirt_size', 'hoodie_size'].includes(q.key)).map(q => LONG.has(q.key) || q.key.startsWith('c_')
+          ? <div className="field" key={q.key}><label>{q.label}</label><textarea value={form[q.key] || ''} onChange={set(q.key)} /></div>
+          : <Text key={q.key} label={q.label} v={form[q.key] || ''} on={set(q.key)} />)}
 
         {err && <div style={{ color: 'var(--failed)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
 

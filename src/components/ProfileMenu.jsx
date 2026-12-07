@@ -12,6 +12,8 @@ import { useAdminNav } from './AdminSettings'
 import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
 import { getTheme, setTheme, nextTheme, themeLabel } from '../lib/theme'
 import { useLocation } from 'react-router-dom'
+import { UsersIcon } from './HeaderIcons'
+import { useProfileSetup } from '../lib/profileSetup'
 import { EyeIcon, MonitorIcon, UserIcon, GearIcon, HelpIcon, LogoutIcon, CaretIcon, ToolsIcon, ReportIcon, AdminIcon } from './HeaderIcons'
 
 // ============================================================
@@ -34,6 +36,9 @@ export default function ProfileMenu() {
   const { user, isAdmin, appRole, inTraining, signOut, level, roles } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  // 12/7 Directory (Configuration › Profiles): the "See the Directory" box; people not on the new system = internal staff
+  const profSetup = useProfileSetup()
+  const showDirectory = profSetup.directory?.on !== false && (usingNewPermissions() ? hasPerm('people.view') : !['client', 'csr'].includes(String(appRole || '').toLowerCase()))
   const [me, setMe] = useState({ full_name: '', avatar_url: '' })
   const [sub, setSub] = useState(null)                // 'viewas' | 'portals' | 'tools' | 'reports' | 'settings' | null
   const [accounts, setAccounts] = useState(null)
@@ -213,6 +218,7 @@ export default function ProfileMenu() {
           {(canViewAs || canPortals) && <div className="hd-sep" />}
 
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/profile')}><UserIcon /> <span className="hd-mi-label">My Profile</span></button>
+          {showDirectory && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/directory')}><UsersIcon /> <span className="hd-mi-label">Directory</span></button>}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => setSub(x => x === 'tools' ? null : 'tools')} aria-expanded={sub === 'tools'}><ToolsIcon /> <span className="hd-mi-label">My Tools</span> <CaretIcon className={'hd-mi-caret' + (sub === 'tools' ? ' on' : '')} /></button>
           {sub === 'tools' && (
             <div className="hd-sub" role="group" aria-label="My Tools">

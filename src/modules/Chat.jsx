@@ -112,7 +112,7 @@ async function loadBirthdays(people, me) {
   _birthdayNames.clear()
   const ids = (people || []).map(p => p.id).filter(Boolean)
   if (!ids.length) return
-  const { data } = await supabase.from('team_favorites').select('profile_id, birthday_month, birthday_day').in('profile_id', ids).not('birthday_month', 'is', null)
+  const { data } = await supabase.rpc('gtky_birthdays', { p_ids: ids })   // 12/7: honors Configuration › Profiles (birthday shoutouts, who can see it)
   const now = new Date(), m = now.getMonth() + 1, d = now.getDate(), y = now.getFullYear()
   const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
   const nameById = Object.fromEntries((people || []).map(p => [p.id, p.full_name]))

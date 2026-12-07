@@ -89,7 +89,7 @@ const NAV_MAIN = [
       { type: 'link', to: '/call-qa', label: 'Call QA (AI)', ic: '🤖', perm: 'quality_audit.call_reviews' },
       { type: 'link', to: '/tokens', label: 'Tokens', ic: '🎟️', perm: 'tokens' },
       { type: 'link', to: '/help', label: 'Help Center', ic: '🛟', perm: null },
-      { type: 'link', to: '/get-to-know-you', label: 'Get to Know You', ic: '👋', perm: null },
+      // 12/7: Get to Know You lives on each profile now; its tab is hidden (the page still exists). People browse everyone in the Directory (profile menu).
       {
         type: 'section', key: 'reporting', label: 'Reporting', ic: '📈',
         children: [

@@ -5,6 +5,7 @@ import { canAny } from '../lib/permissions'
 import { fmtDate, panel } from './financeBits'
 import { quoteFor } from './Calendar'
 import { FavoritesEditor, FavoritesDetails } from './TeamFavorites'
+import { useProfileSetup, profBox } from '../lib/profileSetup'
 import { PD_CSS, ProfileHeader, Drawer, CalendarPanel, NotesPanel, UpdatesPanel, WeeklySyncPanel, EodPanel, RemindersPanel, reminderBadgeCount, MyWeek, MyMeetings, Section, openSection } from './ProfileDashboard'
 
 // ============================================================
@@ -39,6 +40,7 @@ export default function Profile({ profileId }) {
   const [meetKey, setMeetKey] = useState(0)
   const [weekStats, setWeekStats] = useState(null)
   const [bg, setBg] = useState({})
+  const ps = useProfileSetup()   // 12/7 Configuration › Profiles
   const loadExtras = useCallback(async () => {
     const [ws, pb] = await Promise.all([
       supabase.rpc('profile_week_stats', { p_profile: profileId || null }),
@@ -107,7 +109,7 @@ export default function Profile({ profileId }) {
       )}
       <ProfileHeader person={person} isSelf={isSelf} userId={user?.id}
         projectCount={(projects || []).length} openTasks={openCount || 0}
-        onPhotoChanged={(url) => patchPerson({ avatar_url: url })}
+        onPhotoChanged={(url) => patchPerson({ avatar_url: url })} touches={{ photo: ps.touch('photo'), header_bg: ps.touch('header_bg'), status: ps.touch('status') }}
         onEditProfile={() => openSection('about')}
         badges={badges} onOpen={setPanel}
         weekStats={weekStats} bg={bg} onBgChange={setBg} canProjects={canProjects}
@@ -115,35 +117,33 @@ export default function Profile({ profileId }) {
 
       <div className="pd-grid">
         <div className="pd-main">
-          {isSelf && <Checklist person={person} hasFavs={hasFavs} />}
-          {isSelf && <WalkNudge />}{/* moved here from the Dashboard (2026-11-04) */}
-          <MyWeek profileId={isSelf ? null : person.id} isSelf={isSelf} firstName={first} tz={isSelf ? person.timezone : null} />
-          {isSelf && <MyMeetings userId={user?.id} tz={person.timezone} refreshKey={meetKey} onOpenCalendar={(opts) => setPanel({ kind: 'calendar', ...opts })} />}
+          {isSelf && ps.section('checklist') && <Checklist person={person} hasFavs={hasFavs} ps={ps} />}
+          {isSelf && ps.section('walk') && <WalkNudge />}{/* moved here from the Dashboard (2026-11-04) */}
+          {ps.section('week') && <MyWeek profileId={isSelf ? null : person.id} isSelf={isSelf} firstName={first} tz={isSelf ? person.timezone : null} />}
+          {isSelf && ps.section('meetings') && <MyMeetings userId={user?.id} tz={person.timezone} refreshKey={meetKey} onOpenCalendar={(opts) => setPanel({ kind: 'calendar', ...opts })} />}
 
-          {person.is_agent && hub?.scorecard !== undefined && (
+          {person.is_agent && hub?.scorecard !== undefined && ps.section('performance') && (
             <Section id="performance" icon="📈" title="Performance" summary={hub?.scorecard?.tier ? `Tier ${hub.scorecard.tier}` : null}>
               <PerformanceBody sc={hub?.scorecard} isSelf={isSelf} />
             </Section>
           )}
-          <Section id="certs" icon="✅" title="Certifications"
+          {ps.section('certs') && <Section id="certs" icon="✅" title="Certifications"
             summary={certs.length ? [passed && `${passed} passed`, todo && `${todo} to do`].filter(Boolean).join(' · ') : 'None yet'}>
             <CertsBody certs={certs} isSelf={isSelf} />
-          </Section>
-          <Section id="about" icon="👤" title={isSelf ? 'About Me' : `About ${first}`} summary={[person.job_title, person.team].filter(Boolean).join(' · ') || person.full_name}>
-            <About person={person} roles={roles} isSelf={isSelf} onPatch={patchPerson} />
-          </Section>
-          <Section id="gtky" icon="💗" iconColor="#EC4899" title={isSelf ? 'Get to Know Me' : `Get to Know ${first}`} summary="Favorites, fun facts and more">
+          </Section>}
+          {ps.section('about') && <Section id="about" icon="👤" title={isSelf ? 'About Me' : `About ${first}`} summary={[person.job_title, person.team].filter(Boolean).join(' · ') || person.full_name}>
+            <About person={person} roles={roles} isSelf={isSelf} onPatch={patchPerson} ps={ps} />
+          </Section>}
+          {ps.section('gtky') && <Section id="gtky" icon="💗" iconColor="#EC4899" title={isSelf ? 'Get to Know Me' : `Get to Know ${first}`} summary="Favorites, fun facts and more">
             <GetToKnow personId={person.id} firstName={first} isSelf={isSelf} bare onSaved={() => setData(d => ({ ...d, has_favorites: true }))} />
-          </Section>
-          <Section id="tokens" icon="⭐" title="Tokens" summary={w ? <b style={{ color: 'var(--ink)', fontSize: 15 }}>{Number(w.balance).toLocaleString('en-US')}</b> : 'None yet'}>
+          </Section>}
+          {ps.section('tokens') && <Section id="tokens" icon="⭐" title="Tokens" summary={w ? <b style={{ color: 'var(--ink)', fontSize: 15 }}>{Number(w.balance).toLocaleString('en-US')}</b> : 'None yet'}>
             <TokensBody tokens={tokens} isSelf={isSelf} />
-          </Section>
+          </Section>}
         </div>
         <aside className="pd-aside">
-          <TeamSpotlight />
-          <Inspiration />
-          <NeedHelp />
-          <AskTurri />
+          {ps.section('side_cards') && <><TeamSpotlight /><Inspiration /></>}
+          {ps.section('side_help') && <><NeedHelp /><AskTurri /></>}
         </aside>
       </div>
 
@@ -407,9 +407,16 @@ function Inspiration() {
 const COMMON_LANGUAGES = ['English', 'Spanish', 'Portuguese', 'French', 'Tagalog', 'Haitian Creole', 'Vietnamese', 'Mandarin', 'Arabic', 'ASL']
 const inputSt = { padding: '6px 9px', border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', fontSize: 13.5, background: 'var(--surface)', color: 'var(--ink)' }
 
-function About({ person, roles = [], isSelf, onPatch }) {
+function About({ person, roles = [], isSelf, onPatch, ps }) {
   const { isAdmin } = useAuth()
-  const canAdminEdit = isAdmin && !isSelf
+  // 12/7: who fills in each field comes from Configuration › Profiles; changing someone else's needs a box
+  const F = (k) => ps.field(k)
+  const selfCan = (k) => isSelf && ['self', 'both'].includes(F(k).edit)
+  const workBox = profBox('profile.edit_work', isAdmin), contactBox = profBox('profile.edit_contact', isAdmin)
+  const canWork = (k) => F(k).show && (selfCan(k) || (workBox && ['managers', 'both'].includes(F(k).edit)))
+  const canContact = (k) => F(k).show && (selfCan(k) || (!isSelf && contactBox && F(k).edit !== 'company'))
+  const canAdminEdit = ['job_title', 'team', 'manager', 'start_date'].some(canWork)
+  const [startDate, setStartDate] = useState(person.start_date || '')
   const [phone, setPhone] = useState(person.phone || '')
   const [pronouns, setPronouns] = useState(person.pronouns || '')
   const [langs, setLangs] = useState(person.languages || [])
@@ -431,6 +438,7 @@ function About({ person, roles = [], isSelf, onPatch }) {
   const selfChanged = phone.trim() !== (person.phone || '') || pronouns.trim() !== (person.pronouns || '')
     || JSON.stringify(langs) !== JSON.stringify(person.languages || [])
   const adminChanged = title.trim() !== (person.job_title || '') || team.trim() !== (person.team || '') || (managerId || null) !== (person.manager_id || null)
+    || (startDate || null) !== (person.start_date || null)
 
   function addLang(v) {
     const t = (v || '').trim()
@@ -446,15 +454,21 @@ function About({ person, roles = [], isSelf, onPatch }) {
     if (pronouns.trim().length > 30) return setErr('Pronouns: up to 30 characters.')
     setBusy(true)
     const fields = { phone: v || null, pronouns: pronouns.trim() || null, languages: langs }
-    const { error } = await supabase.from('profiles').update(fields).eq('id', person.id)
+    const { error } = isSelf ? await supabase.from('profiles').update(fields).eq('id', person.id)
+      : await supabase.rpc('profile_admin_update', { p_id: person.id, p: { phone: fields.phone, pronouns: fields.pronouns } })
     setBusy(false)
     if (error) return setErr(error.message)
     onPatch(fields); flash('Saved.')
   }
   async function saveAdmin() {
     setErr(''); setMsg(''); setBusy(true)
-    const fields = { job_title: title.trim() || null, team: team.trim() || null, manager_id: managerId || null }
-    const { error } = await supabase.from('profiles').update(fields).eq('id', person.id)
+    const fields = {}
+    if (canWork('job_title')) fields.job_title = title.trim() || null
+    if (canWork('team')) fields.team = team.trim() || null
+    if (canWork('manager')) fields.manager_id = managerId || null
+    if (canWork('start_date')) fields.start_date = startDate || null
+    const { error } = isSelf ? await supabase.from('profiles').update(fields).eq('id', person.id)
+      : await supabase.rpc('profile_admin_update', { p_id: person.id, p: fields })
     setBusy(false)
     if (error) return setErr(error.message)
     const m = people.find(x => x.id === managerId)
@@ -463,23 +477,23 @@ function About({ person, roles = [], isSelf, onPatch }) {
 
   return (
     <div>
-      <Anniversary startDate={person.start_date} firstName={(person.full_name || '').split(' ')[0]} isSelf={isSelf} />
-      <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Email</span><span>{person.email || 'Not set'}</span></div>
-      <div style={{ ...row, alignItems: 'center' }}>
+      {ps.section('anniversary') && <Anniversary startDate={person.start_date} firstName={(person.full_name || '').split(' ')[0]} isSelf={isSelf} />}
+      {F('email').show && 'email' in person && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Email</span><span>{person.email || 'Not set'}</span></div>}
+      {F('phone').show && (isSelf || 'phone' in person) && <div style={{ ...row, alignItems: 'center' }}>
         <label htmlFor="pf-phone" style={{ color: 'var(--ink-soft)' }}>Phone</label>
-        {isSelf ? <input id="pf-phone" value={phone} onChange={e => setPhone(e.target.value)} style={{ ...inputSt, width: 190 }} placeholder="Not set" />
+        {canContact('phone') ? <input id="pf-phone" value={phone} onChange={e => setPhone(e.target.value)} style={{ ...inputSt, width: 190 }} placeholder="Not set" />
           : <span id="pf-phone">{person.phone || 'Not set'}</span>}
-      </div>
-      <div style={{ ...row, alignItems: 'center' }}>
+      </div>}
+      {F('pronouns').show && (isSelf || 'pronouns' in person) && <div style={{ ...row, alignItems: 'center' }}>
         <label htmlFor="pf-pronouns" style={{ color: 'var(--ink-soft)' }}>Pronouns</label>
-        {isSelf ? (
+        {canContact('pronouns') ? (
           <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <input id="pf-pronouns" value={pronouns} maxLength={30} onChange={e => setPronouns(e.target.value)} list="pf-pronoun-list" style={{ ...inputSt, width: 190 }} placeholder="Optional" />
             <datalist id="pf-pronoun-list"><option value="she/her" /><option value="he/him" /><option value="they/them" /><option value="she/they" /><option value="he/they" /></datalist>
           </span>
         ) : <span>{person.pronouns || 'Not set'}</span>}
-      </div>
-      <div style={{ ...row, alignItems: 'flex-start' }}>
+      </div>}
+      {F('languages').show && (isSelf || 'languages' in person) && <div style={{ ...row, alignItems: 'flex-start' }}>
         <span style={{ color: 'var(--ink-soft)', paddingTop: 4 }}>Languages</span>
         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, maxWidth: 300 }}>
           <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -487,11 +501,11 @@ function About({ person, roles = [], isSelf, onPatch }) {
             {langs.map(l => (
               <span key={l} className="badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 🗣️ {l}
-                {isSelf && <button onClick={() => setLangs(langs.filter(x => x !== l))} aria-label={`Remove ${l}`} style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 0, color: 'var(--ink-soft)' }}>✕</button>}
+                {selfCan('languages') && <button onClick={() => setLangs(langs.filter(x => x !== l))} aria-label={`Remove ${l}`} style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 0, color: 'var(--ink-soft)' }}>✕</button>}
               </span>
             ))}
           </span>
-          {isSelf && (
+          {selfCan('languages') && (
             <span style={{ display: 'flex', gap: 6 }}>
               <input value={langInput} onChange={e => setLangInput(e.target.value)} list="pf-lang-list" placeholder="Add a language"
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addLang(langInput) } }} style={{ ...inputSt, width: 150 }} />
@@ -500,8 +514,8 @@ function About({ person, roles = [], isSelf, onPatch }) {
             </span>
           )}
         </span>
-      </div>
-      {isSelf && (
+      </div>}
+      {(selfCan('phone') || selfCan('pronouns') || selfCan('languages') || canContact('phone') || canContact('pronouns')) && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8 }}>
           <button className="btn btn-primary" style={{ fontSize: 12.5, padding: '5px 14px' }} onClick={saveSelf} disabled={busy || !selfChanged}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
@@ -509,31 +523,36 @@ function About({ person, roles = [], isSelf, onPatch }) {
 
       {canAdminEdit ? (
         <>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-soft)', margin: '14px 0 2px' }}>Set by admins</div>
-          <div style={{ ...row, alignItems: 'center' }}><label htmlFor="pf-title" style={{ color: 'var(--ink-soft)' }}>Job title</label>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-soft)', margin: '14px 0 2px' }}>{isSelf ? 'Work details' : 'Set by managers'}</div>
+          {canWork('job_title') ? <div style={{ ...row, alignItems: 'center' }}><label htmlFor="pf-title" style={{ color: 'var(--ink-soft)' }}>Job title</label>
             <input id="pf-title" value={title} maxLength={80} onChange={e => setTitle(e.target.value)} style={{ ...inputSt, width: 220 }} placeholder="Not set" /></div>
-          <div style={{ ...row, alignItems: 'center' }}><label htmlFor="pf-team" style={{ color: 'var(--ink-soft)' }}>Team</label>
+            : F('job_title').show && 'job_title' in person && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Job title</span><span>{person.job_title || 'Not set'}</span></div>}
+          {canWork('team') ? <div style={{ ...row, alignItems: 'center' }}><label htmlFor="pf-team" style={{ color: 'var(--ink-soft)' }}>Team</label>
             <input id="pf-team" value={team} maxLength={60} onChange={e => setTeam(e.target.value)} style={{ ...inputSt, width: 220 }} placeholder="e.g. GarageCo, Support" /></div>
-          <div style={{ ...row, alignItems: 'center' }}><label htmlFor="pf-mgr" style={{ color: 'var(--ink-soft)' }}>Manager</label>
+            : F('team').show && 'team' in person && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Team</span><span>{person.team || 'Not set'}</span></div>}
+          {canWork('manager') ? <div style={{ ...row, alignItems: 'center' }}><label htmlFor="pf-mgr" style={{ color: 'var(--ink-soft)' }}>Manager</label>
             <select id="pf-mgr" value={managerId} onChange={e => setManagerId(e.target.value)} style={{ ...inputSt, width: 220 }}>
               <option value="">No manager</option>
               {people.map(x => <option key={x.id} value={x.id}>{x.full_name}</option>)}
             </select></div>
+            : F('manager').show && 'manager_name' in person && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Manager</span><span>{person.manager_name || 'Not set'}</span></div>}
+          {canWork('start_date') && <div style={{ ...row, alignItems: 'center' }}><label htmlFor="pf-start" style={{ color: 'var(--ink-soft)' }}>Start date</label>
+            <input id="pf-start" type="date" value={startDate || ''} onChange={e => setStartDate(e.target.value)} style={{ ...inputSt, width: 220 }} /></div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8 }}>
             <button className="btn btn-primary" style={{ fontSize: 12.5, padding: '5px 14px' }} onClick={saveAdmin} disabled={busy || !adminChanged}>{busy ? 'Saving…' : 'Save'}</button>
           </div>
         </>
       ) : (
         <>
-          <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Team</span><span>{person.team || 'Not set'}</span></div>
-          <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Manager</span><span>{person.manager_name || 'Not set'}</span></div>
+          {F('team').show && (isSelf || 'team' in person) && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Team</span><span>{person.team || 'Not set'}</span></div>}
+          {F('manager').show && (isSelf || 'manager_name' in person) && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Manager</span><span>{person.manager_name || 'Not set'}</span></div>}
         </>
       )}
 
       {err && <div role="alert" className="login-err" style={{ marginTop: 6 }}>{err}</div>}
       {msg && <div role="status" style={{ fontSize: 13, color: 'var(--passed)', marginTop: 6 }}>{msg}</div>}
-      <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Time zone</span><span>{person.timezone || 'Company time (Eastern)'}{isSelf && <> · <a href="/settings">Change in Settings</a></>}</span></div>
-      <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Start date</span><span>{person.start_date ? fmtDate(person.start_date) : 'Not set'}</span></div>
+      {F('timezone').show && (isSelf || 'timezone' in person) && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Time zone</span><span>{person.timezone || 'Company time (Eastern)'}{isSelf && <> · <a href="/settings">Change in Settings</a></>}</span></div>}
+      {F('start_date').show && !canWork('start_date') && (isSelf || 'start_date' in person) && <div style={row}><span style={{ color: 'var(--ink-soft)' }}>Start date</span><span>{person.start_date ? fmtDate(person.start_date) : 'Not set'}</span></div>}
       <div style={{ ...row, alignItems: 'flex-start' }}><span style={{ color: 'var(--ink-soft)' }}>Job roles</span>
         <span style={{ textAlign: 'right' }}>{roles.length === 0 ? <span className="page-sub" style={{ margin: 0 }}>No shifts in the last 90 days</span>
           : <span className="tag-picker" style={{ justifyContent: 'flex-end' }}>{roles.map(r => <span key={r} className="tag-opt on" style={{ cursor: 'default' }}>{r}</span>)}</span>}</span></div>
@@ -551,11 +570,12 @@ function GetToKnow({ personId, firstName, isSelf, onSaved, initial, loaded, bare
   useEffect(() => {
     if (loaded) return
     let alive = true
-    supabase.from('team_favorites').select('*').eq('profile_id', personId).maybeSingle()
+    supabase.rpc('gtky_card', { p_profile: personId })   // 12/7: private / hidden answers removed on the server
       .then(({ data }) => { if (alive) setFav(data || null) })
     return () => { alive = false }
   }, [personId, loaded])
-  const has = fav && Object.keys(fav).some(k => !['profile_id', 'updated_at'].includes(k) && fav[k] != null && fav[k] !== '')
+  const has = fav && (Object.keys(fav).some(k => !['profile_id', 'updated_at', 'extra'].includes(k) && fav[k] != null && fav[k] !== '')
+    || Object.values(fav.extra || {}).some(v => v != null && v !== ''))
   useEffect(() => {
     if (fav === undefined || !isSelf || window.location.hash !== '#get-to-know-you') return
     const el = document.getElementById('get-to-know-you'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -576,7 +596,7 @@ function GetToKnow({ personId, firstName, isSelf, onSaved, initial, loaded, bare
         : <p className="page-sub" style={{ margin: 0 }}>
             {isSelf ? 'Share a few favorites so the team can celebrate your birthday, order the right swag and get to know you.' : `${firstName || 'They'} hasn’t filled out their card yet.`}
           </p>}
-      {isSelf && <div className="hint" style={{ marginTop: 8 }}>Everyone on the team can see this card. <a href="/get-to-know-you">See everyone’s cards</a></div>}
+      {isSelf && <div className="hint" style={{ marginTop: 8 }}>Your team can see this card. <a href="/directory">See everyone in the Directory</a></div>}
       {editing && user?.id && (
         <FavoritesEditor userId={user.id} row={fav}
           onClose={() => setEditing(false)}
@@ -608,14 +628,20 @@ function Anniversary({ startDate, firstName, isSelf }) {
 }
 
 // ---------- "complete your profile" ----------
-function Checklist({ person, hasFavs }) {
-  const items = [
-    { done: !!person.avatar_url, label: 'Add a photo', hint: 'Use the camera button on your picture.' },
-    { done: !!person.phone, label: 'Add your phone number', hint: 'In About, below.' },
-    { done: (person.languages || []).length > 0, label: 'Add the languages you speak', hint: 'In About, below — helps route bilingual calls.' },
-    { done: !!person.pronouns, label: 'Add your pronouns (optional)', hint: 'In About, below.', optional: true },
-    { done: !!hasFavs, label: 'Fill out your Get to Know You card', href: '#get-to-know-you' },
+function Checklist({ person, hasFavs, ps }) {
+  // 12/7: what's on it comes from Configuration › Profiles (required About fields + photo + card)
+  if (!ps.checklist.show) return null
+  const req = (k) => ps.field(k).show && ps.field(k).req
+  const all = [
+    ps.checklist.photo && ps.touch('photo') && { done: !!person.avatar_url, label: 'Add a photo', hint: 'Use the camera button on your picture.' },
+    req('phone') && { done: !!person.phone, label: 'Add your phone number', hint: 'In About, below.' },
+    req('languages') && { done: (person.languages || []).length > 0, label: 'Add the languages you speak', hint: 'In About, below — helps route bilingual calls.' },
+    ps.field('pronouns').show && { done: !!person.pronouns, label: 'Add your pronouns' + (req('pronouns') ? '' : ' (optional)'), hint: 'In About, below.', optional: !req('pronouns') },
+    req('job_title') && { done: !!person.job_title, label: 'Add your job title', hint: 'In About, below.' },
+    req('team') && { done: !!person.team, label: 'Add your team', hint: 'In About, below.' },
+    ps.checklist.gtky && ps.section('gtky') && { done: !!hasFavs, label: 'Fill out your Get to Know You card', href: '#get-to-know-you' },
   ]
+  const items = all.filter(Boolean)
   const required = items.filter(i => !i.optional)
   const doneCount = required.filter(i => i.done).length
   if (doneCount === required.length) return null
