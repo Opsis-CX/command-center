@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { hasPerm, loadPermissions, permScope, isAccessOwner } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
 import { useTerms } from '../lib/terms'
+import { useHiddenTabs, splitCatalog } from '../lib/hiddenTabs'
 
 // ============================================================
 // ROLES & PERMISSIONS — self-service (2026-10-29)
@@ -82,7 +83,9 @@ function roleLevelOf(role, keys, catByKey) {
 }
 
 function RolesTab({ initialRoleId = null }) {
-  const [catalog, setCatalog] = useState([])
+  const [catalogAll, setCatalog] = useState([])
+  const hiddenTabsInfo = useHiddenTabs()   // 12/7: boxes for tabs that are off / hidden aren't shown
+  const { visible: catalog, hiddenTabs } = useMemo(() => splitCatalog(catalogAll, hiddenTabsInfo), [catalogAll, hiddenTabsInfo])
   const [roles, setRoles] = useState([])
   const [grants, setGrants] = useState([])          // { role_id, perm_key }
   const [assigns, setAssigns] = useState([])        // access_assignments
@@ -448,6 +451,7 @@ function RolesTab({ initialRoleId = null }) {
                 {draft.id && !draft.is_owner && <button className="btn btn-ghost" style={{ color: 'var(--failed, #B91C1C)' }} onClick={archive}>Archive</button>}
                 {draft.id && !draft.is_owner && canEdit && <button className="btn btn-ghost" style={{ color: 'var(--failed, #B91C1C)', borderColor: '#F0C4BC' }} onClick={() => deleteRole(draft)}>{delAsk === draft.id ? 'Click to delete for good' : 'Delete'}</button>}
                 <span className="page-sub" style={{ fontSize: 12, width: '100%' }}>{draft.is_owner ? 'All permissions' : `${draft.perms.size} of ${catalog.length} permissions`}{dirty ? ' · unsaved changes' : ''}</span>
+                {hiddenTabs.length > 0 && <span className="page-sub" style={{ fontSize: 12, width: '100%', background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 8, padding: '8px 10px' }}>{hiddenTabs.length} {hiddenTabs.length === 1 ? 'tab is' : 'tabs are'} turned off or hidden, so {hiddenTabs.length === 1 ? 'its boxes aren’t' : 'their boxes aren’t'} shown: {hiddenTabs.join(', ')}. They come back, as they were, when the tab is visible again.</span>}
               </div>
             )}
           </div>
@@ -608,7 +612,9 @@ function PeopleTab({ onOpenRole }) {
   const [overrides, setOverrides] = useState([])
   const [projects, setProjects] = useState([])
   const [clients, setClients] = useState([])
-  const [catalog, setCatalog] = useState([])
+  const [catalogAll, setCatalog] = useState([])
+  const hiddenTabsInfo = useHiddenTabs()   // 12/7: boxes for tabs that are off / hidden aren't shown
+  const { visible: catalog, hiddenTabs } = useMemo(() => splitCatalog(catalogAll, hiddenTabsInfo), [catalogAll, hiddenTabsInfo])
   const [selId, setSelId] = useState(null)
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState(null)

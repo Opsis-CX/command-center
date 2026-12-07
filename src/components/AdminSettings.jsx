@@ -12,6 +12,7 @@ import { useAuth } from '../lib/auth'
 import { canAny, hasPerm, usingNewPermissions, isAccessOwner } from '../lib/permissions'
 import { isPortalStaff } from './PortalMenu'
 import { useWorkspace } from '../lib/workspace'
+import { useHiddenTabs } from '../lib/hiddenTabs'
 
 // ws: true = a client workspace's setting (needs a client picked in Workspace)
 // ws: true = saved per workspace (Opsis CX or the client picked in Workspace) — the portal's "Your setup" tools,
@@ -26,17 +27,18 @@ export const ADMIN_NAV = [
     { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', perm: '__admin', edit: ['schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'] },
     { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', perm: '__admin' },
     { to: '/scorecard/setup', key: 'scorecard.setup', label: 'Scorecards', perm: '__admin' },
-    { to: '/client-dashboard/setup', key: 'client_dash.setup', label: 'Client dashboard', perm: '__admin' },
-    { to: '/business-reviews/setup', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
-    { to: '/wallboard/setup', key: 'wallboard.setup', label: 'Wallboard', perm: '__admin' },
-    { to: '/supervisor/setup', key: 'supervisor.setup', label: 'Supervisor', perm: '__admin', edit: ['supervisor.setup_basics', 'supervisor.setup_roles', 'supervisor.setup_sections', 'supervisor.setup_live', 'supervisor.setup_agents', 'supervisor.setup_lines', 'supervisor.setup_storm', 'supervisor.setup_reset'] },
-    { to: '/chat/setup', key: 'chat.setup', label: 'Chat', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
-    { to: '/help/setup', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
-    { to: '/phone-stats/setup', key: 'phone_stats.setup', label: 'Phone stats (Telephony)', perm: '__admin', edit: ['phone_stats.setup_edit'] },
-    { to: '/call-trends/setup', key: 'qa.trends_setup', label: 'Call trends (Call QA)', perm: '__admin', edit: ['qa.trends_setup_edit'] },
+    { to: '/client-dashboard/setup', tab: '/w/overview', key: 'client_dash.setup', label: 'Client dashboard', perm: '__admin' },
+    { to: '/business-reviews/setup', tab: '/w/reviews', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
+    { to: '/wallboard/setup', tab: '/w/wallboard', key: 'wallboard.setup', label: 'Wallboard', perm: '__admin' },
+    { to: '/supervisor/setup', tab: '/w/supervisor', key: 'supervisor.setup', label: 'Supervisor', perm: '__admin', edit: ['supervisor.setup_basics', 'supervisor.setup_roles', 'supervisor.setup_sections', 'supervisor.setup_live', 'supervisor.setup_agents', 'supervisor.setup_lines', 'supervisor.setup_storm', 'supervisor.setup_reset'] },
+    { to: '/chat/setup', tab: '/chat', key: 'chat.setup', label: 'Chat', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
+    { to: '/help/setup', tab: '/help', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
+    { to: '/lead-time/setup', tab: '/w/leadtime', key: 'lead_time.setup', label: 'Booking lead time', perm: '__admin', edit: ['lead_time.setup_edit'] },
+    { to: '/phone-stats/setup', tab: '/w/phone', key: 'phone_stats.setup', label: 'Phone stats (Telephony)', perm: '__admin', edit: ['phone_stats.setup_edit'] },
+    { to: '/call-trends/setup', tab: '/w/trends', key: 'qa.trends_setup', label: 'Call trends (Call QA)', perm: '__admin', edit: ['qa.trends_setup_edit'] },
     { to: '/profiles/setup', key: 'profile.setup', label: 'Profiles', perm: '__admin', edit: ['profile.setup_sections', 'profile.setup_fields', 'profile.setup_gtky', 'profile.setup_checklist', 'profile.setup_directory', 'profile.setup_availability'] },
-    { to: '/knowledge/setup', key: 'kb.setup', label: 'Knowledge Base', perm: '__admin', edit: ['kb.setup_features', 'kb.setup_new', 'kb.setup_trash_limits'] },
-    { to: '/meetings/setup', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
+    { to: '/knowledge/setup', tab: '/knowledge', key: 'kb.setup', label: 'Knowledge Base', perm: '__admin', edit: ['kb.setup_features', 'kb.setup_new', 'kb.setup_trash_limits'] },
+    { to: '/meetings/setup', tab: '/meetings', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
     { to: '/clients', key: 'settings.clients', label: 'Clients', perm: 'clients.view_only', edit: ['clients.edit', 'clients.add', 'clients.archive', 'clients.restore', 'clients.usage_types', 'workspace.create', 'workspace.brand', 'workspace.hide'] },
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
@@ -93,7 +95,8 @@ export function canChangeSetting(path) {
 export function useAdminNav() {
   const { isAdmin, level, roles, appRole } = useAuth()
   const ctx = { isAdmin, isOwner: level >= 100 || (roles || []).includes('owner'), appRole }
-  return ADMIN_NAV.map(g => ({ ...g, items: g.items.filter(i => canOpenSetting(i.to, ctx)) })).filter(g => g.items.length)
+  const hidden = useHiddenTabs()   // 12/7: a tab that's off or hidden takes its Configuration page with it
+  return ADMIN_NAV.map(g => ({ ...g, items: g.items.filter(i => canOpenSetting(i.to, ctx) && !(i.tab && hidden && hidden.paths.has(i.tab))) })).filter(g => g.items.length)
 }
 
 // /admin → the first settings page this person can open.

@@ -330,7 +330,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<label for="askq" class="sr">Ask anything about your calls</label><input id="askq" autocomplete="off" placeholder="Ask anything — “' + esc(askEx()) + '”" style="flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:14px">' +
       '<button class="sel btnd" type="submit" style="min-height:36px;padding:6px 14px">Ask</button></form>' +
       '<div style="flex:1 1 0"></div>' +
-      (/^hub|^help$/.test(S.view) || (S.view === 'phone' && CFG.phoneExport === false) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
+      (/^hub|^help$/.test(S.view) || (S.view === 'phone' && CFG.phoneExport === false) || (S.view === 'leadtime' && CFG.leadExport === false) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
       (LOCK && MYBR.length > 1 ? '<label class="sr" for="mybr">Brand</label><select id="mybr" class="sel" data-mybr="1" title="Switch between your brands" style="cursor:pointer">' + MYBR.map(function (b) { return '<option value="' + esc(b) + '"' + (b === LOCK ? ' selected' : '') + '>' + esc(short(b)) + '</option>'; }).join('') + '</select>'
         : LOCK ? '<span class="sel" style="cursor:default">' + esc(short(LOCK)) + '</span>' : '<button class="sel" data-pop="brands" aria-haspopup="true">' + esc(bl) + ' ▾</button>') +
       (/^hub/.test(S.view) ? (SELF ? '<span class="sel" style="cursor:default" title="The Coaching Hub runs week by week, Monday to Sunday">' + esc((HUB.roster && HUB.roster.week_label) || 'This week') + '</span>' : '<label class="sr" for="hubwk">Week</label><select id="hubwk" class="sel" data-hubweek="1" title="The Coaching Hub runs week by week, Monday to Sunday. Pick a past week to look back." style="cursor:pointer">' + hubWeeks().map(function (w) { return '<option value="' + w[0] + '"' + (HUB.week === w[0] ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>') : '<button class="sel" data-pop="range" aria-haspopup="true">' + esc(rangeLabel()) + ' ▾</button>') +
@@ -459,10 +459,11 @@ export function mountOpsisQA(ROOT, cfg) {
   function loadLead(brands) {
     brands = brands || S.brands;
     var k = [S.start, S.end, brands.join('|')].join('~');
-    if (!LTC[k]) { LTC[k] = CFG.leadTime({ start: S.start, end: S.end, brands: brands.length ? brands : null }); LTC[k].catch(function () { delete LTC[k]; }); }
+    if (!LTC[k]) { LTC[k] = CFG.leadTime({ start: S.start, end: S.end, brands: brands.length ? brands : null }); LTC[k].then(function (r) { if (r && r.cc) { LT_G = +r.cc.green || 1.5; LT_A = +r.cc.amber || 3; LT_EST_MIN = r.cc.est_min != null ? +r.cc.est_min : 5; } }, function () {}); LTC[k].catch(function () { delete LTC[k]; }); }
     return LTC[k];
   }
-  function ltColor(v) { return v == null ? 'inherit' : +v <= 1.5 ? '#1F5A41' : +v <= 3 ? '#9A6A00' : '#A8441A'; }
+  var LT_G = 1.5, LT_A = 3;   // 12/7: Configuration › Booking lead time (Command Center only; the portal keeps 1.5 / 3)
+  function ltColor(v) { return v == null ? 'inherit' : +v <= LT_G ? '#1F5A41' : +v <= LT_A ? '#9A6A00' : '#A8441A'; }
   function ltDays(v) { return v == null || isNaN(v) ? '—' : (+v).toFixed(1) + (+v === 1 ? ' day' : ' days'); }
   function fillLead(idVal, idSub, brands) {
     if (!CFG.leadTime) return;
@@ -496,34 +497,38 @@ export function mountOpsisQA(ROOT, cfg) {
   function drawLead(r) {
     var el = $('ltwrap'); if (!el) return;
     var o = r.overall || {}, rows = r.by_brand || [], locs = r.by_location || [];
+    var lc = r.cc || {}, lsec = lc.sections || {}, lcol = lc.cols || {}, lOn = function (x) { return lsec[x] !== false; }, cOn = function (x) { return lcol[x] !== false; };
+    if (r.cc && r.cc.can_locations === false) lsec = Object.assign({}, lsec, { locations: false });
     var cell = function (v, pct) { return '<td class="num" style="' + (pct ? '' : 'color:' + ltColor(v) + ';font-weight:600') + '">' + (pct ? dPct(v) : ltDays(v)) + '</td>'; };
     var h = '<div class="oq-card"><h2 class="ttl">Booking Lead Time: Days From Booking to Appointment</h2><p class="sub">' + fdate(S.start) + ' – ' + fdate(S.end) + ' · business days from the customer’s call to the first scheduled appointment. Weekends don’t count, so a Friday call for a Monday appointment is 1 day. Only orders with a matching customer call in LightSpeed are counted. Lower is better.' + (r.thru ? ' Acumatica data through ' + fdate(r.thru) + '.' : '') + '</p>' +
-      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:12px">' +
+      (lOn('tiles') ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:12px">' +
       dTile('Residential service', '<span style="color:' + ltColor(o.avg) + '">' + ltDays(o.avg) + '</span>', 'Average business days to the appointment', '', LT_TIP) +
       dTile('Same or next business day', dPct(o.le1), 'Share of residential service orders', '', 'Residential service orders whose first appointment is the same business day or the next one.') +
-      dTile('Orders', fmt(o.orders), 'Residential service orders booked', '', 'Residential service orders created in Acumatica in this date range that have a scheduled appointment.') + '</div></div>';
+      dTile('Orders', fmt(o.orders), 'Residential service orders booked', '', 'Residential service orders created in Acumatica in this date range that have a scheduled appointment.') + '</div>' : '') + '</div>';
+    if (lOn('brands')) {
     h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Service = repairs, springs, openers, gates and entry-door service. Install / replace = call to the free estimate appointment, only where the estimate is scheduled in Acumatica.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
       '<th>Resi service' + itip('Average business days from booking to the first appointment, residential service orders.') + '</th>' +
-      '<th>Same / next day' + itip('Residential service orders scheduled the same or the next business day.') + '</th>' +
-      '<th>2–3 days' + itip('Residential service orders scheduled 2 or 3 business days out.') + '</th>' +
+      (cOn('le1') ? '<th>Same / next day' + itip('Residential service orders scheduled the same or the next business day.') + '</th>' : '') +
+      (cOn('d2_3') ? '<th>2–3 days' + itip('Residential service orders scheduled 2 or 3 business days out.') + '</th>' : '') +
       '<th>Orders' + itip('Residential service orders with a scheduled appointment.') + '</th>' +
-      '<th>Commercial service' + itip('Average business days, commercial service orders.') + '</th>' +
-      '<th>Install / replace: call to free estimate' + itip(ltEstTip(rows)) + '</th>' +
-      '<th>Maintenance' + itip('Average business days, maintenance agreement visits.') + '</th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="8" class="mut">No Acumatica service orders for these ' + W_BRANDS.toLowerCase() + ' in this range. PDQ and Dan’s Doors aren’t in Acumatica.</td></tr>';
+      (cOn('comm') ? '<th>Commercial service' + itip('Average business days, commercial service orders.') + '</th>' : '') +
+      (cOn('install') ? '<th>Install / replace: call to free estimate' + itip(ltEstTip(rows)) + '</th>' : '') +
+      (cOn('maint') ? '<th>Maintenance' + itip('Average business days, maintenance agreement visits.') + '</th>' : '') + '</tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="9" class="mut">No Acumatica service orders for these ' + W_BRANDS.toLowerCase() + ' in this range. PDQ and Dan’s Doors aren’t in Acumatica.</td></tr>';
     rows.forEach(function (b) { var rs = b.resi_service || {};
-      h += '<tr><td style="font-weight:600">' + esc(b.brand) + '</td>' + cell(rs.avg) + cell(rs.le1, 1) + cell(rs.d2_3, 1) + '<td class="num">' + fmt(rs.orders || 0) + '</td>' + cell((b.comm_service || {}).avg) + ltEstCell(b.install) + cell((b.maint || {}).avg) + '</tr>'; });
+      h += '<tr><td style="font-weight:600">' + esc(b.brand) + '</td>' + cell(rs.avg) + (cOn('le1') ? cell(rs.le1, 1) : '') + (cOn('d2_3') ? cell(rs.d2_3, 1) : '') + '<td class="num">' + fmt(rs.orders || 0) + '</td>' + (cOn('comm') ? cell((b.comm_service || {}).avg) : '') + (cOn('install') ? ltEstCell(b.install) : '') + (cOn('maint') ? cell((b.maint || {}).avg) : '') + '</tr>'; });
     h += '</tbody></table></div></div>';
-    h += '<div class="oq-card"><h2 class="ttl">Residential Service by Location</h2><p class="sub">Same measure, by the Acumatica branch that took the order.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th><th>Avg days' + itip('Average business days from booking to the first appointment.') + '</th><th>Same / next day' + itip('Share scheduled the same or the next business day.') + '</th><th>Orders</th></tr></thead><tbody>' +
+    }
+    if (lOn('locations')) h += '<div class="oq-card"><h2 class="ttl">Residential Service by Location</h2><p class="sub">Same measure, by the Acumatica branch that took the order.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th><th>Avg days' + itip('Average business days from booking to the first appointment.') + '</th><th>Same / next day' + itip('Share scheduled the same or the next business day.') + '</th><th>Orders</th></tr></thead><tbody>' +
       (locs.length ? locs.map(function (l) { return '<tr><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td>' + cell(l.avg) + cell(l.le1, 1) + '<td class="num">' + fmt(l.orders) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="mut">No orders in this range.</td></tr>') + '</tbody></table></div></div>';
     var wk = r.weekly || [], weeks = [], byB = {};
     wk.forEach(function (w) { if (weeks.indexOf(w.week) < 0) weeks.push(w.week); (byB[w.brand] = byB[w.brand] || {})[w.week] = w; });
-    weeks.sort(); weeks = weeks.slice(-8);
-    if (weeks.length > 1) {
+    weeks.sort(); weeks = weeks.slice(-(lc.weeks != null ? +lc.weeks : 8));
+    if (weeks.length > 1 && lOn('weekly')) {
       h += '<div class="oq-card"><h2 class="ttl">Residential Service Lead Time, Week by Week</h2><p class="sub">Average business days, weeks starting Monday. The latest week may be partial.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' + weeks.map(function (w) { return '<th class="num">' + fdate(w) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         Object.keys(byB).sort().map(function (b) { return '<tr><td style="font-weight:600">' + esc(b) + '</td>' + weeks.map(function (w) { var x = byB[b][w]; return x ? '<td class="num" title="' + fmt(x.orders) + ' orders" style="color:' + ltColor(x.avg) + ';font-weight:600">' + (+x.avg).toFixed(1) + '</td>' : '<td class="num mut">—</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
     }
-    h += '<p class="mut" style="font-size:12px;margin:4px 2px">Colors: green 1.5 days or less, amber up to 3, red over 3. The booking day is when the service order was created in Acumatica, which is usually the day of the call. PDQ and Dan’s Doors aren’t in Acumatica, so they don’t show here.</p>';
+    h += '<p class="mut" style="font-size:12px;margin:4px 2px">Colors: green ' + LT_G + ' days or less, amber up to ' + LT_A + ', red over ' + LT_A + '. The booking day is when the service order was created in Acumatica, which is usually the day of the call. PDQ and Dan’s Doors aren’t in Acumatica, so they don’t show here.</p>';
     el.innerHTML = h;
   }
   function drawDashTrend() {

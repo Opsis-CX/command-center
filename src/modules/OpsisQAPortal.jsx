@@ -202,6 +202,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       // Phone stats boxes, checked on the server). GarageCo's own portal keeps the edge function exactly as it was.
       invoke: embedded ? ccInvoke : invoke,
       phoneExport: !embedded || opsPerm('phone_stats.export'),
+      leadExport: !embedded || opsPerm('lead_time.export'),
       clientId,
       role: csrSelf ? 'csr' : me.role,
       brandLock: csrSelf ? me.brand : me.brand_lock,
@@ -426,9 +427,10 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) { const e = new Error(error.message || 'Could not load CSR locations.'); e.status = 400; throw e }
         return data
       },
+      // 12/7: inside Command Center it's qa_lead_time_report_cc (Tools on/off + Booking lead time boxes + Configuration).
       // Booking lead time (Rob 11/17): RPC qa_lead_time_report with the user's own session (same access + brand lock).
       leadTime: csrSelf ? null : async ({ start, end, brands }) => {
-        const { data, error } = await supabase.rpc('qa_lead_time_report', { p_client: clientId || me.client, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null })
+        const { data, error } = await supabase.rpc(embedded ? 'qa_lead_time_report_cc' : 'qa_lead_time_report', { p_client: clientId || me.client, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null })
         if (error) { const e = new Error(error.message || 'Could not load booking lead time.'); e.status = 400; throw e }
         return data
       },
