@@ -90,6 +90,13 @@ export function mountOpsisQA(ROOT, cfg) {
   var BCFG = null;
   function bOn(g, k) { return !BCFG || !BCFG[g] || BCFG[g][k] !== false; }
   if (CFG.brandsCfg) CFG.brandsCfg.then(function (c) { if (!c) return; BCFG = c; if (c.word && c.word !== 'auto') { W_BRAND = c.word; W_BRANDS = c.word + 's'; } try { render(); } catch (e) { /* not mounted yet */ } }).catch(function () {});
+  // 12/7 (Brittney): Configuration › Card capture — Command Center only (CFG.cardCfg is a promise there; the portal has none).
+  var CCFG = null;
+  function ccOn(g, k) { return !CCFG || !CCFG[g] || CCFG[g][k] !== false; }
+  function ccPage() { return CCFG && CCFG.page ? +CCFG.page : 50; }
+  function ccWord() { return (CCFG && CCFG.word) || 'Card capture'; }
+  function ccNoun() { var w = ccWord(); return w === 'Card capture' ? 'Card' : w === 'Deposit capture' ? 'Deposit' : w; }
+  if (CFG.cardCfg) CFG.cardCfg.then(function (c) { if (!c) return; CCFG = c; if (S && S.view === 'cardcap') { try { render(); } catch (e) { /* not mounted yet */ } } }).catch(function () {});
   // Multi-brand coach (Becky 11/20): brands this coach may switch between (CFG.myBrands -> RPC my_portal_brands).
   var MYBR = [];
   var ROLE = CFG.role || 'manager', LOCK = CFG.brandLock || null, CAN_EDIT = ROLE !== 'viewer', IS_ADMIN = ROLE === 'admin';
@@ -334,7 +341,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<label for="askq" class="sr">Ask anything about your calls</label><input id="askq" autocomplete="off" placeholder="Ask anything — “' + esc(askEx()) + '”" style="flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:14px">' +
       '<button class="sel btnd" type="submit" style="min-height:36px;padding:6px 14px">Ask</button></form>' +
       '<div style="flex:1 1 0"></div>' +
-      (/^hub|^help$/.test(S.view) || (S.view === 'phone' && CFG.phoneExport === false) || (S.view === 'leadtime' && CFG.leadExport === false) || ((S.view === 'brands' || S.view === 'brand') && CFG.brandsExport === false) || (S.view === 'callbacks' && CFG.callbacksExport === false) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
+      (/^hub|^help$/.test(S.view) || (S.view === 'phone' && CFG.phoneExport === false) || (S.view === 'leadtime' && CFG.leadExport === false) || ((S.view === 'brands' || S.view === 'brand') && CFG.brandsExport === false) || (S.view === 'callbacks' && CFG.callbacksExport === false) || (S.view === 'cardcap' && CFG.cardExport === false) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
       (LOCK && MYBR.length > 1 ? '<label class="sr" for="mybr">Brand</label><select id="mybr" class="sel" data-mybr="1" title="Switch between your brands" style="cursor:pointer">' + MYBR.map(function (b) { return '<option value="' + esc(b) + '"' + (b === LOCK ? ' selected' : '') + '>' + esc(short(b)) + '</option>'; }).join('') + '</select>'
         : LOCK ? '<span class="sel" style="cursor:default">' + esc(short(LOCK)) + '</span>' : '<button class="sel" data-pop="brands" aria-haspopup="true">' + esc(bl) + ' ▾</button>') +
       (/^hub/.test(S.view) ? (SELF ? '<span class="sel" style="cursor:default" title="The Coaching Hub runs week by week, Monday to Sunday">' + esc((HUB.roster && HUB.roster.week_label) || 'This week') + '</span>' : '<label class="sr" for="hubwk">Week</label><select id="hubwk" class="sel" data-hubweek="1" title="The Coaching Hub runs week by week, Monday to Sunday. Pick a past week to look back." style="cursor:pointer">' + hubWeeks().map(function (w) { return '<option value="' + w[0] + '"' + (HUB.week === w[0] ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>') : '<button class="sel" data-pop="range" aria-haspopup="true">' + esc(rangeLabel()) + ' ▾</button>') +
@@ -2400,10 +2407,10 @@ export function mountOpsisQA(ROOT, cfg) {
   // and the customer gave one (captured). Same numbers as the daily card capture email.
   var CAP = { d: null, key: null, f: 'all', ag: null, b: null, shown: 50, loc: '', sk: 'booked', sd: -1, cs: 'new' };
   function vCard(tok) {
-    setMain(crumb([['Card capture']]) + '<div id="ccwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
+    setMain(crumb([[ccWord()]]) + '<div id="ccwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
     var key = S.start + '|' + S.end + '|' + S.brands.join(',');
     if (CAP.d && CAP.key === key) { drawCard(); return; }
-    api(win({ action: 'cardcap' })).then(function (r) { if (tok !== T) return; CAP.d = r || {}; CAP.key = key; CAP.ag = null; CAP.b = null; CAP.loc = ''; CAP.shown = 50; drawCard(); })
+    api(win({ action: 'cardcap' })).then(function (r) { if (tok !== T) return; CAP.d = r || {}; CAP.key = key; CAP.ag = null; CAP.b = null; CAP.loc = ''; CAP.shown = ccPage(); drawCard(); })
       .catch(function (e) { if (tok === T && $('ccwrap')) $('ccwrap').innerHTML = errBox(e); });
   }
   function ccPct(a, b) { return b ? pc(100 * a / b) : '—'; }
@@ -2429,17 +2436,17 @@ export function mountOpsisQA(ROOT, cfg) {
     if (CAP.loc) { o = (d.by_agent || []).filter(function (r) { return (r.location || 'No location') === CAP.loc; }).reduce(function (a, r) { a.booked += +r.booked || 0; a.asked_cc += +r.asked_cc || 0; a.captured_cc += +r.captured_cc || 0; return a; }, { booked: 0, asked_cc: 0, captured_cc: 0 }); }
     var bk = +o.booked || 0, as = +o.asked_cc || 0, cp = +o.captured_cc || 0;
     var tiles = '<div class="row">' +
-      mnTile('Booked service calls', n0(bk), 'Residential repair appointments booked by CSRs', '', 'Booked service calls handled by your CSRs, duplicates removed.') +
-      mnTile('Card asked', ccPct(as, bk), n0(as) + ' of ' + n0(bk) + ' bookings · the CSR asked for a card to hold the appointment', '#2B3A67', 'This is the CSR behavior. A card mentioned only as a way to pay later does not count.') +
-      mnTile('Card captured', ccPct(cp, as), n0(cp) + ' of ' + n0(as) + ' asks · ' + ccPct(cp, bk) + ' of all bookings', '#1F5A41', 'The customer gave a card when asked.') +
-      mnTile('Asked, not captured', n0(Math.max(as - cp, 0)), 'Customer declined or the card wasn’t taken', '#A8441A') + '</div>';
+      (!ccOn('tiles', 'booked') ? '' : mnTile('Booked service calls', n0(bk), 'Residential repair appointments booked by CSRs', '', 'Booked service calls handled by your CSRs, duplicates removed.')) +
+      (!ccOn('tiles', 'asked') ? '' : mnTile(ccNoun() + ' asked', ccPct(as, bk), n0(as) + ' of ' + n0(bk) + ' bookings · the CSR asked for a card to hold the appointment', '#2B3A67', 'This is the CSR behavior. A card mentioned only as a way to pay later does not count.')) +
+      (!ccOn('tiles', 'captured') ? '' : mnTile(ccNoun() + ' captured', ccPct(cp, as), n0(cp) + ' of ' + n0(as) + ' asks · ' + ccPct(cp, bk) + ' of all bookings', '#1F5A41', 'The customer gave a card when asked.')) +
+      (!ccOn('tiles', 'missed') ? '' : mnTile('Asked, not captured', n0(Math.max(as - cp, 0)), 'Customer declined or the card wasn’t taken', '#A8441A')) + '</div>';
     var hasLoc = (d.by_agent || []).some(function (r) { return r.location; });
     var ccTh = function (k, l, al, br) { var sk = br ? CAP.bsk : CAP.sk, sd = br ? CAP.bsd : CAP.sd, on = sk === k; return '<th style="text-align:' + (al || 'right') + ';cursor:pointer;white-space:nowrap" data-act="ccsort" data-k="' + k + '"' + (br ? ' data-t="b"' : '') + ' title="Sort by ' + esc(l) + '">' + l + (on ? (sd === 1 ? ' ▲' : ' ▼') : '') + '</th>'; };
     // 2026-11-13: each number in the By brand / By CSR tables opens the matching calls (Booked = all, Asked % = not asked, etc.).
     var ccTd = function (f, what, v, sty) { return '<td class="num" data-cf="' + f + '" title="Show ' + what + '" style="text-align:right;text-decoration:underline dotted #B9B2A6;text-underline-offset:3px' + (sty ? ';' + sty : '') + '">' + v + '</td>'; };
     var tbl = function (title, sub, rows, isAgent) {
       if (!rows.length) return '';
-      return '<div class="oq-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">' + title + '</h2><p class="sub">' + sub + '</p></div>' + (isAgent ? '<button class="sel btnd" data-act="cccsv">⬇ Download CSV</button>' : '') + '</div><p class="swipe mut" style="display:none;font-size:11.5px;margin:8px 0 0">Swipe sideways for more columns →</p><div style="overflow-x:auto"><table class="tbl" style="margin-top:10px;width:100%"><thead><tr>' + (isAgent ? ccTh('agent', 'CSR', 'left') + (hasLoc ? ccTh('location', 'Location', 'left') : '') + (!LOCK ? ccTh('brand', 'Brand', 'left') : '') + ccTh('booked', 'Booked') + ccTh('asked_cc', 'Asked') + ccTh('askpct', 'Asked %') + ccTh('captured_cc', 'Captured') + ccTh('cappct', 'Captured ÷ asked') + ccTh('missed', 'Asked, not captured') + ccTh('capbk', 'Captured ÷ booked')
+      return '<div class="oq-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">' + title + '</h2><p class="sub">' + sub + '</p></div>' + (isAgent && CFG.cardExport !== false ? '<button class="sel btnd" data-act="cccsv">⬇ Download CSV</button>' : '') + '</div><p class="swipe mut" style="display:none;font-size:11.5px;margin:8px 0 0">Swipe sideways for more columns →</p><div style="overflow-x:auto"><table class="tbl" style="margin-top:10px;width:100%"><thead><tr>' + (isAgent ? ccTh('agent', 'CSR', 'left') + (hasLoc ? ccTh('location', 'Location', 'left') : '') + (!LOCK ? ccTh('brand', 'Brand', 'left') : '') + ccTh('booked', 'Booked') + ccTh('asked_cc', 'Asked') + ccTh('askpct', 'Asked %') + ccTh('captured_cc', 'Captured') + ccTh('cappct', 'Captured ÷ asked') + ccTh('missed', 'Asked, not captured') + ccTh('capbk', 'Captured ÷ booked')
           : ccTh('brand', 'Brand', 'left', 1) + ccTh('booked', 'Booked', 0, 1) + ccTh('asked_cc', 'Asked', 0, 1) + ccTh('askpct', 'Asked %', 0, 1) + ccTh('captured_cc', 'Captured', 0, 1) + ccTh('cappct', 'Captured ÷ asked', 0, 1) + ccTh('missed', 'Asked, not captured', 0, 1) + ccTh('capbk', 'Captured ÷ booked', 0, 1)) + '</tr></thead><tbody>' +
         rows.map(function (r) {
           var on = isAgent ? (CAP.ag === r.agent && CAP.b === r.brand) : (CAP.b === r.brand && !CAP.ag);
@@ -2467,10 +2474,10 @@ export function mountOpsisQA(ROOT, cfg) {
       }).join('') : '<div class="mut" style="padding:14px 0">No calls match.</div>') +
       (rows.length > shown.length ? '<button class="sel" data-act="ccmore" style="margin-top:10px;width:100%;justify-content:center">Show more (' + n0(rows.length - shown.length) + ' left)</button>' : '') + '</div>';
     w.innerHTML = '<div class="oq-card" style="background:#FAF8F4"><p class="sub" style="line-height:1.55;margin:0"><b>Card asked</b> means that while booking a residential repair visit, the CSR asked for a card to hold or secure the appointment. Maintenance and tune-ups (including Gold Star and other prepaid plans), warranty, return visits, sales estimates and commercial calls don\u2019t need a card and aren\u2019t counted. <b>Captured</b> means the customer gave one. A card mentioned only as a way to pay the technician later doesn’t count. These are the same numbers as the daily card capture email.</p></div>' +
-      bar + tiles + (LOCK || brands.length < 2 || CAP.loc ? '' : tbl('By brand', 'Click a column to sort · click a brand to see its calls with no card ask, or click any number to see those calls.', brands, false)) + tbl('By CSR' + (CAP.loc ? ' · ' + esc(CAP.loc) : ''), 'Click a column to sort · click a CSR to see their calls with no card ask, or click any number to see those calls.', agents, true) + list;
-    var e1 = $('ccloc'); if (e1) e1.addEventListener('change', function () { CAP.loc = e1.value; CAP.ag = null; CAP.b = null; CAP.shown = 50; drawCard(); });
-    var e2 = $('ccagsel'); if (e2) e2.addEventListener('change', function () { var v = e2.value; if (!v) { CAP.ag = null; CAP.b = null; } else { var i = v.indexOf('|'); CAP.b = v.slice(0, i); CAP.ag = v.slice(i + 1); } CAP.shown = 50; drawCard(); });
-    var e3 = $('cccs'); if (e3) e3.addEventListener('change', function () { CAP.cs = e3.value; CAP.shown = 50; drawCard(); });
+      bar + tiles + (LOCK || brands.length < 2 || CAP.loc || !ccOn('sections', 'brands') ? '' : tbl('By brand', 'Click a column to sort · click a brand to see its calls with no card ask, or click any number to see those calls.', brands, false)) + (!ccOn('sections', 'csrs') || CFG.cardAgents === false ? '' : tbl('By CSR' + (CAP.loc ? ' · ' + esc(CAP.loc) : ''), 'Click a column to sort · click a CSR to see their calls with no card ask, or click any number to see those calls.', agents, true)) + (!ccOn('sections', 'list') || CFG.cardCalls === false ? '' : list);
+    var e1 = $('ccloc'); if (e1) e1.addEventListener('change', function () { CAP.loc = e1.value; CAP.ag = null; CAP.b = null; CAP.shown = ccPage(); drawCard(); });
+    var e2 = $('ccagsel'); if (e2) e2.addEventListener('change', function () { var v = e2.value; if (!v) { CAP.ag = null; CAP.b = null; } else { var i = v.indexOf('|'); CAP.b = v.slice(0, i); CAP.ag = v.slice(i + 1); } CAP.shown = ccPage(); drawCard(); });
+    var e3 = $('cccs'); if (e3) e3.addEventListener('change', function () { CAP.cs = e3.value; CAP.shown = ccPage(); drawCard(); });
   }
   function ccCsv() {
     var a = ccAgents(), o = CAP.loc ? a.reduce(function (t, r) { t.booked += +r.booked || 0; t.asked_cc += +r.asked_cc || 0; t.captured_cc += +r.captured_cc || 0; return t; }, { booked: 0, asked_cc: 0, captured_cc: 0 }) : ((CAP.d && CAP.d.overall) || {});
@@ -6950,20 +6957,20 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'ptclr') { PT.ag = null; PT.b = null; PT.shown = 50; drawPrice(); }
       else if (a === 'ptmore') { PT.shown += 50; drawPrice(); }
       else if (a === 'ptcsv') { ptCsv(); }
-      else if (a === 'ccf') { CAP.f = d.f; CAP.shown = 50; drawCard(); }
+      else if (a === 'ccf') { CAP.f = d.f; CAP.shown = ccPage(); drawCard(); }
       else if (a === 'ccsort') { var txt = d.k === 'agent' || d.k === 'location' || d.k === 'brand'; if (d.t === 'b') { if (CAP.bsk === d.k) CAP.bsd = -(CAP.bsd || -1); else { CAP.bsk = d.k; CAP.bsd = txt ? 1 : -1; } } else { if (CAP.sk === d.k) CAP.sd = -(CAP.sd || -1); else { CAP.sk = d.k; CAP.sd = txt ? 1 : -1; } } drawCard(); }
-      else if (a === 'ccreset') { CAP.loc = ''; CAP.ag = null; CAP.b = null; CAP.shown = 50; drawCard(); }
+      else if (a === 'ccreset') { CAP.loc = ''; CAP.ag = null; CAP.b = null; CAP.shown = ccPage(); drawCard(); }
       else if (a === 'ccag' || a === 'ccbr') {
         // Clicking a CSR/brand opens its "Not asked" calls; clicking a number opens that number's calls. Then jump to the list.
         var cfEl = t.closest('[data-cf]'), cf = cfEl ? cfEl.getAttribute('data-cf') : 'not';
         var same = a === 'ccag' ? (CAP.ag === d.ag && CAP.b === d.br) : (CAP.b === d.br && !CAP.ag);
         if (same && CAP.f === cf) { CAP.ag = null; CAP.b = null; CAP.f = 'all'; }
         else { if (a === 'ccag') { CAP.ag = d.ag; CAP.b = d.br; } else { CAP.b = d.br; CAP.ag = null; } CAP.f = cf; }
-        CAP.shown = 50; drawCard();
+        CAP.shown = ccPage(); drawCard();
         if (CAP.b) { var lst = $('cclist'); if (lst && lst.scrollIntoView) lst.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       }
       else if (a === 'ccclr') { CAP.ag = null; CAP.b = null; drawCard(); }
-      else if (a === 'ccmore') { CAP.shown += 100; drawCard(); }
+      else if (a === 'ccmore') { CAP.shown += ccPage(); drawCard(); }
       else if (a === 'cccsv') { ccCsv(); }
       else if (a === 'rsreload') { RS.err = null; drawRules(); loadRules(); }
       else if (a === 'rsrun') { if (RS.busy) return; rulesOp({ op: 'run' }, function (r) { return r && r.found ? r.found + ' new suggestion' + (r.found === 1 ? '' : 's') : 'No new patterns found'; }, el); RS.busy = 'run'; drawRules(); }
