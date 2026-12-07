@@ -12,13 +12,30 @@ import { notifyTicketCreated, notifyTicketReply, notifyTicketStatus } from '../l
 //   • Resolution:     within 24 clock hours
 // ============================================================
 
-const CATEGORIES = [
+// 12/7: categories, response targets and business hours come from Admin settings › Configuration › Help Center
+// (help_settings). These start as today's values and are replaced by applyHelpSettings() before anything renders.
+let CATEGORIES = [
   ['payments', 'Payments', '💵'],
   ['schedule', 'Schedule', '📅'],
   ['technical', 'Technical', '🖥'],
   ['training', 'Training', '🎓'],
   ['other', 'Other', '📌'],
 ]
+let CATS_ON = CATEGORIES.map(c => c[0])
+let SETUP = { opening: { open_on: true, reopen: true, intro: '' }, sla: { show_requester: true }, closing: { notify_status: 'all' } }
+function applyHelpSettings(hs) {
+  if (!hs) return
+  SETUP = hs
+  if (Array.isArray(hs.categories) && hs.categories.length) {
+    CATEGORIES = hs.categories.map(c => [c.key, c.label || c.key, c.icon || '📌'])
+    CATS_ON = hs.categories.filter(c => c.on !== false).map(c => c.key)
+  }
+  const q = hs.sla || {}
+  BUSINESS = { tz: q.tz || 'America/New_York', startHour: q.start_hour ?? 9, endHour: q.end_hour ?? 18, days: q.days || [1, 2, 3, 4, 5] }
+  FIRST_RESPONSE_TARGET_BUS_MIN = q.fr_min ?? 60
+  RESOLUTION_TARGET_HOURS = q.res_hours ?? 24
+}
+const frText = () => FIRST_RESPONSE_TARGET_BUS_MIN % 60 === 0 ? `${FIRST_RESPONSE_TARGET_BUS_MIN / 60} business hour${FIRST_RESPONSE_TARGET_BUS_MIN === 60 ? '' : 's'}` : `${FIRST_RESPONSE_TARGET_BUS_MIN} business minutes`
 const catLabel = (c) => CATEGORIES.find(x => x[0] === c)?.[1] || c
 const catIcon = (c) => CATEGORIES.find(x => x[0] === c)?.[2] || '📌'
 
@@ -48,9 +65,9 @@ function downloadCSV(filename, rows) {
 
 // ---- SLA ----
 // Business hours for the first-response clock. Adjust here as policy changes.
-const BUSINESS = { tz: 'America/New_York', startHour: 9, endHour: 18, days: [1, 2, 3, 4, 5] } // Mon–Fri 9a–6p ET
-const FIRST_RESPONSE_TARGET_BUS_MIN = 60        // 1 business hour
-const RESOLUTION_TARGET_HOURS = 24              // 24 clock hours
+let BUSINESS = { tz: 'America/New_York', startHour: 9, endHour: 18, days: [1, 2, 3, 4, 5] } // Mon–Fri 9a–6p ET
+let FIRST_RESPONSE_TARGET_BUS_MIN = 60        // 1 business hour
+let RESOLUTION_TARGET_HOURS = 24              // 24 clock hours
 
 function inTZ(d) { return new Date(new Date(d).toLocaleString('en-US', { timeZone: BUSINESS.tz })) }
 
@@ -113,8 +130,8 @@ function SlaBadges({ t }) {
   return (
     <span style={{ display: 'inline-flex', gap: 5 }}>
       {pill(!frBreach, frDone ? `FR ${fmtDur(frMins)}` : `FR due ${fmtDur(Math.max(FIRST_RESPONSE_TARGET_BUS_MIN - (frMins || 0), 0))}`,
-        'First response — target 1 business hour')}
-      {(done || resBreach) && pill(!resBreach, done ? `Res ${fmtDur(resHrs * 60)}` : 'Res overdue', 'Resolution — target 24 hours')}
+        `First response — target ${frText()}`)}
+      {(done || resBreach) && pill(!resBreach, done ? `Res ${fmtDur(resHrs * 60)}` : 'Res overdue', `Resolution — target ${RESOLUTION_TARGET_HOURS} hours`)}
     </span>
   )
 }
@@ -127,34 +144,44 @@ export default function HelpCenter() {
   // wrongly treated multi-role coordinators (like an asc,marketing) as agents.
   // Staff view (all tickets, assign, reply, internal notes, resolve). Keep in sync with
   // public.is_help_staff() in the database: ASC, admin, certification (added 2026-10-27).
-  const isStaff = isAdmin || String(appRole || '').toLowerCase().split(',').map(s => s.trim()).some(r => r === 'asc' || r === 'admin' || r === 'certification')
+  // 12/7: what each person can do comes from their Help Center boxes (help_powers; old system = today's rules)
+  const [pw, setPw] = useState(null)
+  useEffect(() => {
+    Promise.all([supabase.rpc('help_settings_get'), supabase.rpc('help_powers')]).then(([hs, p]) => {
+      applyHelpSettings(hs.data)
+      setPw(p.data || { open: true, reply_own: true, export: true, queue: isAdmin })
+    })
+  }, [isAdmin])
+  const isStaff = !!pw?.queue
   const [tab, setTab] = useState('tickets')
+  if (!pw) return <p className="page-sub">Loading…</p>
+  const intro = SETUP.opening?.intro?.trim()
 
   return (
     <div>
       <div style={{ marginBottom: 18 }}>
         <h1 className="page-title">Help Center</h1>
         <p className="page-sub">{isStaff
-          ? 'Work the ticket queue. Targets: first response within 1 business hour, resolution within 24.'
-          : 'Questions about payments, your schedule, tech, or anything else? Open a ticket and we\u2019ll take it from there — no need to ask in a public channel.'}</p>
+          ? `Work the ticket queue. Targets: first response within ${frText()}, resolution within ${RESOLUTION_TARGET_HOURS} hours.`
+          : intro || 'Questions about payments, your schedule, tech, or anything else? Open a ticket and we\u2019ll take it from there — no need to ask in a public channel.'}</p>
       </div>
 
-      {isStaff && (
+      {isStaff && pw.reporting && (
         <div style={{ display: 'flex', gap: 6, marginBottom: 18, flexWrap: 'wrap' }}>
           <button className={'btn ' + (tab === 'tickets' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('tickets')}>Queue</button>
           <button className={'btn ' + (tab === 'reporting' ? 'btn-primary' : 'btn-ghost')} onClick={() => setTab('reporting')}>Reporting</button>
         </div>
       )}
 
-      {tab === 'reporting' && isStaff
+      {tab === 'reporting' && isStaff && pw.reporting
         ? <TicketReporting />
-        : <TicketList me={user} isStaff={isStaff} />}
+        : <TicketList me={user} isStaff={isStaff} pw={pw} />}
     </div>
   )
 }
 
 // ============================================================
-function TicketList({ me, isStaff }) {
+function TicketList({ me, isStaff, pw = {} }) {
   const [tickets, setTickets] = useState([])
   const [profiles, setProfiles] = useState([])
   const [openId, setOpenId] = useState(null)
@@ -220,7 +247,8 @@ function TicketList({ me, isStaff }) {
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
-        <button className="btn btn-primary" onClick={() => setShowNew(true)}>+ New ticket</button>
+        {pw.open && SETUP.opening?.open_on !== false && <button className="btn btn-primary" onClick={() => setShowNew(true)}>+ New ticket</button>}
+        {pw.open && SETUP.opening?.open_on === false && <span className="page-sub" style={{ fontSize: 12.5 }}>New tickets are turned off right now.</span>}
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
           style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)' }}>
           <option value="active">Active (open + pending)</option>
@@ -233,8 +261,8 @@ function TicketList({ me, isStaff }) {
           {CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <span className="page-sub" style={{ fontSize: 12, marginLeft: 'auto' }}>{visible.length} ticket{visible.length !== 1 ? 's' : ''}</span>
-        <button className="btn btn-ghost" onClick={exportCSV} disabled={visible.length === 0}
-          title="Download the tickets shown here as a spreadsheet file">Download as CSV</button>
+        {pw.export && <button className="btn btn-ghost" onClick={exportCSV} disabled={visible.length === 0}
+          title="Download the tickets shown here as a spreadsheet file">Download as CSV</button>}
       </div>
 
       {visible.length === 0 ? (
@@ -251,7 +279,7 @@ function TicketList({ me, isStaff }) {
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                   <b style={{ fontSize: 13.5 }}>#{t.ticket_number} · {t.subject}</b>
                   <StatusBadge status={t.status} />
-                  <SlaBadges t={t} />
+                  {(isStaff || SETUP.sla?.show_requester !== false) && <SlaBadges t={t} />}
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 2 }}>
                   {catLabel(t.category)}{isStaff ? ` · ${nameOf(t.requester_id)}` : ''}
@@ -266,7 +294,7 @@ function TicketList({ me, isStaff }) {
       )}
 
       {showNew && <NewTicketModal me={me} profiles={profiles} onClose={() => setShowNew(false)} onCreated={(id) => { setShowNew(false); load(); setOpenId(id) }} />}
-      {open && <TicketDetail ticket={open} me={me} isStaff={isStaff} profiles={profiles} nameOf={nameOf}
+      {open && <TicketDetail ticket={open} me={me} isStaff={isStaff} pw={pw} profiles={profiles} nameOf={nameOf}
         onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
   )
@@ -297,8 +325,9 @@ function NewTicketModal({ me, profiles, onClose, onCreated }) {
       // Notify the ASC team (admins can see the queue anyway).
       try {
         const meName = profiles.find(p => p.id === me.id)?.full_name
-        const ascIds = profiles.filter(p => p.is_active !== false && String(p.role || '').toLowerCase() === 'asc').map(p => p.id)
-        await notifyTicketCreated({ recipientIds: ascIds, actorId: me.id, actorName: meName, ticketNumber: t.ticket_number, category: catLabel(category), subject: t.subject })
+        // 12/7: who gets the alert follows the category (Configuration › Help Center) and the "Get new-ticket alerts" box
+        const { data: ascIds } = await supabase.rpc('help_alert_recipients', { p_ticket: t.id })
+        await notifyTicketCreated({ recipientIds: ascIds || [], actorId: me.id, actorName: meName, ticketNumber: t.ticket_number, category: catLabel(category), subject: t.subject })
       } catch (e) { console.error('Ticket created, notification failed', e) }
 
       onCreated?.(t.id)
@@ -309,11 +338,11 @@ function NewTicketModal({ me, profiles, onClose, onCreated }) {
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000 }} onClick={onClose}>
       <div className="card" style={{ width: 520, maxWidth: '92vw', maxHeight: '86vh', overflowY: 'auto', padding: 20 }} onClick={e => e.stopPropagation()}>
         <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>New ticket</h3>
-        <p className="page-sub" style={{ fontSize: 12.5, margin: '0 0 14px' }}>This goes privately to the support team — target first response is 1 business hour.</p>
+        <p className="page-sub" style={{ fontSize: 12.5, margin: '0 0 14px' }}>This goes privately to the support team — target first response is {frText()}.</p>
 
         <div className="field"><label>What's this about?</label>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {CATEGORIES.map(([v, l, ic]) => (
+            {CATEGORIES.filter(([v]) => CATS_ON.includes(v)).map(([v, l, ic]) => (
               <button key={v} type="button" onClick={() => setCategory(v)}
                 style={{ border: '1px solid ' + (category === v ? 'var(--accent)' : 'var(--line)'), background: category === v ? 'var(--accent-bg)' : 'var(--surface)', color: category === v ? 'var(--accent)' : 'var(--ink)', borderRadius: 8, padding: '7px 11px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {ic} {l}
@@ -338,7 +367,10 @@ function NewTicketModal({ me, profiles, onClose, onCreated }) {
 }
 
 // ============================================================
-function TicketDetail({ ticket, me, isStaff, profiles, nameOf, onClose, onChanged }) {
+function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose, onChanged }) {
+  const mine = ticket.requester_id === me.id
+  const canReplyHere = mine ? pw.reply_own !== false : !!pw.reply
+  const [assignTo, setAssignTo] = useState('')
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
   const [internal, setInternal] = useState(false)
@@ -377,25 +409,25 @@ function TicketDetail({ ticket, me, isStaff, profiles, nameOf, onClose, onChange
     setSending(true); setErr('')
     try {
       const { error } = await supabase.from('help_ticket_messages')
-        .insert({ ticket_id: ticket.id, sender_id: me.id, body, is_internal: isStaff && internal })
+        .insert({ ticket_id: ticket.id, sender_id: me.id, body, is_internal: !!pw.internal && internal })
       if (error) throw error
       setText('')
 
       // Staff public reply reopens the conversation for the agent (status → pending);
       // agent reply on a pending/resolved ticket reopens it for staff (→ open).
       let newStatus = null
-      if (isStaff && !internal && ticket.status === 'open') newStatus = 'pending'
-      if (!isStaff && (ticket.status === 'pending' || ticket.status === 'resolved')) newStatus = 'open'
+      if (!mine && isStaff && !internal && ticket.status === 'open') newStatus = 'pending'
+      if (mine && (ticket.status === 'pending' || ticket.status === 'resolved')) newStatus = 'open'
       if (newStatus) await supabase.from('help_tickets').update({ status: newStatus }).eq('id', ticket.id)
 
       // Route notifications: staff reply → requester; agent reply → assignee or all ASC.
       try {
-        if (!(isStaff && internal)) {
-          const recipients = isStaff
+        if (!internal) {
+          const recipients = !mine
             ? [ticket.requester_id]
             : ticket.assignee_id
               ? [ticket.assignee_id]
-              : profiles.filter(p => p.is_active !== false && String(p.role || '').toLowerCase() === 'asc').map(p => p.id)
+              : ((await supabase.rpc('help_alert_recipients', { p_ticket: ticket.id })).data || [])
           await notifyTicketReply({ recipientIds: recipients, actorId: me.id, actorName: meName, ticketNumber: ticket.ticket_number, body })
         }
       } catch (e) { console.error('Reply saved, notification failed', e) }
@@ -408,6 +440,8 @@ function TicketDetail({ ticket, me, isStaff, profiles, nameOf, onClose, onChange
     const { error } = await supabase.from('help_tickets').update({ status }).eq('id', ticket.id)
     if (error) { setErr(error.message); return }
     try {
+      const ns = SETUP.closing?.notify_status || 'all'   // 12/7 Configuration › Help Center
+      if (ns === 'none' || (ns === 'resolved' && status !== 'resolved')) { onChanged?.(); return }
       await notifyTicketStatus({ recipientId: ticket.requester_id, actorId: me.id, actorName: meName, ticketNumber: ticket.ticket_number, status })
     } catch (e) { console.error(e) }
     onChanged?.()
@@ -415,6 +449,10 @@ function TicketDetail({ ticket, me, isStaff, profiles, nameOf, onClose, onChange
 
   async function assignToMe() {
     const { error } = await supabase.from('help_tickets').update({ assignee_id: me.id }).eq('id', ticket.id)
+    if (error) setErr(error.message); else onChanged?.()
+  }
+  async function assignOther(id) {
+    const { error } = await supabase.from('help_tickets').update({ assignee_id: id || null }).eq('id', ticket.id)
     if (error) setErr(error.message); else onChanged?.()
   }
 
@@ -425,7 +463,7 @@ function TicketDetail({ ticket, me, isStaff, profiles, nameOf, onClose, onChange
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <b style={{ fontSize: 15 }}>{catIcon(ticket.category)} #{ticket.ticket_number} · {ticket.subject}</b>
             <StatusBadge status={ticket.status} />
-            <SlaBadges t={ticket} />
+            {(isStaff || SETUP.sla?.show_requester !== false) && <SlaBadges t={ticket} />}
             <button className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '4px 9px' }} onClick={onClose}>Close</button>
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 4 }}>
@@ -433,12 +471,17 @@ function TicketDetail({ ticket, me, isStaff, profiles, nameOf, onClose, onChange
             {ticket.assignee_id ? ` · assigned to ${nameOf(ticket.assignee_id)}` : ''}
           </div>
           {isStaff && (
-            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-              {!ticket.assignee_id || ticket.assignee_id !== me.id
+            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              {(pw.assign_self || pw.assign_any) && (!ticket.assignee_id || ticket.assignee_id !== me.id)
                 ? <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={assignToMe}>Assign to me</button> : null}
-              {ticket.status !== 'resolved' && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px', color: 'var(--passed)' }} onClick={() => setStatus('resolved')}>✓ Mark resolved</button>}
-              {ticket.status === 'resolved' && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={() => setStatus('closed')}>Close ticket</button>}
-              {(ticket.status === 'resolved' || ticket.status === 'closed') && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={() => setStatus('open')}>Reopen</button>}
+              {pw.assign_any && <select aria-label="Assign to" value={assignTo} onChange={e => { setAssignTo(e.target.value); assignOther(e.target.value) }}
+                style={{ fontSize: 11.5, padding: '3px 6px', border: '1px solid var(--line)', borderRadius: 7, fontFamily: 'inherit', background: 'var(--surface)' }}>
+                <option value="">Assign to…</option>
+                {profiles.filter(p => p.is_active !== false && !['agent', 'client', 'csr'].includes(String(p.role || '').toLowerCase())).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name))).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+              </select>}
+              {pw.status && ticket.status !== 'resolved' && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px', color: 'var(--passed)' }} onClick={() => setStatus('resolved')}>✓ Mark resolved</button>}
+              {pw.status && ticket.status === 'resolved' && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={() => setStatus('closed')}>Close ticket</button>}
+              {pw.status && (ticket.status === 'resolved' || ticket.status === 'closed') && <button className="btn btn-ghost" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={() => setStatus('open')}>Reopen</button>}
             </div>
           )}
         </div>
@@ -463,22 +506,25 @@ function TicketDetail({ ticket, me, isStaff, profiles, nameOf, onClose, onChange
 
         <div style={{ borderTop: '1px solid var(--line)', padding: 12, flex: 'none' }}>
           {err && <div style={{ color: 'var(--failed)', fontSize: 12, marginBottom: 6 }}>{err}</div>}
-          {ticket.status === 'closed' && !isStaff
-            ? <div className="page-sub" style={{ fontSize: 12.5, textAlign: 'center' }}>This ticket is closed. Open a new one if you need anything else.</div>
+          {mine && !pw.reply && (ticket.status === 'closed' || (ticket.status === 'resolved' && SETUP.opening?.reopen === false))
+            ? <div className="page-sub" style={{ fontSize: 12.5, textAlign: 'center' }}>This ticket is {ticket.status}. Open a new one if you need anything else.</div>
+            : !canReplyHere && !pw.internal
+            ? <div className="page-sub" style={{ fontSize: 12.5, textAlign: 'center' }}>You can read this ticket but not reply.</div>
             : (
               <>
-                {isStaff && (
+                {pw.internal && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8, fontSize: 12.5, color: internal ? 'var(--needed)' : 'var(--ink-soft)', cursor: 'pointer', fontWeight: internal ? 700 : 400 }}>
                     <input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />
                     Internal note (staff only — the agent won't see it)
                   </label>
                 )}
+                {!canReplyHere && !internal && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>You can add internal notes but not reply to the requester.</div>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <textarea value={text} onChange={e => setText(e.target.value)} rows={2}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
                     placeholder={internal ? 'Add an internal note…' : 'Write a reply…'}
                     style={{ flex: 1, resize: 'none', padding: '9px 11px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13.5, fontFamily: 'inherit', outline: 'none' }} />
-                  <button className="btn btn-primary" onClick={send} disabled={sending || !text.trim()}>{internal ? 'Add note' : 'Reply'}</button>
+                  <button className="btn btn-primary" onClick={send} disabled={sending || !text.trim() || (!internal && !canReplyHere)}>{internal ? 'Add note' : 'Reply'}</button>
                 </div>
               </>
             )}
