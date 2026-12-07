@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePageCfg, pbox } from '../lib/pageCfg'
 import { useAuth } from '../lib/auth'
 import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 // ============================================================
@@ -30,6 +31,9 @@ const COLUMNS = [
   { key: 'mock_requested', title: 'Mock call', hint: 'Scheduling / grading' },
   { key: 'hired', title: 'Hired', hint: 'Active' },
 ]
+// Hiring setup (Admin settings › Configuration › Hiring) + boxes hiring.screened / hiring.resume — Brittney 12/7.
+export const HIRING_DEF = { columns: Object.fromEntries(COLUMNS.map(c => [c.key, true])), show: { hold_filter: true, screened: true, login_location: true } }
+let HCFG = HIRING_DEF   // set by <HiringDashboard> before its children render
 // Statuses considered "screened out" — hidden unless the toggle is on.
 const SCREENED_OUT = ['out_of_area', 'auto_denied', 'denied', 'assessment_denied', 'mock_failed', 'withdrawn']
 
@@ -110,6 +114,9 @@ export default function HiringDashboard() {
   // 12/4: each hiring action is its own box (old rule when the new system is off)
   const hb = (k) => usingNewPermissions() ? hasPerm(k) : !readOnly
   const canDecide = hb('hiring.approve'), canMove = hb('hiring.move'), canHold = hb('hiring.hold')
+  HCFG = usePageCfg('hiring_page_settings', HIRING_DEF)
+  const canScreened = HCFG.show.screened !== false && pbox('hiring.screened')
+  const COLS = COLUMNS.filter(c => HCFG.columns[c.key] !== false)
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
@@ -556,7 +563,7 @@ export default function HiringDashboard() {
   }
 
   // group visible apps by column
-  const visible = apps.filter(a => showScreened ? true : !SCREENED_OUT.includes(a.status))
+  const visible = apps.filter(a => (showScreened && canScreened) ? true : !SCREENED_OUT.includes(a.status))
   const byColumn = {}
   COLUMNS.forEach(c => { byColumn[c.key] = [] })
   const screenedOut = []
@@ -580,20 +587,20 @@ export default function HiringDashboard() {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>Hiring pipeline</h1>
           <p className="page-sub" style={{ margin: '4px 0 0', fontSize: 13.5 }}>
-            {activeCount} active · {screenedCount} screened out{holdCount > 0 ? ` · ⏸ ${holdCount} on hold` : ''}
+            {activeCount} active{canScreened ? ` · ${screenedCount} screened out` : ''}{holdCount > 0 ? ` · ⏸ ${holdCount} on hold` : ''}
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <select value={holdFilter} onChange={e => setHoldFilter(e.target.value)}
+          {HCFG.show.hold_filter !== false && <select value={holdFilter} onChange={e => setHoldFilter(e.target.value)}
             style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontFamily: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)' }}>
             <option value="all">All applicants</option>
             <option value="active">Active only (hide on hold)</option>
             <option value="hold">On hold only ({holdCount})</option>
-          </select>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, cursor: 'pointer', color: 'var(--ink-soft)' }}>
+          </select>}
+          {canScreened && <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, cursor: 'pointer', color: 'var(--ink-soft)' }}>
             <input type="checkbox" checked={showScreened} onChange={e => setShowScreened(e.target.checked)} />
             Show screened-out ({screenedCount})
-          </label>
+          </label>}
         </div>
       </div>
 
@@ -621,7 +628,7 @@ export default function HiringDashboard() {
 
       {/* Kanban board */}
       <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 12, alignItems: 'flex-start' }}>
-        {COLUMNS.map(col => (
+        {COLS.map(col => (
           <div key={col.key} style={{ flex: 'none', width: 260, background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 12, display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 220px)' }}>
             <div style={{ padding: '12px 14px 8px', borderBottom: '1px solid var(--line)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -644,7 +651,7 @@ export default function HiringDashboard() {
       </div>
 
       {/* Screened-out list */}
-      {showScreened && screenedOut.length > 0 && (
+      {showScreened && canScreened && screenedOut.length > 0 && (
         <div style={{ marginTop: 24 }}>
           <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>Screened out</h2>
           <div style={{ display: 'grid', gap: 6 }}>
@@ -1109,7 +1116,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
           <Row label="Location" value={[app.city, app.state].filter(Boolean).join(', ')} />
           <Row label="Applied from" value={<GeoLoc loc={app.apply_lat != null ? { ip: app.apply_ip, lat: app.apply_lat, lng: app.apply_lng, city: app.apply_city, region: app.apply_region, country: app.apply_country } : null} state={app.state} vpnFlag={app.apply_vpn_flag} empty="Not captured (applied before tracking was added)" />} />
           {app.assess_lat != null && <Row label="Assessment taken from" value={<GeoLoc loc={{ ip: app.assess_ip, lat: app.assess_lat, lng: app.assess_lng, city: app.assess_city, region: app.assess_region, country: app.assess_country }} state={app.state} when={app.assess_geo_at} vpnFlag={app.assess_vpn_flag} />} />}
-          {app.profile_id && <Row label="Last login from" value={<GeoLoc loc={loginLoc} state={app.state} when={loginLoc?.created_at} empty="No login recorded yet — captured on their next login" />} />}
+          {app.profile_id && HCFG.show.login_location !== false && <Row label="Last login from" value={<GeoLoc loc={loginLoc} state={app.state} when={loginLoc?.created_at} empty="No login recorded yet — captured on their next login" />} />}
           <Row label="Work authorized" value={app.work_authorized ? 'Yes' : 'No'} />
           <Row label="Role applying for" value={app.role_applying} />
           <Row label="Open to other roles" value={app.open_to_other_roles ? 'Yes' : 'No'} />
@@ -1128,7 +1135,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
           {app.linkedin_url && (
             <Row label="LinkedIn" value={<a href={app.linkedin_url.startsWith('http') ? app.linkedin_url : 'https://' + app.linkedin_url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{app.linkedin_url}</a>} />
           )}
-          {resumeUrl && (
+          {resumeUrl && pbox('hiring.resume') && (
             <div style={{ marginTop: 14 }}>
               <a href={resumeUrl} target="_blank" rel="noreferrer"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid var(--line)', borderRadius: 8, padding: '9px 14px', fontSize: 13.5, fontWeight: 600, textDecoration: 'none', color: 'var(--ink)', background: 'var(--canvas)' }}>
@@ -1139,7 +1146,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
 
           {/* ---- Assessment (answers + voice recordings) ---- */}
           {assessLoading && <div style={{ marginTop: 20, fontSize: 12.5, color: 'var(--ink-soft)' }}>Loading assessment…</div>}
-          {assessment && (
+          {assessment && pbox('hiring.resume') && (
             <div style={{ marginTop: 24, paddingTop: 18, borderTop: '2px solid var(--line)' }}>
               <h3 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 14px' }}>Assessment</h3>
               <Row label="Outbound / call-center experience" value={assessment.years_outbound} />

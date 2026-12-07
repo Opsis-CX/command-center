@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePageCfg, pbox } from '../lib/pageCfg'
 import { money, todayET, fmtDate, panel, downloadCsv } from './financeBits'
 
 // ============================================================
@@ -422,7 +423,7 @@ function InvoicePage({ invoice: inv, type, entity, company, payments, onBack, re
       {!draft && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
           {inv.status === 'approved' && <button className="btn btn-primary" onClick={printIt}>Print or save as PDF</button>}
-          {inv.status === 'approved' && <button className="btn btn-ghost" onClick={csv}>Download the data file (CSV)</button>}
+          {inv.status === 'approved' && pbox('finance.export') && <button className="btn btn-ghost" onClick={csv}>Download the data file (CSV)</button>}
           {inv.status === 'approved' && payments.length === 0 && <button className="btn btn-ghost" onClick={() => { setErr(''); setVoiding(true) }}>Void this invoice</button>}
         </div>)}
 

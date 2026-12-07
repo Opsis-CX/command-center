@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePageCfg, pbox } from '../lib/pageCfg'
 import { useAuth } from '../lib/auth'
 import { ACCEPT, money, todayET, fmtDate, StatusBadge, receiptProblem, uploadReceipt, openReceipt, downloadCsv, Toast, panel } from './financeBits'
 import FinanceSettings from './FinanceSettings'
@@ -20,8 +21,17 @@ const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, fontWeight: 7
 const td = { padding: '9px 10px', fontSize: 13.5, borderBottom: '1px solid var(--line)', verticalAlign: 'top' }
 const chip = (on) => ({ fontSize: 12.5, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', cursor: 'pointer', background: on ? 'var(--accent)' : 'var(--surface)', color: on ? 'var(--white, #fff)' : 'var(--ink-soft)' })
 
+// Finance setup (Admin settings › Configuration › Finance) + boxes finance.* — Brittney 12/7. Old permission system = today's page.
+export const FINANCE_DEF = { tabs: { submitted: true, purchases: true, billing: true, invoices: true, pay: true, payruns: true, reminders: true, hours: true, settings: true }, default_tab: 'submitted' }
+const FIN_BOX = { submitted: 'finance.tab_submitted', purchases: 'finance.tab_purchases', billing: 'finance.tab_billing', invoices: 'finance.tab_invoices', pay: 'finance.tab_pay', payruns: 'finance.tab_payruns', reminders: 'finance.tab_reminders', hours: 'finance.tab_hours', settings: 'finance.manage' }
+const FIN_TABS = [['submitted', 'Submitted'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']]
+
 export default function Finance() {
-  const [tab, setTab] = useState('submitted')
+  const pcfg = usePageCfg('finance_page_settings', FINANCE_DEF)
+  const tabs = FIN_TABS.filter(([k]) => pcfg.tabs[k] !== false && pbox(FIN_BOX[k]))
+  const [pick, setPick] = useState(null)
+  const tab = tabs.some(([k]) => k === pick) ? pick : (tabs.find(([k]) => k === pcfg.default_tab) || tabs[0] || [null])[0]
+  const setTab = setPick
   const [lookups, setLookups] = useState({ companies: [], categories: [], clients: [], people: {}, settings: {} })
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
@@ -51,10 +61,11 @@ export default function Finance() {
         <p className="page-sub">Visible to Admins and Owners only. Purchases submitted by staff arrive here, and the books are kept here.</p>
       </div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }} role="tablist">
-        {[['submitted', 'Submitted'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']].map(([k, label]) => (
+        {tabs.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} style={chip(tab === k)} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
+      {!tab && <p className="page-sub">Nothing in Finance is turned on for you.</p>}
       {tab === 'submitted' && <SubmittedTab lookups={lookups} flash={flash} />}
       {tab === 'purchases' && <PurchasesTab lookups={lookups} flash={flash} />}
       {tab === 'billing' && <FinanceBilling lookups={lookups} flash={flash} />}
@@ -202,9 +213,11 @@ function ReviewModal({ row, lookups, flash, onClose, onDone }) {
             </select>
             <div className="hint">Your accountant decides what is truly deductible. This is a flag for them.</div></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
+            {pbox('finance.approve') ? <>
             <button className="btn btn-primary" onClick={approve} disabled={busy}>{busy ? 'Working…' : 'Approve'}</button>
             <button className="btn btn-ghost" onClick={() => { setMode('return'); setErr('') }} disabled={busy}>Return with a question</button>
             <button className="btn btn-ghost" onClick={() => { setMode('reject'); setErr('') }} disabled={busy}>Reject</button>
+            </> : <span className="page-sub" style={{ fontSize: 12.5 }}>View only — you don’t have the “Approve, return or reject submitted purchases” box.</span>}
             <button className="btn btn-ghost" onClick={onClose} disabled={busy}>Close</button>
           </div>
         </>
@@ -285,7 +298,7 @@ function PurchasesTab({ lookups, flash }) {
         <div className="field" style={{ margin: 0 }}><label htmlFor="pf-from">From</label><input id="pf-from" type="date" value={from} onChange={e => setFrom(e.target.value)} /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="pf-to">To</label><input id="pf-to" type="date" value={to} onChange={e => setTo(e.target.value)} /></div>
         <button className="btn btn-primary" onClick={() => setAdding(true)}>+ Add purchase</button>
-        <button className="btn btn-ghost" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
+        {pbox('finance.export') && <button className="btn btn-ghost" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         <button style={chip(missing)} onClick={() => setMissing(!missing)}>Missing a receipt</button>

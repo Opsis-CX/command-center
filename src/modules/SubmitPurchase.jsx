@@ -1,5 +1,9 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePageCfg } from '../lib/pageCfg'
+
+// Submit a purchase setup (Admin settings › Configuration › Submit a purchase) — Brittney 12/7. Everything on = today's form.
+export const PURCHASE_DEF = { fields: { company: true, client: true, category: true, notes: true }, allow_no_receipt: true, allow_reimburse: true, show_mine: true }
 import { useAuth } from '../lib/auth'
 import { ACCEPT, money, todayET, fmtDate, StatusBadge, receiptProblem, uploadReceipt, openReceipt, Toast, panel } from './financeBits'
 
@@ -19,6 +23,8 @@ const blank = () => ({
 export default function SubmitPurchase() {
   const { user } = useAuth()
   const uid = user?.id
+  const pcfg = usePageCfg('purchase_page_settings', PURCHASE_DEF)
+  const fOn = (k) => pcfg.fields[k] !== false
   const [options, setOptions] = useState(null)
   const [mine, setMine] = useState([])
   const [f, setF] = useState(blank())
@@ -151,27 +157,27 @@ export default function SubmitPurchase() {
               <option value="">Choose…</option>
               {(options?.payment_methods || []).map(m => <option key={m} value={m}>{m}</option>)}
             </select></div>
-          <div className="field"><label htmlFor="sp-company">Which company is it for?</label>
+          {fOn('company') && <div className="field"><label htmlFor="sp-company">Which company is it for?</label>
             <select id="sp-company" value={f.company_id} onChange={e => set('company_id', e.target.value)}>
               <option value="">Not sure</option>
               {(options?.companies || []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></div>
-          <div className="field"><label htmlFor="sp-client">Is it for a particular client?</label>
+            </select></div>}
+          {fOn('client') && <div className="field"><label htmlFor="sp-client">Is it for a particular client?</label>
             <select id="sp-client" value={f.client_id} onChange={e => set('client_id', e.target.value)}>
               <option value="">No, general business</option>
               {(options?.clients || []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></div>
-          <div className="field"><label htmlFor="sp-category">Category</label>
+            </select></div>}
+          {fOn('category') && <div className="field"><label htmlFor="sp-category">Category</label>
             <select id="sp-category" value={f.category_id} onChange={e => set('category_id', e.target.value)}>
               <option value="">Not sure</option>
               {(options?.categories || []).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select></div>
+            </select></div>}
         </div>
 
         <div className="field"><label htmlFor="sp-purpose">Why was it needed? *</label>
           <textarea id="sp-purpose" rows={2} value={f.purpose} onChange={e => set('purpose', e.target.value)} placeholder="A short business reason" /></div>
-        <div className="field"><label htmlFor="sp-notes">Anything else? <span style={{ fontWeight: 400 }}>(optional)</span></label>
-          <textarea id="sp-notes" rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} /></div>
+        {fOn('notes') && <div className="field"><label htmlFor="sp-notes">Anything else? <span style={{ fontWeight: 400 }}>(optional)</span></label>
+          <textarea id="sp-notes" rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} /></div>}
 
         <div className="field">
           <label htmlFor="sp-file">Receipt *</label>
@@ -179,27 +185,27 @@ export default function SubmitPurchase() {
           <div className="hint">
             {file ? `Attached: ${file.name}` : editing?.receipt_path && !f.noReceipt ? 'A receipt is already attached. Choose a file only to replace it.' : 'A photo from your phone or a PDF, up to 15 MB.'}
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontWeight: 500, color: 'var(--ink)' }}>
+          {(pcfg.allow_no_receipt !== false || f.noReceipt) && <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontWeight: 500, color: 'var(--ink)' }}>
             <input type="checkbox" checked={f.noReceipt} disabled={!!file} onChange={e => set('noReceipt', e.target.checked)} />
             I don't have a receipt
-          </label>
+          </label>}
           {f.noReceipt && !file && (
             <textarea aria-label="Why there is no receipt" rows={2} style={{ marginTop: 8 }} value={f.no_receipt_reason}
               onChange={e => set('no_receipt_reason', e.target.value)} placeholder="Why is there no receipt?" />
           )}
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 16, fontWeight: 500, color: 'var(--ink)' }}>
+        {(pcfg.allow_reimburse !== false || f.reimburse) && <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 16, fontWeight: 500, color: 'var(--ink)' }}>
           <input type="checkbox" checked={f.reimburse} onChange={e => set('reimburse', e.target.checked)} style={{ marginTop: 3 }} />
           <span>I paid with my own money. Please reimburse me.
             {personalPaid && !f.reimburse && <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-soft)', fontWeight: 400 }}>You chose a personal payment. Tick this if you want to be paid back.</span>}
           </span>
-        </label>
+        </label>}
 
         <button className="btn btn-primary" onClick={submit} disabled={busy}>{busy ? 'Sending…' : editing ? 'Update and resubmit' : 'Submit purchase'}</button>
       </div>
 
-      <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 12px' }}>My submissions</h2>
+      {pcfg.show_mine !== false && <><h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 12px' }}>My submissions</h2>
       {mine.length === 0 ? (
         <p className="page-sub">Nothing submitted yet.</p>
       ) : mine.map(s => (
@@ -224,7 +230,7 @@ export default function SubmitPurchase() {
             {s.status === 'needs_info' && <button className="btn btn-primary" style={{ fontSize: 12.5, padding: '6px 12px' }} onClick={() => startEdit(s)}>Edit and resubmit</button>}
           </div>
         </div>
-      ))}
+      ))}</>}
       <Toast text={toast} />
     </div>
   )

@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth'
 // Shared Configuration page for simple page settings (12/7): checkbox groups + number pickers, a single-row
 // <name>_settings table, <name>_settings_history and <name>_settings_save(p_cfg). Used by Price talk and Revenue.
 // spec = { title, crumb, note, table, save, editBox, historyBox, defaults, groups: [{ key, title, sub, items: [[k, label, desc]] }],
-//          picks: [{ key, label, opts, fmt, str? }] }  (str: the options are words, not numbers)
+//          picks: [{ key, label, opts, fmt, str? }] }  (top: true = the items are top-level on/off settings)  (str: the options are words, not numbers)
 // ============================================================
 
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: 18, display: 'grid', gap: 12 }
@@ -88,7 +88,7 @@ export default function PageSetup({ spec }) {
           {g.sub && <div className="page-sub" style={{ fontSize: 12.5 }}>{g.sub}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
             {g.items.map(([k, t, d]) => (
-              <label key={k} style={opt}><input type="checkbox" disabled={dis} checked={cfg[g.key][k] !== false} onChange={e => setIn(g.key, k, e.target.checked)} style={{ width: 18, height: 18, marginTop: 1 }} />
+              <label key={k} style={opt}><input type="checkbox" disabled={dis} checked={(g.top ? cfg[k] : cfg[g.key][k]) !== false} onChange={e => g.top ? setCfg(c => ({ ...c, [k]: e.target.checked })) : setIn(g.key, k, e.target.checked)} style={{ width: 18, height: 18, marginTop: 1 }} />
                 <span><b style={{ fontSize: 13.5 }}>{t}</b>{d && <><br /><span className="page-sub" style={{ fontSize: 12.5 }}>{d}</span></>}</span></label>
             ))}
           </div>
@@ -338,5 +338,37 @@ export const TASKS_SPEC = {
   groups: [
     { key: 'views', title: 'Lists on the page', items: [['open', 'Open'], ['overdue', 'Overdue'], ['mine', 'Mine'], ['done', 'Done (14 days)']] },
     { key: 'tiles', title: 'Numbers across the top', items: [['open', 'Open'], ['overdue', 'Overdue'], ['unassigned', 'Unassigned'], ['done_today', 'Closed today']] },
+  ],
+}
+
+// ---------------- Business (Brittney 12/7) ----------------
+export const FINANCE_SPEC = {
+  title: 'Finance', crumb: 'Admin settings › Configuration › Business',
+  note: 'Finance stays exactly as it looks today. Companies, categories, payment methods and who can submit purchases are still set on Finance’s own Settings tab.',
+  table: 'finance_page_settings', save: 'finance_page_settings_save', editBox: 'finance.setup_edit', historyBox: 'finance.setup_history',
+  defaults: { tabs: { submitted: true, purchases: true, billing: true, invoices: true, pay: true, payruns: true, reminders: true, hours: true, settings: true }, default_tab: 'submitted' },
+  groups: [{ key: 'tabs', title: 'Tabs on the page', items: [['submitted', 'Submitted'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']],
+    picks: [{ key: 'default_tab', label: 'Opens on', str: true, opts: ['submitted', 'purchases', 'billing', 'invoices', 'pay', 'payruns', 'reminders', 'hours'], fmt: v => ({ submitted: 'Submitted', purchases: 'Purchases', billing: 'Clients and billing', invoices: 'Invoices', pay: 'People and pay', payruns: 'Pay runs', reminders: 'Reminders', hours: 'Hours' })[v] }] }],
+}
+
+export const PURCHASE_SPEC = {
+  title: 'Submit a purchase', crumb: 'Admin settings › Configuration › Business',
+  note: 'The form stays exactly as it is today. What did you buy, vendor, amount, date, how it was paid, why, and the receipt are always asked. Turning off “My submissions” also hides the Edit and resubmit button on returned purchases.',
+  table: 'purchase_page_settings', save: 'purchase_page_settings_save', editBox: 'purchase.setup_edit', historyBox: 'purchase.setup_history',
+  defaults: { fields: { company: true, client: true, category: true, notes: true }, allow_no_receipt: true, allow_reimburse: true, show_mine: true },
+  groups: [
+    { key: 'fields', title: 'Optional questions on the form', items: [['company', 'Which company is it for?'], ['client', 'Is it for a particular client?'], ['category', 'Category'], ['notes', 'Anything else?']] },
+    { key: 'top', top: true, title: 'Also on the page', items: [['allow_no_receipt', '“I don’t have a receipt” option', 'Off = a receipt is always required'], ['allow_reimburse', '“Please reimburse me” option'], ['show_mine', 'My submissions', 'Their past purchases and status']] },
+  ],
+}
+
+export const HIRING_SPEC = {
+  title: 'Hiring', crumb: 'Admin settings › Configuration › Business',
+  note: 'The Hiring pipeline stays exactly as it works today. Hiding a stage only hides its column; candidates still move through it.',
+  table: 'hiring_page_settings', save: 'hiring_page_settings_save', editBox: 'hiring.setup_edit', historyBox: 'hiring.setup_history',
+  defaults: { columns: { pending_review: true, approved: true, assessment_review: true, assessment_passed: true, rippling_awaiting_signature: true, cert_assigned: true, certifying: true, cert_complete: true, mock_requested: true, hired: true }, show: { hold_filter: true, screened: true, login_location: true } },
+  groups: [
+    { key: 'columns', title: 'Pipeline columns', items: [['pending_review', 'Pending review'], ['approved', 'Approved'], ['assessment_review', 'Assessment'], ['assessment_passed', 'Onboarding'], ['rippling_awaiting_signature', 'Rippling — Awaiting Signature'], ['cert_assigned', 'Certification Assigned'], ['certifying', 'Certifying'], ['cert_complete', 'Five9 setup'], ['mock_requested', 'Mock call'], ['hired', 'Hired']] },
+    { key: 'show', title: 'Also on the page', items: [['hold_filter', 'On hold filter'], ['screened', 'Show screened-out switch'], ['login_location', 'Last login location', 'On a candidate’s details']] },
   ],
 }

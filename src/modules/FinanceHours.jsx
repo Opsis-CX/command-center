@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePageCfg, pbox } from '../lib/pageCfg'
 import { todayET, fmtDate, downloadCsv, panel } from './financeBits'
 
 // ============================================================
@@ -242,7 +243,7 @@ export default function FinanceHours({ flash }) {
           <select id="hr-client" value={client} onChange={e => setClient(e.target.value)}><option value="">All clients</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value={NO_CLIENT}>No client</option></select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="hr-person">Person</label>
           <select id="hr-person" value={person} onChange={e => setPerson(e.target.value)}><option value="">Everyone</option>{people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-        <button className="btn btn-ghost" onClick={exportCsv} disabled={view === 'review' || (view === 'day' ? !calc.days.length : !entries.length)}>Export CSV</button>
+        {pbox('finance.export') && <button className="btn btn-ghost" onClick={exportCsv} disabled={view === 'review' || (view === 'day' ? !calc.days.length : !entries.length)}>Export CSV</button>}
       </div>
 
       {err && <div className="login-err" role="alert">{err}</div>}
