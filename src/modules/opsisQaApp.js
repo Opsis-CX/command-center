@@ -4714,6 +4714,8 @@ export function mountOpsisQA(ROOT, cfg) {
     machine: { shape: 'hex', c: ['#9EA6FF', '#4B56C8', '#2A3182'], g: 'M13 3L5 13h6l-1 8 8-10h-6z' },
     cotw: { shape: 'medal', c: ['#FFD866', '#D9A520', '#8A640A'], g: 'M8 20h8M12 16v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h2.5v2a3 3 0 0 1-3 3M7 5H4.5v2a3 3 0 0 0 3 3' }
   };
+  // Same 10 badges (and order) as the coaching-hub server's BADGES list.
+  var BLIST = [['closer', 'Closer', 'Ask to book on 10 booking chances in a row'], ['hot5', 'Hot streak', '80 or better 5 days in a row'], ['framer', 'Price framer', 'Get the details before the price on 10 calls'], ['discovery', 'Detective', 'Collect the full details on 15 calls'], ['card', 'Card on file', 'Take a card on 10 booked calls in a row'], ['save', 'Save artist', 'Book a caller who pushed back'], ['calm', 'Calm in the storm', 'Turn an upset caller around'], ['perfect', 'Perfect call', 'Score 100 on a call'], ['machine', 'Booking machine', 'Book 5 calls in one day'], ['cotw', 'Call of the week', 'Have your call picked as your brand\u2019s best']];
   var BID = 0;
   function bshape(shape, cx, cy, r) {
     var pts = [], i, n;
@@ -4889,7 +4891,15 @@ export function mountOpsisQA(ROOT, cfg) {
     var B = d.badges || {}, nx = B.next;
     h += '<div>' +
       '<section class="oq-card" aria-label="Badges" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="ttl" style="font-size:16px">Badges <span class="mut" style="font-weight:400;font-size:13px">· ' + (B.total || 0) + ' earned</span></h2><button class="more" data-hubtab="wins">See all →</button></div>' +
-      ((B.earned || []).length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:4px">' + B.earned.map(function (b) { return '<button data-hubtab="wins" title="See the call that earned it" style="all:unset;cursor:pointer;text-align:center;padding:6px 2px;border-radius:12px">' + badgeSvg(b.key, true, 50) + '<div style="font-weight:600;font-size:12px;margin-top:2px;line-height:1.25">' + esc(b.name) + '</div><div class="mut" style="font-size:11.5px">' + esc(b.when || '') + '</div><div style="font-size:11.5px;font-weight:600;color:#2F5E4E;margin-top:2px">Hear the call ›</div></button>'; }).join('') + '</div>' : '<p class="mut" style="font-size:13px;margin:0">Your first badge is close. Keep going!</p>') +
+      // Dec 7, 2026 (Becky): show all 10 badges in one row: earned in color, the rest grayed out with how to earn them.
+      (function () {
+        var got = B.earned || [], have = {}; got.forEach(function (b) { have[b.key] = 1; });
+        var rest = (B.total || 0) > got.length ? [] : BLIST.filter(function (x) { return !have[x[0]]; });
+        var cell = 'all:unset;cursor:pointer;text-align:center;padding:6px 2px;border-radius:12px;display:flex;flex-direction:column;align-items:center';
+        return '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px">' +
+          got.map(function (b) { return '<button data-hubtab="wins" title="See the call that earned it" style="' + cell + '">' + badgeSvg(b.key, true, 50) + '<div style="font-weight:600;font-size:12px;margin-top:2px;line-height:1.25">' + esc(b.name) + '</div><div class="mut" style="font-size:11.5px">' + esc(b.when || '') + '</div><div style="font-size:11.5px;font-weight:600;color:#2F5E4E;margin-top:2px">Hear the call ›</div></button>'; }).join('') +
+          rest.map(function (x) { return '<button data-hubtab="wins" title="' + esc(x[2]) + '" style="' + cell + '">' + badgeSvg(x[0], false, 50) + '<div style="font-weight:600;font-size:12px;margin-top:2px;line-height:1.25;color:#5F6763">' + esc(x[1]) + '</div><div class="mut" style="font-size:11px;line-height:1.3;max-width:120px">' + esc(x[2]) + '</div></button>'; }).join('') + '</div>';
+      })() +
       (nx ? '<div style="background:#F3F8F5;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center">' + badgeSvg(nx.key, false, 40) + '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;gap:8px"><span><b>Next: ' + esc(nx.name) + '</b> · ' + esc(nx.how) + '</span><span class="mut num">' + nx.progress + ' / ' + nx.goal + '</span></div><div class="track" style="height:8px;background:#DDEBE3"><div style="width:' + Math.round(100 * nx.progress / nx.goal) + '%;background:#2F7D5B"></div></div></div></div>' : '') + '</section>' +
       '</div>';
     // ask / call of the week / kudos
