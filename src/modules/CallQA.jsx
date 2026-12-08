@@ -359,7 +359,7 @@ export default function CallQA({ portal = false } = {}) {
     // The heavy per-question `answers` blob and the `transcript` are fetched lazily
     // (in the detail drawer, and on demand at CSV-export time) to keep this initial
     // payload light — it makes the first load noticeably faster at scale.
-    const sel = 'id, campaign, score_pct, earned_points, max_points, auto_fail, section_scores, strengths, improvements, strength_tags, improvement_tags, coaching_note, risk_flags, summary, status, opportunity, outcome, transfer_outcome, not_booked_reason, other_reason, opportunity_context, extracted_agent_name, call_class, scoreable, excluded, manager_adjusted, adjustment_note, reviewed, reviewed_marked_at, reviewed_marked_by, topics, objections, asked_for_booking, info_before_pricing, set_fee_expectations, revenue_tip, asked_for_cc, cc_quote, collected_cc, cc_collected_quote, created_at, call:ai_qa_calls(id, agent_name, profile_id, brand, source, direction, disposition, call_date, duration_seconds, recording_url, customer_name, customer_number)'
+    const sel = 'id, campaign, score_pct, earned_points, max_points, auto_fail, section_scores, strengths, improvements, strength_tags, improvement_tags, coaching_note, risk_flags, summary, status, opportunity, outcome, transfer_outcome, not_booked_reason, other_reason, opportunity_context, extracted_agent_name, call_class, scoreable, excluded, manager_adjusted, adjustment_note, reviewed, reviewed_marked_at, reviewed_marked_by, topics, objections, asked_for_booking, info_before_pricing, set_fee_expectations, revenue_tip, asked_for_cc, cc_quote, collected_cc, cc_collected_quote, cc_skip_reason, cc_skip_note, created_at, call:ai_qa_calls(id, agent_name, profile_id, brand, source, direction, disposition, call_date, duration_seconds, recording_url, customer_name, customer_number)'
     // Managers fetch only the selected program server-side (client-side `scoped`
     // still applies); everyone else is RLS-scoped. The settings / secret-presence /
     // pipeline-count queries run concurrently. Reviews are paged SEQUENTIALLY: an
@@ -1568,6 +1568,9 @@ function Calls({ rows, onOpen, viewAll, canManage, onSetReviewed, busy }) {
   )
 }
 
+// Why the AI left a booked call out of card capture (ai_qa_reviews.cc_skip_reason, issue #136).
+const CC_SKIP_LABEL = { warranty: 'Warranty', tech_followup: 'Tech follow-up', commercial: 'Commercial' }
+
 // ---- Bookings & Card: every booked call, with TWO layers — did the CSR ASK for a card
 // to secure the appointment (agent metric), and given they asked, did we COLLECT it (corporate metric) ----
 function BookingsCard({ rows, onOpen, viewAll, bounds, brands = [] }) {
@@ -1607,9 +1610,11 @@ function BookingsCard({ rows, onOpen, viewAll, bounds, brands = [] }) {
   const asked = ov ? (ov.asked_cc || 0) : 0
   const collected = ov ? (ov.captured_cc || 0) : 0
   const bookedN = ov ? (ov.booked || 0) : 0
-  const askedButNot = booked.filter((r) => r.asked_for_cc === true && r.collected_cc === false).length
-  const notAsked = booked.filter((r) => r.asked_for_cc === false).length
-  const pending = booked.filter((r) => r.asked_for_cc == null).length
+  // Calls the AI flagged as warranty / tech follow-up / commercial don't count toward card capture (issue #136).
+  const ccBooked = useMemo(() => booked.filter((r) => !r.cc_skip_reason), [booked])
+  const askedButNot = ccBooked.filter((r) => r.asked_for_cc === true && r.collected_cc === false).length
+  const notAsked = ccBooked.filter((r) => r.asked_for_cc === false).length
+  const pending = ccBooked.filter((r) => r.asked_for_cc == null).length
   const askPct = bookedN ? Math.round((asked / bookedN) * 1000) / 10 : null      // Layer A: ask rate (of bookings)
   const collectPct = asked ? Math.round((collected / asked) * 1000) / 10 : null                // Layer B: collect rate (of asks)
   // Sort: asked-first, and within asked, collected-first.
@@ -1618,9 +1623,9 @@ function BookingsCard({ rows, onOpen, viewAll, bounds, brands = [] }) {
     let base = booked
     if (filter === 'asked') base = booked.filter((r) => r.asked_for_cc === true)
     else if (filter === 'collected') base = booked.filter((r) => r.collected_cc === true)
-    else if (filter === 'failed') base = booked.filter((r) => r.asked_for_cc === true && r.collected_cc === false)
+    else if (filter === 'failed') base = ccBooked.filter((r) => r.asked_for_cc === true && r.collected_cc === false)
     return base.slice().sort((a, b) => (rank(a) - rank(b)) || (new Date(b.call?.call_date || 0) - new Date(a.call?.call_date || 0)))
-  }, [booked, filter])
+  }, [booked, ccBooked, filter])
   const [bkSort, bkOnSort] = useSort()
   const bkAcc = { Date: (r) => dnum(r.call?.call_date), Agent: (r) => agentOf(r), Brand: (r) => r.call?.brand, 'What they wanted': (r) => r.opportunity_context || (r.topics || [])[0], 'Card asked': (r) => (r.asked_for_cc === true ? 1 : r.asked_for_cc === false ? 0 : null), Collected: (r) => (r.asked_for_cc !== true ? null : r.collected_cc === true ? 1 : r.collected_cc === false ? 0 : null), 'What the rep said': (r) => r.cc_quote, Score: (r) => (isScored(r) ? Number(r.score_pct) : null) }
   const bkView = useTableView(sortRows(shown, bkSort, bkAcc), { searchText: (r) => `${fmtDate(r.call?.call_date)} ${agentOf(r)} ${r.call?.brand || ''} ${r.opportunity_context || (r.topics || [])[0] || ''} ${r.cc_quote || ''}` })
@@ -1733,8 +1738,8 @@ function BookingsCard({ rows, onOpen, viewAll, bounds, brands = [] }) {
       </Card>
       <div style={{ fontSize: 12.5, color: 'light-dark(#8d6e00, #c9a31d)', background: 'light-dark(#fff8e1, #393013)', border: '1px solid light-dark(#fde68a, #64592b)', borderRadius: 8, padding: '8px 12px' }}>
         <b>Note:</b> the call list below is for browsing and drill-down — it follows the filters at the top of the page and
-        may include calls the headline doesn’t count (installs and new-door quotes when “Service calls only” is on, plus
-        duplicate recordings of the same conversation). Trust the tiles above for any number you report.
+        may include calls the headline doesn’t count (installs and new-door quotes when “Service calls only” is on,
+        warranty, tech follow-up and commercial calls — marked “Not counted” — plus duplicate recordings of the same conversation). Trust the tiles above for any number you report.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, flexWrap: 'wrap' }}>
         <span style={{ color: 'light-dark(#64748b, #9fb4bb)' }}>Show:</span>
@@ -1767,7 +1772,7 @@ function BookingsCard({ rows, onOpen, viewAll, bounds, brands = [] }) {
                   {viewAll && <td style={cell}>{agentOf(r)}</td>}
                   <td style={cell}>{c.brand || '—'}</td>
                   <td style={{ ...cell, color: 'light-dark(#475569, #b3c1c7)' }}>{r.opportunity_context || (r.topics || [])[0] || '—'}</td>
-                  <td style={cell}>{askPill(r.asked_for_cc)}</td>
+                  <td style={cell}>{r.cc_skip_reason ? <span title={r.cc_skip_note || ''}><Pill bg="#f1f5f9" fg="#64748b">Not counted · {CC_SKIP_LABEL[r.cc_skip_reason] || 'other'}</Pill></span> : askPill(r.asked_for_cc)}</td>
                   <td style={cell}>{collectPill(r)}</td>
                   <td style={{ ...cell, color: 'light-dark(#64748b, #9fb4bb)', fontStyle: (r.cc_quote || r.cc_collected_quote) ? 'italic' : 'normal' }}>{r.asked_for_cc === true ? (r.cc_quote ? `“${r.cc_quote}”` : '—') : ''}{r.asked_for_cc === true && r.cc_collected_quote ? <span style={{ display: 'block', color: 'light-dark(#0f766e, #1dc9bb)', marginTop: 2 }}>{`→ “${r.cc_collected_quote}”`}</span> : null}</td>
                   <td style={{ ...cell, whiteSpace: 'nowrap' }}><span style={{ background: scoreBg(r.score_pct), color: scoreColor(r.score_pct), fontWeight: 700, padding: '3px 8px', borderRadius: 8 }}>{isScored(r) ? (r.auto_fail ? 'FAIL' : pct(r.score_pct)) : '—'}</span></td>
@@ -1967,6 +1972,7 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
                 <div><div style={{ fontSize: 11, color: 'light-dark(#64748b, #9fb4bb)', fontWeight: 600 }}>CARD ASKED</div><b style={{ color: row.asked_for_cc == null ? '#64748b' : (row.asked_for_cc ? '#1b5e20' : '#b71c1c') }}>{row.asked_for_cc == null ? '—' : (row.asked_for_cc ? 'Yes' : 'No')}</b></div>
                 <div><div style={{ fontSize: 11, color: 'light-dark(#64748b, #9fb4bb)', fontWeight: 600 }}>CARD COLLECTED</div><b style={{ color: row.asked_for_cc !== true ? '#94a3b8' : (row.collected_cc == null ? '#8d6e00' : (row.collected_cc ? '#0f766e' : '#b71c1c')) }}>{row.asked_for_cc !== true ? 'N/A' : (row.collected_cc == null ? 'Pending' : (row.collected_cc ? 'Yes' : 'No'))}</b></div>
               </div>
+              {row.cc_skip_reason && <div style={{ marginTop: 10, fontSize: 13.5, color: 'light-dark(#475569, #b3c1c7)' }}><b>Not counted for card capture</b> — {CC_SKIP_LABEL[row.cc_skip_reason] || 'other'} call{row.cc_skip_note ? `: ${row.cc_skip_note}` : ''}. The CSR isn’t expected to ask for a card on this call.</div>}
               {(row.objections || []).length > 0 && <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{row.objections.map((o, i) => <Pill key={i} bg="#fee2e2" fg="#991b1b">⛔ {o}</Pill>)}</div>}
               {row.asked_for_cc && row.cc_quote && <div style={{ marginTop: 10, fontSize: 13.5, color: 'light-dark(#334155, #b3c1c7)' }}><b>Card ask:</b> “{row.cc_quote}”</div>}
               {row.asked_for_cc === true && row.cc_collected_quote && <div style={{ marginTop: 6, fontSize: 13.5, color: 'light-dark(#334155, #b3c1c7)' }}><b>Collected:</b> “{row.cc_collected_quote}”</div>}
@@ -2491,32 +2497,32 @@ function buildScorecardData(rows) {
   const bm = new Map()
   rows.forEach((r) => {
     const b = r.call?.brand || '—'
-    if (!bm.has(b)) bm.set(b, { brand: b, scores: [], opps: 0, decided: 0, booked: 0, ccYes: 0, collYes: 0, missed: 0, large: 0, agents: new Set() })
+    if (!bm.has(b)) bm.set(b, { brand: b, scores: [], opps: 0, decided: 0, booked: 0, ccBooked: 0, ccYes: 0, collYes: 0, missed: 0, large: 0, agents: new Set() })
     const o = bm.get(b); if (isScored(r)) o.scores.push(Number(r.score_pct) || 0)
     if (r.opportunity) o.opps++
-    if (isDecided(r)) { o.decided++; if (r.outcome === 'Booked') { o.booked++; if (r.asked_for_cc === true) o.ccYes++; if (r.collected_cc === true) o.collYes++ } }
+    if (isDecided(r)) { o.decided++; if (r.outcome === 'Booked') { o.booked++; if (!r.cc_skip_reason) { o.ccBooked++; if (r.asked_for_cc === true) o.ccYes++; if (r.collected_cc === true) o.collYes++ } } }
     if (isMissedOpp(r)) { o.missed++; if (valueTier(r) === 3) o.large++ }
     const an = agentOf(r); if (an) o.agents.add(an)
   })
   const brands = Array.from(bm.values()).map((o) => ({
     ...o, avg: o.scores.length ? o.scores.reduce((a, b) => a + b, 0) / o.scores.length : null,
-    conv: P(o.booked, o.decided), cardRate: P(o.ccYes, o.booked), collectRate: P(o.collYes, o.ccYes), calls: o.scores.length, nAgents: o.agents.size,
+    conv: P(o.booked, o.decided), cardRate: P(o.ccYes, o.ccBooked), collectRate: P(o.collYes, o.ccYes), calls: o.scores.length, nAgents: o.agents.size,
   })).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1))
 
   const am = new Map()
   rows.forEach((r) => {
     const an = agentOf(r); const b = r.call?.brand || '—'; const k = an + '|||' + b
-    if (!am.has(k)) am.set(k, { name: an, brand: b, scores: [], opps: 0, decided: 0, booked: 0, ccYes: 0, collYes: 0, asked: 0, focus: {}, win: {} })
+    if (!am.has(k)) am.set(k, { name: an, brand: b, scores: [], opps: 0, decided: 0, booked: 0, ccBooked: 0, ccYes: 0, collYes: 0, asked: 0, focus: {}, win: {} })
     const o = am.get(k); if (isScored(r)) o.scores.push(Number(r.score_pct) || 0)
     if (r.opportunity) { o.opps++; if (r.asked_for_booking) o.asked++ }
-    if (isDecided(r)) { o.decided++; if (r.outcome === 'Booked') { o.booked++; if (r.asked_for_cc === true) o.ccYes++; if (r.collected_cc === true) o.collYes++ } }
+    if (isDecided(r)) { o.decided++; if (r.outcome === 'Booked') { o.booked++; if (!r.cc_skip_reason) { o.ccBooked++; if (r.asked_for_cc === true) o.ccYes++; if (r.collected_cc === true) o.collYes++ } } }
     ;(r.improvement_tags || []).forEach((t) => o.focus[t] = (o.focus[t] || 0) + 1)
     ;(r.strength_tags || []).forEach((t) => o.win[t] = (o.win[t] || 0) + 1)
   })
   const top = (m) => Object.entries(m).sort((a, b) => b[1] - a[1]).map((x) => x[0])
   const agents = Array.from(am.values()).filter((o) => o.scores.length >= 1 && o.name && o.name !== 'Unknown').map((o) => ({
     ...o, avg: o.scores.length ? o.scores.reduce((a, b) => a + b, 0) / o.scores.length : null,
-    calls: o.scores.length, conv: P(o.booked, o.decided), askRate: P(o.asked, o.opps), cardRate: P(o.ccYes, o.booked), collectRate: P(o.collYes, o.ccYes),
+    calls: o.scores.length, conv: P(o.booked, o.decided), askRate: P(o.asked, o.opps), cardRate: P(o.ccYes, o.ccBooked), collectRate: P(o.collYes, o.ccYes),
     topFocus: top(o.focus), topWin: top(o.win), ai: isAiCsr(o.name),
   })).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1))
 
