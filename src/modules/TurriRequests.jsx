@@ -4,8 +4,8 @@
 //  and asks the approvers (turri_settings.approver_ids: Brittney, Becky, Corinne) to approve it.
 //  Nothing changes until an approver acts:
 //    Approve a SETTING (turri_setting_catalog) → applied right away; Turri posts "changed from X to Y" in the thread
-//    Approve anything else → the app calls turri {action:'dispatch'}: a GitHub issue for Claude, who builds it on
-//      staging and opens a pull request. Turri posts "building" → "ready to review" → "done" (when merged) in the thread.
+//    Approve anything else → the app calls turri {action:'dispatch'}: a GitHub issue for Claude, who builds it and
+//      opens a pull request into main (live). Merge into live (Brittney 12/8). Turri posts "building" → "ready to review" → "done" (when merged) in the thread.
 //    Decline  → Turri posts "Not approved" in the thread
 //    Mark done (after approving) → Turri posts "Done" in the thread
 //  Server: turri_requests (RLS: approvers, admins, and the person who asked), turri_request_decide().
@@ -89,7 +89,7 @@ export default function TurriRequests() {
     let detail = null
     if (error) { detail = error.message; try { detail = (await error.context?.json())?.error || detail } catch { /* keep message */ } }
     setBusy(null)
-    setMsg(detail ? { ok: false, text: detail } : { ok: true, text: 'Merged into staging. Turri posted "Done" in the thread.' }); load()
+    setMsg(detail ? { ok: false, text: detail } : { ok: true, text: 'Merged into live. It shows up in a couple of minutes. Turri posted "Done" in the thread.' }); load()
   }
   async function retry(r) {
     setBusy(r.id + 'retry'); setMsg(null)
@@ -139,7 +139,7 @@ export default function TurriRequests() {
               <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 8, background: 'var(--surface-2, rgba(127,127,127,.08))', fontSize: 13 }}>
                 {r.setting_key
                   ? <>⚙️ <strong>{catalog[r.setting_key] || r.setting_key}</strong>: {r.status === 'done' && r.old_value != null ? <>changed from <strong>{show(r.old_value)}</strong> to <strong>{show(r.new_value)}</strong></> : <>will change to <strong>{show(r.new_value)}</strong> the moment it’s approved</>}</>
-                  : <>🛠️ Approving sends this to Claude, who builds it on staging and opens a pull request for you to review.</>}
+                  : <>🛠️ Approving sends this to Claude, who builds it and opens a pull request for you to review. Merging puts it on live.</>}
               </div>
               {(r.github_issue || r.github_pr_url || r.apply_error) && (
                 <div style={{ fontSize: 12.5, marginTop: 8, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -161,7 +161,7 @@ export default function TurriRequests() {
                 </> : <>
                   {r.status === 'review' && r.github_pr_url && <>
                     <a className="btn btn-ghost" href={`${r.github_pr_url}/files`} target="_blank" rel="noopener noreferrer">👀 See the change</a>
-                    <button className="btn btn-primary" disabled={!!busy} onClick={() => mergeIt(r)}>{busy === r.id + 'merge' ? 'Merging…' : '🔀 Merge into staging'}</button>
+                    <button className="btn btn-primary" disabled={!!busy} onClick={() => mergeIt(r)}>{busy === r.id + 'merge' ? 'Merging…' : '🔀 Merge into live'}</button>
                   </>}
                   {['approved', 'failed'].includes(r.status) && !r.github_issue && <button className="btn btn-primary" disabled={!!busy} onClick={() => retry(r)}>{busy === r.id + 'retry' ? 'Sending…' : '🛠️ Send to Claude'}</button>}
                   <button className="btn btn-ghost" disabled={!!busy} onClick={() => decide(r, 'done')}>{busy === r.id + 'done' ? 'Saving…' : '✅ Mark done (made it myself)'}</button>

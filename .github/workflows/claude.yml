@@ -1,6 +1,6 @@
 # Claude builds approved Turri requests (Brittney 12/4).
 # When Turri's approvers approve a change in Command Center, Turri opens an issue that starts with @claude.
-# Claude works on the `staging` branch and opens a pull request into staging for review.
+# Claude works from `main` and opens a pull request into main (live) for review (Brittney 12/8).
 name: Claude
 on:
   issues:
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: staging
+          ref: main
           fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
@@ -36,7 +36,7 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           trigger_phrase: "@claude"
-          base_branch: staging
+          base_branch: main
           claude_args: |
             --max-turns 60
             --allowedTools "Bash(npm ci),Bash(npm install*),Bash(npx vite build*),Bash(git *),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh issue view:*),Edit,Write,Read,Glob,Grep"
