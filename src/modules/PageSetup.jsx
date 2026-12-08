@@ -346,8 +346,9 @@ export const FINANCE_SPEC = {
   title: 'Finance', crumb: 'Admin settings › Configuration › Business',
   note: 'Finance stays exactly as it looks today. Companies, categories, payment methods and who can submit purchases are still set on Finance’s own Settings tab.',
   table: 'finance_page_settings', save: 'finance_page_settings_save', editBox: 'finance.setup_edit', historyBox: 'finance.setup_history',
-  defaults: { tabs: { submitted: true, purchases: true, billing: true, invoices: true, pay: true, payruns: true, reminders: true, hours: true, settings: true }, default_tab: 'submitted' },
-  groups: [{ key: 'tabs', title: 'Tabs on the page', items: [['submitted', 'Submitted'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']],
+  defaults: { tabs: { submitted: true, purchases: true, billing: true, invoices: true, pay: true, payruns: true, reminders: true, hours: true, settings: true }, default_tab: 'submitted', pin_lock: true },
+  groups: [{ key: 'top', top: true, title: 'Security', sub: 'Changing this needs the “Turn the Finance PIN lock on or off” box.', items: [['pin_lock', 'Finance PIN lock', 'On: each person needs an invite and their own PIN to see anything in Finance. Off: the Finance boxes alone decide, as before.']] },
+    { key: 'tabs', title: 'Tabs on the page', items: [['submitted', 'Submitted'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']],
     picks: [{ key: 'default_tab', label: 'Opens on', str: true, opts: ['submitted', 'purchases', 'billing', 'invoices', 'pay', 'payruns', 'reminders', 'hours'], fmt: v => ({ submitted: 'Submitted', purchases: 'Purchases', billing: 'Clients and billing', invoices: 'Invoices', pay: 'People and pay', payruns: 'Pay runs', reminders: 'Reminders', hours: 'Hours' })[v] }] }],
 }
 

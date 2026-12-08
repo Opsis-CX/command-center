@@ -75,7 +75,7 @@ export default function Clients() {
   // 12/8: Finance data needs the person's Finance PIN, which is only entered on the Finance page. Outside it,
   // Finance stays locked, so the billing parts of this page stay hidden (the database would return nothing anyway).
   const [finOpen, setFinOpen] = useState(false)
-  useEffect(() => { if (fin?.manager) supabase.rpc('finance_unlocked').then(({ data }) => setFinOpen(data === true)); else setFinOpen(false) }, [fin?.manager])
+  useEffect(() => { if (fin?.manager) supabase.rpc('finance_is_manager').then(({ data }) => setFinOpen(data === true)); else setFinOpen(false) }, [fin?.manager])
   const finMgr = !!fin?.manager && finOpen
   const newPerms = usingNewPermissions()
   // where the new permissions system is on, use its checkboxes; otherwise the old rule
