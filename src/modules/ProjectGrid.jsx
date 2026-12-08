@@ -27,8 +27,12 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
   const [search, setSearch] = useState('')
   const [fClient, setFClient] = useState('')
   const [fArea, setFArea] = useState('')
-  const [onlyMine, setOnlyMine] = useState(false)
-  const [onlyOver, setOnlyOver] = useState(false)
+  // 12/8: members + status filters, Group by, and the summary cards on top
+  const [fMember, setFMember] = useState('')
+  const [fStatus, setFStatus] = useState('')
+  const [groupBy, setGroupBy] = useState(() => { try { return localStorage.getItem('pm_projects_group') || 'client' } catch { return 'client' } })
+  const pickGroup = (v) => { setGroupBy(v); try { localStorage.setItem('pm_projects_group', v) } catch { /* private mode */ } }
+  const [help, setHelp] = useState(false)
   const [sort, setSort] = useState({ k: 'name', dir: 1 })
   const [closed, setClosed] = useState(() => new Set())
   // 12/8: List or Cards view (remembered on this device); a card's "View more" opens its breakdown
@@ -40,7 +44,7 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
   const now = new Date(); now.setHours(0, 0, 0, 0)
   const areaName = useMemo(() => Object.fromEntries(areas.map(a => [a.id, a.name])), [areas])
   const cName = useMemo(() => Object.fromEntries(clients.map(c => [c.id, c.name])), [clients])
-  const mine = useMemo(() => new Set(taskAssignees.filter(a => a.profile_id === userId).map(a => a.task_id)), [taskAssignees, userId])
+  const memberTasks = useMemo(() => new Set(fMember ? taskAssignees.filter(a => a.profile_id === fMember).map(a => a.task_id) : []), [taskAssignees, fMember])
 
   const groups = useMemo(() => {
     const vis = new Set(myVisibleProjects().map(p => p.id))
@@ -84,8 +88,8 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
     .map(g => ({ ...g, rows: g.rows.filter(r =>
       (!q || r.name.toLowerCase().includes(q) || (r.client || '').toLowerCase().includes(q) || (r.project?.description || '').toLowerCase().includes(q))
       && (!fArea || r.list.some(t => t.area_id === fArea))
-      && (!onlyOver || r.over > 0)
-      && (!onlyMine || r.list.some(t => mine.has(t.id)) || (r.kind === 'board' && r.people.includes(userId)))
+      && (!fMember || r.list.some(t => memberTasks.has(t.id)) || (r.kind === 'board' && r.people.includes(fMember)))
+      && (!fStatus || (fStatus === 'open' ? r.open > 0 : fStatus === 'done' ? r.total > 0 && r.open === 0 : fStatus === 'over' ? r.over > 0 : r.list.some(t => t.status === fStatus)))
     ).sort((a, b) => {
       const k = sort.k
       const va = k === 'name' || k === 'client' ? (a[k] || '').toLowerCase() : a[k], vb = k === 'name' || k === 'client' ? (b[k] || '').toLowerCase() : b[k]
@@ -93,6 +97,27 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
     }) }))
     .filter(g => g.rows.length)
   const count = shown.reduce((n, g) => n + g.rows.length, 0)
+  // "Group by: None" → one flat list (still sortable)
+  const listGroups = groupBy === 'none' && shown.length
+    ? [{ key: '_all', flat: true, rows: shown.flatMap(g => g.rows).sort((a, b) => { const k = sort.k; const va = k === 'name' || k === 'client' ? (a[k] || '').toLowerCase() : a[k], vb = k === 'name' || k === 'client' ? (b[k] || '').toLowerCase() : b[k]; return (va > vb ? 1 : va < vb ? -1 : 0) * sort.dir }) }]
+    : shown
+  // summary cards: every task in the rows you're looking at (each task counted once)
+  const stats = useMemo(() => {
+    const seen = new Map(); shown.forEach(g => g.rows.forEach(r => r.list.forEach(t => seen.set(t.id, t))))
+    const all = [...seen.values()]
+    return {
+      projects: count,
+      open: all.filter(t => t.status !== 'done').length,
+      inprogress: all.filter(t => t.status === 'inprogress').length,
+      blocked: all.filter(t => t.status === 'blocked').length,
+      done: all.filter(t => t.status === 'done').length,
+      over: all.filter(t => t.status !== 'done' && t.due_date && new Date(t.due_date + 'T00:00:00') < now).length,
+    }
+  }, [shown, count]) // eslint-disable-line react-hooks/exhaustive-deps
+  const memberChoices = useMemo(() => {
+    const ids = new Set(groups.flatMap(g => g.rows.flatMap(r => r.people)))
+    return profiles.filter(p => ids.has(p.id)).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || ''))
+  }, [groups, profiles])
   const sortBy = (k) => setSort(s => ({ k, dir: s.k === k ? -s.dir : (k === 'name' || k === 'client' ? 1 : -1) }))
   const arrow = (k) => sort.k === k ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''
   const flip = (k) => setClosed(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
@@ -109,8 +134,32 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
 
   return (
     <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 14 }}>
+        {[
+          { k: '', n: stats.projects, l: count === 1 ? 'Project' : 'Projects', c: '#0E7490', bg: 'rgba(14,116,144,.10)', i: 'folder' },
+          { k: 'open', n: stats.open, l: 'Open', c: '#2563EB', bg: 'rgba(37,99,235,.10)', i: 'list' },
+          { k: 'inprogress', n: stats.inprogress, l: 'In progress', c: '#7C3AED', bg: 'rgba(124,58,237,.10)', i: 'spin' },
+          { k: 'blocked', n: stats.blocked, l: 'Blocked', c: '#DC2626', bg: 'rgba(220,38,38,.10)', i: 'stop' },
+          { k: 'done', n: stats.done, l: 'Completed', c: '#16A34A', bg: 'rgba(22,163,74,.10)', i: 'check' },
+          { k: 'over', n: stats.over, l: 'Overdue', c: '#DC2626', bg: 'rgba(220,38,38,.10)', i: 'warn', red: true },
+        ].map(x => {
+          const on = x.k && fStatus === x.k
+          return (
+            <button key={x.l} type="button" onClick={() => setFStatus(x.k && fStatus !== x.k ? x.k : '')} aria-pressed={!!on}
+              title={x.k ? (on ? 'Show all projects again' : `Show only projects with ${x.l.toLowerCase()} tasks`) : 'Show all projects'}
+              className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', margin: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer', color: 'var(--ink)', border: on ? `2px solid ${x.c}` : '1px solid var(--line)' }}>
+              <span aria-hidden="true" style={{ width: 42, height: 42, borderRadius: 12, background: x.bg, color: x.c, display: 'grid', placeItems: 'center', flexShrink: 0 }}><StatIcon name={x.i} /></span>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: 22, fontWeight: 700, lineHeight: 1.1, color: x.red && x.n ? x.c : 'var(--ink)' }}>{x.n.toLocaleString()}</span>
+                <span style={{ display: 'block', fontSize: 13, color: 'var(--ink-soft)' }}>{x.l}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
-        <SearchBox value={search} onChange={setSearch} placeholder="Search projects…" style={{ maxWidth: 320 }} />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search projects…" style={{ maxWidth: 300 }} />
         <select style={sel} value={fClient} onChange={e => setFClient(e.target.value)} aria-label="Client">
           <option value="">All clients</option>
           {taskClientChoices(clients).filter(c => !c.is_internal).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -120,16 +169,49 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
           <option value="">All task areas</option>
           {areas.filter(a => !a.hidden_at).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
-        <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13.5 }}><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} />Only mine</label>
-        <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13.5 }}><input type="checkbox" checked={onlyOver} onChange={e => setOnlyOver(e.target.checked)} />Has overdue</label>
+        <select style={sel} value={fMember} onChange={e => setFMember(e.target.value)} aria-label="Member">
+          <option value="">All members</option>
+          {userId && <option value={userId}>Me</option>}
+          {memberChoices.filter(p => p.id !== userId).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+        </select>
+        <select style={sel} value={fStatus} onChange={e => setFStatus(e.target.value)} aria-label="Status">
+          <option value="">Status</option>
+          <option value="open">Has open tasks</option>
+          <option value="inprogress">Has in-progress tasks</option>
+          <option value="blocked">Has blocked tasks</option>
+          <option value="over">Has overdue tasks</option>
+          <option value="done">All tasks done</option>
+        </select>
         <div style={{ flex: 1 }} />
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5, color: 'var(--ink-soft)' }}>Group by
+          <select style={sel} value={groupBy} onChange={e => pickGroup(e.target.value)} aria-label="Group by">
+            <option value="client">Client</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <span style={{ position: 'relative' }}>
+          <button type="button" onClick={() => setHelp(h => !h)} aria-expanded={help} aria-label="How this page works"
+            style={{ width: 30, height: 30, borderRadius: '50%', border: '1.5px solid var(--ink-soft)', background: 'transparent', color: 'var(--ink-soft)', font: 'inherit', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>?</button>
+          {help && (
+            <div role="note" style={{ position: 'absolute', right: 0, top: 38, zIndex: 20, width: 300, padding: 14, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: '0 8px 24px rgba(0,0,0,.14)', fontSize: 13, lineHeight: 1.5, color: 'var(--ink)' }}>
+              <b>How this page works</b>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                <li>The cards count every task in the projects you're looking at. Click one to show only projects with those tasks; click it again to undo.</li>
+                <li>Click a column header to sort, and a row to see its tasks on the Kanban.</li>
+                <li>Group by Client shows each client with its projects, then Internal and Personal boards. None shows one list.</li>
+                <li>✎ edits a project, ⬇ downloads its tasks as a CSV.</li>
+              </ul>
+            </div>
+          )}
+        </span>
         <div role="group" aria-label="View" style={{ display: 'flex', gap: 2, border: '1px solid var(--line)', borderRadius: 10, padding: 3, background: 'var(--surface)' }}>
-          {[['list', 'List'], ['cards', 'Cards']].map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={view === k} onClick={() => pickView(k)}
-              style={{ height: 32, padding: '0 14px', border: 0, borderRadius: 8, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: view === k ? 'var(--accent)' : 'transparent', color: view === k ? '#fff' : 'var(--ink)' }}>{l}</button>
+          {[['list', 'List view'], ['cards', 'Card view']].map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={view === k} aria-label={l} title={l} onClick={() => pickView(k)}
+              style={{ width: 40, height: 32, display: 'grid', placeItems: 'center', border: 0, borderRadius: 8, cursor: 'pointer', background: view === k ? 'var(--accent)' : 'transparent', color: view === k ? '#fff' : 'var(--ink)' }}>
+              <StatIcon name={k === 'list' ? 'rows' : 'grid'} size={18} />
+            </button>
           ))}
         </div>
-        <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>{count} row{count === 1 ? '' : 's'}</span>
         {onNewProject && <button className="btn btn-primary" onClick={() => onNewProject()}>+ New Project</button>}
       </div>
 
@@ -146,21 +228,21 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
             <span style={{ ...th, cursor: 'default' }}>Members</span>
             <span />
           </div>
-          {shown.length === 0 && <div className="page-sub" style={{ padding: 20 }}>Nothing matches.</div>}
-          {shown.map(g => {
+          {listGroups.length === 0 && <div className="page-sub" style={{ padding: 20 }}>Nothing matches.</div>}
+          {listGroups.map(g => {
             const open = g.rows.reduce((n, r) => n + r.open, 0), over = g.rows.reduce((n, r) => n + r.over, 0)
             return (
               <div key={g.key}>
-                <button type="button" onClick={() => flip(g.key)} aria-expanded={!closed.has(g.key)}
+                {!g.flat && <button type="button" onClick={() => flip(g.key)} aria-expanded={!closed.has(g.key)}
                   style={{ width: '100%', display: 'flex', gap: 10, alignItems: 'center', padding: '9px 18px', border: 0, borderBottom: '1px solid rgba(255,255,255,.12)', background: 'linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,.24)), var(--sidebar-bg, var(--sidebar))', font: 'inherit', fontSize: 13.5, cursor: 'pointer', textAlign: 'left', color: '#FFFFFF' }}>
                   <span aria-hidden="true" style={{ display: 'inline-block', fontSize: 11, transition: 'transform .15s', transform: closed.has(g.key) ? 'none' : 'rotate(90deg)' }}>▸</span>
                   <b>{g.name}</b>
                   <span style={{ color: 'rgba(255,255,255,.78)' }}>· {g.rows.length} row{g.rows.length === 1 ? '' : 's'} · {open} open{over ? <> · <span style={{ color: '#FCA5A5', fontWeight: 600 }}>{over} overdue</span></> : ''}{g.note ? ` · ${g.note}` : ''}</span>
-                </button>
+                </button>}
                 {!closed.has(g.key) && g.rows.map(r => (
                   <div key={r.key} role="button" tabIndex={0} onClick={() => onOpenProject && onOpenProject(r.kind === 'loose' ? r.key : r.key)}
                     onKeyDown={e => { if (e.key === 'Enter') onOpenProject && onOpenProject(r.key) }}
-                    style={{ display: 'grid', gridTemplateColumns: COLS, gap: 12, alignItems: 'center', padding: '10px 18px 10px 36px', borderBottom: '1px solid var(--line)', fontSize: 13.5, cursor: 'pointer' }}>
+                    style={{ display: 'grid', gridTemplateColumns: COLS, gap: 12, alignItems: 'center', padding: g.flat ? '10px 18px' : '10px 18px 10px 36px', borderBottom: '1px solid var(--line)', fontSize: 13.5, cursor: 'pointer' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                       <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: r.color || '#94A3B8', flexShrink: 0 }} />
                       <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.project?.description || r.name}>{r.name}</span>
@@ -273,4 +355,18 @@ function CardsView({ groups, profiles, more, flipMore, onOpen, onEdit, onExport,
       ))}
     </div>
   )
+}
+
+// small line icons for the summary cards and the view toggle
+function StatIcon({ name, size = 22 }) {
+  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  if (name === 'folder') return <svg {...p}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+  if (name === 'list') return <svg {...p}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4" /></svg>
+  if (name === 'spin') return <svg {...p}><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4" /></svg>
+  if (name === 'stop') return <svg {...p}><path d="M12 2.8 21.2 12 12 21.2 2.8 12z" /><path d="M12 8v5M12 16.5v.01" /></svg>
+  if (name === 'check') return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.7 2.7L16 9.8" /></svg>
+  if (name === 'warn') return <svg {...p}><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17v.01" /></svg>
+  if (name === 'rows') return <svg {...p}><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg>
+  if (name === 'grid') return <svg {...p}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg>
+  return null
 }
