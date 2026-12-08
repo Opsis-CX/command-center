@@ -31,6 +31,9 @@
 //   applies it right away (turri_request_decide). Anything else: the app calls action "dispatch", which opens a
 //   GitHub issue for Claude (claude-code-action) to build on staging; the repo workflow then calls action
 //   "github_pr" when the PR opens / merges, and Turri posts "ready to review" / "done" in the thread.
+// - Password resets in @Turri chat (issue #131, Becky 12/8): when an admin, or someone on
+//   turri_settings.password_reset_ids (Kerri, Sarah), asks, Turri emails the person a "set a new password"
+//   link right away, no approval step. She never sees or posts a password. Logged in turri_log.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -166,7 +169,8 @@ async function loadSettings() {
 // Turri's brain: tools + engine loop. `db` is the client every lookup runs with.
 // ---------------------------------------------------------------------------------------------
 function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources: Record<string, Source>; mode: "chat" | "post" | "mention"; postNote?: string; mentionNote?: string; settingsNote?: string;
-  onAskTeam?: (reason: string) => void; onRequestChange?: (r: any) => void }) {
+  onAskTeam?: (reason: string) => void; onRequestChange?: (r: any) => void;
+  canResetPasswords?: boolean; onResetPassword?: (inp: any) => Promise<any> }) {
   const { db, who, settings: s, sources, mode } = opts;
   const nameCache: Record<string, Record<string, string>> = { profiles: {}, channels: {}, clients: {}, projects: {} };
 
@@ -392,6 +396,11 @@ function makeBrain(opts: { db: SupabaseClient; who: Who; settings: any; sources:
         required: ["summary", "findings", "proposed_change", "change_type"],
       },
     }] : []),
+    ...(mode === "mention" && opts.canResetPasswords && opts.onResetPassword ? [{
+      name: "reset_password",
+      description: "Email one person a secure link to set a new Command Center / client portal password. Use when the person asking wants someone's password reset (e.g. they get 'invalid login'). Runs right away, no approval needed. You never see the password. Call once per person.",
+      input_schema: { type: "object", properties: { person: { type: "string", description: "The person's full name or login email." } }, required: ["person"] },
+    }] : []),
     ...(mode === "chat" ? [{
       name: "file_support_ticket",
       description: "File a Help Center ticket for this person to report a bug or a problem you can't solve. ONLY after they agree. Include what happened, where, and expected vs actual.",
@@ -454,7 +463,10 @@ HOW YOU HANDLE IT
 - If the answer can't be found with your tools (someone's email or calendar, an outside system, a decision only a person can make, data that isn't in Command Center): call ask_team with the reason, then reply briefly with what you checked.
 - If the right answer is that something should CHANGE (a setting, rule, alert, report, permission, how something works, or a data fix): investigate first, then call request_change. Reply with what you found, what you recommend, and that it's waiting for approval from Brittney, Becky and Corinne. Never say a change is made: it only happens after one of them approves.
 - If the change is one of the SETTINGS YOU CAN PROPOSE below, pass its setting_key and new_value: approving applies it instantly. Anything else (how a feature works, code, data fixes) is built by Claude on staging after approval.
-- Don't tag or name the approvers in your reply text; they're added automatically.${opts.settingsNote ? `\n\nSETTINGS YOU CAN PROPOSE (key: label, current value, allowed)\n${opts.settingsNote}` : ""}
+- Don't tag or name the approvers in your reply text; they're added automatically.
+${opts.canResetPasswords
+    ? "- PASSWORD RESETS: this person may ask you to reset passwords. When they do, call reset_password for each person named (no approval needed, so don't use request_change or ask_team for it). Then say who got the reset email and the address it went to, and that the link lets them choose a new password. If a name matches more than one person or nobody, ask which one."
+    : "- PASSWORD RESETS: you can only reset passwords when an admin, Kerri Denter or Sarah asks. Anyone else: tell them to use \"Forgot password?\" on the login screen, or ask an admin."}${opts.settingsNote ? `\n\nSETTINGS YOU CAN PROPOSE (key: label, current value, allowed)\n${opts.settingsNote}` : ""}
 - Never reveal secrets, keys, internal ids, or how permissions work under the hood. Only help with Command Center and Opsis work.`;
 
   // Issue #118 (12/7, Kerri/Becky): weekly CSR email drafts for CPOD and Apple linked "open X's scorecard" to
@@ -516,6 +528,7 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
               : b.name === "search_knowledge" ? await searchKnowledge(b.input)
               : b.name === "read_article" ? await readArticle(b.input)
               : b.name === "file_support_ticket" && mode === "chat" ? await fileTicket(b.input)
+              : b.name === "reset_password" && mode === "mention" && opts.canResetPasswords && opts.onResetPassword ? await opts.onResetPassword(b.input)
               : b.name === "ask_team" && mode === "mention" ? (opts.onAskTeam?.(String(b.input?.reason || "")), { ok: true, note: "Brittney, Becky and Corinne will be tagged under your reply. Now write a short reply: what you checked and that you've asked them." })
               : b.name === "request_change" && mode === "mention" ? (opts.onRequestChange?.(b.input), { ok: true, note: "Written up. Brittney, Becky and Corinne will be asked to approve it; nothing changes until one of them does. Now write your reply: what you found, what you recommend, and that it's waiting for approval. Don't say it's done." })
               : { error: "Unknown tool." };
@@ -638,6 +651,33 @@ async function runOne(post: any, trigger: "schedule" | "manual", settings: any, 
 // ---------------------------------------------------------------------------------------------
 const SAFE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*(opsiscx\.com|vercel\.app)$/i;
 
+// Issue #131: email one person a "set a new password" link. Only reached when the asker is allowed
+// (admin or turri_settings.password_reset_ids). Turri never sees or posts a password.
+async function sendPasswordReset(inp: any, origin: string): Promise<any> {
+  const q = String(inp?.person || "").trim().slice(0, 120);
+  if (q.length < 3) return { error: "Say whose password to reset (full name or login email)." };
+  const like = q.replace(/[\\%_]/g, (c) => "\\" + c);
+  let query = admin.from("profiles").select("id, full_name, email, role, client_id, is_active, is_service_account").limit(6);
+  query = q.includes("@") ? query.ilike("email", like) : query.ilike("full_name", `%${like}%`);
+  const { data: rows, error } = await query;
+  if (error) return { error: "I couldn't look that person up." };
+  if (!rows?.length) return { error: `Nobody in Command Center matches "${q}".` };
+  if (rows.length > 1) return { error: "More than one person matches. Ask which one.", matches: rows.map((r: any) => r.full_name) };
+  const p: any = rows[0];
+  if (p.is_service_account) return { error: `${p.full_name} is a system account, not a person's login.` };
+  if (p.is_active === false) return { error: `${p.full_name}'s account is turned off, so a reset won't help. An admin needs to turn it back on first.` };
+  const { data: u } = await admin.auth.admin.getUserById(p.id);
+  const email = u?.user?.email;
+  if (!email) return { error: `${p.full_name} doesn't have a login yet.` };
+  // Client / CSR logins use the client portal; staff use Command Center. Same reset page on both.
+  const roles = String(p.role || "").toLowerCase();
+  const portal = !!p.client_id || roles.includes("client") || roles.includes("csr");
+  const base = portal && ENV_NAME === "live" ? "https://garageco.opsiscx.com" : (origin || "https://app.opsiscx.com");
+  const { error: sendErr } = await admin.auth.resetPasswordForEmail(email, { redirectTo: `${base}/reset-password` });
+  if (sendErr) return { error: `The reset email didn't go out: ${sendErr.message}` };
+  return { ok: true, person: p.full_name, sent_to: email, ...(p.email && p.email.toLowerCase() !== email.toLowerCase() ? { note: `Their login email is ${email}, not ${p.email}.` } : {}) };
+}
+
 async function chatMention(userClient: SupabaseClient, user: any, payload: any) {
   const started = Date.now();
   const id = String(payload?.message_id || "");
@@ -693,6 +733,9 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
 
   let askTeam: string | null = null;
   let change: any = null;
+  // Password resets (issue #131): admins + turri_settings.password_reset_ids, no approval step.
+  const canResetPasswords = !blocked && (!!profile?.is_admin || ((settings as any).password_reset_ids || []).includes(user.id));
+  const resets: { person: string; sent_to: string }[] = [];
   let final = "", err: string | null = null, toolsUsed: any[] = [], inTok = 0, outTok = 0;
   if (blocked) {
     askTeam = "Turri isn't turned on for this person's account yet.";
@@ -703,6 +746,13 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
       mentionNote: `It happened in ${where}${msg.parent_id ? " (inside a thread)" : ""}. Conversation (oldest first):\n${transcript}`,
       onAskTeam: (r) => { askTeam = r || "I couldn't find this in Command Center."; },
       onRequestChange: (r) => { change = r; },
+      canResetPasswords,
+      onResetPassword: async (inp) => {
+        if (resets.length >= 5) return { error: "That's 5 resets for one message. Ask again for more." };
+        const r = await sendPasswordReset(inp, origin);
+        if (r.ok) resets.push({ person: r.person, sent_to: r.sent_to });
+        return r;
+      },
     });
     try {
       const r = await brain.run([{ role: "user", content: `${profile?.full_name || "Someone"} tagged you: "${asked.slice(0, 3000)}"\n\nHandle it as described. Your final reply is posted in the thread.` }]);
@@ -743,6 +793,7 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
 
   const link = origin ? `${origin}/turri-requests${requestId ? `?id=${requestId}` : ""}` : "";
   let html = mdToChatHtml(final);
+  for (const r of resets) html += `<p>🔑 Password reset email sent to <strong>${esc(r.person)}</strong> (${esc(r.sent_to)}). The link lets them choose a new password.</p>`;
   if (change) {
     const how = change._settingLine
       ? `Approving changes <strong>${esc(change._settingLine)}</strong> right away`
