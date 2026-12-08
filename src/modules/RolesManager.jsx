@@ -359,6 +359,7 @@ function RolesTab({ initialRoleId = null }) {
                     {ICONS.map(i => <button key={i} className={'rm-icon' + (draft.icon === i ? ' on' : '')} onClick={() => setDraft(d => ({ ...d, icon: i }))} aria-label={'Icon ' + i}>{i}</button>)}</div>
                 </div>
               )}
+              {draft.id && <RolePeople role={draft} assigns={assigns} onChanged={load} />}
               {draft.is_owner && <div className="rm-msg" style={{ background: '#FFFBEB', color: '#92400E', margin: '12px 0 0' }}>👑 Owners always have every permission. You can rename this role, but it can't lose access or be deleted — so nobody gets locked out of their own company.</div>}
             </div>
 
@@ -1117,6 +1118,82 @@ function ViewAsHistory() {
             <td style={{ textAlign: 'left' }}>{r.action === 'enter' ? `Switched into ${r.as}` : 'Came back to their own account'}</td></tr>
         ))}</tbody>
       </table>
+    </div>
+  )
+}
+
+
+// People with this role (Brittney 12/8): see who has the role and add or remove people right from the Roles tab.
+// Adding gives the role for everything; which clients and projects they see is still Client & project access.
+function RolePeople({ role, assigns, onChanged }) {
+  const [staff, setStaff] = useState([])
+  const [authority, setAuthority] = useState(null)
+  const [pick, setPick] = useState('')
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState(null)
+  const [sure, setSure] = useState(null)
+  useEffect(() => {
+    let off = false
+    Promise.all([
+      supabase.from('profiles').select('id, full_name, job_title, role, client_id').eq('is_active', true).is('client_id', null).order('full_name'),
+      supabase.rpc('my_authority'),
+    ]).then(([p, a]) => { if (off) return; setStaff((p.data || []).filter(x => !['client', 'csr'].includes(String(x.role || '').toLowerCase()))); setAuthority(a.data || null) })
+    return () => { off = true }
+  }, [])
+  useEffect(() => { setPick(''); setQ(''); setNote(null); setSure(null) }, [role.id])
+  const canGive = hasPerm('admin.assign') && (authority?.assignable_roles || []).includes(role.id)
+  const rows = assigns.filter(a => a.role_id === role.id)
+  const byId = Object.fromEntries(staff.map(p => [p.id, p]))
+  const has = new Set(rows.map(a => a.profile_id))
+  const options = staff.filter(p => !has.has(p.id) && (!q || (p.full_name || '').toLowerCase().includes(q.toLowerCase())))
+  const add = async () => {
+    const p = byId[pick]; if (!p) return
+    setBusy(true); setNote(null)
+    const { error } = await supabase.from('access_assignments').insert({ profile_id: p.id, role_id: role.id, scope_type: 'all', client_ids: [], project_ids: [] })
+    setBusy(false)
+    if (error) return setNote({ err: true, text: error.message })
+    setPick(''); setQ(''); setNote({ text: `Gave ${p.full_name} the ${role.name} role.` }); onChanged()
+  }
+  const remove = async (a) => {
+    if (sure !== a.id) return setSure(a.id)
+    setSure(null); setBusy(true); setNote(null)
+    const { error } = await supabase.from('access_assignments').delete().eq('id', a.id)
+    setBusy(false)
+    if (error) return setNote({ err: true, text: error.message })
+    setNote({ text: `Took the ${role.name} role away from ${byId[a.profile_id]?.full_name || 'them'}.` }); onChanged()
+  }
+  return (
+    <div style={{ marginTop: 14, border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px', display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <b style={{ fontSize: 14 }}>People with this role</b><span className="page-sub" style={{ margin: 0, fontSize: 12.5 }}>{rows.length}</span>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {rows.length === 0 && <span className="page-sub" style={{ margin: 0, fontSize: 13 }}>Nobody has this role yet.</span>}
+        {rows.map(a => (
+          <span key={a.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 6px 4px 11px', borderRadius: 999, background: 'var(--canvas)', border: '1px solid var(--line)', fontSize: 13 }}>
+            {byId[a.profile_id]?.full_name || 'Someone'}{a.scope_type === 'scoped' && <span className="page-sub" style={{ margin: 0, fontSize: 11 }}>· some clients</span>}
+            {canGive && !(role.is_owner && rows.length <= 1) && (
+              <button type="button" disabled={busy} onClick={() => remove(a)} title="Take this role away" aria-label={'Remove ' + (byId[a.profile_id]?.full_name || '')}
+                style={{ border: 0, background: sure === a.id ? '#B42318' : 'transparent', color: sure === a.id ? '#fff' : 'var(--ink-soft)', borderRadius: 999, padding: sure === a.id ? '1px 8px' : '0 6px', cursor: 'pointer', fontSize: sure === a.id ? 11.5 : 14, fontWeight: 700 }}>
+                {sure === a.id ? 'Remove?' : '×'}
+              </button>
+            )}
+          </span>
+        ))}
+      </div>
+      {canGive ? (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input value={q} onChange={e => { setQ(e.target.value); setPick('') }} placeholder="Find a person…" style={{ height: 36, border: '1px solid var(--line)', borderRadius: 8, padding: '0 10px', font: 'inherit', fontSize: 13.5, width: 180, background: 'var(--surface)', color: 'var(--ink)' }} />
+          <select value={pick} onChange={e => setPick(e.target.value)} style={{ height: 36, border: '1px solid var(--line)', borderRadius: 8, padding: '0 8px', font: 'inherit', fontSize: 13.5, minWidth: 220, background: 'var(--surface)', color: 'var(--ink)' }}>
+            <option value="">{options.length ? `Pick a person (${options.length})` : 'Nobody else to add'}</option>
+            {options.map(p => <option key={p.id} value={p.id}>{p.full_name}{p.job_title ? ` — ${p.job_title}` : ''}</option>)}
+          </select>
+          <button className="btn btn-primary" disabled={!pick || busy} onClick={add}>{busy ? 'Saving…' : '+ Add to role'}</button>
+          <span className="page-sub" style={{ margin: 0, fontSize: 12 }}>Which clients and projects they see is set on the Client & project access tab.</span>
+        </div>
+      ) : <span className="page-sub" style={{ margin: 0, fontSize: 12.5 }}>{role.is_owner ? 'Only Owners can make someone an Owner.' : 'You need the “Give people roles” box (and to be allowed to hand out this role) to add people here.'}</span>}
+      {note && <div role="status" style={{ fontSize: 13, color: note.err ? '#B42318' : '#1F6B3A' }}>{note.text}</div>}
     </div>
   )
 }
