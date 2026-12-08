@@ -110,7 +110,7 @@ function Th({ children, right, tip }) {
 }
 const td = (right) => ({ padding: '8px 10px', borderBottom: '1px solid var(--line)', textAlign: right ? 'right' : 'left', fontSize: 13.5, whiteSpace: 'nowrap' })
 
-export default function AcumaticaImports() {
+export default function AcumaticaImports({ embedded = false, onLoaded } = {}) {
   const [files, setFiles] = useState([]) // [{ id, name, p, status, error, loaded, progress }]
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -161,20 +161,22 @@ export default function AcumaticaImports() {
       }
       update(f.id, err ? { status: 'error', error: err, loaded } : { status: 'done', loaded })
     }
-    setBusy(false); setMsg({ text: 'Import finished. Broccoli, Online Booking and CSR History use the new data right away.' }); loadHist()
+    setBusy(false); setMsg({ text: 'Import finished. Broccoli, Online Booking and CSR History use the new data right away.' }); loadHist(); if (onLoaded) onLoaded()
   }
 
   return (
-    <div className="page">
-      <div style={{ marginBottom: 16 }}>
-        <h1 className="page-title">Acumatica imports</h1>
-        <p className="page-sub">Load Acumatica opportunity exports so bookings and revenue are current without waiting for Switchboard's overnight copy.</p>
-      </div>
+    <div className={embedded ? undefined : 'page'} id="acumatica-imports">
+      {!embedded && (
+        <div style={{ marginBottom: 16 }}>
+          <h1 className="page-title">Acumatica imports</h1>
+          <p className="page-sub">Load Acumatica opportunity exports so bookings and revenue are current without waiting for Switchboard's overnight copy.</p>
+        </div>
+      )}
 
       {msg && <div className="card" style={{ marginBottom: 14, padding: '10px 14px', borderColor: msg.bad ? '#F5C2C0' : '#BFE3CF', color: msg.bad ? '#9B2C22' : '#1F5A41' }}>{msg.text}</div>}
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: '0 0 4px', fontSize: 16 }}>Add exports</h2>
+        <h2 style={{ margin: '0 0 4px', fontSize: 16 }}>{embedded ? 'Add Acumatica exports' : 'Add exports'}</h2>
         <p className="page-sub" style={{ marginTop: 0, marginBottom: 12 }}>
           In Acumatica, export Opportunities created in the <b>last 14 days</b>, all branches, with at least: Opportunity ID, Created On, Branch, Phone, Class, Stage, Status and Amount.
           Overlapping dates are fine: each opportunity is kept once and its status, stage and amount are updated, so re-loading picks up anything that moved from Open to Won.
@@ -228,9 +230,9 @@ export default function AcumaticaImports() {
         )}
       </div>
 
-      <div className="card">
+      <div className="card" style={{ marginBottom: embedded ? 16 : 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Import history</h2>
+          <h2 style={{ margin: 0, fontSize: 16 }}>{embedded ? 'Acumatica import history' : 'Import history'}</h2>
           {hist && <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>{fmt(hist.total)} opportunities in Command Center · newest created {fdate(hist.latest)} · Switchboard also refreshes them each weekday morning</span>}
         </div>
         <div style={{ overflowX: 'auto' }}>

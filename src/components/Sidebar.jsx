@@ -145,7 +145,6 @@ const NAV_MAIN = [
           { to: '/reporting/hourly', label: 'Hourly', perm: 'reporting' },
           { to: '/business-reviews', label: 'Business reviews', perm: '__admin' }, // WBR/MBR/QBR/Annual for Opsis CX (Becky 11/19)
           { to: '/broccoli-imports', label: 'Broccoli imports', perm: '__broccoli' }, // load Broccoli exports + match to Acumatica (Becky 12/7); admins + broccoli_users
-          { to: '/acumatica-imports', label: 'Acumatica imports', perm: '__broccoli' }, // load Acumatica opportunity exports between Switchboard copies (Becky 12/8); same access
         ],
       },
       {

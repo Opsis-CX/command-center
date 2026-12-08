@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import AcumaticaImports from './AcumaticaImports'
 
 // ============================================================
 // BROCCOLI IMPORTS (Becky 12/7/2026)
@@ -252,7 +253,7 @@ export default function BroccoliImports() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div>
           <h1 className="page-title">Broccoli imports</h1>
-          <p className="page-sub">Load Broccoli's call exports and see how Broccoli calls and online bookings turned into real bookings in Acumatica.</p>
+          <p className="page-sub">Load Broccoli's call exports and Acumatica's opportunity exports, and see how Broccoli calls and online bookings turned into real bookings in Acumatica.</p>
         </div>
         <span style={{ fontSize: 12, background: '#FEF3C7', color: '#92400E', padding: '5px 10px', borderRadius: 8, fontWeight: 600 }}>Manual until Broccoli sends a daily feed</span>
       </div>
@@ -342,6 +343,9 @@ export default function BroccoliImports() {
           </div>
         )}
       </div>
+
+      {/* Acumatica exports load here too (Becky 12/8): one place for both imports; results below use them right away */}
+      <AcumaticaImports embedded onLoaded={loadSummary} />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
