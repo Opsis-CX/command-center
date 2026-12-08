@@ -87,6 +87,7 @@ import SidebarMenuEditor from './modules/SidebarMenuEditor'
 import { AdminFrame, AdminHome, canOpenSetting, isAdminPath } from './components/AdminSettings'
 import { isPortalStaff } from './components/PortalMenu'
 import { useOneMenu, NEW_PAGE_PERMS } from './components/Sidebar'
+import { useCallAssignments } from './lib/callAssign'
 import HelpCenter from './modules/HelpCenter'
 import Coaching from './modules/Coaching'
 import Tokens from './modules/Tokens'
@@ -553,6 +554,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   // Dashboard (redesign 2026-11-04): Overview or Client/Project access (new permissions), else the old rule.
   // One-platform menu (11/24): Overview is the home page; the staffing Dashboard moves to /dashboard.
   const [oneMenu] = useOneMenu()
+  const callAs = useCallAssignments(session?.user?.id)
   const wsTabs = useWorkspaceTabs()   // Tools on/off (12/3): pages turned off for this workspace
   const { level, roles } = useAuth()   // Admin settings pages check their own checkbox (12/1)
   const canSeeDashboard = usingNewPermissions() ? (hasPerm('dashboard.overview') || hasPerm('dashboard.client')) : canAny(appRole, 'dashboard')
@@ -618,7 +620,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/" element={canSeeDashboard ? (oneMenu ? <Overview /> : <Dashboard />) : <Profile />} />
               {/* Schedule cleanup (12/1): with the one-platform menu these pages are tabs on Schedule. */}
               <Route path="/dashboard" element={oneMenu ? <Navigate to="/schedule?tab=staffing" replace /> : canSeeDashboard ? <Dashboard /> : <NoAccess />} />
-              <Route path="/my-phone" element={(usingNewPermissions() ? hasPerm('myphone.view') : true) ? <AgentPhone /> : <NoAccess />} />
+              <Route path="/my-phone" element={(usingNewPermissions() ? hasPerm('myphone.view') && (hasPerm('phone.anytime') || callAs.inQueue || callAs.onCampaign || !callAs.loaded) : true) ? <AgentPhone /> : <NoAccess />} />
               <Route path="/overview" element={canSeeDashboard ? <Overview /> : <NoAccess />} />
               <Route path="/w/:view" element={(usingNewPermissions() || isPortalStaff(isAdmin, appRole)) ? <WorkspacePage /> : <NoAccess />} />
               <Route path="/calendar" element={<Calendar />} />
@@ -657,7 +659,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                   (matches can_place_calls() on the server). */}
               <Route path="/phone" element={(usingNewPermissions() ? hasPerm('phonedir.view') : canPlaceCalls(appRole)) ? <Phone /> : <NoAccess />} />
               {/* Dialer — anyone; the page shows only campaigns they're assigned to (dialer_my_campaigns). */}
-              <Route path="/dialer" element={(usingNewPermissions() ? hasPerm('dialer.view') : true) ? <Dialer /> : <NoAccess />} />
+              <Route path="/dialer" element={(usingNewPermissions() ? hasPerm('dialer.view') && (hasPerm('phone.anytime') || callAs.onCampaign || !callAs.loaded) : true) ? <Dialer /> : <NoAccess />} />
               {/* Campaigns — managers (same rule as Phone; RLS can_manage_dialer() enforces it). */}
               <Route path="/campaigns" element={(usingNewPermissions() ? hasPerm('campaigns.view') : canPlaceCalls(appRole)) ? <Campaigns /> : <NoAccess />} />
               {/* Inbound — line members + managers (page + RPCs enforce it). */}

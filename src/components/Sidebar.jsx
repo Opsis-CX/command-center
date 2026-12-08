@@ -393,6 +393,9 @@ export default function Sidebar({ open, onNavigate }) {
   // be "everyone" or "admins only" follow the person's checkboxes too.
 
   const permOk = (p, to) => {
+    // 12/8: My phone / Dialer also need them on an inbound line or dialer campaign (same rule as before), unless "phone.anytime".
+    if (usingNewPermissions() && to === '/my-phone') return hasPerm('myphone.view') && (hasPerm('phone.anytime') || inQueue || onCampaign)
+    if (usingNewPermissions() && to === '/dialer') return hasPerm('dialer.view') && (hasPerm('phone.anytime') || onCampaign)
     if (usingNewPermissions() && NEW_PAGE_PERMS[to]) return [].concat(NEW_PAGE_PERMS[to]).some(k => hasPerm(k))
     return permOkOld(p)
   }
