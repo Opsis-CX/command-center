@@ -527,6 +527,9 @@ export default function Clients() {
             ) : sel !== INTERNAL && <div className="page-sub" style={{ fontSize: 12.5, marginTop: 8 }}>Adding or changing {T.projects.toLowerCase()} needs the “Create projects” box for this {T.client.toLowerCase()}.</div>}
           </div>
 
+          {/* 12/8: brands for this client (picked on tasks in Project Management) */}
+          {sel !== INTERNAL && <ClientBrands clientId={sel} canEdit={canEdit} />}
+
           {/* this week's hours (unchanged numbers; caps are set in Finance) */}
           {sel !== INTERNAL && hoursOk && h && (
             <div className="cl-sec">
@@ -652,6 +655,59 @@ function ClientBranding({ client, onSaved, onError }) {
         <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Saving…' : 'Save branding'}</button>
         {dirty && <button className="btn btn-ghost" onClick={() => setB(init)}>Discard changes</button>}
       </div>
+    </div>
+  )
+}
+
+
+// Brands (Brittney 12/8): a client's brand names, offered on tasks (one or more brands, or All brands).
+function ClientBrands({ clientId, canEdit }) {
+  const [list, setList] = useState(null)
+  const [name, setName] = useState('')
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [showOld, setShowOld] = useState(false)
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('client_brands').select('*').eq('client_id', clientId).order('sort').order('name')
+    setList(data || [])
+  }, [clientId])
+  useEffect(() => { setList(null); setName(''); setMsg(null); load() }, [load])
+  const save = async (id, nm, archive, ok) => {
+    setBusy(true); setMsg(null)
+    const { error } = await supabase.rpc('client_brand_save', { p_id: id, p_client: clientId, p_name: nm, p_archive: !!archive })
+    setBusy(false)
+    if (error) return setMsg({ err: true, text: error.message })
+    setMsg({ text: ok }); load()
+  }
+  const active = (list || []).filter(b => !b.archived_at), old = (list || []).filter(b => b.archived_at)
+  return (
+    <div className="cl-sec">
+      <h3>Brands</h3>
+      <div className="page-sub" style={{ fontSize: 12.5, marginTop: -4, marginBottom: 8 }}>Offered on tasks for this client — pick one or more brands, or All brands.</div>
+      {list === null ? <div className="page-sub">Loading…</div> : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {active.length === 0 && <span className="page-sub" style={{ fontSize: 13 }}>No brands yet.</span>}
+          {active.map(b => (
+            <span key={b.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 6px 4px 11px', borderRadius: 999, background: 'var(--canvas)', border: '1px solid var(--line)', fontSize: 13 }}>
+              {b.name}
+              {canEdit && <button type="button" aria-label={'Remove ' + b.name} title="Remove (old tasks keep it)" disabled={busy} onClick={() => save(b.id, b.name, true, `Removed “${b.name}”. Old tasks keep it.`)}
+                style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 14, padding: '0 5px' }}>×</button>}
+            </span>
+          ))}
+        </div>
+      )}
+      {canEdit && (
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <input className="cl-in" maxLength={80} placeholder="New brand — e.g. Cedar Park" value={name} onChange={e => setName(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && name.trim()) { save(null, name, false, `Added “${name.trim()}”.`); setName('') } }} />
+          <button className="btn btn-primary" style={{ whiteSpace: 'nowrap' }} disabled={busy || !name.trim()} onClick={() => { save(null, name, false, `Added “${name.trim()}”.`); setName('') }}>＋ Add brand</button>
+        </div>
+      )}
+      {old.length > 0 && <button type="button" className="cl-link" style={{ marginTop: 8 }} onClick={() => setShowOld(v => !v)}>{showOld ? 'Hide removed brands' : `Removed brands (${old.length})`}</button>}
+      {showOld && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{old.map(b => (
+        <span key={b.id} style={{ fontSize: 12.5, padding: '3px 10px', borderRadius: 999, border: '1px dashed var(--line)' }}>{b.name}{canEdit && <button type="button" className="cl-link" style={{ marginLeft: 6 }} disabled={busy} onClick={() => save(b.id, b.name, false, `“${b.name}” is back.`)}>Bring back</button>}</span>
+      ))}</div>}
+      {msg && <div role="status" style={{ fontSize: 12.5, marginTop: 6, color: msg.err ? '#B42318' : '#1F6B3A' }}>{msg.text}</div>}
     </div>
   )
 }

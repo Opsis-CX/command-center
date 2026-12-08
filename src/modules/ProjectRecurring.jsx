@@ -176,6 +176,15 @@ function RecurringModal({ recurringId, onClose }) {
   const [clientId, setClientId] = useState('')
   const [clientProjectId, setClientProjectId] = useState('')   // 12/8: client project + task area, like the task form
   const [areaId, setAreaId] = useState('')
+  const [brandList, setBrandList] = useState([])   // 12/8: brands from the Clients page
+  const [brandIds, setBrandIds] = useState([])
+  const [allBrands, setAllBrands] = useState(false)
+  useEffect(() => {
+    if (!clientId) { setBrandList([]); return }
+    let off = false
+    supabase.from('client_brands').select('id, name, archived_at').eq('client_id', clientId).order('sort').order('name').then(({ data }) => { if (!off) setBrandList(data || []) })
+    return () => { off = true }
+  }, [clientId])
   const [cpList, setCpList] = useState([])   // the picked client's projects (Internal → internal boards), read fresh
   const isInt = !!(clients || []).find(c => c.id === clientId)?.is_internal
   useEffect(() => {
@@ -205,6 +214,8 @@ function RecurringModal({ recurringId, onClose }) {
       setClientId(existing.client_id || '')
       setClientProjectId(existing.client_project_id || '')
       setAreaId(existing.area_id || '')
+      setBrandIds(existing.brand_ids || [])
+      setAllBrands(!!existing.all_brands)
       setPriority(existing.priority || 'medium')
       setDueOffset(existing.due_offset_days ?? 0)
       setFrequency(existing.frequency || 'daily')
@@ -235,6 +246,8 @@ function RecurringModal({ recurringId, onClose }) {
       project_id: projectId || null,
       client_id: clientId || null,
       client_project_id: isInt ? null : (clientProjectId || null),
+      brand_ids: allBrands ? [] : brandIds,
+      all_brands: allBrands,
       area_id: areaId || null,
       priority,
       due_offset_days: parseInt(dueOffset, 10) || 0,
@@ -302,6 +315,18 @@ function RecurringModal({ recurringId, onClose }) {
                 {cpList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </Grp>
+            {brandList.some(b => !b.archived_at) && (
+              <Grp label="Brands">
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, fontWeight: 700, padding: '5px 10px', border: '1px solid var(--line)', borderRadius: 999, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={allBrands} onChange={e => { setAllBrands(e.target.checked); if (e.target.checked) setBrandIds([]) }} />All brands</label>
+                  {brandList.filter(b => !b.archived_at || brandIds.includes(b.id)).map(b => (
+                    <label key={b.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, padding: '5px 10px', border: '1px solid var(--line)', borderRadius: 999, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={allBrands || brandIds.includes(b.id)} onChange={() => { setAllBrands(false); setBrandIds(v => v.includes(b.id) ? v.filter(x => x !== b.id) : [...v, b.id]) }} />{b.name}</label>
+                  ))}
+                </div>
+              </Grp>
+            )}
             {!isInt && <Grp label="Board (optional)">
               <select value={projectId} onChange={e => setProjectId(e.target.value)} style={inp}>
                 <option value="">— No board —</option>

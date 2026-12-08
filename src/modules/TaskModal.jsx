@@ -48,6 +48,18 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
     ;(isInt ? q.is('client_id', null) : q.eq('client_id', clientId)).then(({ data }) => { if (!off) setCpList(data || []) })
     return () => { off = true }
   }, [clientId, isInt])
+  // 12/8: brands (from the Clients page) — one or more, or All brands
+  const [brandList, setBrandList] = useState([])
+  const [brandIds, setBrandIds] = useState([])
+  const [allBrands, setAllBrands] = useState(false)
+  const [brandOpen, setBrandOpen] = useState(false)
+  useEffect(() => {
+    if (!clientId) { setBrandList([]); return }
+    let off = false
+    supabase.from('client_brands').select('id, name, archived_at').eq('client_id', clientId).order('sort').order('name')
+      .then(({ data }) => { if (!off) setBrandList(data || []) })
+    return () => { off = true }
+  }, [clientId])
   const [status, setStatus] = useState('todo')
   const [priority, setPriority] = useState('medium')
   const [due, setDue] = useState('')
@@ -84,6 +96,8 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       setClientId(existing.client_id || '')
       setClientProjectId(existing.client_project_id || '')
       setAreaId(existing.area_id || '')
+      setBrandIds(existing.brand_ids || [])
+      setAllBrands(!!existing.all_brands)
       setStatus(existing.status || 'todo')
       setPriority(existing.priority || 'medium')
       setDue(existing.due_date || '')
@@ -151,6 +165,8 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       client_id: clientId || null,
       client_project_id: isInt ? null : (clientProjectId || null),
       area_id: areaId || null,
+      brand_ids: allBrands ? [] : brandIds,
+      all_brands: allBrands,
       priority,
       due_offset_days: parseInt(dueOffset, 10) || 0,
       frequency,
@@ -184,6 +200,8 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       client_id: clientId || null,
       client_project_id: isInt ? null : (clientProjectId || null),
       area_id: areaId || null,
+      brand_ids: allBrands ? [] : brandIds,
+      all_brands: allBrands,
       due_date: due || null,
       notes: notesHtml,
       created_by: userId,
@@ -200,6 +218,8 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       for (const k of ['name', 'status', 'priority', 'project_id', 'client_id', 'client_project_id', 'area_id', 'due_date', 'notes']) {
         if ((taskData[k] ?? null) !== (existing?.[k] ?? null)) changed[k] = taskData[k]
       }
+      if (JSON.stringify([...(taskData.brand_ids || [])].sort()) !== JSON.stringify([...(existing?.brand_ids || [])].sort())) changed.brand_ids = taskData.brand_ids
+      if (!!taskData.all_brands !== !!existing?.all_brands) changed.all_brands = taskData.all_brands
       if (Object.keys(changed).length) {
         const { error } = await supabase.from('tasks').update(changed).eq('id', taskId)
         if (error) { setFormError(taskError(error)); setBusy(false); return }
@@ -317,7 +337,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
 
             <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--canvas)' }}>
               <Grp label="Client *">
-                <select value={clientId} disabled={lockStructure} onChange={e => { setClientId(e.target.value); setClientProjectId(''); setFieldErrors(f => ({ ...f, client: false, cproject: false })) }}
+                <select value={clientId} disabled={lockStructure} onChange={e => { setClientId(e.target.value); setClientProjectId(''); setBrandIds([]); setAllBrands(false); setFieldErrors(f => ({ ...f, client: false, cproject: false })) }}
                   style={{ ...inp, borderColor: fieldErrors.client ? 'var(--failed)' : 'var(--line)' }}>
                   <option value="">— Select a client —</option>
                   {taskClientChoices(clients, clientId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -340,6 +360,34 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
                       </> : cps.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                       {val && !cps.some(p => p.id === val) && <option value={val}>{projects.find(p => p.id === val)?.name || 'Project'}</option>}
                     </select>
+                  </Grp>
+                )
+              })()}
+              {brandList.some(b => !b.archived_at) && (() => {
+                const live = brandList.filter(b => !b.archived_at || brandIds.includes(b.id))
+                const names = allBrands ? 'All brands' : live.filter(b => brandIds.includes(b.id)).map(b => b.name).join(', ')
+                const flip = (id) => { setAllBrands(false); setBrandIds(v => v.includes(id) ? v.filter(x => x !== id) : [...v, id]) }
+                return (
+                  <Grp label="Brands">
+                    <div style={{ position: 'relative' }}>
+                      <button type="button" disabled={lockStructure} onClick={() => setBrandOpen(o => !o)} aria-expanded={brandOpen}
+                        style={{ ...inp, width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: names ? 'var(--ink)' : 'var(--ink-soft)' }}>{names || '— No brand (optional) —'}</span><span aria-hidden="true">▾</span>
+                      </button>
+                      {brandOpen && (
+                        <div style={{ position: 'absolute', zIndex: 5, top: '100%', left: 0, right: 0, marginTop: 4, maxHeight: 260, overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.14)', padding: 6 }}>
+                          <label style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '7px 9px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', borderBottom: '1px solid var(--line)' }}>
+                            <input type="checkbox" checked={allBrands} onChange={e => { setAllBrands(e.target.checked); if (e.target.checked) setBrandIds([]) }} style={{ width: 16, height: 16 }} />All brands
+                          </label>
+                          {live.map(b => (
+                            <label key={b.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '7px 9px', fontSize: 13.5, cursor: 'pointer' }}>
+                              <input type="checkbox" checked={allBrands || brandIds.includes(b.id)} onChange={() => flip(b.id)} style={{ width: 16, height: 16 }} />{b.name}
+                            </label>
+                          ))}
+                          <button type="button" className="btn btn-ghost" style={{ width: '100%', marginTop: 4, fontSize: 12.5 }} onClick={() => setBrandOpen(false)}>Done</button>
+                        </div>
+                      )}
+                    </div>
                   </Grp>
                 )
               })()}
