@@ -147,7 +147,7 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
             return (
               <div key={g.key}>
                 <button type="button" onClick={() => flip(g.key)} aria-expanded={!closed.has(g.key)}
-                  style={{ width: '100%', display: 'flex', gap: 10, alignItems: 'center', padding: '9px 18px', border: 0, borderBottom: '1px solid rgba(255,255,255,.12)', background: 'var(--sidebar-bg, var(--sidebar))', font: 'inherit', fontSize: 13.5, cursor: 'pointer', textAlign: 'left', color: '#FFFFFF' }}>
+                  style={{ width: '100%', display: 'flex', gap: 10, alignItems: 'center', padding: '9px 18px', border: 0, borderBottom: '1px solid rgba(255,255,255,.12)', background: 'linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,.24)), var(--sidebar-bg, var(--sidebar))', font: 'inherit', fontSize: 13.5, cursor: 'pointer', textAlign: 'left', color: '#FFFFFF' }}>
                   <span aria-hidden="true" style={{ display: 'inline-block', fontSize: 11, transition: 'transform .15s', transform: closed.has(g.key) ? 'none' : 'rotate(90deg)' }}>▸</span>
                   <b>{g.name}</b>
                   <span style={{ color: 'rgba(255,255,255,.78)' }}>· {g.rows.length} row{g.rows.length === 1 ? '' : 's'} · {open} open{over ? <> · <span style={{ color: '#FCA5A5', fontWeight: 600 }}>{over} overdue</span></> : ''}{g.note ? ` · ${g.note}` : ''}</span>
@@ -212,7 +212,7 @@ function CardsView({ groups, profiles, more, flipMore, onOpen, onEdit, onExport,
     <div style={{ display: 'grid', gap: 22 }}>
       {sections.map(sec => (
         <section key={sec.name} style={{ display: 'grid', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '8px 14px', borderRadius: 10, background: 'var(--sidebar-bg, var(--sidebar))', color: '#FFFFFF' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '8px 14px', borderRadius: 10, background: 'linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,.24)), var(--sidebar-bg, var(--sidebar))', color: '#FFFFFF' }}>
             <b style={{ fontSize: 14 }}>{sec.name}</b><span style={{ fontSize: 12.5, color: 'rgba(255,255,255,.78)' }}>{sec.cards.length}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14, alignItems: 'start' }}>
