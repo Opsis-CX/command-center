@@ -179,14 +179,17 @@ function RecurringModal({ recurringId, onClose }) {
   const [brandList, setBrandList] = useState([])   // 12/8: brands from the Clients page
   const [brandIds, setBrandIds] = useState([])
   const [allBrands, setAllBrands] = useState(false)
+  const [cpList, setCpList] = useState([])   // the picked client's projects (Internal → internal boards), read fresh
+  const isInt = !!(clients || []).find(c => c.id === clientId)?.is_internal
+  // Internal has no brands of its own: it picks from every client's brands
   useEffect(() => {
     if (!clientId) { setBrandList([]); return }
     let off = false
-    supabase.from('client_brands').select('id, name, archived_at').eq('client_id', clientId).order('sort').order('name').then(({ data }) => { if (!off) setBrandList(data || []) })
+    const q = supabase.from('client_brands').select('id, name, archived_at, client_id').order('sort').order('name')
+    ;(isInt ? q : q.eq('client_id', clientId)).then(({ data }) => { if (!off) setBrandList(data || []) })
     return () => { off = true }
-  }, [clientId])
-  const [cpList, setCpList] = useState([])   // the picked client's projects (Internal → internal boards), read fresh
-  const isInt = !!(clients || []).find(c => c.id === clientId)?.is_internal
+  }, [clientId, isInt])
+  const brandCName = id => (clients || []).find(c => c.id === id)?.name
   useEffect(() => {
     if (!clientId) { setCpList([]); return }
     let off = false
@@ -320,9 +323,9 @@ function RecurringModal({ recurringId, onClose }) {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, fontWeight: 700, padding: '5px 10px', border: '1px solid var(--line)', borderRadius: 999, cursor: 'pointer' }}>
                     <input type="checkbox" checked={allBrands} onChange={e => { setAllBrands(e.target.checked); if (e.target.checked) setBrandIds([]) }} />All brands</label>
-                  {brandList.filter(b => !b.archived_at || brandIds.includes(b.id)).map(b => (
-                    <label key={b.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, padding: '5px 10px', border: '1px solid var(--line)', borderRadius: 999, cursor: 'pointer' }}>
-                      <input type="checkbox" checked={allBrands || brandIds.includes(b.id)} onChange={() => { setAllBrands(false); setBrandIds(v => v.includes(b.id) ? v.filter(x => x !== b.id) : [...v, b.id]) }} />{b.name}</label>
+                  {brandList.filter(b => (!b.archived_at || brandIds.includes(b.id)) && (!isInt || brandCName(b.client_id))).map(b => (
+                    <label key={b.id} title={isInt ? brandCName(b.client_id) : undefined} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, padding: '5px 10px', border: '1px solid var(--line)', borderRadius: 999, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={allBrands || brandIds.includes(b.id)} onChange={() => { setAllBrands(false); setBrandIds(v => v.includes(b.id) ? v.filter(x => x !== b.id) : [...v, b.id]) }} />{isInt ? `${brandCName(b.client_id)}: ${b.name}` : b.name}</label>
                   ))}
                 </div>
               </Grp>

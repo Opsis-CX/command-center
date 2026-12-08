@@ -53,13 +53,14 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
   const [brandIds, setBrandIds] = useState([])
   const [allBrands, setAllBrands] = useState(false)
   const [brandOpen, setBrandOpen] = useState(false)
+  // Internal has no brands of its own: it picks from every client's brands, grouped by client
   useEffect(() => {
     if (!clientId) { setBrandList([]); return }
     let off = false
-    supabase.from('client_brands').select('id, name, archived_at').eq('client_id', clientId).order('sort').order('name')
-      .then(({ data }) => { if (!off) setBrandList(data || []) })
+    const q = supabase.from('client_brands').select('id, name, archived_at, client_id').order('sort').order('name')
+    ;(isInt ? q : q.eq('client_id', clientId)).then(({ data }) => { if (!off) setBrandList(data || []) })
     return () => { off = true }
-  }, [clientId])
+  }, [clientId, isInt])
   const [status, setStatus] = useState('todo')
   const [priority, setPriority] = useState('medium')
   const [due, setDue] = useState('')
@@ -364,7 +365,12 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
                 )
               })()}
               {brandList.some(b => !b.archived_at) && (() => {
-                const live = brandList.filter(b => !b.archived_at || brandIds.includes(b.id))
+                const cName = id => (clients || []).find(c => c.id === id)?.name
+                const live = brandList.filter(b => (!b.archived_at || brandIds.includes(b.id)) && (!isInt || cName(b.client_id)))
+                const groups = isInt
+                  ? [...new Set(live.map(b => b.client_id))].map(id => ({ id, name: cName(id), items: live.filter(b => b.client_id === id) })).sort((a, b) => a.name.localeCompare(b.name))
+                  : [{ id: '', name: '', items: live }]
+                const flipGroup = (items) => { const ids = items.map(b => b.id); const on = ids.every(id => brandIds.includes(id)); setAllBrands(false); setBrandIds(v => on ? v.filter(x => !ids.includes(x)) : [...new Set([...v, ...ids])]) }
                 const names = allBrands ? 'All brands' : live.filter(b => brandIds.includes(b.id)).map(b => b.name).join(', ')
                 const flip = (id) => { setAllBrands(false); setBrandIds(v => v.includes(id) ? v.filter(x => x !== id) : [...v, id]) }
                 return (
@@ -379,10 +385,19 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
                           <label style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '7px 9px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', borderBottom: '1px solid var(--line)' }}>
                             <input type="checkbox" checked={allBrands} onChange={e => { setAllBrands(e.target.checked); if (e.target.checked) setBrandIds([]) }} style={{ width: 16, height: 16 }} />All brands
                           </label>
-                          {live.map(b => (
-                            <label key={b.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '7px 9px', fontSize: 13.5, cursor: 'pointer' }}>
-                              <input type="checkbox" checked={allBrands || brandIds.includes(b.id)} onChange={() => flip(b.id)} style={{ width: 16, height: 16 }} />{b.name}
-                            </label>
+                          {groups.map(g => (
+                            <div key={g.id || 'one'}>
+                              {g.name && (
+                                <label style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '8px 9px 4px', fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--ink-soft)', cursor: 'pointer' }}>
+                                  <input type="checkbox" checked={allBrands || g.items.every(b => brandIds.includes(b.id))} onChange={() => flipGroup(g.items)} style={{ width: 14, height: 14 }} />{g.name} — all
+                                </label>
+                              )}
+                              {g.items.map(b => (
+                                <label key={b.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: g.name ? '6px 9px 6px 26px' : '7px 9px', fontSize: 13.5, cursor: 'pointer' }}>
+                                  <input type="checkbox" checked={allBrands || brandIds.includes(b.id)} onChange={() => flip(b.id)} style={{ width: 16, height: 16 }} />{b.name}
+                                </label>
+                              ))}
+                            </div>
                           ))}
                           <button type="button" className="btn btn-ghost" style={{ width: '100%', marginTop: 4, fontSize: 12.5 }} onClick={() => setBrandOpen(false)}>Done</button>
                         </div>
