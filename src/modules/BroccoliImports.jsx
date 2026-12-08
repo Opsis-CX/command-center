@@ -210,10 +210,11 @@ export default function BroccoliImports() {
   const groups = useMemo(() => {
     const g = {}
     for (const r of summary?.rows || []) {
-      const b = (g[r.brand] ||= { brand: r.brand, rows: [], calls: 0, opps: 0, bro_booked: 0, acu_booked: 0, transferred: 0, excused: 0, in_acu: false, first_at: null, last_at: null })
+      const b = (g[r.brand] ||= { brand: r.brand, rows: [], calls: 0, opps: 0, bro_booked: 0, acu_booked: 0, acu_opps: 0, transferred: 0, excused: 0, in_acu: false, acu_from: null, first_at: null, last_at: null })
       b.rows.push(r)
-      for (const k of ['calls', 'opps', 'bro_booked', 'acu_booked', 'transferred', 'excused']) b[k] += r[k] || 0
+      for (const k of ['calls', 'opps', 'bro_booked', 'acu_booked', 'acu_opps', 'transferred', 'excused']) b[k] += r[k] || 0
       b.in_acu = b.in_acu || r.in_acu
+      if (r.acu_from) b.acu_from = r.acu_from
       if (!b.first_at || r.first_at < b.first_at) b.first_at = r.first_at
       if (!b.last_at || r.last_at > b.last_at) b.last_at = r.last_at
     }
@@ -221,7 +222,7 @@ export default function BroccoliImports() {
   }, [summary])
   const all = groups.reduce((t, b) => {
     for (const k of ['calls', 'opps', 'bro_booked', 'transferred', 'excused']) t[k] += b[k]
-    if (b.in_acu) { t.acu_opps += b.opps; t.acu_booked += b.acu_booked }
+    if (b.in_acu) { t.acu_opps += b.acu_opps; t.acu_booked += b.acu_booked }
     return t
   }, { calls: 0, opps: 0, bro_booked: 0, transferred: 0, excused: 0, acu_opps: 0, acu_booked: 0 })
 
@@ -234,7 +235,7 @@ export default function BroccoliImports() {
       <td style={td(true)}>{fmt(r.calls)}</td>
       <td style={td(true)}>{fmt(r.opps)}</td>
       <td style={td(true)}>{pct(r.bro_booked, r.opps)}</td>
-      <td style={td(true)}>{r.in_acu ? pct(r.acu_booked, r.opps) : <span style={{ color: 'var(--ink-soft)' }}>Not in Acumatica</span>}</td>
+      <td style={td(true)} title={r.in_acu && r.acu_from ? `Counts calls from ${fdate(r.acu_from)} on, when this brand's Acumatica data starts (${fmt(r.acu_opps)} of ${fmt(r.opps)} opportunities).` : ''}>{r.in_acu ? (r.acu_opps ? pct(r.acu_booked, r.acu_opps) : '—') : <span style={{ color: 'var(--ink-soft)' }}>Not in Acumatica</span>}</td>
       <td style={td(true)}>{fmt(r.transferred)}</td>
       <td style={td(true)}>{fmt(r.excused)}</td>
       <td style={td()}>{fdate(r.first_at)} – {fdate(r.last_at)}</td>
@@ -352,7 +353,7 @@ export default function BroccoliImports() {
               ['Broccoli calls', fmt(all.calls), 'Every call loaded for these dates.'],
               ['Opportunities', fmt(all.opps), 'Calls Broccoli marked BOOKED or UNBOOKED: the caller wanted service. Excused and transferred calls are not opportunities.'],
               ['Broccoli says booked', pct(all.bro_booked, all.opps), 'BOOKED calls ÷ opportunities, as Broccoli reports it.'],
-              ['Booked in Acumatica', pct(all.acu_booked, all.acu_opps), 'Opportunities with a Booked or Won Acumatica opportunity for the same phone, created on the call date through 7 days after ÷ opportunities. Brands in Acumatica only (not PDQ or Dan\'s Doors). Each Acumatica booking counts once.'],
+              ['Booked in Acumatica', pct(all.acu_booked, all.acu_opps), 'Opportunities with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone, created on the call date through 7 days after ÷ opportunities. Only counts calls from the date each brand\'s Acumatica data starts. Not PDQ or Dan\'s Doors. Each Acumatica booking counts once.'],
             ].map(([l, v, t]) => (
               <div key={l} style={{ background: 'var(--canvas)', borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{l}<Tip text={t} /></div>
@@ -368,7 +369,7 @@ export default function BroccoliImports() {
               <Th right tip="Every call loaded for these dates.">Calls</Th>
               <Th right tip="Calls Broccoli marked BOOKED or UNBOOKED: the caller wanted service.">Opportunities</Th>
               <Th right tip="BOOKED ÷ opportunities, as Broccoli reports it.">Broccoli says booked</Th>
-              <Th right tip="Opportunities with a Booked or Won Acumatica opportunity for the same phone, created on the call date through 7 days after. Each Acumatica booking counts once, for the earliest Broccoli call.">Booked in Acumatica</Th>
+              <Th right tip="Opportunities with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone, created on the call date through 7 days after. Only counts calls from the date the brand\'s Acumatica data starts (hover a number to see it). Each Acumatica booking counts once, for the earliest Broccoli call.">Booked in Acumatica</Th>
               <Th right tip="Calls Broccoli transferred to a person.">Transferred</Th>
               <Th right tip="Calls Broccoli excused: no service need, wrong number, callback request, billing and similar.">Excused</Th>
               <Th tip="First and last call loaded.">Data covers</Th>
