@@ -312,13 +312,15 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
                 </select>
               </Grp>
               {(() => {
+                // 12/8: always shown. Its choices are the picked client's projects (Clients page); required only when the client has some.
                 const cps = projects.filter(p => p.client_id && p.client_id === clientId)
-                if (!clientId || (!cps.length && !clientProjectId)) return null
+                const isInternal = !!clients.find(c => c.id === clientId)?.is_internal
+                const none = !clientId ? '— Pick a client first —' : isInternal ? '— Not needed for Internal —' : cps.length ? '— Select a project —' : '— This client has no projects yet —'
                 return (
-                  <Grp label="Client project *">
-                    <select value={clientProjectId} disabled={lockStructure} onChange={e => { setClientProjectId(e.target.value); setFieldErrors(f => ({ ...f, cproject: false })) }}
-                      style={{ ...inp, borderColor: fieldErrors.cproject ? 'var(--failed)' : 'var(--line)' }}>
-                      <option value="">— Select a project —</option>
+                  <Grp label={'Client project' + (cps.length ? ' *' : '')}>
+                    <select value={clientProjectId} disabled={lockStructure || !cps.length} onChange={e => { setClientProjectId(e.target.value); setFieldErrors(f => ({ ...f, cproject: false })) }}
+                      style={{ ...inp, borderColor: fieldErrors.cproject ? 'var(--failed)' : 'var(--line)', opacity: cps.length ? 1 : 0.7 }}>
+                      <option value="">{none}</option>
                       {cps.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                       {clientProjectId && !cps.some(p => p.id === clientProjectId) && <option value={clientProjectId}>{projects.find(p => p.id === clientProjectId)?.name || 'Project'}</option>}
                     </select>

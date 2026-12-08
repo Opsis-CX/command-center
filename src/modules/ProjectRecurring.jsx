@@ -287,14 +287,12 @@ function RecurringModal({ recurringId, onClose }) {
                 </select>
               </Grp>
             </Row>
-            {clientId && projects.some(p => p.client_id === clientId) && (
-              <Grp label="Client project">
-                <select value={clientProjectId} onChange={e => setClientProjectId(e.target.value)} style={inp}>
-                  <option value="">— Select a project —</option>
-                  {projects.filter(p => p.client_id === clientId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </Grp>
-            )}
+            <Grp label="Client project">
+              <select value={clientProjectId} disabled={!clientId || !projects.some(p => p.client_id === clientId)} onChange={e => setClientProjectId(e.target.value)} style={inp}>
+                <option value="">{!clientId ? '— Pick a client first —' : clients.find(c => c.id === clientId)?.is_internal ? '— Not needed for Internal —' : projects.some(p => p.client_id === clientId) ? '— Select a project —' : '— This client has no projects yet —'}</option>
+                {projects.filter(p => p.client_id === clientId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Grp>
             <Grp label="Board (optional)">
               <select value={projectId} onChange={e => setProjectId(e.target.value)} style={inp}>
                 <option value="">— No board —</option>
