@@ -72,6 +72,11 @@ export default function Clients() {
   const { appRole } = useAuth()
   const T = useTerms()
   const fin = useFinanceAccess()
+  // 12/8: Finance data needs the person's Finance PIN, which is only entered on the Finance page. Outside it,
+  // Finance stays locked, so the billing parts of this page stay hidden (the database would return nothing anyway).
+  const [finOpen, setFinOpen] = useState(false)
+  useEffect(() => { if (fin?.manager) supabase.rpc('finance_unlocked').then(({ data }) => setFinOpen(data === true)); else setFinOpen(false) }, [fin?.manager])
+  const finMgr = !!fin?.manager && finOpen
   const newPerms = usingNewPermissions()
   // where the new permissions system is on, use its checkboxes; otherwise the old rule
   // 12/4: add / change / archive / bring back clients are separate boxes
@@ -169,16 +174,16 @@ export default function Clients() {
       allClients: cl.data || [], profiles: pr.data || [], contacts: co.data || [], retainers: rt.data || [], terms: tm.data || [],
       caps: cp.data || [], reminders: rm.data || [], documents: dc.data || [], contracts: ct.data || [], contractTemplates: ctp.data || [] })
   }, [])
-  useEffect(() => { if (fin?.manager) loadFinance() }, [fin?.manager, loadFinance])
+  useEffect(() => { if (finMgr) loadFinance() }, [finMgr, loadFinance])
   useEffect(() => { load().then(cs => setSel(s => s || cs[0]?.id || INTERNAL)) }, [load])
 
   useEffect(() => {
-    if (!fin?.manager) { setInvoicing({}); return }
+    if (!finMgr) { setInvoicing({}); return }
     supabase.from('finance_client_profiles').select('client_id,in_invoicing,parent_client_id').then(({ data }) => {
       const m = {}, pm = {}; (data || []).forEach(r => { m[r.client_id] = r.in_invoicing; if (r.parent_client_id) pm[r.client_id] = r.parent_client_id })
       setInvoicing(m); setParents(pm)
     })
-  }, [fin?.manager])   // eslint-disable-line
+  }, [finMgr])   // eslint-disable-line
 
   async function run(fn, ok) {
     setBusy(true); setMsg(null)
@@ -195,14 +200,14 @@ export default function Clients() {
     setBusy(true); setMsg(null)
     const { data, error } = await supabase.from('clients').insert({ name, show_in_tasks: adding.tasks }).select().single()
     if (error) { setBusy(false); return setMsg({ kind: 'err', text: friendly(error) }) }
-    if (fin?.manager && !adding.invoicing) await supabase.rpc('finance_client_set_flags', { p_client: data.id, p_in_invoicing: false, p_show_in_tasks: null })
-    if (fin?.manager) setInvoicing(prev => ({ ...prev, [data.id]: adding.invoicing }))
+    if (finMgr && !adding.invoicing) await supabase.rpc('finance_client_set_flags', { p_client: data.id, p_in_invoicing: false, p_show_in_tasks: null })
+    if (finMgr) setInvoicing(prev => ({ ...prev, [data.id]: adding.invoicing }))
     setBusy(false); setAdding(null); await load(); setSel(data.id)
     setMsg({ kind: 'ok', text: `Added “${name}” — now add its ${T.projects.toLowerCase()}.` })
   }
   async function setFlag(c, patch) {
     setMsg(null)
-    if (fin?.manager) {
+    if (finMgr) {
       const { error } = await supabase.rpc('finance_client_set_flags', { p_client: c.id, p_in_invoicing: null, p_show_in_tasks: null, ...patch })
       if (error) return setMsg({ kind: 'err', text: friendly(error) })
     } else if ('p_show_in_tasks' in patch) {
@@ -379,7 +384,7 @@ export default function Clients() {
                   <input className="cl-in" autoFocus maxLength={80} placeholder={`${T.client} name — e.g. Acme Corp`} value={adding.name}
                     onChange={e => setAdding(a => ({ ...a, name: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addClient(); if (e.key === 'Escape') setAdding(null) }} />
                   <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5 }}>
-                    {fin?.manager && <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={adding.invoicing} onChange={e => setAdding(a => ({ ...a, invoicing: e.target.checked }))} /> Invoicing</label>}
+                    {finMgr && <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={adding.invoicing} onChange={e => setAdding(a => ({ ...a, invoicing: e.target.checked }))} /> Invoicing</label>}
                     <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={adding.tasks} onChange={e => setAdding(a => ({ ...a, tasks: e.target.checked }))} /> Task management</label>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -398,7 +403,7 @@ export default function Clients() {
                 <span style={{ fontSize: 18 }}>🏢</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{c.name}</span>
-                  <span className="page-sub" style={{ fontSize: 12 }}>{n} {n === 1 ? T.project.toLowerCase() : T.projects.toLowerCase()}{fin?.manager && parents[c.id] ? ` · under ${clients.find(x => x.id === parents[c.id])?.name || 'another client'}` : ''}</span>
+                  <span className="page-sub" style={{ fontSize: 12 }}>{n} {n === 1 ? T.project.toLowerCase() : T.projects.toLowerCase()}{finMgr && parents[c.id] ? ` · under ${clients.find(x => x.id === parents[c.id])?.name || 'another client'}` : ''}</span>
                 </span>
                 {hoursOk && cp != null && <span className="cl-chip" style={{ color: capColor(cp) }} title="This week's hours vs cap">{cp}%</span>}
               </button>
@@ -455,10 +460,10 @@ export default function Clients() {
           </div>
 
           {/* detail tabs — the finance ones are for Finance managers only */}
-          {sel !== INTERNAL && (fin?.manager || canEdit) && (
+          {sel !== INTERNAL && (finMgr || canEdit) && (
             <div style={{ display: 'flex', gap: 2, padding: '0 10px', borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
               {[['overview', 'Overview'], ...(canEdit ? [['branding', '🎨 Branding']] : []),
-                ...(fin?.manager ? [['contacts', '👤 Contacts & details'], ['billing', '💰 Billing & rates'], ['caps', '⏱ Hour caps'], ['reminders', '🔔 Invoicing reminders'], ['documents', '📄 Documents']] : [])].map(([k, l]) => (
+                ...(finMgr ? [['contacts', '👤 Contacts & details'], ['billing', '💰 Billing & rates'], ['caps', '⏱ Hour caps'], ['reminders', '🔔 Invoicing reminders'], ['documents', '📄 Documents']] : [])].map(([k, l]) => (
                 <button key={k} onClick={() => setTab(k)} style={{ border: 0, background: 'transparent', padding: '10px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
                   color: tab === k ? 'var(--accent)' : 'var(--ink-soft)', borderBottom: '2px solid ' + (tab === k ? 'var(--accent)' : 'transparent'), marginBottom: -1 }}>{l}</button>
               ))}
@@ -467,7 +472,7 @@ export default function Clients() {
           {sel !== INTERNAL && tab === 'branding' && selClient && canEdit && (
             <ClientBranding key={selClient.id} client={selClient} onSaved={async (m) => { await load(); setMsg({ kind: 'ok', text: m }) }} onError={(m) => setMsg({ kind: 'err', text: m })} />
           )}
-          {sel !== INTERNAL && fin?.manager && !['overview', 'branding'].includes(tab) && selClient && (
+          {sel !== INTERNAL && finMgr && !['overview', 'branding'].includes(tab) && selClient && (
             <div style={{ padding: 16 }}>
               {!finData ? <p className="page-sub">Loading…</p> : (
                 <ClientPage key={selClient.id + tab} section={tab} client={selClient}
@@ -482,7 +487,7 @@ export default function Clients() {
             </div>
           )}
 
-          {(tab === 'overview' || sel === INTERNAL || (!fin?.manager && tab !== 'branding')) && <>
+          {(tab === 'overview' || sel === INTERNAL || (!finMgr && tab !== 'branding')) && <>
           {/* projects */}
           <div className="cl-sec">
             <h3>{T.projects}</h3>
@@ -537,7 +542,7 @@ export default function Clients() {
                   </div>
                 </div>
               ) : <div className="page-sub" style={{ fontSize: 12.5 }}>{fmtHrs(h.delivered_hours)} hrs this week · no cap set</div>}
-              {fin?.manager && <a href="/finance" style={{ fontSize: 12.5, display: 'inline-block', marginTop: 6 }} title="Caps are set in Finance: weekly or monthly, with dates and your own alert levels">{cap > 0 ? 'Manage caps' : 'Set a cap'} in Finance →</a>}
+              {finMgr && <a href="/finance" style={{ fontSize: 12.5, display: 'inline-block', marginTop: 6 }} title="Caps are set in Finance: weekly or monthly, with dates and your own alert levels">{cap > 0 ? 'Manage caps' : 'Set a cap'} in Finance →</a>}
               <div className="page-sub" style={{ fontSize: 11.5, marginTop: 6 }}>Alerts at {THRESHOLDS.join('% / ')}% of cap. Hours: Five9 billable time for dialer {T.clients.toLowerCase()}, claimed shift hours for back-office {T.clients.toLowerCase()}, plus task timers and auto-billed meetings (Mon–Sun, ET).</div>
             </div>
           )}
@@ -551,7 +556,7 @@ export default function Clients() {
                   <input type="checkbox" checked={selClient.show_in_tasks !== false} disabled={!canEdit} onChange={e => setFlag(selClient, { p_show_in_tasks: e.target.checked })} />
                   <span><b>Task management</b> <span className="page-sub" style={{ fontSize: 12 }}>— offered in the {T.client.toLowerCase()} dropdowns for the timer, tasks and recurring tasks</span></span>
                 </label>
-                {fin?.manager && (parents[selClient.id]
+                {finMgr && (parents[selClient.id]
                   ? <div className="page-sub" style={{ fontSize: 12.5 }}>Billed under <b>{clients.find(x => x.id === parents[selClient.id])?.name || 'another client'}</b> (see 💰 Billing & rates).</div>
                   : <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
                       <input type="checkbox" checked={invoicing[selClient.id] !== false} onChange={e => setFlag(selClient, { p_in_invoicing: e.target.checked })} />

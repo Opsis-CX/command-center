@@ -10,6 +10,7 @@ import FinancePayRuns from './FinancePayRuns'
 import FinanceReminders from './FinanceReminders'
 import FinancePay from './FinancePay'
 import FinanceHours from './FinanceHours'
+import FinanceLock from './FinanceLock'
 
 // ============================================================
 // FINANCE (Admins and Owners only)
@@ -26,7 +27,12 @@ export const FINANCE_DEF = { tabs: { submitted: true, purchases: true, billing: 
 const FIN_BOX = { submitted: 'finance.tab_submitted', purchases: 'finance.tab_purchases', billing: 'finance.tab_billing', invoices: 'finance.tab_invoices', pay: 'finance.tab_pay', payruns: 'finance.tab_payruns', reminders: 'finance.tab_reminders', hours: 'finance.tab_hours', settings: 'finance.manage' }
 const FIN_TABS = [['submitted', 'Submitted'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']]
 
+// 12/8: Finance opens only after the person's own PIN (FinanceLock); the database enforces it too.
 export default function Finance() {
+  return <FinanceLock><FinanceInner /></FinanceLock>
+}
+
+function FinanceInner() {
   const pcfg = usePageCfg('finance_page_settings', FINANCE_DEF)
   const tabs = FIN_TABS.filter(([k]) => pcfg.tabs[k] !== false && pbox(FIN_BOX[k]))
   const [pick, setPick] = useState(null)

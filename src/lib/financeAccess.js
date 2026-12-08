@@ -1,7 +1,8 @@
 // Finance access check.
 //
 // Two questions, both answered by the database (never by the login token or the role list in this app):
-//   manager   - is this person an Admin or Owner?  (can open the Finance area)
+//   manager   - can this person open the Finance area? (finance_can_open: the boxes / Admin-Owner rule).
+//               Seeing the data inside also needs their Finance PIN (FinanceLock, 12/8).
 //   submitter - may this person open the Submit a purchase form?  (Admins and Owners, plus the roles owners choose)
 //
 // The answer is cached for the page session so the sidebar and the routes share one request, and it is
@@ -16,7 +17,7 @@ async function load() {
   const { data: { session } } = await supabase.auth.getSession()
   const uid = session?.user?.id || null
   if (!uid) return { uid, manager: false, submitter: false }
-  const [m, s] = await Promise.all([supabase.rpc('finance_is_manager'), supabase.rpc('finance_can_submit_purchase')])
+  const [m, s] = await Promise.all([supabase.rpc('finance_can_open'), supabase.rpc('finance_can_submit_purchase')])
   return { uid, manager: m.data === true, submitter: s.data === true }
 }
 
