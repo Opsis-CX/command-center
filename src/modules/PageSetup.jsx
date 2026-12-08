@@ -27,6 +27,15 @@ export default function PageSetup({ spec }) {
   const [hist, setHist] = useState(null)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  // 12/8: "which client or project is each report for" pickers (groups with scope: true)
+  const [places, setPlaces] = useState(null)
+  useEffect(() => {
+    if (!spec.groups.some(g => g.scope)) return
+    Promise.all([
+      supabase.from('clients').select('id, name, archived_at').order('name'),
+      supabase.from('projects').select('id, name, client_id').order('name'),
+    ]).then(([c, p]) => setPlaces({ clients: (c.data || []).filter(x => !x.archived_at), projects: p.data || [] }))
+  }, [spec])
   const norm = useCallback((c) => {
     const out = { ...spec.defaults, ...(c || {}) }
     for (const k of Object.keys(spec.defaults)) if (spec.defaults[k] && typeof spec.defaults[k] === 'object' && !Array.isArray(spec.defaults[k])) out[k] = { ...spec.defaults[k], ...((c || {})[k] || {}) }
@@ -86,12 +95,31 @@ export default function PageSetup({ spec }) {
         <div key={g.key} style={box}>
           <h2 style={{ margin: 0, fontSize: 17 }}>{g.title}</h2>
           {g.sub && <div className="page-sub" style={{ fontSize: 12.5 }}>{g.sub}</div>}
+          {g.scope ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {g.items.map(([k, t, d]) => {
+                const v = (cfg[g.key] || {})[k] || ''
+                const cname = (id) => (places?.clients.find(c => c.id === id) || {}).name
+                return (
+                  <label key={k} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+                    <span style={{ fontSize: 13.5 }}><b>{t}</b>{d && <span className="page-sub" style={{ fontSize: 12.5 }}> · {d}</span>}</span>
+                    <select style={{ ...sel, minWidth: 260 }} disabled={dis || !places} value={v} onChange={e => setIn(g.key, k, e.target.value)}>
+                      <option value="">Any client (everyone who can open the page)</option>
+                      {places && <optgroup label="Clients">{places.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>}
+                      {places && <optgroup label="Projects">{places.projects.map(p => <option key={p.id} value={p.id}>{p.name}{p.client_id ? ` (${cname(p.client_id) || 'client'})` : ' (internal)'}</option>)}</optgroup>}
+                    </select>
+                  </label>
+                )
+              })}
+            </div>
+          ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
             {g.items.map(([k, t, d]) => (
               <label key={k} style={opt}><input type="checkbox" disabled={dis} checked={(g.top ? cfg[k] : cfg[g.key][k]) !== false} onChange={e => g.top ? setCfg(c => ({ ...c, [k]: e.target.checked })) : setIn(g.key, k, e.target.checked)} style={{ width: 18, height: 18, marginTop: 1 }} />
                 <span><b style={{ fontSize: 13.5 }}>{t}</b>{d && <><br /><span className="page-sub" style={{ fontSize: 12.5 }}>{d}</span></>}</span></label>
             ))}
           </div>
+          )}
           {(g.picks || (g.key === spec.picksAfter ? spec.picks : null))?.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               {(g.picks || spec.picks).map(p => p.text ? (
@@ -401,11 +429,12 @@ const RPT_ITEMS = [
 ]
 export const REPORTING_SPEC = {
   title: 'Reporting hub', crumb: 'Admin settings › Configuration › Reporting',
-  note: 'The Reporting hub stays exactly as it looks today, and everything starts on. Turning a report off here hides it for everyone; the boxes in Access & Permissions decide who sees the reports that are on.',
+  note: 'The Reporting hub stays exactly as it looks today, and everything starts on. Turning a report off here hides it for everyone. Who sees a report that is on: anyone who can open the Reporting hub and whose Client & project access covers the client or project the report is for (below). No boxes to change when a report is added.',
   table: 'reporting_settings', save: 'reporting_settings_save', editBox: 'reporting.setup_edit', historyBox: 'reporting.setup_history',
-  defaults: { reports: Object.fromEntries(RPT_ITEMS.map(([k]) => [k, true])), show: { custom: true, saved: true, search: true, filters: true }, default_preset: 'week' },
+  defaults: { reports: Object.fromEntries(RPT_ITEMS.map(([k]) => [k, true])), show: { custom: true, saved: true, search: true, filters: true }, default_preset: 'week', report_for: {} },
   groups: [
     { key: 'reports', title: 'Reports', sub: 'Grouped the way the page groups them.', items: RPT_ITEMS.map(([k, n, c]) => [k, n, c]) },
+    { key: 'report_for', scope: true, title: 'Who each report is for', sub: 'Pick the client or project. People who can open the Reporting hub see the report only if their Client & project access (Access & Permissions) covers it. “Any client” = everyone who can open the page. Internal reports (payroll, hours…) can go on an internal project.', items: RPT_ITEMS.map(([k, n, c]) => [k, n, c]) },
     { key: 'show', title: 'Also on the page', items: [['custom', 'Custom report builder'], ['saved', 'Saved reports', 'And the “Save as report” button'], ['search', 'Report search'], ['filters', 'Person, tag, role and client filters']],
       picks: [{ key: 'default_preset', label: 'Opens on', str: true, opts: ['week', 'last7', 'last30', 'month', 'lastmonth'], fmt: v => ({ week: 'This week', last7: 'Last 7 days', last30: 'Last 30 days', month: 'This month', lastmonth: 'Last month' })[v] }] },
   ],
@@ -413,10 +442,11 @@ export const REPORTING_SPEC = {
 
 export const HOURLY_SPEC = {
   title: 'Hourly', crumb: 'Admin settings › Configuration › Reporting',
-  note: 'Hourly Reports stays exactly as it works today. Posts still go to #GarageCo Reporting.',
+  note: 'Hourly Reports stays exactly as it works today. Posts still go to #GarageCo Reporting. Who sees each report: anyone who can open Hourly Reports and whose Client & project access covers the client or project the report is for (below).',
   table: 'hourly_settings', save: 'hourly_settings_save', editBox: 'hourly.setup_edit', historyBox: 'hourly.setup_history',
-  defaults: { reports: { affiliate: true, openinv: true, webleads: true }, modes: { hourly: true, eod: true, alltime: true }, default_report: 'affiliate', default_mode: 'hourly', show: { refresh: true, copy: true, post: true, commentary: true } },
+  defaults: { reports: { affiliate: true, openinv: true, webleads: true }, modes: { hourly: true, eod: true, alltime: true }, default_report: 'affiliate', default_mode: 'hourly', show: { refresh: true, copy: true, post: true, commentary: true }, report_for: {} },
   groups: [
+    { key: 'report_for', scope: true, title: 'Who each report is for', sub: 'People who can open Hourly Reports see a report only if their Client & project access covers its client or project.', items: [['affiliate', 'Affiliate Hourly Report'], ['openinv', 'Open Invoices Report'], ['webleads', 'Web Leads Report']] },
     { key: 'reports', title: 'Reports', items: [['affiliate', 'Affiliate Hourly Report'], ['openinv', 'Open Invoices Report'], ['webleads', 'Web Leads Report']],
       picks: [{ key: 'default_report', label: 'Opens on', str: true, opts: ['affiliate', 'openinv', 'webleads'], fmt: v => ({ affiliate: 'Affiliate Hourly Report', openinv: 'Open Invoices Report', webleads: 'Web Leads Report' })[v] }] },
     { key: 'modes', title: 'Views', items: [['hourly', 'Hourly Reporting'], ['eod', 'EOD Summary'], ['alltime', 'All Time']],

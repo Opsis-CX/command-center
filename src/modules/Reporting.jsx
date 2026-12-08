@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { ROLES, can, canAny, usingNewPermissions } from '../lib/permissions'
-import { usePageCfg, pbox } from '../lib/pageCfg'
+import { usePageCfg, pbox, useMyFence } from '../lib/pageCfg'
 import RawDataExport from './RawDataExport'
 import { SALES_STAGES, RSN_STAGES } from './PipelineBoard'
 
@@ -235,15 +235,17 @@ const etDateShort = (d) => d
   : ''
 
 // Reporting hub setup (Admin settings › Configuration › Reporting hub) + boxes reporting.* — Brittney 12/7.
-// New permission system: each report is its own box (reporting.r_<key>); old system: today's role rules.
-export const REPORTING_DEF = { reports: Object.fromEntries(CATALOG.flatMap(c => c.items.map(it => [it.key, true]))), show: { custom: true, saved: true, search: true, filters: true }, default_preset: 'week' }
+// 12/8 (Brittney): no per-report boxes. Each report is for a client/project (Reporting hub setup); you see it if your
+// Client & project access covers that client/project. Old system also keeps today's role rules.
+export const REPORTING_DEF = { reports: Object.fromEntries(CATALOG.flatMap(c => c.items.map(it => [it.key, true]))), show: { custom: true, saved: true, search: true, filters: true }, default_preset: 'week', report_for: {} }
 
 export default function Reporting() {
   const { isAdmin, appRole } = useAuth()
   const pcfg = usePageCfg('reporting_settings', REPORTING_DEF)
   const NEWP = usingNewPermissions()
+  const fenceOk = useMyFence()
   const rOk = (key) => key === 'builder' ? (pcfg.show.custom !== false && pbox('reporting.create'))
-    : pcfg.reports[key] !== false && (NEWP ? pbox('reporting.r_' + key) : (isAdmin || reportAllowed(appRole, key)))
+    : pcfg.reports[key] !== false && (NEWP || isAdmin || reportAllowed(appRole, key)) && fenceOk(pcfg.report_for?.[key])
   const showCustom = pcfg.show.custom !== false || pcfg.show.saved !== false
   const [range, setRange] = useState(defaultRange())
   const presetApplied = useRef(false)

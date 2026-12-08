@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import { usePageCfg, pbox } from '../lib/pageCfg'
+import { usePageCfg, pbox, useMyFence } from '../lib/pageCfg'
 import { RichEditor, sanitizeHtml, htmlToText, isEmptyHtml } from '../lib/RichEditor'
 
 // Hourly production dashboards, rebuilt natively from Five9 call_log (BigQuery).
@@ -75,14 +75,16 @@ const tdL = { ...td, textAlign: 'left', fontWeight: 600 }
 const selStyle = { padding: '8px 12px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: 'var(--surface)', color: 'var(--ink)', cursor: 'pointer' }
 
 // Hourly setup (Admin settings › Configuration › Hourly) + boxes hourly.* — Brittney 12/7. Old permission system = today's page.
-export const HOURLY_DEF = { reports: { affiliate: true, openinv: true, webleads: true }, modes: { hourly: true, eod: true, alltime: true }, default_report: 'affiliate', default_mode: 'hourly', show: { refresh: true, copy: true, post: true, commentary: true } }
+export const HOURLY_DEF = { reports: { affiliate: true, openinv: true, webleads: true }, modes: { hourly: true, eod: true, alltime: true }, default_report: 'affiliate', default_mode: 'hourly', show: { refresh: true, copy: true, post: true, commentary: true }, report_for: {} }
 let HRCFG = HOURLY_DEF   // set by <HourlyReports> before its children render
 const H_REPORTS = [['affiliate', 'Affiliate Hourly Report'], ['openinv', 'Open Invoices Report'], ['webleads', 'Web Leads Report']]
 const H_MODES = [['hourly', 'Hourly Reporting'], ['eod', 'EOD Summary'], ['alltime', 'All Time']]
 
 export default function HourlyReports() {
   HRCFG = usePageCfg('hourly_settings', HOURLY_DEF)
-  const reports = H_REPORTS.filter(([k]) => HRCFG.reports[k] !== false && pbox('hourly.r_' + k))
+  // 12/8: each report is for a client/project (Hourly setup) — shown if your Client & project access covers it
+  const fenceOk = useMyFence()
+  const reports = H_REPORTS.filter(([k]) => HRCFG.reports[k] !== false && fenceOk(HRCFG.report_for?.[k]))
   const modes = H_MODES.filter(([k]) => HRCFG.modes[k] !== false && pbox('hourly.m_' + k))
   const [pickTab, setTab] = useState(null)
   const [pickMode, setMode] = useState(null)

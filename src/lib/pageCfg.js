@@ -26,3 +26,18 @@ export function usePageCfg(table, defaults) {
 }
 
 export const pbox = (key, legacy = true) => usingNewPermissions() ? hasPerm(key) : !!legacy
+
+// Client & project access (Brittney 12/8): reports are "for" a client or project; you see one only if your
+// Client & project access covers it. useMyFence() → okFor(id) (no id = any client = everyone who can open the page).
+let fenceCache = null, fencePending = null
+export function useMyFence() {
+  const [f, setF] = useState(fenceCache)
+  useEffect(() => {
+    if (fenceCache) return
+    let off = false
+    fencePending = fencePending || supabase.rpc('my_fence').then(({ data }) => (fenceCache = data || { all: false, clients: [], projects: [] }))
+    fencePending.then(v => { if (!off) setF(v) })
+    return () => { off = true }
+  }, [])
+  return (id) => !id || (f ? (f.all || (f.clients || []).includes(id) || (f.projects || []).includes(id)) : false)
+}
