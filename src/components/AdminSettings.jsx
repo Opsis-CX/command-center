@@ -127,7 +127,9 @@ export function useAdminNav() {
   const { isAdmin, level, roles, appRole } = useAuth()
   const ctx = { isAdmin, isOwner: level >= 100 || (roles || []).includes('owner'), appRole }
   const hidden = useHiddenTabs()   // 12/7: a tab that's off or hidden takes its Configuration page with it
+  // 12/8 (Brittney): the dropdowns are in ABC order.
   return ADMIN_NAV.map(g => ({ ...g, items: g.items.filter(i => canOpenSetting(i.to, ctx) && !(i.tab && hidden && hidden.paths.has(i.tab))) })).filter(g => g.items.length)
+    .sort((a, b) => a.group.localeCompare(b.group))
 }
 
 // /admin → the first settings page this person can open.
