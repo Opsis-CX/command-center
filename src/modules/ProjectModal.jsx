@@ -71,9 +71,10 @@ export default function ProjectModal({ projectId, onClose }) {
       await supabase.from('project_members').insert(finalMembers.map(pid => ({ project_id: id, profile_id: pid })))
     }
 
+    // 12/8: close right away; the lists refresh in the background
     setBusy(false)
-    await refresh()
     onClose(true)
+    refresh()
   }
 
   async function del() {
@@ -86,7 +87,7 @@ export default function ProjectModal({ projectId, onClose }) {
       const { error } = await supabase.rpc('soft_delete_project', { p_project: projectId })
       setBusy(false)
       if (error) { window.alert(String(error.message || error).replace(/^.*?ERROR:\s*/, '')); return }
-      await refresh(); onClose(true); return
+      onClose(true); refresh(); return
     }
     const warn = 'Delete this project? Tasks in it will be kept but no longer grouped under a project. This cannot be undone.'
     if (!window.confirm(warn)) return
@@ -96,7 +97,7 @@ export default function ProjectModal({ projectId, onClose }) {
     await supabase.from('project_members').delete().eq('project_id', projectId)
     const { error } = await supabase.from('projects').delete().eq('id', projectId)
     if (error) { window.alert('Error: ' + error.message); setBusy(false); return }
-    setBusy(false); await refresh(); onClose(true)
+    setBusy(false); onClose(true); refresh()
   }
 
   return (
@@ -150,7 +151,7 @@ export default function ProjectModal({ projectId, onClose }) {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               <label style={lbl}>Members</label>
-              <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginBottom: 4 }}>Members can see and work on this project\u2019s tasks.</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginBottom: 4 }}>Members can see and work on this project’s tasks.</div>
               <div style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, maxHeight: 220, overflowY: 'auto' }}>
                 {profiles.map(p => {
                   const sel = members.includes(p.id)
