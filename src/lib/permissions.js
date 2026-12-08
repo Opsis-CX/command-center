@@ -135,6 +135,7 @@ const MATRIX = {
 
 // Old rule → new checkbox(es). Having ANY of the listed checkboxes passes the old rule.
 export const LEGACY_MAP = {
+  'forms': ['forms.view', 'forms.manage'], 'forms.manage': ['forms.manage'],   // 12/8 Polls & Surveys boxes
   'dashboard': ['reporting.view'],
   'weekly_sync': ['reporting.view'],
   'service_performance_scorecard': ['home.view'],

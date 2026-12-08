@@ -8,6 +8,10 @@ import { hasPerm, loadPermissions, permScope, isAccessOwner } from '../lib/permi
 import { useAuth } from '../lib/auth'
 import { useTerms } from '../lib/terms'
 import { useHiddenTabs, splitCatalog } from '../lib/hiddenTabs'
+import { NEW_PAGE_PERMS } from '../components/Sidebar'
+
+// 12/8 (Brittney): the box that makes a tab show up = the first key the sidebar checks for that tab.
+const OPENS = Object.fromEntries(Object.entries(NEW_PAGE_PERMS).map(([path, k]) => [[].concat(k)[0], path]))
 
 // ============================================================
 // ROLES & PERMISSIONS — self-service (2026-10-29)
@@ -356,7 +360,8 @@ function RolesTab({ initialRoleId = null }) {
             <div className="page-sub" style={{ fontSize: 12, padding: '8px 16px', borderBottom: '1px solid var(--line)', display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
               <span><span className="rm-lvdot" style={{ background: LEVEL_STYLE.manager[1], marginLeft: 0 }} /> Manager level and up</span>
               <span><span className="rm-lvdot" style={{ background: LEVEL_STYLE.administrator[1], marginLeft: 0 }} /> Administrators only</span>
-              <span>· People only get what their access level allows, even if it's checked here.</span>
+<span>· People only get what their access level allows, even if it's checked here.</span>
+              <span style={{ flexBasis: '100%' }}><b style={{ color: 'var(--accent)' }}>SHOWS THE TAB</b> = without this box the tab is hidden and the page won’t open. <b>View only</b> (next to All / None) turns on just the boxes that open and see things, and turns off everything that changes something.</span>
             </div>
             <div style={{ maxHeight: 'calc(100vh - 360px)', minHeight: 300, overflow: 'auto' }}>
               <table className="rm-grid rm-list-grid">
@@ -369,21 +374,30 @@ function RolesTab({ initialRoleId = null }) {
                       <React.Fragment key={g.name}>
                         <tr className="grp"><td colSpan={2}>{admin ? 'Administration — company-wide settings' : g.name}</td></tr>
                         {mods.map(m => {
-                          const items = m.list || admin ? m.items : ACTIONS.map(([a]) => m.cells[a]).filter(Boolean)
+                          const items0 = m.list || admin ? m.items : ACTIONS.map(([a]) => m.cells[a]).filter(Boolean)
+                          // the "opens the tab" box goes first
+                          const items = [...items0.filter(i => OPENS[i.key]), ...items0.filter(i => !OPENS[i.key])]
                           const keys = items.map(i => i.key)
                           const allOn = keys.every(has)
+                          // View only (12/8): the tab-opening box + every "see" box on; every change/create/delete box off
+                          const viewKeys = items.filter(i => OPENS[i.key] || i.action === 'view').map(i => i.key)
+                          const isViewOnly = viewKeys.length > 0 && viewKeys.every(has) && keys.filter(k => !viewKeys.includes(k)).every(k => !has(k))
                           return (
                             <React.Fragment key={m.module}>
                               <tr className="sub-head">
                                 <td>{m.label}</td>
-                                <td>{!locked && <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>}</td>
+                                <td style={{ whiteSpace: 'nowrap' }}>{!locked && <>
+                                  {viewKeys.length > 0 && viewKeys.length < keys.length && <button className="rm-row-all" style={{ marginRight: 6, fontWeight: isViewOnly ? 800 : undefined }} title="Turn on only the boxes that open and see things here, and turn off every box that changes something"
+                                    onClick={() => { setMany(keys.filter(k => !viewKeys.includes(k)), false); setMany(viewKeys, true) }}>{isViewOnly ? '✓ View only' : 'View only'}</button>}
+                                  <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>
+                                </>}</td>
                               </tr>
                               {items.map((c, i) => (
                                 <tr key={c.key} className={'sub-item' + (i === items.length - 1 ? ' last' : '')}>
                                   <td colSpan={2}>
                                     <label title={c.label + (c.scopeable ? ' · can be limited to projects/clients' : '')} style={{ cursor: locked ? 'default' : 'pointer' }}>
                                       <input type="checkbox" className="rm-cb" checked={!!has(c.key)} disabled={locked} onChange={() => toggle(c.key)} />
-                                      <span>{c.label}</span>
+                                      <span>{c.label}{OPENS[c.key] && <span style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 999, padding: '1px 7px', verticalAlign: 'middle' }} title={'Without this box the tab is hidden from the sidebar and the page won\u2019t open (' + OPENS[c.key] + ')'}>Shows the tab</span>}</span>
                                       {c.min_level && c.min_level !== 'user' ? <span className="rm-lvdot" style={{ background: LEVEL_STYLE[c.min_level][1] }} title={`${LEVEL_LABEL[c.min_level]} level and up`} /> : <span />}
                                     </label>
                                   </td>

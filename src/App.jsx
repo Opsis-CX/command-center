@@ -86,7 +86,7 @@ import CcClients from './modules/CcClients'
 import SidebarMenuEditor from './modules/SidebarMenuEditor'
 import { AdminFrame, AdminHome, canOpenSetting, isAdminPath } from './components/AdminSettings'
 import { isPortalStaff } from './components/PortalMenu'
-import { useOneMenu } from './components/Sidebar'
+import { useOneMenu, NEW_PAGE_PERMS } from './components/Sidebar'
 import HelpCenter from './modules/HelpCenter'
 import Coaching from './modules/Coaching'
 import Tokens from './modules/Tokens'
@@ -608,6 +608,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
             <AdminFrame path={location.pathname}>
             {isAdminPath(location.pathname) && !canOpenSetting(location.pathname, { isAdmin, isOwner: (level >= 100 || (roles || []).includes('owner')), appRole }) ? <NoAccess /> :
              oneMenu && offMatch(wsTabs.off, location.pathname) ? <TabOff path={offMatch(wsTabs.off, location.pathname)} /> :
+             // 12/8 (Brittney): on the new permission system a page opens only with one of its boxes (same list the sidebar uses).
+             usingNewPermissions() && location.pathname !== '/' && NEW_PAGE_PERMS[location.pathname.replace(/\/+$/, '') || '/'] && ![].concat(NEW_PAGE_PERMS[location.pathname.replace(/\/+$/, '') || '/']).some(k => hasPerm(k)) ? <NoAccess /> :
             <Routes>
               <Route path="/admin" element={<AdminHome />} />
               <Route path="/sidebar-menu" element={<SidebarMenuEditor />} />
@@ -618,7 +620,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/dashboard" element={oneMenu ? <Navigate to="/schedule?tab=staffing" replace /> : canSeeDashboard ? <Dashboard /> : <NoAccess />} />
               <Route path="/my-phone" element={(usingNewPermissions() ? hasPerm('myphone.view') : true) ? <AgentPhone /> : <NoAccess />} />
               <Route path="/overview" element={canSeeDashboard ? <Overview /> : <NoAccess />} />
-              <Route path="/w/:view" element={isPortalStaff(isAdmin, appRole) ? <WorkspacePage /> : <NoAccess />} />
+              <Route path="/w/:view" element={(usingNewPermissions() || isPortalStaff(isAdmin, appRole)) ? <WorkspacePage /> : <NoAccess />} />
               <Route path="/calendar" element={<Calendar />} />
               {/* Mock-call booking for anyone signed in but no longer in_training
                   (e.g. unlocked early) — trainees get it as a tab instead. */}
@@ -665,7 +667,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               {/* Test a web lead — any signed-in team member can submit themselves as an Opsis Overhead Doors (made-up brand) test lead. */}
               <Route path="/test-lead" element={<TestLead />} />
               {/* Call Reports — managers (report_data RPC checks can_manage_dialer()). */}
-              <Route path="/workforce" element={(canPlaceCalls(appRole) || isPortalStaff(isAdmin, appRole)) ? <WorkforcePage /> : <NoAccess />} />
+              <Route path="/workforce" element={(usingNewPermissions() ? hasPerm('workforce.view') : (canPlaceCalls(appRole) || isPortalStaff(isAdmin, appRole))) ? <WorkforcePage /> : <NoAccess />} />
               <Route path="/ai-speed-to-lead" element={(usingNewPermissions() ? hasPerm('s2l.view') : canPlaceCalls(appRole)) ? <AiSpeedToLead /> : <NoAccess />} />
               <Route path="/reporting/calls" element={canPlaceCalls(appRole) ? <CallReports /> : <NoAccess />} />
               <Route path="/notifications" element={<Notifications />} />
@@ -781,7 +783,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/submit-purchase" element={fin === null ? <p className="page-sub">Loading…</p> : fin.submitter ? <SubmitPurchase /> : <NoAccess />} />
               <Route path="/eod" element={<EodPage />} />
               <Route path="/weekly-sync" element={canAny(appRole, 'weekly_sync') ? <WeeklySync /> : <NoAccess />} />
-              <Route path="/business-reviews" element={isAdmin ? <BusinessReviews /> : <NoAccess />} />
+              <Route path="/business-reviews" element={(usingNewPermissions() ? hasPerm('biz_review.view') : isAdmin) ? <BusinessReviews /> : <NoAccess />} />
               <Route path="/broccoli-imports" element={broccoliOk === null ? <p className="page-sub">Loading…</p> : broccoliOk ? <BroccoliImports /> : <NoAccess />} />
               <Route path="/schedule-builder" element={canAny(appRole, 'schedule.create_schedules') ? <ScheduleBuilder /> : <NoAccess />} />
               <Route path="/positions" element={canAny(appRole, 'positions.view_only') ? <Positions /> : <NoAccess />} />
