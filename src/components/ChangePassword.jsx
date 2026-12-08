@@ -15,6 +15,8 @@ import { supabase } from '../lib/supabase'
 // ============================================================
 
 const MIN_LENGTH = 8
+// Shared temporary passwords people are handed — never allowed as their own.
+const TEMP_PASSWORDS = ['Opsis2026!', 'GarageCoQA2026!']
 
 export default function ChangePassword({ forced = false, onClose, onDone }) {
   const [pw, setPw] = useState('')
@@ -27,7 +29,7 @@ export default function ChangePassword({ forced = false, onClose, onDone }) {
   function validate() {
     if (pw.length < MIN_LENGTH) return `Use at least ${MIN_LENGTH} characters.`
     if (pw !== confirm) return "Those two passwords don't match."
-    if (pw === 'Opsis2026!') return 'Please choose a different password than the temporary one.'
+    if (TEMP_PASSWORDS.includes(pw)) return 'Please choose a different password than the temporary one.'
     return ''
   }
 
