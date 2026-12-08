@@ -19,7 +19,7 @@ const COLS = [
 ]
 
 export default function ProjectKanban({ activeProject, setActiveProject, onOpenTask, onAddTask }) {
-  const { myVisibleTasks, myVisibleProjects, projects, profiles, taskAssignees, userId } = useProjectsData()
+  const { myVisibleTasks, myVisibleProjects, projects, profiles, taskAssignees, userId, clients = [] } = useProjectsData()
   const myProjects = myVisibleProjects()
   const [search, setSearch] = useState('')
   // Being a project member means seeing that whole board, which buries the
@@ -76,11 +76,28 @@ export default function ProjectKanban({ activeProject, setActiveProject, onOpenT
       </div>
       {/* project filter pills */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-        <Pill active={activeProject === 'all'} onClick={() => setActiveProject('all')}>All projects</Pill>
-        {myProjects.filter(p => !p.client_id || p.id === activeProject).map(p => (
-          <Pill key={p.id} active={activeProject === p.id} onClick={() => setActiveProject(p.id)}>{p.name}</Pill>
-        ))}
-        {String(activeProject).startsWith('client:') && <Pill active onClick={() => {}}>Tasks with no project</Pill>}
+        {/* 12/8: one dropdown instead of a wall of pills — boards, personal boards, then each client's projects */}
+        <select value={activeProject} onChange={e => setActiveProject(e.target.value)} aria-label="Project"
+          style={{ height: 40, minWidth: 280, maxWidth: 420, border: '1px solid var(--line)', borderRadius: 9, padding: '0 12px', font: 'inherit', fontSize: 14, fontWeight: 600, background: 'var(--surface)', color: 'var(--ink)' }}>
+          <option value="all">All projects</option>
+          {(() => {
+            const boards = myProjects.filter(p => !p.client_id && !p.is_personal), personal = myProjects.filter(p => !p.client_id && p.is_personal)
+            const byClient = {}
+            projects.filter(p => p.client_id && !p.deleted_at).forEach(p => { (byClient[p.client_id] = byClient[p.client_id] || []).push(p) })
+            const cn = (id) => (clients.find(c => c.id === id) || {}).name || 'Client'
+            return <>
+              {Object.keys(byClient).sort((a, b) => cn(a).localeCompare(cn(b))).map(cid => (
+                <optgroup key={cid} label={cn(cid)}>
+                  {byClient[cid].sort((a, b) => a.name.localeCompare(b.name)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  <option value={'client:' + cid}>{`Other ${cn(cid)} tasks (no project)`}</option>
+                </optgroup>
+              ))}
+              {boards.length > 0 && <optgroup label="Internal boards">{boards.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
+              {personal.length > 0 && <optgroup label="Personal boards">{personal.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
+              {String(activeProject).startsWith('client:') && !byClient[String(activeProject).slice(7)] && <option value={activeProject}>{`All ${cn(String(activeProject).slice(7))} tasks`}</option>}
+            </>
+          })()}
+        </select>
         {onAddTask && (
           <button onClick={() => onAddTask(undefined, boardDefault)}
             className="btn btn-primary" style={{ marginLeft: 'auto' }}>+ Add task</button>
