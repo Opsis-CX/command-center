@@ -441,6 +441,8 @@ export function mountOpsisQA(ROOT, cfg) {
   var BRC = {};
   var BR_OPP_TIP = 'Calls Broccoli marked BOOKED or UNBOOKED: the caller wanted service. Excused and transferred calls are not opportunities.';
   var BR_CALLS_TIP = 'Booked ÷ every call Broccoli answered (Broccoli’s BOOKED count). Example: 48 booked out of 274 calls = 17.5%.';
+  var BR_WON_TIP = 'Value of the Acumatica opportunities marked won (stage Won, or status Booked/Won) for the same phone number, created on the Broccoli call date through 7 days after. Each opportunity counts once. Amounts are what’s entered on the opportunity in Acumatica.';
+  var BR_OPEN_TIP = 'Value of Acumatica opportunities still New or Open (not won or lost yet) for the same phone number, created on the call date through 7 days after: quotes and estimates still in the pipeline.';
   var BR_SAYS_TIP = 'BOOKED ÷ opportunities, as Broccoli reports it.';
   var BR_ACU_TIP = 'Broccoli opportunities with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone number, created on the call date through 7 days after. Only counts calls from the date each brand’s Acumatica data starts. Each Acumatica booking counts once. PDQ and Dan’s Doors aren’t in Acumatica.';
   function loadBroc(brands) {
@@ -462,6 +464,17 @@ export function mountOpsisQA(ROOT, cfg) {
     var g = 100 * (+r.acu_booked) / r.acu_opps - 100 * (+r.acu_bro_booked) / r.acu_opps;
     return '<td class="num" style="font-weight:600;color:' + (g <= -20 ? '#A8441A' : g <= -5 ? '#9A6A00' : '#1F5A41') + '">' + (g > 0 ? '+' : '') + g.toFixed(1) + ' pts</td>';
   }
+  // What people called about (Becky 12/8): one reason per call (edge function broccoli-classify, AI on Broccoli's summary).
+  function brReasons(r) {
+    var rs = r.reasons || [], tot = rs.reduce(function (a, x) { return a + (+x.calls || 0); }, 0); if (!tot) return '';
+    var mx = Math.max.apply(null, rs.map(function (x) { return +x.calls || 0; }));
+    return '<div class="oq-card"><h2 class="ttl">What People Called About</h2><p class="sub">Every Broccoli call sorted into one reason, from Broccoli’s call summary' + (+r.unsorted ? ' (' + fmt(r.unsorted) + ' calls are still being sorted)' : '') + '. Booked % = Broccoli’s BOOKED ÷ calls for that reason.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>Calling about</th>' +
+      '<th>Calls</th><th>% of calls' + itip('Share of all Broccoli calls in this range.') + '</th><th>Booked %' + itip('Calls Broccoli marked BOOKED ÷ calls for this reason.') + '</th><th>Transferred</th>' +
+      '<th>Won $' + itip(BR_WON_TIP) + '</th><th>New / open $' + itip(BR_OPEN_TIP) + '</th></tr></thead><tbody>' +
+      rs.map(function (x) {
+        return '<tr><td style="font-weight:600">' + esc(x.reason) + '</td><td class="num">' + fmt(x.calls) + '</td><td class="num" style="min-width:150px"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(2, Math.round(100 * x.calls / mx)) + '%"></span></span>' + brPct(x.calls, tot) + '</div></td>' +
+          '<td class="num">' + brPct(x.bro_booked, x.calls) + '</td><td class="num">' + fmt(x.transferred) + '</td><td class="num">' + xMoney(x.won_amt) + '</td><td class="num">' + xMoney(x.open_amt) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }
   function vBroccoli(tok) {
     setMain(crumb([['Broccoli AI']]) + '<div id="brwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
     loadBroc().then(function (r) { if (tok !== T) return; drawBroc(r || {}); })
@@ -477,15 +490,19 @@ export function mountOpsisQA(ROOT, cfg) {
       dTile('Calls answered', fmt(o.calls), fmt(o.transferred) + ' transferred · ' + fmt(o.excused) + ' excused', '', 'Every call Broccoli’s AI answered in this range.') +
       dTile('Opportunities', fmt(o.opps), 'callers who wanted service', '', BR_OPP_TIP) +
       dTile('Broccoli says booked', brPct(o.bro_booked, o.opps), fmt(o.bro_booked) + ' calls', '', BR_SAYS_TIP) +
-      dTile('Booked in Acumatica', brPct(o.acu_booked, o.acu_opps), fmt(o.acu_booked) + ' of ' + fmt(o.acu_opps) + ' opportunities', '', BR_ACU_TIP) + '</div></div>';
+      dTile('Booked in Acumatica', brPct(o.acu_booked, o.acu_opps), fmt(o.acu_booked) + ' of ' + fmt(o.acu_opps) + ' opportunities', '', BR_ACU_TIP) +
+      dTile('Won revenue in Acumatica', xMoney(o.won_amt), fmt(o.won_n) + ' calls led to a won opportunity', '', BR_WON_TIP) +
+      dTile('New / open in Acumatica', xMoney(o.open_amt), fmt(o.open_n) + ' open opportunities', '', BR_OPEN_TIP) + '</div></div>';
+    h += brReasons(r);
     h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Gap = Booked in Acumatica minus what Broccoli says, on the same calls. ⚠ = most of Broccoli’s bookings have no Acumatica record, so that rate is under review.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
       '<th>Calls' + itip('Every call Broccoli answered.') + '</th><th>Booked % of calls' + itip(BR_CALLS_TIP) + '</th><th>Opportunities' + itip(BR_OPP_TIP) + '</th><th>Broccoli says booked' + itip(BR_SAYS_TIP) + '</th>' +
       '<th>Booked in Acumatica' + itip(BR_ACU_TIP) + '</th><th>Gap' + itip('Booked in Acumatica minus Broccoli’s booked rate, both on the opportunities inside the Acumatica window. Negative = Broccoli reports more bookings than Acumatica shows.') + '</th>' +
+      '<th>Won $' + itip(BR_WON_TIP) + '</th><th>New / open $' + itip(BR_OPEN_TIP) + '</th>' +
       '<th>Transferred' + itip('Calls Broccoli handed to a person.') + '</th><th>Excused' + itip('Calls Broccoli set aside: no conversation, wrong number, callback or billing requests and similar.') + '</th></tr></thead><tbody>' +
-      rows.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td><td class="num">' + fmt(b.calls) + '</td><td class="num">' + brPct(b.bro_booked, b.calls) + '</td><td class="num">' + fmt(b.opps) + '</td><td class="num">' + brPct(b.bro_booked, b.opps) + '</td><td class="num" style="font-weight:600">' + brAcu(b) + '</td>' + brGap(b) + '<td class="num">' + fmt(b.transferred) + '</td><td class="num">' + fmt(b.excused) + '</td></tr>'; }).join('') +
+      rows.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td><td class="num">' + fmt(b.calls) + '</td><td class="num">' + brPct(b.bro_booked, b.calls) + '</td><td class="num">' + fmt(b.opps) + '</td><td class="num">' + brPct(b.bro_booked, b.opps) + '</td><td class="num" style="font-weight:600">' + brAcu(b) + '</td>' + brGap(b) + '<td class="num">' + (b.in_acu ? xMoney(b.won_amt) : '—') + '</td><td class="num">' + (b.in_acu ? xMoney(b.open_amt) : '—') + '</td><td class="num">' + fmt(b.transferred) + '</td><td class="num">' + fmt(b.excused) + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>';
-    if (locs.length > 1) h += '<div class="oq-card"><h2 class="ttl">By Location</h2><p class="sub">Same measures, by Broccoli location.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th><th>Calls</th><th>Booked % of calls' + itip(BR_CALLS_TIP) + '</th><th>Opportunities' + itip(BR_OPP_TIP) + '</th><th>Broccoli says booked' + itip(BR_SAYS_TIP) + '</th><th>Booked in Acumatica' + itip(BR_ACU_TIP) + '</th><th>Transferred</th><th>Excused</th></tr></thead><tbody>' +
-      locs.map(function (l) { return '<tr><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td><td class="num">' + fmt(l.calls) + '</td><td class="num">' + brPct(l.bro_booked, l.calls) + '</td><td class="num">' + fmt(l.opps) + '</td><td class="num">' + brPct(l.bro_booked, l.opps) + '</td><td class="num">' + brAcu(l) + '</td><td class="num">' + fmt(l.transferred) + '</td><td class="num">' + fmt(l.excused) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    if (locs.length > 1) h += '<div class="oq-card"><h2 class="ttl">By Location</h2><p class="sub">Same measures, by Broccoli location.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th><th>Calls</th><th>Booked % of calls' + itip(BR_CALLS_TIP) + '</th><th>Opportunities' + itip(BR_OPP_TIP) + '</th><th>Broccoli says booked' + itip(BR_SAYS_TIP) + '</th><th>Booked in Acumatica' + itip(BR_ACU_TIP) + '</th><th>Won $' + itip(BR_WON_TIP) + '</th><th>New / open $' + itip(BR_OPEN_TIP) + '</th><th>Transferred</th><th>Excused</th></tr></thead><tbody>' +
+      locs.map(function (l) { return '<tr><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td><td class="num">' + fmt(l.calls) + '</td><td class="num">' + brPct(l.bro_booked, l.calls) + '</td><td class="num">' + fmt(l.opps) + '</td><td class="num">' + brPct(l.bro_booked, l.opps) + '</td><td class="num">' + brAcu(l) + '</td><td class="num">' + (l.in_acu ? xMoney(l.won_amt) : '—') + '</td><td class="num">' + (l.in_acu ? xMoney(l.open_amt) : '—') + '</td><td class="num">' + fmt(l.transferred) + '</td><td class="num">' + fmt(l.excused) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     var tags = r.tags || [], tagList = function (k, ttl, sub) {
       var t = tags.filter(function (x) { return x.k === k; }).slice(0, 10), mx = t.length ? t[0].n : 1;
       return '<div class="oq-card" style="flex:1 1 320px;min-width:0"><h2 class="ttl">' + ttl + '</h2><p class="sub">' + sub + '</p>' + (t.length ? t.map(function (x) {
@@ -493,10 +510,10 @@ export function mountOpsisQA(ROOT, cfg) {
     };
     h += '<div class="row" style="align-items:flex-start">' + tagList('unbooked', 'Why Opportunities Didn’t Book', 'Broccoli’s tags on UNBOOKED calls. A call can have more than one tag.') + tagList('excused', 'Why Calls Were Excused', 'Broccoli’s tags on EXCUSED calls.') + '</div>';
     var calls = r.calls || [];
-    h += '<div class="oq-card"><h2 class="ttl">Latest Broccoli Calls</h2><p class="sub">The ' + fmt(calls.length) + ' most recent calls in this range. “In Acumatica” shows only for opportunities inside the Acumatica window.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>When</th><th>Location</th><th>Customer</th><th>Broccoli status</th><th>In Acumatica' + itip('Yes = a booked Acumatica opportunity for this phone within 7 days of the call.') + '</th><th>Summary</th><th></th></tr></thead><tbody>' +
+    h += '<div class="oq-card"><h2 class="ttl">Latest Broccoli Calls</h2><p class="sub">The ' + fmt(calls.length) + ' most recent calls in this range. “In Acumatica” shows only for opportunities inside the Acumatica window.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>When</th><th>Location</th><th>Customer</th><th>Calling about</th><th>Broccoli status</th><th>In Acumatica' + itip('Yes = a booked Acumatica opportunity for this phone within 7 days of the call.') + '</th><th>Summary</th><th></th></tr></thead><tbody>' +
       calls.map(function (c) {
         var st = String(c.status || ''), col = /^BOOKED/.test(st) ? '#1F5A41' : /UNBOOKED/.test(st) ? '#A8441A' : '#56605B';
-        return '<tr><td style="white-space:nowrap">' + esc(new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(c.location || c.brand || '') + '</td><td>' + esc(c.name || '') + '<div class="mut" style="font-size:11.5px">' + esc(c.phone ? '(' + c.phone.slice(0, 3) + ') ' + c.phone.slice(3, 6) + '-' + c.phone.slice(6) : '') + '</div></td>' +
+        return '<tr><td style="white-space:nowrap">' + esc(new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(c.location || c.brand || '') + '</td><td>' + esc(c.name || '') + '<div class="mut" style="font-size:11.5px">' + esc(c.phone ? '(' + c.phone.slice(0, 3) + ') ' + c.phone.slice(3, 6) + '-' + c.phone.slice(6) : '') + '</div></td><td style="font-size:12.5px">' + esc(c.reason || '') + '</td>' +
           '<td style="font-weight:600;color:' + col + '">' + esc(st.charAt(0) + st.slice(1).toLowerCase()) + '</td><td>' + (c.acu === true ? '<span style="color:#1F5A41;font-weight:600">Yes</span>' : c.acu === false ? '<span style="color:#A8441A">No</span>' : '<span class="mut">—</span>') + '</td>' +
           '<td style="min-width:260px;font-size:12.5px">' + esc(c.summary || '') + '</td><td>' + (c.rec ? '<a href="' + esc(c.rec) + '" target="_blank" rel="noopener" style="color:#2F7D5B;font-weight:600;white-space:nowrap">Listen ›</a>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     el.innerHTML = h;
@@ -514,6 +531,7 @@ export function mountOpsisQA(ROOT, cfg) {
         '<div><span class="mut" style="font-size:12px">Opportunities</span> <b class="num">' + fmt(o.opps) + '</b></div>' +
         '<div><span class="mut" style="font-size:12px">Broccoli says booked</span> <b class="num">' + brPct(o.bro_booked, o.opps) + '</b></div>' +
         '<div><span class="mut" style="font-size:12px">Booked in Acumatica</span> <b class="num">' + brAcu(b) + '</b></div>' +
+        (b.in_acu ? '<div><span class="mut" style="font-size:12px">Won in Acumatica</span> <b class="num">' + xMoney(o.won_amt) + '</b></div>' : '') +
         '<span class="go" aria-hidden="true" style="margin-left:auto">↗</span></div>';
     }).catch(function () { if ($('fbroc')) $('fbroc').innerHTML = ''; });
   }
