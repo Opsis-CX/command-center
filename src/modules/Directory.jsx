@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -30,6 +30,38 @@ function Avatar({ p, size = 64 }) {
 }
 const toggle = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]
 
+// A dropdown with checkboxes (Tags, Pools), Brittney 12/8. Pick any number; empty = everyone.
+function MultiDrop({ label, all, options, sel, onChange }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    const k = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', h); document.addEventListener('keydown', k)
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) }
+  }, [open])
+  const text = !sel.length ? all : sel.length === 1 ? sel[0] : `${label}: ${sel.length} picked`
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={label} onClick={() => setOpen(v => !v)}
+        style={{ ...ctl, display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', minWidth: 150, justifyContent: 'space-between', borderColor: sel.length ? 'var(--accent)' : 'var(--line)', fontWeight: sel.length ? 700 : 400 }}>
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 240 }}>{text}</span><span aria-hidden="true" style={{ fontSize: 11, opacity: .7 }}>▾</span>
+      </button>
+      {open && (
+        <div role="group" aria-label={label} style={{ position: 'absolute', zIndex: 50, top: 44, left: 0, minWidth: 240, maxHeight: 320, overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.14)', padding: 6 }}>
+          {options.map(o => (
+            <label key={o} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 7, cursor: 'pointer', fontSize: 14 }}>
+              <input type="checkbox" checked={sel.includes(o)} onChange={() => onChange(toggle(sel, o))} style={{ width: 17, height: 17 }} />{o}
+            </label>
+          ))}
+          {sel.length > 0 && <button type="button" className="btn btn-ghost" style={{ width: '100%', marginTop: 4, fontSize: 13 }} onClick={() => onChange([])}>Clear</button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function Directory() {
   const { user } = useAuth()
   const [data, setData] = useState(null)
@@ -39,6 +71,7 @@ export default function Directory() {
   const [tagSel, setTagSel] = useState([])
   const [poolSel, setPoolSel] = useState([])
   const [nowOnly, setNowOnly] = useState(false)
+  const [acct, setAcct] = useState('active')   // 12/8: active / inactive / banned / all (needs the "See inactive and banned accounts" box)
   const [sort, setSort] = useState('az')
   const [openId, setOpenId] = useState(null)
   const [tick, setTick] = useState(0)
@@ -55,7 +88,7 @@ export default function Directory() {
   const pools = useMemo(() => [...new Set(people.flatMap(p => p.pools || []))].sort(), [people])
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase()
-    let list = people.filter(p => (!team || p.team === team)
+    let list = people.filter(p => (acct === 'all' || (p.acct || 'active') === acct) && (!team || p.team === team)
       && (!tagSel.length || (p.tags || []).some(t => tagSel.includes(t)))
       && (!poolSel.length || (p.pools || []).some(t => poolSel.includes(t)))
       && (!nowOnly || p.st?.now)
@@ -64,7 +97,7 @@ export default function Directory() {
     if (sort === 'team') list = [...list].sort((a, b) => String(a.team || '~').localeCompare(String(b.team || '~')) || String(a.full_name).localeCompare(String(b.full_name)))
     if (sort === 'now') list = [...list].sort((a, b) => (b.st?.now ? 1 : 0) - (a.st?.now ? 1 : 0) || String(a.full_name).localeCompare(String(b.full_name)))
     return list
-  }, [people, q, team, tagSel, poolSel, nowOnly, sort])
+  }, [people, q, team, tagSel, poolSel, nowOnly, sort, acct])
 
   if (err) return <div className="login-err" role="alert">{/turned off|box/i.test(err) ? err : 'The Directory couldn’t load. ' + err}</div>
   if (!data) return <p className="page-sub">Loading…</p>
@@ -84,12 +117,18 @@ export default function Directory() {
           {data.show_now && <option value="now">Available now first</option>}
         </select>
       </div>
-      {(data.can_filter && (tags.length > 0 || pools.length > 0)) || data.show_now ? (
+      {(data.can_filter && (tags.length > 0 || pools.length > 0)) || data.show_now || data.can_status ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          {data.can_filter && tags.length > 0 && <><span style={lab}>Tags</span>{tags.map(t => <button key={t} type="button" aria-pressed={tagSel.includes(t)} style={chip(tagSel.includes(t))} onClick={() => setTagSel(s => toggle(s, t))}>{t}</button>)}</>}
-          {data.can_filter && pools.length > 0 && <><span style={{ ...lab, marginLeft: 8 }}>Pools</span>{pools.map(t => <button key={t} type="button" aria-pressed={poolSel.includes(t)} style={chip(poolSel.includes(t))} onClick={() => setPoolSel(s => toggle(s, t))}>{t}</button>)}</>}
+          {data.can_status && <select style={{ ...ctl, borderColor: acct !== 'active' ? 'var(--accent)' : 'var(--line)', fontWeight: acct !== 'active' ? 700 : 400 }} value={acct} onChange={e => setAcct(e.target.value)} aria-label="Accounts">
+            <option value="active">Active accounts ({people.filter(p => (p.acct || 'active') === 'active').length})</option>
+            <option value="inactive">Inactive accounts ({people.filter(p => p.acct === 'inactive').length})</option>
+            <option value="banned">Banned accounts ({people.filter(p => p.acct === 'banned').length})</option>
+            <option value="all">All accounts ({people.length})</option>
+          </select>}
+          {data.can_filter && tags.length > 0 && <MultiDrop label="Tags" all="All tags" options={tags} sel={tagSel} onChange={setTagSel} />}
+          {data.can_filter && pools.length > 0 && <MultiDrop label="Pools" all="All pools" options={pools} sel={poolSel} onChange={setPoolSel} />}
           {data.show_now && <><span style={{ ...lab, marginLeft: 8 }}>Availability</span><button type="button" aria-pressed={nowOnly} style={chip(nowOnly)} onClick={() => setNowOnly(v => !v)}>Available now</button></>}
-          {(tagSel.length + poolSel.length > 0 || nowOnly) && <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => { setTagSel([]); setPoolSel([]); setNowOnly(false) }}>Clear</button>}
+          {(tagSel.length + poolSel.length > 0 || nowOnly || acct !== 'active') && <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => { setTagSel([]); setPoolSel([]); setNowOnly(false); setAcct('active') }}>Clear</button>}
         </div>
       ) : null}
       <div className="page-sub" style={{ margin: 0 }}>{shown.length} {shown.length === 1 ? 'person' : 'people'}{tagSel.length + poolSel.length > 1 ? ' · in any of the picked tags or pools' : ''}</div>
@@ -98,6 +137,7 @@ export default function Directory() {
           <button key={p.id} type="button" className="card" onClick={() => anyTab && setOpenId(p.id)} disabled={!anyTab}
             style={{ padding: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center', font: 'inherit', color: 'var(--ink)', cursor: anyTab ? 'pointer' : 'default', border: '1px solid var(--line)' }}>
             <Avatar p={p} />
+            {p.acct && p.acct !== 'active' && <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', padding: '2px 8px', borderRadius: 999, color: '#fff', background: p.acct === 'banned' ? '#111' : '#B42318' }}>{p.acct === 'banned' ? 'Banned' : 'Inactive'}</span>}
             <b style={{ fontSize: 15 }}>{p.full_name}{p.id === user?.id && <span style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}> (you)</span>}</b>
             {p.job_title && <span className="page-sub" style={{ margin: 0, fontSize: 13 }}>{p.job_title}</span>}
             {p.pronouns && <span className="page-sub" style={{ margin: 0, fontSize: 12 }}>{p.pronouns}</span>}
