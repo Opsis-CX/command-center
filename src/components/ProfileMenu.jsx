@@ -14,7 +14,7 @@ import { getTheme, setTheme, nextTheme, themeLabel } from '../lib/theme'
 import { useLocation } from 'react-router-dom'
 import { UsersIcon } from './HeaderIcons'
 import { useProfileSetup } from '../lib/profileSetup'
-import { EyeIcon, MonitorIcon, UserIcon, GearIcon, HelpIcon, LogoutIcon, CaretIcon, ToolsIcon, ReportIcon, AdminIcon } from './HeaderIcons'
+import { EyeIcon, MonitorIcon, UserIcon, GearIcon, HelpIcon, LogoutIcon, CaretIcon, ToolsIcon, ReportIcon, AdminIcon, BuildingIcon } from './HeaderIcons'
 
 // ============================================================
 // PROFILE MENU (top bar, upper right, 2026-11-02)
@@ -38,6 +38,8 @@ export default function ProfileMenu() {
   const [open, setOpen] = useState(false)
   // 12/7 Directory (Configuration › Profiles): the "See the Directory" box; people not on the new system = internal staff
   const profSetup = useProfileSetup()
+  // 12/8 (Brittney): Clients is its own item here (moved out of Admin settings › Configuration)
+  const showClients = usingNewPermissions() ? (hasPerm('clients.view') || hasPerm('settings.clients')) : canAny(appRole, 'clients.view_only')
   const showDirectory = profSetup.directory?.on !== false && (usingNewPermissions() ? hasPerm('people.view') : !['client', 'csr', 'agent', 'trainee'].includes(String(appRole || '').toLowerCase()))   // agents don't get the Directory
   const [me, setMe] = useState({ full_name: '', avatar_url: '' })
   const [sub, setSub] = useState(null)                // 'viewas' | 'portals' | 'tools' | 'reports' | 'settings' | null
@@ -217,6 +219,7 @@ export default function ProfileMenu() {
 
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/profile')}><UserIcon /> <span className="hd-mi-label">My Profile</span></button>
           {showDirectory && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/directory')}><UsersIcon /> <span className="hd-mi-label">Directory</span></button>}
+          {showClients && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/clients')}><BuildingIcon /> <span className="hd-mi-label">Clients</span></button>}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => setSub(x => x === 'tools' ? null : 'tools')} aria-expanded={sub === 'tools'}><ToolsIcon /> <span className="hd-mi-label">My Tools</span> <CaretIcon className={'hd-mi-caret' + (sub === 'tools' ? ' on' : '')} /></button>
           {sub === 'tools' && (
             <div className="hd-sub" role="group" aria-label="My Tools">
