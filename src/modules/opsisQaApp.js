@@ -108,7 +108,8 @@ export function mountOpsisQA(ROOT, cfg) {
           // filters
     calls: { outcome: null, step: null, scoreMax: null, scoreMin: null, winnable: null, q: '', offset: 0, sort: 'new' },
     callId: null, adj: {}, change: null, pop: null, ask: { open: false, msgs: [], busy: false },
-    csrSort: 'calls', brandSort: 'calls'
+    csrSort: 'calls', brandSort: 'calls',
+    brSrc: 'broccoli'                                      // AI & Online Booking tab source (Becky 12/8)
   };
   function applyRange() {
     var t = todayET();
@@ -210,7 +211,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
   var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
     .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [] : [['brands', W_BRANDS]])
-    .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []).concat(CFG.broccoli && ROLE !== 'viewer' && CFG.portalRole !== 'coach' ? [['broccoli', 'Broccoli AI']] : []))
+    .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []).concat(CFG.broccoli && ROLE !== 'viewer' && CFG.portalRole !== 'coach' ? [['broccoli', 'AI & Online Booking']] : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
     .concat(!OPSIS && CFG.supervisor && CFG.coachHistory ? [['coach', 'Coach view']] : [])
     .concat(OPSIS ? [] : [['hub', 'Coaching Hub']])
@@ -445,10 +446,11 @@ export function mountOpsisQA(ROOT, cfg) {
   var BR_OPEN_TIP = 'Value of Acumatica opportunities still New or Open (not won or lost yet) for the same phone number, created on the call date through 7 days after: quotes and estimates still in the pipeline.';
   var BR_SAYS_TIP = 'BOOKED ÷ opportunities, as Broccoli reports it.';
   var BR_ACU_TIP = 'Broccoli opportunities with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone number, created on the call date through 7 days after. Only counts calls from the date each brand’s Acumatica data starts. Each Acumatica booking counts once. PDQ and Dan’s Doors aren’t in Acumatica.';
-  function loadBroc(brands) {
-    brands = brands || S.brands;
-    var k = [S.start, S.end, brands.join('|')].join('~');
-    if (!BRC[k]) { BRC[k] = CFG.broccoli({ start: S.start, end: S.end, brands: brands.length ? brands : null }); BRC[k].catch(function () { delete BRC[k]; }); }
+  // src: 'broccoli' (Broccoli AI calls) or 'online_booking' (GarageCo Online Booking from GoHighLevel, synced daily from Switchboard).
+  function loadBroc(brands, src) {
+    brands = brands || S.brands; src = src || S.brSrc || 'broccoli';
+    var k = [src, S.start, S.end, brands.join('|')].join('~');
+    if (!BRC[k]) { BRC[k] = CFG.broccoli({ start: S.start, end: S.end, brands: brands.length ? brands : null, source: src }); BRC[k].catch(function () { delete BRC[k]; }); }
     return BRC[k];
   }
   function brPct(a, b) { return b ? (100 * a / b).toFixed(1) + '%' : '—'; }
@@ -475,9 +477,16 @@ export function mountOpsisQA(ROOT, cfg) {
         return '<tr><td style="font-weight:600">' + esc(x.reason) + '</td><td class="num">' + fmt(x.calls) + '</td><td class="num" style="min-width:150px"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(2, Math.round(100 * x.calls / mx)) + '%"></span></span>' + brPct(x.calls, tot) + '</div></td>' +
           '<td class="num">' + brPct(x.bro_booked, x.calls) + '</td><td class="num">' + fmt(x.transferred) + '</td><td class="num">' + xMoney(x.won_amt) + '</td><td class="num">' + xMoney(x.open_amt) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
+  // Source switch (Becky 12/8): same tab, Broccoli AI calls or Online Booking.
+  function brSwitch() {
+    return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px" role="tablist" aria-label="Source">' +
+      [['broccoli', 'Broccoli AI calls'], ['online_booking', 'Online booking']].map(function (x) {
+        var on = (S.brSrc || 'broccoli') === x[0];
+        return '<button class="sel" role="tab" aria-selected="' + on + '" data-act="brsrc" data-src="' + x[0] + '" style="' + (on ? 'background:#2F7D5B;color:#fff;border-color:#2F7D5B;font-weight:600' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
   function vBroccoli(tok) {
-    setMain(crumb([['Broccoli AI']]) + '<div id="brwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
-    loadBroc().then(function (r) { if (tok !== T) return; drawBroc(r || {}); })
+    setMain(crumb([['AI & Online Booking']]) + brSwitch() + '<div id="brwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
+    loadBroc().then(function (r) { if (tok !== T) return; if ((S.brSrc || 'broccoli') === 'online_booking') drawOnline(r || {}); else drawBroc(r || {}); })
       .catch(function (e) { if (tok === T && $('brwrap')) $('brwrap').innerHTML = errBox(e); });
   }
   function drawBroc(r) {
@@ -518,14 +527,56 @@ export function mountOpsisQA(ROOT, cfg) {
           '<td style="min-width:260px;font-size:12.5px">' + esc(c.summary || '') + '</td><td>' + (c.rec ? '<a href="' + esc(c.rec) + '" target="_blank" rel="noopener" style="color:#2F7D5B;font-weight:600;white-space:nowrap">Listen ›</a>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     el.innerHTML = h;
   }
+  // ---------- Online Booking (Becky 12/8) ----------
+  // Every booking made on GarageCo's online booking (GoHighLevel: the "GarageCo Online Booking" emails), synced daily
+  // from Switchboard, next to Acumatica. Same RPC with source = online_booking; every row is a confirmed booking.
+  var OB_ACU_TIP = 'Online bookings with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone number, created on the booking date through 7 days after. Only counts bookings from the date each brand’s Acumatica data starts. Each Acumatica booking counts once. PDQ and Dan’s Doors aren’t in Acumatica.';
+  var OB_WON_TIP = 'Value of the Acumatica opportunities marked won for the same phone number, created on the booking date through 7 days after. Each opportunity counts once.';
+  var OB_OPEN_TIP = 'Value of Acumatica opportunities still New or Open for the same phone number, created on the booking date through 7 days after.';
+  var OB_RWG_TIP = 'Booked through Google’s “Reserve with Google” button (Google Business Profile / Maps) instead of the website.';
+  function obAcu(r) {
+    if (!r.in_acu) return '<span class="mut" style="font-size:12px">Not in Acumatica</span>';
+    if (!+r.acu_opps) return '<span class="mut" style="font-size:12px">No Acumatica data yet</span>';
+    return brPct(r.acu_booked, r.acu_opps);
+  }
+  function drawOnline(r) {
+    var el = $('brwrap'); if (!el) return;
+    var o = r.overall || {}, rows = r.by_brand || [], locs = r.by_location || [];
+    var h = '<div class="oq-card"><h2 class="ttl">Online Booking: Bookings and What Shows Up in Acumatica</h2><p class="sub">' + fdate(S.start) + ' – ' + fdate(S.end) +
+      (r.location ? ' · ' + esc(r.location) : '') + ' · Appointments customers booked themselves on GarageCo’s online booking, next to Acumatica. Data through ' + (r.thru ? fdate(String(r.thru).slice(0, 10)) : '—') + ', synced from GoHighLevel each weekday morning.</p>';
+    if (!o.calls) { el.innerHTML = h + '<p class="mut" style="margin-top:12px">No online bookings in this range.</p></div>'; return; }
+    h += '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">' +
+      dTile('Online bookings', fmt(o.calls), fmt(o.rwg) + ' through Reserve with Google', '', 'Every appointment booked online in this range. ' + OB_RWG_TIP) +
+      dTile('Booked in Acumatica', brPct(o.acu_booked, o.acu_opps), fmt(o.acu_booked) + ' of ' + fmt(o.acu_opps) + ' bookings', '', OB_ACU_TIP) +
+      dTile('Won revenue in Acumatica', xMoney(o.won_amt), fmt(o.won_n) + ' bookings led to a won opportunity', '', OB_WON_TIP) +
+      dTile('New / open in Acumatica', xMoney(o.open_amt), fmt(o.open_n) + ' open opportunities', '', OB_OPEN_TIP) + '</div></div>';
+    var rs = r.reasons || [], tot = rs.reduce(function (a, x) { return a + (+x.calls || 0); }, 0), mx = Math.max.apply(null, rs.map(function (x) { return +x.calls || 0; }).concat([1]));
+    if (tot) h += '<div class="oq-card"><h2 class="ttl">What People Booked For</h2><p class="sub">From the service type picked on the booking form. Only Cedar Park’s form asks it today; other ' + W_BRAND.toLowerCase() + 's show “Not stated on the booking form”.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>Booked for</th><th>Bookings</th><th>% of bookings</th><th>Won $' + itip(OB_WON_TIP) + '</th><th>New / open $' + itip(OB_OPEN_TIP) + '</th></tr></thead><tbody>' +
+      rs.map(function (x) { return '<tr><td style="font-weight:600">' + esc(x.reason) + '</td><td class="num">' + fmt(x.calls) + '</td><td class="num" style="min-width:150px"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(2, Math.round(100 * x.calls / mx)) + '%"></span></span>' + brPct(x.calls, tot) + '</div></td><td class="num">' + xMoney(x.won_amt) + '</td><td class="num">' + xMoney(x.open_amt) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    var head = '<th>Bookings</th><th>Reserve with Google' + itip(OB_RWG_TIP) + '</th><th>Booked in Acumatica' + itip(OB_ACU_TIP) + '</th><th>Won $' + itip(OB_WON_TIP) + '</th><th>New / open $' + itip(OB_OPEN_TIP) + '</th>';
+    var cells = function (b) { return '<td class="num">' + fmt(b.calls) + '</td><td class="num">' + brPct(b.rwg, b.calls) + '</td><td class="num" style="font-weight:600">' + obAcu(b) + '</td><td class="num">' + (b.in_acu ? xMoney(b.won_amt) : '—') + '</td><td class="num">' + (b.in_acu ? xMoney(b.open_amt) : '—') + '</td>'; };
+    h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Bookings made on GarageCo’s central booking page are assigned to a ' + W_BRAND.toLowerCase() + ' by the customer’s state.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' + head + '</tr></thead><tbody>' +
+      rows.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td>' + cells(b) + '</tr>'; }).join('') + '</tbody></table></div></div>';
+    if (locs.length > 1) h += '<div class="oq-card"><h2 class="ttl">By Location</h2><p class="sub">“GarageCo booking” rows came through GarageCo’s central booking page rather than a location’s own page.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th>' + head + '</tr></thead><tbody>' +
+      locs.map(function (l) { return '<tr><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td>' + cells(l) + '</tr>'; }).join('') + '</tbody></table></div></div>';
+    var ch = (r.tags || []).filter(function (x) { return x.k === 'channel'; }), cmx = ch.length ? ch[0].n : 1;
+    if (ch.length) h += '<div class="oq-card"><h2 class="ttl">Where Bookings Came From</h2><p class="sub">The traffic source GoHighLevel recorded for each booking. Reserve with Google bookings also carry their traffic source, so the bars can add up to more than the total.</p>' + ch.map(function (x) {
+      return '<div style="display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px"><span style="flex:0 0 40%">' + esc(x.tag) + '</span><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(3, Math.round(100 * x.n / cmx)) + '%"></span></span><span class="num" style="width:60px;text-align:right">' + fmt(x.n) + '</span></div>'; }).join('') + '</div>';
+    var calls = r.calls || [];
+    h += '<div class="oq-card"><h2 class="ttl">Latest Online Bookings</h2><p class="sub">The ' + fmt(calls.length) + ' most recent bookings in this range. “In Acumatica” shows only inside the Acumatica window.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>Booked</th><th>Location</th><th>Phone</th><th>Booked for</th><th>How</th><th>In Acumatica' + itip('Yes = a booked Acumatica opportunity for this phone within 7 days of the booking.') + '</th></tr></thead><tbody>' +
+      calls.map(function (c) {
+        return '<tr><td style="white-space:nowrap">' + esc(new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(c.location || c.brand || '') + '</td><td class="num">' + esc(c.phone ? '(' + c.phone.slice(0, 3) + ') ' + c.phone.slice(3, 6) + '-' + c.phone.slice(6) : '') + '</td><td style="font-size:12.5px">' + esc(c.reason || '') + '</td>' +
+          '<td style="font-size:12.5px">' + esc(String(c.tags || '').split(';').join(' · ')) + '</td><td>' + (c.acu === true ? '<span style="color:#1F5A41;font-weight:600">Yes</span>' : c.acu === false ? '<span style="color:#A8441A">No</span>' : '<span class="mut">—</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    el.innerHTML = h;
+  }
   // Brand page card (Becky 12/8)
   function fillBrocCard(brand, tok) {
     var el = $('fbroc'); if (!el || !CFG.broccoli) return;
-    loadBroc([brand]).then(function (r) {
+    loadBroc([brand], 'broccoli').then(function (r) {
       if (tok !== T || !$('fbroc')) return;
       var o = (r || {}).overall || {}; if (!o.calls) { el.innerHTML = ''; return; }
       var b = ((r || {}).by_brand || [])[0] || o;
-      el.innerHTML = '<div class="oq-card click" data-tgo="broccoli" role="link" tabindex="0" title="Open Broccoli AI" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">' +
+      el.innerHTML = '<div class="oq-card click" data-tgo="broccoli" role="link" tabindex="0" title="Open AI & Online Booking" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">' +
         '<div style="font-weight:600">Broccoli AI' + itip('Calls Broccoli’s AI answered for this ' + W_BRAND.toLowerCase() + ', and how many actually booked in Acumatica. ' + BR_ACU_TIP) + '</div>' +
         '<div><span class="mut" style="font-size:12px">Calls</span> <b class="num">' + fmt(o.calls) + '</b></div>' +
         '<div><span class="mut" style="font-size:12px">Opportunities</span> <b class="num">' + fmt(o.opps) + '</b></div>' +
@@ -6864,6 +6915,7 @@ export function mountOpsisQA(ROOT, cfg) {
       else if (a === 'prestore') { var ru = TM.list[+d.i]; teamWrite({ op: 'restore', id: ru.id }, ru.name + ' has access again', el); }
       else if (a === 'kbedit') { KBS.edit = +d.i; KBS.del = null; drawKb(); }
       else if (a === 'kbcancel') { KBS.edit = null; drawKb(); }
+      else if (a === 'brsrc') { S.brSrc = d.src === 'online_booking' ? 'online_booking' : 'broccoli'; render(); }
       else if (a === 'bssave') { bsSave(); }
       else if (a === 'bsreset') { if (BR.draft) { BR.draft.accent = BR_DEF.accent; BR.draft.sidebar = BR_DEF.sidebar; BR.draft.highlight = BR_DEF.highlight; BR.draft.hlAuto = true; drawBrandSet(); } }
       else if (a === 'bsnologo') { bsSave({ remove_logo: true }); }
