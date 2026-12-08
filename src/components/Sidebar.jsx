@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { getTheme, setTheme, nextTheme, themeLabel } from '../lib/theme'
 import { canAny } from '../lib/permissions'
 import { useSocialAccess } from '../lib/socialAccess'
+import { useBroccoliAccess } from '../lib/broccoliAccess'
 import { useRsnAccess } from '../lib/rsnAccess'
 import { useFinanceAccess } from '../lib/financeAccess'
 import ChangePassword from './ChangePassword'
@@ -141,6 +142,7 @@ const NAV_MAIN = [
           { to: '/reporting', label: 'Reporting hub', perm: 'reporting' },
           { to: '/reporting/hourly', label: 'Hourly', perm: 'reporting' },
           { to: '/business-reviews', label: 'Business reviews', perm: '__admin' }, // WBR/MBR/QBR/Annual for Opsis CX (Becky 11/19)
+          { to: '/broccoli-imports', label: 'Broccoli imports', perm: '__broccoli' }, // load Broccoli exports + match to Acumatica (Becky 12/7); admins + broccoli_users
         ],
       },
       {
@@ -208,6 +210,7 @@ export default function Sidebar({ open, onNavigate }) {
   // RSN pipeline is gated by a DB check (not the role matrix); null = still loading → hidden.
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // '__social' = admins + social_users
+  const broccoliOk = useBroccoliAccess() // '__broccoli' = admins + broccoli_users
   // Finance links are gated by the database too: '__finance' = Admins/Owners, '__finance_submit' = roles allowed to submit purchases.
   const fin = useFinanceAccess()
   const isOwner = level >= 100 || (roles || []).includes('owner')
@@ -228,6 +231,7 @@ export default function Sidebar({ open, onNavigate }) {
   const permOk = (p) =>
     p === '__rsn' ? rsnOk === true
     : p === '__social' ? socialOk === true
+    : p === '__broccoli' ? broccoliOk === true
     : p === '__finance' ? fin?.manager === true
     : p === '__finance_submit' ? fin?.submitter === true
     : p === '__admin' ? (isAdmin || isOwner)

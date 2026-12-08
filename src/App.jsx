@@ -46,6 +46,7 @@ import Notes from './modules/Notes'
 import Calendar from './modules/Calendar'
 import WeeklySync from './modules/WeeklySync'
 import BusinessReviews from './modules/BusinessReviews'
+import BroccoliImports from './modules/BroccoliImports'
 import Notifications from './modules/Notifications'
 import KnowledgeBase from './modules/KnowledgeBase'
 import Scorecard from './modules/Scorecard'
@@ -155,6 +156,7 @@ function MaybeVoice({ enabled, canCallPeople, canDialNumbers, children }) {
 import { useParams } from 'react-router-dom'
 import TechDay from './modules/TechDay'
 import { useSocialAccess } from './lib/socialAccess'
+import { useBroccoliAccess } from './lib/broccoliAccess'
 import Social from './modules/Social' // Social posting: Facebook + Instagram scheduler (2026-12-03, admins only)
 import VersionNotice from './components/VersionNotice'
 // /profile = your own page; /profile/:id = anyone's page (Admins and Owners only; the database enforces it)
@@ -510,6 +512,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // admins + social_users
+  const broccoliOk = useBroccoliAccess() // admins + broccoli_users (Sarah, Kerri)
   const fin = useFinanceAccess()   // null while checking, then { manager, submitter }
   // Presence heartbeat — quietly marks this user online while the app is open
   // (feeds the Who's On page and presence dots).
@@ -652,6 +655,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/submit-purchase" element={fin === null ? <p className="page-sub">Loading…</p> : fin.submitter ? <SubmitPurchase /> : <NoAccess />} />
               <Route path="/weekly-sync" element={canAny(appRole, 'weekly_sync') ? <WeeklySync /> : <NoAccess />} />
               <Route path="/business-reviews" element={isAdmin ? <BusinessReviews /> : <NoAccess />} />
+              <Route path="/broccoli-imports" element={broccoliOk === null ? <p className="page-sub">Loading…</p> : broccoliOk ? <BroccoliImports /> : <NoAccess />} />
               <Route path="/schedule-builder" element={canAny(appRole, 'schedule.create_schedules') ? <ScheduleBuilder /> : <NoAccess />} />
               <Route path="/positions" element={canAny(appRole, 'positions.view_only') ? <Positions /> : <NoAccess />} />
               <Route path="/insights" element={(canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned')) ? <ScheduleInsights /> : <NoAccess />} />
@@ -671,7 +675,7 @@ function titleFor(path) {
     '/': 'Dashboard', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
-    '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
+    '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews', '/broccoli-imports': 'Broccoli imports',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Roles & permissions', '/service-account': 'Service account',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
     '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/my-call-reviews': 'My Call Reviews', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social',
