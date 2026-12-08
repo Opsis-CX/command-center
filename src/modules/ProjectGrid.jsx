@@ -143,10 +143,10 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
             return (
               <div key={g.key}>
                 <button type="button" onClick={() => flip(g.key)} aria-expanded={!closed.has(g.key)}
-                  style={{ width: '100%', display: 'flex', gap: 10, alignItems: 'center', padding: '9px 18px', border: 0, borderBottom: '1px solid var(--line)', background: 'var(--accent-bg, rgba(0,119,182,.06))', font: 'inherit', fontSize: 13.5, cursor: 'pointer', textAlign: 'left', color: 'var(--ink)' }}>
+                  style={{ width: '100%', display: 'flex', gap: 10, alignItems: 'center', padding: '9px 18px', border: 0, borderBottom: '1px solid rgba(255,255,255,.12)', background: 'var(--sidebar-bg, var(--sidebar))', font: 'inherit', fontSize: 13.5, cursor: 'pointer', textAlign: 'left', color: '#FFFFFF' }}>
                   <span aria-hidden="true" style={{ display: 'inline-block', fontSize: 11, transition: 'transform .15s', transform: closed.has(g.key) ? 'none' : 'rotate(90deg)' }}>▸</span>
                   <b>{g.name}</b>
-                  <span style={{ color: 'var(--ink-soft)' }}>· {g.rows.length} row{g.rows.length === 1 ? '' : 's'} · {open} open{over ? <> · <span style={{ color: 'var(--failed)' }}>{over} overdue</span></> : ''}{g.note ? ` · ${g.note}` : ''}</span>
+                  <span style={{ color: 'rgba(255,255,255,.78)' }}>· {g.rows.length} row{g.rows.length === 1 ? '' : 's'} · {open} open{over ? <> · <span style={{ color: '#FCA5A5', fontWeight: 600 }}>{over} overdue</span></> : ''}{g.note ? ` · ${g.note}` : ''}</span>
                 </button>
                 {!closed.has(g.key) && g.rows.map(r => (
                   <div key={r.key} role="button" tabIndex={0} onClick={() => onOpenProject && onOpenProject(r.kind === 'loose' ? r.key : r.key)}
