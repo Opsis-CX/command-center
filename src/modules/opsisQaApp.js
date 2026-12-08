@@ -194,7 +194,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function iconPath(k) {
     if (k === 'brandset') k = 'settings';
     return {
-      overview: 'M4 5h16v14H4zM4 9h16M9 9v10', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01', reviews: 'M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3M12 17v-6M16 17v-4', coach: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21v-1a6 6 0 0 1 9-5.2M16 15l2 2 4-4', leadtime: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3', dash: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', wallboard: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12V9M11 12V7M15 12v-2', trends: 'M3 17l5-5 4 4 8-8M15 8h5v5', coachclips: 'M4 5h16v11H8l-4 4zM10 8.5v4l3.5-2z', phonesetup: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', myphone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', aistl: 'M13 2L4 14h7l-1 8 9-12h-7z', field: 'M3 7h18v11H3zM3 11h18M8 7V4h8v3M7 18v2M17 18v2', wfm: 'M4 20V10M10 20V4M16 20v-7M22 20H2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', brands: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6', csrs: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6',
+      overview: 'M4 5h16v14H4zM4 9h16M9 9v10', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01', reviews: 'M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3M12 17v-6M16 17v-4', coach: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21v-1a6 6 0 0 1 9-5.2M16 15l2 2 4-4', leadtime: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3', broccoli: 'M12 21v-6M9 21h6M12 15c-4.4 0-8-2.2-8-5.2A3.6 3.6 0 0 1 8.6 6.4 4 4 0 0 1 15.4 6.4 3.6 3.6 0 0 1 20 9.8c0 3-3.6 5.2-8 5.2z', dash: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', wallboard: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12V9M11 12V7M15 12v-2', trends: 'M3 17l5-5 4 4 8-8M15 8h5v5', coachclips: 'M4 5h16v11H8l-4 4zM10 8.5v4l3.5-2z', phonesetup: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', myphone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', aistl: 'M13 2L4 14h7l-1 8 9-12h-7z', field: 'M3 7h18v11H3zM3 11h18M8 7V4h8v3M7 18v2M17 18v2', wfm: 'M4 20V10M10 20V4M16 20v-7M22 20H2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', brands: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6', csrs: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6',
       cardcap: 'M2 6h20v12H2zM2 10h20M6 15h4', supervisor: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', receptionist: 'M12 2a4 4 0 0 1 4 4v1a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zM4 21v-1a8 8 0 0 1 16 0v1M19 9h2M3 9h2', redo: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', practice: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2', pricetalk: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01', calib: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01', calls: 'M12 21a9 9 0 1 0-9-9c0 1.6.4 3 1.1 4.3L3 21l4.7-1.1A9 9 0 0 0 12 21zM10 9v6l5-3z', insights: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
       connect: 'M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-12 0V8z', kb: 'M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 1 2 2z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
       hub: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z', hubask: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z', hubwins: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',
@@ -210,7 +210,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
   var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && (ROLE === 'admin' || CFG.staff) && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [['reviews', 'Business reviews']] : [])
     .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [] : [['brands', W_BRANDS]])
-    .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []))
+    .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []).concat(CFG.broccoli && ROLE !== 'viewer' && CFG.portalRole !== 'coach' ? [['broccoli', 'Broccoli AI']] : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
     .concat(!OPSIS && CFG.supervisor && CFG.coachHistory ? [['coach', 'Coach view']] : [])
     .concat(OPSIS ? [] : [['hub', 'Coaching Hub']])
@@ -238,7 +238,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // To bring them back, add them to this list again: 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'
   // Becky 12/2 (later): GM / RM logins get Phone stats, Brands (only their own brand; the server scopes the data),
   // CSRs, Card capture, Revenue and Booking lead time back in the menu.
-  var MGR_NAV = ['overview', 'trends', 'phone', 'brands', 'csrs', 'callbacks', 'cardcap', 'money', 'leadtime', 'coach', 'hub', 'coachclips'];
+  var MGR_NAV = ['overview', 'trends', 'phone', 'brands', 'csrs', 'callbacks', 'cardcap', 'money', 'leadtime', 'broccoli', 'coach', 'hub', 'coachclips'];
   // reachable by drilling down from the dashboard, but not in the sidebar
   // Becky 11/24 (go-live RT-16): RMs get Phone setup for their brand (the server already scopes it); GMs don't.
   if (MGR && CFG.portalRole === 'rm') MGR_NAV.push('phonesetup');
@@ -272,7 +272,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function setCoachMode(on) { if (COACH_ROLE && !on) return; COACHMODE = !!on; try { localStorage.setItem('oq_coachmode', on ? '1' : '0'); } catch (e) {} if (on) go('coach'); else { renderNav(); renderWho(); } toast(on ? 'Coach mode on: just the coaching pages.' : 'Coach mode off: full menu.'); }
   function renderNav() {
     var cur = S.view === 'brand' ? 'brands' : (S.view === 'csr' ? 'csrs' : (S.view === 'repeat' ? 'insights' : (S.view === 'hubqs' || (S.view === 'redo' && !CFG.csrSelf) ? 'hub' : S.view)));
-    var GRP = { phone: 'Performance', brands: 'Performance', csrs: 'Performance', calls: 'Performance', cardcap: 'Performance', pricetalk: 'Performance', money: 'Performance', leadtime: 'Performance',
+    var GRP = { phone: 'Performance', brands: 'Performance', csrs: 'Performance', calls: 'Performance', cardcap: 'Performance', pricetalk: 'Performance', money: 'Performance', leadtime: 'Performance', broccoli: 'Performance',
       reviews: 'Performance', calib: 'Coaching', coach: 'Coaching', hub: 'Coaching', practice: 'Coaching', redo: 'Coaching', coachclips: 'Coaching',
       reporting: 'Tools', tasks: 'Tools', supervisor: 'Tools', receptionist: 'Tools', aistl: 'Tools', wallboard: 'Tools', myphone: 'Tools', field: 'Tools', wfm: 'Tools', intraday: 'Tools' };
     var ORD = { '': 0, Performance: 1, Coaching: 2, Tools: 3 };
@@ -433,6 +433,88 @@ export function mountOpsisQA(ROOT, cfg) {
       set('daov', n > 0 && +t.booked_value ? '$' + Math.round(t.booked_value / n).toLocaleString() : '—'); set('daovs', n > 0 ? fmt(n) + ' booked jobs' : 'No valued bookings'); }).catch(function () { set('daov', '—'); });
     api({ action: 'pricetalk', start: S.start, end: S.end, brands: br }).then(function (r) { var K = (r || {}).kinds || {}, g = function (k) { return +((K[k] || {}).n) || 0; }, read = +(r || {}).read || 0, talk = g('asked_answered') + g('asked_no_number') + g('volunteered');
       set('dprice', read ? Math.round(100 * talk / read) + '%' : '—'); set('dprices', read ? fmt(talk) + ' of ' + fmt(read) + ' calls · ' + fmt(g('volunteered')) + ' brought up by the CSR' : 'No calls read in this range'); }).catch(function () { set('dprice', '—'); });
+  }
+  // ---------- Broccoli AI (Becky 12/8) ----------
+  // Broccoli's AI-answered calls (loaded from Broccoli exports in Command Center → Reporting → Broccoli imports) next to what
+  // actually got booked in Acumatica. RPC qa_broccoli_report via CFG.broccoli: same access + brand lock as the other reports;
+  // GMs see their own location; viewer, coach and CSR logins get nothing. Tab + a card on each brand page.
+  var BRC = {};
+  var BR_OPP_TIP = 'Calls Broccoli marked BOOKED or UNBOOKED: the caller wanted service. Excused and transferred calls are not opportunities.';
+  var BR_SAYS_TIP = 'BOOKED ÷ opportunities, as Broccoli reports it.';
+  var BR_ACU_TIP = 'Broccoli opportunities with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone number, created on the call date through 7 days after. Only counts calls from the date each brand’s Acumatica data starts. Each Acumatica booking counts once. PDQ and Dan’s Doors aren’t in Acumatica.';
+  function loadBroc(brands) {
+    brands = brands || S.brands;
+    var k = [S.start, S.end, brands.join('|')].join('~');
+    if (!BRC[k]) { BRC[k] = CFG.broccoli({ start: S.start, end: S.end, brands: brands.length ? brands : null }); BRC[k].catch(function () { delete BRC[k]; }); }
+    return BRC[k];
+  }
+  function brPct(a, b) { return b ? (100 * a / b).toFixed(1) + '%' : '—'; }
+  // Under half of Broccoli's bookings have any Acumatica record for that phone: the Acumatica number isn't trustworthy yet.
+  function brLow(r) { return (+r.acu_bro_booked || 0) >= 20 && (+r.acu_known || 0) / (+r.acu_bro_booked) < 0.5; }
+  function brAcu(r) {
+    if (!r.in_acu) return '<span class="mut" style="font-size:12px">Not in Acumatica</span>';
+    if (!+r.acu_opps) return '<span class="mut" style="font-size:12px">No Acumatica data yet</span>';
+    return brPct(r.acu_booked, r.acu_opps) + (brLow(r) ? ' <span title="Most of Broccoli’s bookings here have no Acumatica record for that phone number, so this rate is under review." style="color:#9A6A00;cursor:help">⚠</span>' : '');
+  }
+  function brGap(r) {
+    if (!r.in_acu || !+r.acu_opps || brLow(r)) return '<td class="num mut">—</td>';
+    var g = 100 * (+r.acu_booked) / r.acu_opps - 100 * (+r.acu_bro_booked) / r.acu_opps;
+    return '<td class="num" style="font-weight:600;color:' + (g <= -20 ? '#A8441A' : g <= -5 ? '#9A6A00' : '#1F5A41') + '">' + (g > 0 ? '+' : '') + g.toFixed(1) + ' pts</td>';
+  }
+  function vBroccoli(tok) {
+    setMain(crumb([['Broccoli AI']]) + '<div id="brwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
+    loadBroc().then(function (r) { if (tok !== T) return; drawBroc(r || {}); })
+      .catch(function (e) { if (tok === T && $('brwrap')) $('brwrap').innerHTML = errBox(e); });
+  }
+  function drawBroc(r) {
+    var el = $('brwrap'); if (!el) return;
+    var o = r.overall || {}, rows = r.by_brand || [], locs = r.by_location || [];
+    var h = '<div class="oq-card"><h2 class="ttl">Broccoli AI: Calls Answered and What Actually Booked</h2><p class="sub">' + fdate(S.start) + ' – ' + fdate(S.end) +
+      (r.location ? ' · ' + esc(r.location) : '') + ' · Broccoli’s own results next to the bookings in Acumatica. Data through ' + (r.thru ? fdate(String(r.thru).slice(0, 10)) : '—') + ', from Broccoli’s call exports.</p>';
+    if (!o.calls) { el.innerHTML = h + '<p class="mut" style="margin-top:12px">No Broccoli calls in this range.</p></div>'; return; }
+    h += '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">' +
+      dTile('Calls answered', fmt(o.calls), fmt(o.transferred) + ' transferred · ' + fmt(o.excused) + ' excused', '', 'Every call Broccoli’s AI answered in this range.') +
+      dTile('Opportunities', fmt(o.opps), 'callers who wanted service', '', BR_OPP_TIP) +
+      dTile('Broccoli says booked', brPct(o.bro_booked, o.opps), fmt(o.bro_booked) + ' calls', '', BR_SAYS_TIP) +
+      dTile('Booked in Acumatica', brPct(o.acu_booked, o.acu_opps), fmt(o.acu_booked) + ' of ' + fmt(o.acu_opps) + ' opportunities', '', BR_ACU_TIP) + '</div></div>';
+    h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Gap = Booked in Acumatica minus what Broccoli says, on the same calls. ⚠ = most of Broccoli’s bookings have no Acumatica record, so that rate is under review.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
+      '<th>Calls' + itip('Every call Broccoli answered.') + '</th><th>Opportunities' + itip(BR_OPP_TIP) + '</th><th>Broccoli says booked' + itip(BR_SAYS_TIP) + '</th>' +
+      '<th>Booked in Acumatica' + itip(BR_ACU_TIP) + '</th><th>Gap' + itip('Booked in Acumatica minus Broccoli’s booked rate, both on the opportunities inside the Acumatica window. Negative = Broccoli reports more bookings than Acumatica shows.') + '</th>' +
+      '<th>Transferred' + itip('Calls Broccoli handed to a person.') + '</th><th>Excused' + itip('Calls Broccoli set aside: no conversation, wrong number, callback or billing requests and similar.') + '</th></tr></thead><tbody>' +
+      rows.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td><td class="num">' + fmt(b.calls) + '</td><td class="num">' + fmt(b.opps) + '</td><td class="num">' + brPct(b.bro_booked, b.opps) + '</td><td class="num" style="font-weight:600">' + brAcu(b) + '</td>' + brGap(b) + '<td class="num">' + fmt(b.transferred) + '</td><td class="num">' + fmt(b.excused) + '</td></tr>'; }).join('') +
+      '</tbody></table></div></div>';
+    if (locs.length > 1) h += '<div class="oq-card"><h2 class="ttl">By Location</h2><p class="sub">Same measures, by Broccoli location.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th><th>Calls</th><th>Opportunities' + itip(BR_OPP_TIP) + '</th><th>Broccoli says booked' + itip(BR_SAYS_TIP) + '</th><th>Booked in Acumatica' + itip(BR_ACU_TIP) + '</th><th>Transferred</th><th>Excused</th></tr></thead><tbody>' +
+      locs.map(function (l) { return '<tr><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td><td class="num">' + fmt(l.calls) + '</td><td class="num">' + fmt(l.opps) + '</td><td class="num">' + brPct(l.bro_booked, l.opps) + '</td><td class="num">' + brAcu(l) + '</td><td class="num">' + fmt(l.transferred) + '</td><td class="num">' + fmt(l.excused) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    var tags = r.tags || [], tagList = function (k, ttl, sub) {
+      var t = tags.filter(function (x) { return x.k === k; }).slice(0, 10), mx = t.length ? t[0].n : 1;
+      return '<div class="oq-card" style="flex:1 1 320px;min-width:0"><h2 class="ttl">' + ttl + '</h2><p class="sub">' + sub + '</p>' + (t.length ? t.map(function (x) {
+        return '<div style="display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px"><span style="flex:0 0 46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(String(x.tag).replace(/_/g, ' ')) + '</span><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(3, Math.round(100 * x.n / mx)) + '%"></span></span><span class="num" style="width:52px;text-align:right">' + fmt(x.n) + '</span></div>'; }).join('') : '<p class="mut">None in this range.</p>') + '</div>';
+    };
+    h += '<div class="row" style="align-items:flex-start">' + tagList('unbooked', 'Why Opportunities Didn’t Book', 'Broccoli’s tags on UNBOOKED calls. A call can have more than one tag.') + tagList('excused', 'Why Calls Were Excused', 'Broccoli’s tags on EXCUSED calls.') + '</div>';
+    var calls = r.calls || [];
+    h += '<div class="oq-card"><h2 class="ttl">Latest Broccoli Calls</h2><p class="sub">The ' + fmt(calls.length) + ' most recent calls in this range. “In Acumatica” shows only for opportunities inside the Acumatica window.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>When</th><th>Location</th><th>Customer</th><th>Broccoli status</th><th>In Acumatica' + itip('Yes = a booked Acumatica opportunity for this phone within 7 days of the call.') + '</th><th>Summary</th><th></th></tr></thead><tbody>' +
+      calls.map(function (c) {
+        var st = String(c.status || ''), col = /^BOOKED/.test(st) ? '#1F5A41' : /UNBOOKED/.test(st) ? '#A8441A' : '#56605B';
+        return '<tr><td style="white-space:nowrap">' + esc(new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(c.location || c.brand || '') + '</td><td>' + esc(c.name || '') + '<div class="mut" style="font-size:11.5px">' + esc(c.phone ? '(' + c.phone.slice(0, 3) + ') ' + c.phone.slice(3, 6) + '-' + c.phone.slice(6) : '') + '</div></td>' +
+          '<td style="font-weight:600;color:' + col + '">' + esc(st.charAt(0) + st.slice(1).toLowerCase()) + '</td><td>' + (c.acu === true ? '<span style="color:#1F5A41;font-weight:600">Yes</span>' : c.acu === false ? '<span style="color:#A8441A">No</span>' : '<span class="mut">—</span>') + '</td>' +
+          '<td style="min-width:260px;font-size:12.5px">' + esc(c.summary || '') + '</td><td>' + (c.rec ? '<a href="' + esc(c.rec) + '" target="_blank" rel="noopener" style="color:#2F7D5B;font-weight:600;white-space:nowrap">Listen ›</a>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    el.innerHTML = h;
+  }
+  // Brand page card (Becky 12/8)
+  function fillBrocCard(brand, tok) {
+    var el = $('fbroc'); if (!el || !CFG.broccoli) return;
+    loadBroc([brand]).then(function (r) {
+      if (tok !== T || !$('fbroc')) return;
+      var o = (r || {}).overall || {}; if (!o.calls) { el.innerHTML = ''; return; }
+      var b = ((r || {}).by_brand || [])[0] || o;
+      el.innerHTML = '<div class="oq-card click" data-tgo="broccoli" role="link" tabindex="0" title="Open Broccoli AI" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">' +
+        '<div style="font-weight:600">Broccoli AI' + itip('Calls Broccoli’s AI answered for this ' + W_BRAND.toLowerCase() + ', and how many actually booked in Acumatica. ' + BR_ACU_TIP) + '</div>' +
+        '<div><span class="mut" style="font-size:12px">Calls</span> <b class="num">' + fmt(o.calls) + '</b></div>' +
+        '<div><span class="mut" style="font-size:12px">Opportunities</span> <b class="num">' + fmt(o.opps) + '</b></div>' +
+        '<div><span class="mut" style="font-size:12px">Broccoli says booked</span> <b class="num">' + brPct(o.bro_booked, o.opps) + '</b></div>' +
+        '<div><span class="mut" style="font-size:12px">Booked in Acumatica</span> <b class="num">' + brAcu(b) + '</b></div>' +
+        '<span class="go" aria-hidden="true" style="margin-left:auto">↗</span></div>';
+    }).catch(function () { if ($('fbroc')) $('fbroc').innerHTML = ''; });
   }
   // ---------- Booking lead time (Rob 11/17) ----------
   // Business days (Mon–Fri) from the day a service order was booked in Acumatica to its first scheduled appointment.
@@ -1019,7 +1101,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<div class="oq-card" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:14px">' + (kind === 'brand' ? bbadge(name).replace('26px;height:26px', '44px;height:44px').replace('10.5px', '15px') : avatar(name, 44)) +
       '<div><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.025em">' + esc(kind === 'brand' ? name : name) + '</h1><div class="mut" style="font-size:12.5px">' + fdate(S.start) + ' – ' + fdate(S.end) + ' vs the ' + daysBetween(S.start, S.end) + ' days before</div></div></div>' +
       '<div class="row"><button class="sel" data-callsfor="' + kind + '">All calls →</button><button class="sel btnd" data-ask="' + esc(kind === 'brand' ? 'What should we focus on at ' + name + ' this week?' : 'How should we coach ' + name + ' this week?') + '">Ask about ' + esc(title) + '</button></div></div>' +
-      (kind === 'brand' && DASHON() ? '<div id="dphone">' + skel(110, 1) + '</div><div id="dbook">' + skel(110, 1) + '</div><div class="oq-card" id="fsteps" style="display:none">' + skel(18, 9) + '</div><div class="oq-card" id="fmood" style="display:none">' + skel(30, 4) + '</div><div class="oq-card" id="dtrend">' + skel(180, 1) + '</div><div class="oq-card" id="dcsr">' + skel(30, 8) + '</div>' : '') +
+      (kind === 'brand' && DASHON() ? '<div id="dphone">' + skel(110, 1) + '</div><div id="dbook">' + skel(110, 1) + '</div>' + (CFG.broccoli && ROLE !== 'viewer' && CFG.portalRole !== 'coach' ? '<div id="fbroc"></div>' : '') + '<div class="oq-card" id="fsteps" style="display:none">' + skel(18, 9) + '</div><div class="oq-card" id="fmood" style="display:none">' + skel(30, 4) + '</div><div class="oq-card" id="dtrend">' + skel(180, 1) + '</div><div class="oq-card" id="dcsr">' + skel(30, 8) + '</div>' : '') +
       '<div class="ai" id="why"><div class="click" data-whytog="1" role="button" tabindex="0" aria-expanded="false" style="display:flex;gap:10px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2F7D5B" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg><b>Why ' + esc(title) + ' is trending this way</b><span class="mut" style="margin-left:auto;font-size:12.5px">Show</span><svg id="whychev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2F7D5B" stroke-width="2" style="transition:transform .15s" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div><div class="md" style="margin-top:10px;display:none"><span class="dots"><span></span><span></span><span></span></span> <span class="mut">Reading this period’s calls…</span></div></div>' +
       (kind === 'csr' ? '<div id="fcoach"></div>' : '') +
       '<div id="fk" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))' + (kind === 'brand' && DASHON() ? ';display:none' : '') + '">' + skel(90, 1).repeat(4) + '</div>' +
@@ -1031,6 +1113,7 @@ export function mountOpsisQA(ROOT, cfg) {
       // Becky 11/24: recent calls go at the bottom of the CSR page (and so at the bottom of its export).
       (kind === 'csr' ? '<div class="oq-card" id="fcalls">' + skel(50, 5) + '</div>' : ''));
     var brand = kind === 'brand' ? name : null, agent = kind === 'csr' ? name : null;
+    if (kind === 'brand') fillBrocCard(name, tok);
     focusEff(tok, kind, brand, agent); focusMood(tok, kind, brand, agent);
     if (kind === 'brand' && DASHON()) { DASH.open = null; loadDash([brand]).then(function (d) { if (tok !== T) return; DASH.d = d || {}; drawDash(); })
       .catch(function () { ['dphone', 'dbook', 'dtrend', 'dcsr'].forEach(function (id) { var x = $(id); if (x) x.remove(); }); var k = $('fk'); if (k) k.style.display = ''; }); }
@@ -6446,7 +6529,7 @@ export function mountOpsisQA(ROOT, cfg) {
       if (!okv) S.view = CFG.csrPhone && (S.view === 'overview' || !HUBON) ? 'myphone' : HUBON ? 'hub' : PR.allowed ? 'practice' : 'csrnone';
     }
     T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK && !MGR) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
-    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
+    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, broccoli: vBroccoli, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];
     if (gk && CFG.features && !(FEAT && FEAT[gk])) {
       if (!FEAT) { setMain('<div class="oq-card">' + skel(30, 4) + '</div>'); featLoad().then(function () { if (tok === T) render(); }); return; }

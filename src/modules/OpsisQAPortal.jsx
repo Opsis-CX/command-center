@@ -389,6 +389,12 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) { const e = new Error(error.message || 'Could not load booking lead time.'); e.status = 400; throw e }
         return data
       },
+      // Broccoli AI (Becky 12/8): RPC qa_broccoli_report with the user's own session (same access + brand lock; GMs = their location).
+      broccoli: csrSelf ? null : async ({ start, end, brands }) => {
+        const { data, error } = await supabase.rpc('qa_broccoli_report', { p_client: clientId || me.client, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null })
+        if (error) { const e = new Error(error.message || 'Could not load Broccoli results.'); e.status = 400; throw e }
+        return data
+      },
       // Workforce (Erlang C) and AI Speed to Lead, scoped to this login's client through opsis-portal-ops.
       mountExt: (kind, el, pick = {}) => {
         if (kind === 'myphone' && phoneRef.current) { const ph = phoneRef.current; ph.show(el); return () => ph.park() }
