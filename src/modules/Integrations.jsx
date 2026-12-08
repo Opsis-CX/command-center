@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { Link } from 'react-router-dom'
 
 // ============================================================
 // 🔌 Integrations (Configuration, staging 2026-11-23)
@@ -25,6 +26,8 @@ const ago = (ts) => {
 }
 const ACTION = { connected: 'connected', updated: 'updated', tested: 'tested', removed: 'removed', requested: 'asked for' }
 
+const TELEPHONY = 'Contact center & telephony'
+
 export default function Integrations() {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
@@ -46,7 +49,9 @@ export default function Integrations() {
   }, [])
   useEffect(() => { load() }, [load])
 
-  const catalog = data?.catalog || []
+  // 12/8 (Brittney): phone systems are set up in Admin settings › Integrations › Connect your calls, so the
+  // "Contact center & telephony" tools (and any connection to them) don't show on this page. Nothing is deleted.
+  const catalog = (data?.catalog || []).filter(c => c.category !== TELEPHONY)
   const byKey = useMemo(() => Object.fromEntries(catalog.map(c => [c.key, c])), [catalog])
   const cats = useMemo(() => ['All', ...[...new Set(catalog.map(c => c.category))]], [catalog])
   const shown = catalog.filter(c => (cat === 'All' || c.category === cat) &&
@@ -108,7 +113,7 @@ export default function Integrations() {
   )
   if (!data) return <div style={{ maxWidth: 960 }}><h1 className="page-title">🔌 Integrations</h1><div className="card">Loading…</div></div>
 
-  const conns = data.connections || []
+  const conns = (data.connections || []).filter(x => (data.catalog || []).find(c => c.key === x.provider)?.category !== TELEPHONY)
   const can = data.can || { connect: true, edit: true, remove: true, log: true }   // 12/4: separate boxes
   const def = edit ? byKey[edit.provider] : null
 
@@ -116,6 +121,7 @@ export default function Integrations() {
     <div style={{ maxWidth: 1040 }}>
       <h1 className="page-title">🔌 Integrations</h1>
       <p className="page-sub">Connect the tools your team already uses so Command Center can pull live numbers, reports and records from them. Keys are stored encrypted and only the last few characters are ever shown — not even admins can read them back.</p>
+      <p className="page-sub" style={{ fontSize: 12.5 }}>Phone systems (Five9, Twilio, LightSpeed and others) are connected in <Link to="/w/connect">Connect your calls</Link>.</p>
       {err && <div className="card" style={{ color: '#B4261F' }}>{err}</div>}
 
       {/* ---------- connected ---------- */}
