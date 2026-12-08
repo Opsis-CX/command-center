@@ -59,12 +59,14 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
     // a task belongs to the client of its client project when it has one (old "GarageCo: Web Leads" tasks → GarageCo › Web Leads)
     const projClient = Object.fromEntries(projects.filter(p => p.client_id).map(p => [p.id, p.client_id]))
     const groupOf = (t) => projClient[t.client_project_id] || t.client_id
+    const boardIds = new Set(projects.filter(p => !p.client_id && !p.deleted_at).map(p => p.id))
     for (const c of realClients) {
       const ct = tasks.filter(t => groupOf(t) === c.id)
       const cps = projects.filter(p => p.client_id === c.id && !p.deleted_at)
       if (!ct.length && !cps.length) continue
       const rows = cps.map(p => { const list = ct.filter(t => t.client_project_id === p.id); return { key: p.id, kind: 'cproject', project: p, name: p.name, color: p.color, client: c.name, list, ...stat(list) } })
-      const loose = ct.filter(t => !t.client_project_id)
+      // tasks already filed on an internal board (e.g. App Fixes, Account Management) count there, not in "All other <client> tasks"
+      const loose = ct.filter(t => !t.client_project_id && !(cps.length && t.project_id && boardIds.has(t.project_id)))
       if (loose.length || !cps.length) rows.push({ key: 'client:' + c.id, kind: 'loose', clientId: c.id, name: cps.length ? `All other ${c.name} tasks` : `All ${c.name} tasks`, color: '#94A3B8', client: c.name, list: loose, ...stat(loose) })
       out.push({ key: c.id, name: c.name, clientId: c.id, rows })
     }
