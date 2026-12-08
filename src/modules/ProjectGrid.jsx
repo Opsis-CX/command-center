@@ -190,70 +190,78 @@ function CardsView({ groups, profiles, more, flipMore, onOpen, onEdit, onExport,
       const list = g.rows.flatMap(r => r.list)
       const done = g.rows.reduce((n, r) => n + r.done, 0), total = g.rows.reduce((n, r) => n + r.total, 0), over = g.rows.reduce((n, r) => n + r.over, 0)
       const people = [...new Set(g.rows.flatMap(r => r.people))]
-      cards.push({ key: g.key, name: g.name, color: '#0E5E6F', sub: 'Client', done, total, over, people, pct: total ? Math.round(done / total * 100) : 0,
+      cards.push({ section: 'Clients', key: g.key, name: g.name, color: '#0E5E6F', sub: 'Client', done, total, over, people, pct: total ? Math.round(done / total * 100) : 0,
         open: 'client:' + g.clientId, breakdown: g.rows.length > 1 || g.rows.some(r => r.kind === 'cproject') ? g.rows : null, exportRow: { name: g.name, list, kind: 'loose' } })
     } else {
       for (const r of g.rows) {
         const ac = {}; r.list.forEach(t => { if (t.area_id) ac[t.area_id] = ac[t.area_id] || { total: 0, done: 0 }; if (t.area_id) { ac[t.area_id].total++; if (t.status === 'done') ac[t.area_id].done++ } })
         const areaRows = Object.entries(ac).map(([id, v]) => ({ key: id, name: areaName[id] || 'Area', done: v.done, total: v.total, over: null }))
-        cards.push({ key: r.key, name: r.name, color: r.color, sub: g.name === 'Personal' ? 'Personal board' : 'Internal board', desc: r.project?.description, done: r.done, total: r.total, over: r.over, people: r.people, pct: r.pct,
+        cards.push({ section: g.name === 'Personal' ? 'Personal boards' : 'Internal boards', key: r.key, name: r.name, color: r.color, sub: g.name === 'Personal' ? 'Personal board' : 'Internal board', desc: r.project?.description, done: r.done, total: r.total, over: r.over, people: r.people, pct: r.pct,
           open: r.key, project: r.project, areaRows: areaRows.length ? areaRows : null, exportRow: r })
       }
     }
   }
   if (!cards.length) return <div className="card page-sub" style={{ padding: 24 }}>Nothing matches.</div>
+  const clamp = (n) => ({ display: '-webkit-box', WebkitLineClamp: n, WebkitBoxOrient: 'vertical', overflow: 'hidden' })
+  const sections = ['Clients', 'Internal boards', 'Personal boards'].map(name => ({ name, cards: cards.filter(c => c.section === name) })).filter(x => x.cards.length)
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, alignItems: 'start' }}>
-      {cards.map(c => {
-        const open = more.has(c.key), rows = c.breakdown || c.areaRows
-        return (
-          <div key={c.key} className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }} onClick={() => onOpen && onOpen(c.open)}>
-              <span style={{ width: 10, height: 10, borderRadius: '50%', background: c.color || '#94A3B8', flexShrink: 0, marginTop: 6 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 600 }}>{c.name}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{c.sub}</div>
-                {c.desc && <div style={{ fontSize: 12, color: 'var(--ink-soft)', lineHeight: 1.5, marginTop: 2 }}>{c.desc}</div>}
-              </div>
-              <span style={{ display: 'flex' }} onClick={e => e.stopPropagation()}>
-                {onEdit && c.project && <button type="button" title="Edit" aria-label={'Edit ' + c.name} onClick={() => onEdit(c.project.id)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 13, padding: 4 }}>✎</button>}
-                <button type="button" title="Export CSV" aria-label={'Export ' + c.name + ' as CSV'} onClick={() => onExport(c.exportRow)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--accent)', fontSize: 13, padding: 4 }}>⬇</button>
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-soft)' }}><span>{c.done} of {c.total} complete</span><span>{c.pct}%</span></div>
-            <div style={{ height: 5, background: 'var(--line)', borderRadius: 3, overflow: 'hidden' }}><div style={{ height: '100%', width: c.pct + '%', background: c.pct === 100 ? 'var(--passed)' : 'var(--accent)' }} /></div>
-            <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--ink-soft)' }}>
-              <span>{c.total} task{c.total === 1 ? '' : 's'}</span>
-              {c.over > 0 && <span style={{ color: 'var(--failed)' }}>⚠ {c.over} overdue</span>}
-            </div>
-            {c.people.length > 0 && <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}><span style={{ fontSize: 11, color: 'var(--ink-soft)', marginRight: 4 }}>Members:</span><AvatarStack ids={c.people} profiles={profiles} size={22} /></div>}
-            {rows && (
-              <>
-                <button type="button" onClick={() => flipMore(c.key)} aria-expanded={open}
-                  style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', font: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--accent)', cursor: 'pointer' }}>
-                  {open ? 'View less ▴' : `View more ▾ (${c.breakdown ? rows.length + ' project' + (rows.length === 1 ? '' : 's') : 'by task area'})`}
-                </button>
-                {open && (
-                  <div style={{ display: 'grid', gap: 6, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
-                    {rows.map(r => {
-                      const pct = r.total ? Math.round(r.done / r.total * 100) : 0
-                      return (
-                        <div key={r.key} onClick={() => c.breakdown && onOpen && onOpen(r.key)} style={{ display: 'grid', gap: 4, cursor: c.breakdown ? 'pointer' : 'default' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5 }}>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>{r.color && <span style={{ width: 7, height: 7, borderRadius: '50%', background: r.color, flexShrink: 0 }} />}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span></span>
-                            <span style={{ color: 'var(--ink-soft)', whiteSpace: 'nowrap' }}>{r.done}/{r.total}{r.over ? <span style={{ color: 'var(--failed)' }}> · {r.over} overdue</span> : ''}</span>
-                          </div>
-                          <div style={{ height: 4, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}><div style={{ height: '100%', width: pct + '%', background: 'var(--accent)' }} /></div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </>
-            )}
+    <div style={{ display: 'grid', gap: 22 }}>
+      {sections.map(sec => (
+        <section key={sec.name} style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '8px 14px', borderRadius: 10, background: 'var(--sidebar-bg, var(--sidebar))', color: '#FFFFFF' }}>
+            <b style={{ fontSize: 14 }}>{sec.name}</b><span style={{ fontSize: 12.5, color: 'rgba(255,255,255,.78)' }}>{sec.cards.length}</span>
           </div>
-        )
-      })}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14, alignItems: 'start' }}>
+            {sec.cards.map(c => {
+              const open = more.has(c.key), rows = c.breakdown || c.areaRows
+              return (
+                <div key={c.key} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 168, boxSizing: 'border-box' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: c.color || '#94A3B8', flexShrink: 0, marginTop: 6 }} />
+                    <button type="button" onClick={() => onOpen && onOpen(c.open)} title={c.desc || c.name}
+                      style={{ flex: 1, minWidth: 0, border: 0, background: 'none', padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer', color: 'inherit' }}>
+                      <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, ...clamp(1) }}>{c.name}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-soft)', lineHeight: 1.4, minHeight: 17, ...clamp(1) }}>{c.desc || c.sub}</div>
+                    </button>
+                    <span style={{ display: 'flex', flexShrink: 0 }}>
+                      {onEdit && c.project && <button type="button" title="Edit" aria-label={'Edit ' + c.name} onClick={() => onEdit(c.project.id)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 13, padding: 4 }}>✎</button>}
+                      <button type="button" title="Export CSV" aria-label={'Export ' + c.name + ' as CSV'} onClick={() => onExport(c.exportRow)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--accent)', fontSize: 13, padding: 4 }}>⬇</button>
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-soft)' }}><span>{c.done} of {c.total} complete</span><span>{c.pct}%</span></div>
+                  <div style={{ height: 5, background: 'var(--line)', borderRadius: 3, overflow: 'hidden' }}><div style={{ height: '100%', width: c.pct + '%', background: c.pct === 100 ? 'var(--passed)' : 'var(--accent)' }} /></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--ink-soft)', marginTop: 'auto', minHeight: 26 }}>
+                    <span>{c.total} task{c.total === 1 ? '' : 's'}{c.over > 0 && <span style={{ color: 'var(--failed)', fontWeight: 600 }}> · {c.over} overdue</span>}</span>
+                    {c.people.length > 0 && <AvatarStack ids={c.people} profiles={profiles} size={22} />}
+                  </div>
+                  {rows && (
+                    <button type="button" onClick={() => flipMore(c.key)} aria-expanded={open}
+                      style={{ border: 0, borderTop: '1px solid var(--line)', background: 'none', padding: '8px 0 0', font: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--accent)', cursor: 'pointer', textAlign: 'left' }}>
+                      {open ? 'View less ▴' : `View more ▾ · ${c.breakdown ? rows.length + ' project' + (rows.length === 1 ? '' : 's') : 'by task area'}`}
+                    </button>
+                  )}
+                  {rows && open && (
+                    <div style={{ display: 'grid', gap: 7 }}>
+                      {rows.map(r => {
+                        const pct = r.total ? Math.round(r.done / r.total * 100) : 0
+                        return (
+                          <div key={r.key} onClick={() => c.breakdown && onOpen && onOpen(r.key)} style={{ display: 'grid', gap: 3, cursor: c.breakdown ? 'pointer' : 'default' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5 }}>
+                              <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>{r.color && <span style={{ width: 7, height: 7, borderRadius: '50%', background: r.color, flexShrink: 0 }} />}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span></span>
+                              <span style={{ color: 'var(--ink-soft)', whiteSpace: 'nowrap' }}>{r.done}/{r.total}{r.over ? <span style={{ color: 'var(--failed)' }}> · {r.over}</span> : ''}</span>
+                            </div>
+                            <div style={{ height: 4, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}><div style={{ height: '100%', width: pct + '%', background: 'var(--accent)' }} /></div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }
