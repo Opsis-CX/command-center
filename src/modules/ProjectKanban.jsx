@@ -43,12 +43,15 @@ export default function ProjectKanban({ activeProject, setActiveProject, onOpenT
   }, [])
 
   const q = search.trim().toLowerCase()
+  const boardDefault = projects.some(p => p.id === activeProject && !p.client_id) ? activeProject : ''
   const myTaskIds = new Set(taskAssignees.filter(a => a.profile_id === userId).map(a => a.task_id))
   const allVisible = myVisibleTasks()
   const mineCount = allVisible.filter(t => myTaskIds.has(t.id)).length
   const tasks = allVisible
     .filter(t => !mineOnly || myTaskIds.has(t.id))
-    .filter(t => activeProject === 'all' || t.project_id === activeProject)
+    // 12/8: from the Projects list a row can be a board, a client project (tasks.client_project_id) or "All <client> tasks"
+    .filter(t => activeProject === 'all' || t.project_id === activeProject || t.client_project_id === activeProject
+      || (String(activeProject).startsWith('client:') && t.client_id === String(activeProject).slice(7) && !t.client_project_id))
     .filter(t => {
       if (!q) return true
       const proj = projects.find(p => p.id === t.project_id)
@@ -74,11 +77,12 @@ export default function ProjectKanban({ activeProject, setActiveProject, onOpenT
       {/* project filter pills */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
         <Pill active={activeProject === 'all'} onClick={() => setActiveProject('all')}>All projects</Pill>
-        {myProjects.map(p => (
+        {myProjects.filter(p => !p.client_id || p.id === activeProject).map(p => (
           <Pill key={p.id} active={activeProject === p.id} onClick={() => setActiveProject(p.id)}>{p.name}</Pill>
         ))}
+        {String(activeProject).startsWith('client:') && <Pill active onClick={() => {}}>Tasks with no project</Pill>}
         {onAddTask && (
-          <button onClick={() => onAddTask(undefined, activeProject === 'all' ? '' : activeProject)}
+          <button onClick={() => onAddTask(undefined, boardDefault)}
             className="btn btn-primary" style={{ marginLeft: 'auto' }}>+ Add task</button>
         )}
       </div>
@@ -117,7 +121,7 @@ export default function ProjectKanban({ activeProject, setActiveProject, onOpenT
                   )
                 })}
                 {onAddTask && (
-                  <button onClick={() => onAddTask(col.key, activeProject === 'all' ? '' : activeProject)}
+                  <button onClick={() => onAddTask(col.key, boardDefault)}
                     style={{ width: '100%', padding: 7, border: '1px dashed var(--line)', borderRadius: 8, background: 'transparent', cursor: 'pointer', fontSize: 12, color: 'var(--ink-soft)', fontFamily: 'inherit', marginTop: 4 }}>
                     + Add task
                   </button>

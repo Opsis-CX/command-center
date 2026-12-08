@@ -12,7 +12,7 @@ import { PROJECT_COLORS } from './projectHelpers'
 // ============================================================
 
 export default function ProjectModal({ projectId, onClose }) {
-  const { projects, projectMembers, profiles, userId, isAdmin, refresh } = useProjectsData()
+  const { projects, projectMembers, profiles, userId, isAdmin, refresh, clients = [] } = useProjectsData()
   const existing = projectId ? projects.find(p => p.id === projectId) : null
   // Only an admin or the project's owner (creator) may delete it.
   const canDelete = !!projectId && (isAdmin || existing?.created_by === userId)
@@ -21,6 +21,9 @@ export default function ProjectModal({ projectId, onClose }) {
   const [description, setDescription] = useState('')
   const [color, setColor] = useState(PROJECT_COLORS[0])
   const [members, setMembers] = useState([])
+  // 12/8: what kind of project — an internal board, a personal board, or a client's project (shows under that client)
+  const [kind, setKind] = useState('board')
+  const [clientId, setClientId] = useState('')
   const [busy, setBusy] = useState(false)
   const [nameError, setNameError] = useState(false)
 
@@ -29,6 +32,8 @@ export default function ProjectModal({ projectId, onClose }) {
       setName(existing.name || '')
       setDescription(existing.description || '')
       setColor(existing.color || PROJECT_COLORS[0])
+      setKind(existing.client_id ? 'client' : existing.is_personal ? 'personal' : 'board')
+      setClientId(existing.client_id || '')
       setMembers(projectMembers.filter(m => m.project_id === projectId).map(m => m.profile_id))
     } else {
       // default: creator is a member
@@ -42,8 +47,10 @@ export default function ProjectModal({ projectId, onClose }) {
 
   async function save() {
     if (!name.trim()) { setNameError(true); return }
+    if (kind === 'client' && !clientId) { window.alert('Pick the client this project is for.'); return }
     setBusy(true)
-    const data = { name: name.trim(), description: description.trim() || null, color }
+    const data = { name: name.trim(), description: description.trim() || null, color,
+      client_id: kind === 'client' ? clientId : null, is_personal: kind === 'personal' }
 
     let id = projectId
     if (projectId) {
@@ -107,6 +114,21 @@ export default function ProjectModal({ projectId, onClose }) {
               <label style={lbl}>Project name *</label>
               <input value={name} onChange={e => { setName(e.target.value); setNameError(false) }} placeholder="e.g. Website Redesign" autoFocus
                 style={{ ...inp, borderColor: nameError ? 'var(--failed)' : 'var(--line)' }} />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <label style={lbl}>What is it?</label>
+              <select value={kind} onChange={e => setKind(e.target.value)} style={inp}>
+                <option value="board">Internal board (your team's work)</option>
+                <option value="personal">Personal board (only its members)</option>
+                <option value="client">A client's project</option>
+              </select>
+              {kind === 'client' && (
+                <select value={clientId} onChange={e => setClientId(e.target.value)} style={{ ...inp, marginTop: 6 }} aria-label="Client">
+                  <option value="">— Which client? —</option>
+                  {clients.filter(c => !c.archived_at && !c.is_internal).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
