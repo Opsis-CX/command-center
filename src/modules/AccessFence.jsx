@@ -52,7 +52,7 @@ export default function AccessFence() {
       supabase.from('profiles').select('id, full_name, job_title').eq('is_active', true).is('client_id', null).order('full_name'),
       supabase.from('access_assignments').select('profile_id, access_roles(is_owner, archived_at)'),
       supabase.from('access_fence').select('*'),
-      supabase.from('clients').select('id, name').order('name'),
+      supabase.from('clients').select('id, name').is('archived_at', null).order('name'),   // same list as the Clients tab (archived ones drop off)
       supabase.from('projects').select('id, name, client_id').is('deleted_at', null).order('name'),
       supabase.rpc('my_fence'),
       supabase.from('clients').select('id, name, portal_name').not('portal_name', 'is', null).neq('id', OPSIS_WS).order('portal_name'),
