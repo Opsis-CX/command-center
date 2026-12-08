@@ -176,7 +176,8 @@ export default function Clients() {
       caps: cp.data || [], reminders: rm.data || [], documents: dc.data || [], contracts: ct.data || [], contractTemplates: ctp.data || [] })
   }, [])
   useEffect(() => { if (finMgr) loadFinance() }, [finMgr, loadFinance])
-  useEffect(() => { load().then(cs => setSel(s => s || cs[0]?.id || INTERNAL)) }, [load])
+  // 12/8: /clients?client=<id> opens that client (the ✎ on "All <client> tasks" in Project Management)
+  useEffect(() => { const want = new URLSearchParams(window.location.search).get('client'); load().then(cs => setSel(s => s || (want && cs.some(c => c.id === want) ? want : null) || cs[0]?.id || INTERNAL)) }, [load])
 
   useEffect(() => {
     if (!finMgr) { setInvoicing({}); return }

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useProjectsData } from './projectsData'
 import { AvatarStack, SearchBox } from './projectBits'
 import { exportProject, downloadCSV } from './projectCsv'
@@ -20,6 +21,9 @@ const sel = { height: 38, border: '1px solid var(--line)', borderRadius: 9, padd
 
 export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject }) {
   const { myVisibleProjects, tasks, projectMembers, profiles, clients, taskAssignees, timeEntries, areas = [], userId, projects } = useProjectsData()
+  const navigate = useNavigate()
+  // ✎ on a project opens the project form; on "All <client> tasks" / a client card it opens that client on the Clients page
+  const editRow = (r) => r.project ? onEditProject && onEditProject(r.project.id) : r.clientId && navigate('/clients?client=' + r.clientId)
   const [search, setSearch] = useState('')
   const [fClient, setFClient] = useState('')
   const [fArea, setFArea] = useState('')
@@ -124,7 +128,7 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
         {onNewProject && <button className="btn btn-primary" onClick={() => onNewProject()}>+ New Project</button>}
       </div>
 
-      {view === 'cards' && <CardsView groups={shown} profiles={profiles} more={more} flipMore={flipMore} onOpen={onOpenProject} onEdit={onEditProject} onExport={exportRow} areaName={areaName} />}
+      {view === 'cards' && <CardsView groups={shown} profiles={profiles} more={more} flipMore={flipMore} onOpen={onOpenProject} onEdit={editRow} onExport={exportRow} areaName={areaName} />}
       {view === 'list' && <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <div style={{ minWidth: 1000 }}>
           <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 12, padding: '11px 18px', borderBottom: '1px solid var(--line)', background: 'var(--canvas)' }}>
@@ -166,7 +170,7 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
                     <span style={{ fontWeight: 600, color: r.over ? 'var(--failed)' : 'var(--ink-soft)' }}>{r.over}</span>
                     <span>{r.people.length > 0 && <AvatarStack ids={r.people} profiles={profiles} size={22} />}</span>
                     <span style={{ display: 'flex', gap: 4 }} onClick={e => e.stopPropagation()}>
-                      {onEditProject && r.project && <button type="button" title="Edit" aria-label={'Edit ' + r.name} onClick={() => onEditProject(r.project.id)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 14, padding: 6 }}>✎</button>}
+                      <button type="button" title={r.project ? 'Edit' : 'Edit this client'} aria-label={'Edit ' + r.name} onClick={() => editRow(r)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 14, padding: 6 }}>✎</button>
                       <button type="button" title="Export CSV" aria-label={'Export ' + r.name + ' as CSV'} onClick={() => exportRow(r)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--accent)', fontSize: 14, padding: 6 }}>⬇</button>
                     </span>
                   </div>
@@ -191,7 +195,7 @@ function CardsView({ groups, profiles, more, flipMore, onOpen, onEdit, onExport,
       const done = g.rows.reduce((n, r) => n + r.done, 0), total = g.rows.reduce((n, r) => n + r.total, 0), over = g.rows.reduce((n, r) => n + r.over, 0)
       const people = [...new Set(g.rows.flatMap(r => r.people))]
       cards.push({ section: 'Clients', key: g.key, name: g.name, color: '#0E5E6F', sub: 'Client', done, total, over, people, pct: total ? Math.round(done / total * 100) : 0,
-        open: 'client:' + g.clientId, breakdown: g.rows.length > 1 || g.rows.some(r => r.kind === 'cproject') ? g.rows : null, exportRow: { name: g.name, list, kind: 'loose' } })
+        open: 'client:' + g.clientId, clientId: g.clientId, breakdown: g.rows.length > 1 || g.rows.some(r => r.kind === 'cproject') ? g.rows : null, exportRow: { name: g.name, list, kind: 'loose' } })
     } else {
       for (const r of g.rows) {
         const ac = {}; r.list.forEach(t => { if (t.area_id) ac[t.area_id] = ac[t.area_id] || { total: 0, done: 0 }; if (t.area_id) { ac[t.area_id].total++; if (t.status === 'done') ac[t.area_id].done++ } })
@@ -224,7 +228,7 @@ function CardsView({ groups, profiles, more, flipMore, onOpen, onEdit, onExport,
                       <div style={{ fontSize: 12, color: 'var(--ink-soft)', lineHeight: 1.4, minHeight: 17, ...clamp(1) }}>{c.desc || c.sub}</div>
                     </button>
                     <span style={{ display: 'flex', flexShrink: 0 }}>
-                      {onEdit && c.project && <button type="button" title="Edit" aria-label={'Edit ' + c.name} onClick={() => onEdit(c.project.id)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 13, padding: 4 }}>✎</button>}
+                      {onEdit && <button type="button" title={c.project ? 'Edit' : 'Edit this client'} aria-label={'Edit ' + c.name} onClick={() => onEdit(c)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 13, padding: 4 }}>✎</button>}
                       <button type="button" title="Export CSV" aria-label={'Export ' + c.name + ' as CSV'} onClick={() => onExport(c.exportRow)} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--accent)', fontSize: 13, padding: 4 }}>⬇</button>
                     </span>
                   </div>
