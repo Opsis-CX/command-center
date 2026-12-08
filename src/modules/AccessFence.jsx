@@ -76,6 +76,18 @@ export default function AccessFence() {
     return m
   }, [projects])
   const cName = useMemo(() => Object.fromEntries(clients.map(c => [c.id, c.name])), [clients])
+  // 12/8 (Brittney): look like the Clients tab — one row per client with its dropdown. Older "GarageCo: Web Leads"-style
+  // clients (kept as separate clients for invoicing) sit inside their parent's dropdown instead of as their own rows.
+  const { subsOf, isSub } = useMemo(() => {
+    const byName = Object.fromEntries(clients.map(c => [c.name.trim().toLowerCase(), c.id]))
+    const subsOf = {}, isSub = {}
+    clients.forEach(c => {
+      const m = c.name.match(/^(.+?):\s+(.+)$/)
+      const parent = m && byName[m[1].trim().toLowerCase()]
+      if (parent && parent !== c.id) { (subsOf[parent] = subsOf[parent] || []).push({ id: c.id, name: m[2].trim() }); isSub[c.id] = parent }
+    })
+    return { subsOf, isSub }
+  }, [clients])
 
   const toDraft = (f) => f ? { mode: f.mode, client_ids: [...(f.client_ids || [])], project_ids: [...(f.project_ids || [])], internal_all: !!f.internal_all }
     : { mode: 'some', client_ids: [], project_ids: [], internal_all: false }
@@ -103,7 +115,7 @@ export default function AccessFence() {
     if (!f) return 'Nothing picked yet' + wsSummary(f)
     if (f.mode === 'all') return 'Every client and project' + wsSummary(f)
     const names = []
-    ;(f.client_ids || []).forEach(id => names.push(cName[id] || 'Client'))
+    ;(f.client_ids || []).forEach(id => names.push(isSub[id] ? `${cName[isSub[id]] || 'Client'} › ${(cName[id] || '').replace(/^.+?:\s+/, '')}` : (cName[id] || 'Client')))
     const byClient = {}
     ;(f.project_ids || []).forEach(id => { const pr = projects.find(x => x.id === id); if (pr) { const k = pr.client_id || '_none'; byClient[k] = (byClient[k] || 0) + 1 } })
     Object.entries(byClient).forEach(([k, n]) => { if (!(f.client_ids || []).includes(k)) names.push(`${k === '_none' ? 'Internal' : (cName[k] || 'Client')} (${n} project${n === 1 ? '' : 's'})`) })
@@ -113,28 +125,32 @@ export default function AccessFence() {
 
   // ---- editing helpers ----
   const set = (patch) => setDraft(d => ({ ...d, ...patch }))
+  const subIds = (cid) => (subsOf[cid] || []).map(x => x.id)
   const stateOf = (cid) => {
     if (cid === '_none') return draft.internal_all ? 'all' : ((projOf._none || []).some(p => draft.project_ids.includes(p.id)) ? 'some' : 'off')
-    if (draft.client_ids.includes(cid)) return 'all'
-    return (projOf[cid] || []).some(p => draft.project_ids.includes(p.id)) ? 'some' : 'off'
+    const subs = subIds(cid), whole = draft.client_ids.includes(cid)
+    if (whole && subs.every(id => draft.client_ids.includes(id))) return 'all'
+    return whole || subs.some(id => draft.client_ids.includes(id)) || (projOf[cid] || []).some(p => draft.project_ids.includes(p.id)) ? 'some' : 'off'
   }
   const theirs = (cid) => (projOf[cid] || []).map(p => p.id)
   const setClient = (cid, to) => {
-    const ids = theirs(cid)
-    const rest = draft.project_ids.filter(id => !ids.includes(id))
+    const ids = theirs(cid), subs = subIds(cid)
+    const rest = draft.project_ids.filter(id => !ids.includes(id) && !subs.some(sid => theirs(sid).includes(id)))
     if (cid === '_none') return set({ internal_all: to === 'all', project_ids: rest })
-    set({ client_ids: to === 'all' ? [...new Set([...draft.client_ids, cid])] : draft.client_ids.filter(x => x !== cid), project_ids: rest })
+    const without = draft.client_ids.filter(x => x !== cid && !subs.includes(x))
+    set({ client_ids: to === 'all' ? [...without, cid, ...subs] : without, project_ids: rest })
   }
   const toggleProject = (cid, pid) => {
     let { client_ids, project_ids, internal_all } = draft
     // turning one project off while the whole client is on: switch to "some" with every other project still on
-    if (stateOf(cid) === 'all') {
+    if (cid === '_none' ? internal_all : client_ids.includes(cid)) {
       project_ids = [...new Set([...project_ids, ...theirs(cid)])]
       if (cid === '_none') internal_all = false; else client_ids = client_ids.filter(x => x !== cid)
     }
     project_ids = project_ids.includes(pid) ? project_ids.filter(x => x !== pid) : [...project_ids, pid]
     set({ client_ids, project_ids, internal_all })
   }
+  const toggleSub = (sid) => set({ client_ids: draft.client_ids.includes(sid) ? draft.client_ids.filter(x => x !== sid) : [...draft.client_ids, sid] })
   const copyFrom = (pid) => {
     if (!pid) return
     if (owners.has(pid)) return set({ mode: 'all', client_ids: [], project_ids: [], internal_all: false })
@@ -187,7 +203,7 @@ export default function AccessFence() {
   const wsLocked = !canWsEdit || isOwner || (isMe && !isOwnerSelf(owners, user))
   const wsDirty = sel && wsDraft && JSON.stringify(toWs(fences[sel.id])) !== JSON.stringify(wsDraft)
   const dirty = sel && draft && JSON.stringify(toDraft(fences[sel.id])) !== JSON.stringify(draft)
-  const groups = [...clients.map(c => ({ id: c.id, name: c.name })), ...((projOf._none || []).length ? [{ id: '_none', name: 'Internal projects (no client)' }] : [])]
+  const groups = [...clients.filter(c => !isSub[c.id]).map(c => ({ id: c.id, name: c.name })), ...((projOf._none || []).length ? [{ id: '_none', name: 'Internal projects (no client)' }] : [])]
   const pickedCount = draft ? groups.filter(g => stateOf(g.id) !== 'off').length : 0
   const first = sel ? (sel.full_name || '').split(' ')[0] : ''
   const scopeText = !draft ? '' : draft.mode === 'all' ? 'every client' : pickedCount ? `the ${pickedCount} checked` : 'nothing yet'
@@ -254,20 +270,33 @@ export default function AccessFence() {
                         <span>Clients & projects</span><span>{pickedCount} of {groups.length}</span>
                       </div>
                       {groups.map(g => {
-                        const st = stateOf(g.id), list = projOf[g.id] || [], n = list.filter(p => draft.project_ids.includes(p.id)).length
+                        const st = stateOf(g.id), list = projOf[g.id] || [], subs = subsOf[g.id] || []
+                        const whole = g.id === '_none' ? draft.internal_all : draft.client_ids.includes(g.id)
+                        const total = list.length + subs.length
+                        const n = (whole ? list.length : list.filter(p => draft.project_ids.includes(p.id)).length) + subs.filter(x => draft.client_ids.includes(x.id)).length
                         return (
                           <div key={g.id} style={{ borderTop: '1px solid var(--line)' }}>
                             <div style={{ display: 'grid', gridTemplateColumns: '17px 1fr auto', gap: 10, alignItems: 'center', padding: '9px 14px' }}>
                               <input type="checkbox" className="rm-cb" checked={st !== 'off'} ref={el => { if (el) el.indeterminate = st === 'some' }} onChange={() => setClient(g.id, st === 'off' ? 'all' : 'off')} aria-label={g.name} />
-                              <span style={{ fontSize: 13.5, fontWeight: 700 }}>{g.name} <span className="page-sub" style={{ fontWeight: 400, fontSize: 12.5 }}>· {st === 'all' ? (list.length ? 'all projects, including new ones' : 'everything for this client') : st === 'some' ? `${n} of ${list.length} projects` : 'not visible'}</span></span>
-                              {list.length > 0 && <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5, padding: '4px 10px' }} onClick={() => setOpen(o => ({ ...o, [g.id]: !o[g.id] }))}>{open[g.id] ? 'Hide projects' : 'Pick projects'}</button>}
+                              <button type="button" onClick={() => total && setOpen(o => ({ ...o, [g.id]: !o[g.id] }))} aria-expanded={!!open[g.id]}
+                                style={{ display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'none', padding: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: total ? 'pointer' : 'default' }}>
+                                {total > 0 && <span aria-hidden="true" style={{ display: 'inline-block', fontSize: 11, opacity: .7, transition: 'transform .15s ease', transform: open[g.id] ? 'rotate(90deg)' : 'none' }}>▸</span>}
+                                <span style={{ fontSize: 13.5, fontWeight: 700 }}>{g.name} <span className="page-sub" style={{ fontWeight: 400, fontSize: 12.5 }}>· {st === 'all' ? (total ? 'everything, including new projects' : 'everything for this client') : st === 'some' ? `${n} of ${total}` : 'not visible'}</span></span>
+                              </button>
+                              <span className="page-sub" style={{ margin: 0, fontSize: 12 }}>{total ? `${total} project${total === 1 ? '' : 's'}` : ''}</span>
                             </div>
                             {open[g.id] && (
                               <div style={{ padding: '0 14px 10px 41px', display: 'grid', gap: 6 }}>
                                 {list.map(p => (
                                   <label key={p.id} style={{ display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'center', fontSize: 13.5, cursor: 'pointer' }}>
-                                    <input type="checkbox" className="rm-cb" checked={st === 'all' || draft.project_ids.includes(p.id)} onChange={() => toggleProject(g.id, p.id)} />
+                                    <input type="checkbox" className="rm-cb" checked={whole || draft.project_ids.includes(p.id)} onChange={() => toggleProject(g.id, p.id)} />
                                     <span>{p.name}</span>
+                                  </label>
+                                ))}
+                                {subs.map(x => (
+                                  <label key={x.id} style={{ display: 'grid', gridTemplateColumns: '17px 1fr', gap: 10, alignItems: 'center', fontSize: 13.5, cursor: 'pointer' }}>
+                                    <input type="checkbox" className="rm-cb" checked={draft.client_ids.includes(x.id)} onChange={() => toggleSub(x.id)} />
+                                    <span>{x.name} <span className="page-sub" style={{ margin: 0, fontSize: 11.5 }}>· billed separately</span></span>
                                   </label>
                                 ))}
                               </div>
