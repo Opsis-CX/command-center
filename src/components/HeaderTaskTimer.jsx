@@ -22,6 +22,68 @@ function Elapsed({ startedAt }) {
   return <span className="wb-elapsed" aria-label="Time on this task">{`${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`}</span>
 }
 
+// Weekly task hours cap (Brittney 12/8): this week's hours vs the person's cap, warnings at the warn line (80%) and
+// 100%, and an "Ask for overtime" form. The database enforces it: at the cap a new timer won't start until an owner
+// approves overtime, and time a timer runs past the cap becomes an overtime request automatically.
+function CapMeter({ cap, running, onAsk }) {
+  const [, tick] = useState(0)
+  useEffect(() => { if (!running) return; const t = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(t) }, [running])
+  if (!cap || cap.allowance == null) return null
+  // the server's number already includes a running timer up to when it was read; add only the minutes since
+  const live = running && !running.ended_at ? Math.max(0, (Date.now() - Math.max(cap._loadedAt || 0, new Date(running.started_at).getTime())) / 60000) : 0
+  const used = (cap.used_min || 0) + live, allow = cap.allowance * 60
+  const pct = allow ? Math.round(used / allow * 100) : 0
+  const over = pct >= 100, warn = pct >= (cap.warn_pct || 80)
+  const color = over ? '#B42318' : warn ? '#B54708' : 'var(--ink-soft)'
+  return (
+    <div className="hd-hint" role={warn ? 'alert' : undefined} style={{ color, display: 'grid', gap: 4 }}>
+      <span>Task hours this week: <b>{(used / 60).toFixed(1)}</b> of {cap.allowance} h{cap.overtime > 0 ? ` (incl. ${cap.overtime} h approved overtime)` : ''}{cap.pending > 0 ? ` · ${cap.pending} h waiting for approval` : ''}</span>
+      {over ? <span>You’ve reached your weekly cap. Time past it needs an owner’s approval. <button type="button" className="hd-link" onClick={onAsk}>Ask for overtime</button></span>
+        : warn && <span>Heads up: you’re at {pct}% of your weekly task hours cap.</span>}
+    </div>
+  )
+}
+
+// a small heads-up on the running timer itself once they reach the warn line, so they see it without opening anything
+function CapBadge({ cap, running, onClick }) {
+  const [, tick] = useState(0)
+  useEffect(() => { const t = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(t) }, [])
+  if (!cap || cap.allowance == null || !running) return null
+  const used = (cap.used_min || 0) + Math.max(0, (Date.now() - Math.max(cap._loadedAt || 0, new Date(running.started_at).getTime())) / 60000)
+  const pct = Math.round(used / (cap.allowance * 60) * 100)
+  if (pct < (cap.warn_pct || 80)) return null
+  const over = pct >= 100
+  return <button type="button" onClick={onClick} title={over ? 'You’re past your weekly task hours cap. Time past it needs an owner’s approval.' : `You’re at ${pct}% of your weekly task hours cap.`}
+    style={{ border: 0, borderRadius: 999, padding: '2px 8px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: over ? '#FDE7E5' : '#FEF0C7', color: over ? '#B42318' : '#93370D' }}>
+    {over ? 'Over cap' : `${pct}% of cap`}</button>
+}
+
+function OvertimeForm({ onDone }) {
+  const [h, setH] = useState('1'), [why, setWhy] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const send = async () => {
+    setBusy(true); setErr('')
+    const { error } = await supabase.rpc('task_overtime_request', { p_hours: Number(h), p_reason: why })
+    setBusy(false)
+    if (error) return setErr(error.message)
+    onDone(true)
+  }
+  return (
+    <div style={{ display: 'grid', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 10, marginTop: 6 }}>
+      <div className="hd-pop-title" style={{ fontSize: 14 }}>Ask for task overtime</div>
+      <div className="hd-row2">
+        <div className="hd-field"><label htmlFor="ot-h">Extra hours this week</label>
+          <select id="ot-h" value={h} onChange={e => setH(e.target.value)}>{['0.5', '1', '2', '3', '4', '6', '8', '10'].map(x => <option key={x} value={x}>{x} h</option>)}</select></div>
+      </div>
+      <div className="hd-field"><label htmlFor="ot-why">Why?</label><input id="ot-why" value={why} onChange={e => setWhy(e.target.value)} maxLength={300} placeholder="e.g. Month-end close for DSCPA" /></div>
+      {err && <div className="hd-hint" style={{ color: '#B42318' }}>{err}</div>}
+      <div className="hd-actions">
+        <button type="button" className="btn btn-ghost" onClick={() => onDone(false)}>Cancel</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !why.trim()} onClick={send}>Send to owners</button>
+      </div>
+    </div>
+  )
+}
+
 export default function HeaderTaskTimer() {
   const { isAdmin, appRole, isClientPortal, user } = useAuth()
   const navigate = useNavigate()
@@ -43,8 +105,19 @@ export default function HeaderTaskTimer() {
   const [pos, setPos] = useState(null)               // fixed placement on small screens
   const [form, setForm] = useState({ name: '', project: '', client: '', picked: '' })
   const [busy, setBusy] = useState(false)
+  const [cap, setCap] = useState(null)               // my_task_hours()
+  const [asking, setAsking] = useState(false)
+  const [capMsg, setCapMsg] = useState('')
   const wrapRef = useRef(null)
   const nameRef = useRef(null)
+
+  const loadCap = useCallback(async () => {
+    if (!userId || !isSupport) return
+    const { data } = await supabase.rpc('my_task_hours')
+    if (!data) return
+    setCap({ ...data, _loadedAt: Date.now() })
+  }, [userId, isSupport])
+  useEffect(() => { loadCap(); const t = setInterval(loadCap, 5 * 60 * 1000); return () => clearInterval(t) }, [loadCap])
 
   const load = useCallback(async () => {
     if (!userId || !isSupport) return
@@ -132,6 +205,7 @@ export default function HeaderTaskTimer() {
     if (!opts.keepOpen) setOpen(null)
     const { error } = await supabase.from('time_entries').update({ ended_at: endedAt.toISOString(), duration_minutes: mins }).eq('id', entry.id)
     if (error) { setRunning(entry); window.alert('Could not stop the timer — please try again.'); return false }
+    loadCap()
     return true
   }
 
@@ -156,9 +230,11 @@ export default function HeaderTaskTimer() {
         .insert({ task_id: taskId, user_id: userId, client_id: (!form.picked ? (form.client || null) : null), started_at: new Date().toISOString(), is_manual: false })
         .select('id, task_id, user_id, client_id, started_at, ended_at').single()
       if (error) {
+        if (error.hint === 'task_hours_cap' || /task hours cap/.test(error.message || '')) { setCapMsg(error.message); setAsking(true); loadCap(); return }
         window.alert(error.code === '23505' ? 'You already have a timer running somewhere else. Stop it first, then start this one.' : 'Could not start the timer — please try again.')
         load(); return
       }
+      loadCap()
       // show it straight away from what we already know — no full reload
       if (newTask) { setTasks(ts => [...ts, newTask]); setAssignees(as => [...as, { task_id: newTask.id, profile_id: userId }]) }
       setRunning(data)
@@ -208,9 +284,12 @@ export default function HeaderTaskTimer() {
                 </select>
                 {form.picked && <div className="hd-hint">Tracking time on this task. Its description, project and client stay as they are.</div>}
               </div>
-              <div className="hd-actions">
-                <button type="button" className="btn btn-primary hd-startbtn" onClick={startTimer} disabled={!canStart || busy}><PlayIcon /> Start</button>
-              </div>
+              <CapMeter cap={cap} running={null} onAsk={() => setAsking(true)} />
+              {capMsg && <div className="hd-hint" style={{ color: '#B42318' }}>{capMsg}</div>}
+              {asking ? <OvertimeForm onDone={(sent) => { setAsking(false); if (sent) setCapMsg('Sent. You’ll get a notification when an owner decides.'); loadCap() }} />
+                : <div className="hd-actions">
+                    <button type="button" className="btn btn-primary hd-startbtn" onClick={startTimer} disabled={!canStart || busy}><PlayIcon /> Start</button>
+                  </div>}
             </div>
           )}
         </>
@@ -220,6 +299,7 @@ export default function HeaderTaskTimer() {
             <span className="wb-dot" aria-hidden="true" />
             <span className="wb-taskname" title={runningTask ? runningTask.name : 'Task in progress'}>{runningTask ? runningTask.name : 'Task in progress'}</span>
             <Elapsed startedAt={running.started_at} />
+            <CapBadge cap={cap} running={running} onClick={() => setOpen('details')} />
             <button type="button" className="wb-stop" onClick={stopRunning} title="Stop the timer">Stop</button>
             <button type="button" className="wb-caret" onClick={() => setOpen(o => o === 'details' ? null : 'details')} aria-haspopup="dialog" aria-expanded={open === 'details'} aria-label="Task details" title="Task details"><CaretIcon /></button>
           </div>
@@ -231,6 +311,9 @@ export default function HeaderTaskTimer() {
                 <dt>Client</dt><dd>{clientName || '—'}</dd>
                 <dt>Project</dt><dd>{projectName || '—'}</dd>
               </dl>
+              <CapMeter cap={cap} running={running} onAsk={() => setAsking(true)} />
+              {asking && <OvertimeForm onDone={(sent) => { setAsking(false); if (sent) setCapMsg('Sent. You’ll get a notification when an owner decides.'); loadCap() }} />}
+              {capMsg && <div className="hd-hint">{capMsg}</div>}
               {runningTask && canEditTasks && (
                 <button type="button" className="hd-link" onClick={() => { setOpen(null); navigate(`/projects?task=${encodeURIComponent(runningTask.id)}`) }}><PencilIcon /> Edit task…</button>
               )}

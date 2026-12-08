@@ -64,6 +64,7 @@ export const ADMIN_NAV = [
     { to: '/reporting/hourly/setup', tab: '/reporting/hourly', key: 'hourly.setup', label: 'Hourly (Reporting)', perm: '__admin', edit: ['hourly.setup_edit'] },
     { to: '/sales-setup', tab: '/sales', key: 'sales.setup', label: 'Sales (Business)', perm: '__admin', edit: ['sales.setup_edit'] },
     { to: '/social/setup', tab: '/social', key: 'social.setup', label: 'Social (Business)', perm: '__admin', edit: ['social.setup_edit'] },
+    { to: '/task-hours/setup', key: 'taskcap.setup', label: 'Task hours cap', perm: '__admin', edit: ['taskcap.setup_edit', 'taskcap.approve'] },
     { to: '/callbacks/setup', tab: '/w/callbacks', key: 'callbacks.setup', label: 'Callbacks (Telephony)', perm: '__admin', edit: ['callbacks.setup_edit'] },
     { to: '/phone-stats/setup', tab: '/w/phone', key: 'phone_stats.setup', label: 'Phone stats (Telephony)', perm: '__admin', edit: ['phone_stats.setup_edit'] },
     { to: '/call-trends/setup', tab: '/w/trends', key: 'qa.trends_setup', label: 'Call trends (Call QA)', perm: '__admin', edit: ['qa.trends_setup_edit'] },
