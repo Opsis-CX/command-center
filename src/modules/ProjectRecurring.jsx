@@ -168,12 +168,14 @@ export default function ProjectRecurring() {
 }
 
 function RecurringModal({ recurringId, onClose }) {
-  const { recurring, projects, clients, profiles, userId, refresh } = useProjectsData()
+  const { recurring, projects, clients, profiles, userId, refresh, areas = [] } = useProjectsData()
   const existing = recurringId ? recurring.find(r => r.id === recurringId) : null
 
   const [name, setName] = useState('')
   const [projectId, setProjectId] = useState('')
   const [clientId, setClientId] = useState('')
+  const [clientProjectId, setClientProjectId] = useState('')   // 12/8: client project + task area, like the task form
+  const [areaId, setAreaId] = useState('')
   const [priority, setPriority] = useState('medium')
   const [dueOffset, setDueOffset] = useState(0)
   const [frequency, setFrequency] = useState('daily')
@@ -192,6 +194,8 @@ function RecurringModal({ recurringId, onClose }) {
       setName(existing.name || '')
       setProjectId(existing.project_id || '')
       setClientId(existing.client_id || '')
+      setClientProjectId(existing.client_project_id || '')
+      setAreaId(existing.area_id || '')
       setPriority(existing.priority || 'medium')
       setDueOffset(existing.due_offset_days ?? 0)
       setFrequency(existing.frequency || 'daily')
@@ -221,6 +225,8 @@ function RecurringModal({ recurringId, onClose }) {
       name: name.trim(),
       project_id: projectId || null,
       client_id: clientId || null,
+      client_project_id: clientProjectId || null,
+      area_id: areaId || null,
       priority,
       due_offset_days: parseInt(dueOffset, 10) || 0,
       frequency,
@@ -268,19 +274,33 @@ function RecurringModal({ recurringId, onClose }) {
             </Grp>
 
             <Row>
-              <Grp label="Project">
-                <select value={projectId} onChange={e => setProjectId(e.target.value)} style={inp}>
-                  <option value="">— No project —</option>
-                  {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </Grp>
               <Grp label="Client">
-                <select value={clientId} onChange={e => setClientId(e.target.value)} style={inp}>
+                <select value={clientId} onChange={e => { setClientId(e.target.value); setClientProjectId('') }} style={inp}>
                   <option value="">— No client —</option>
                   {taskClientChoices(clients, clientId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </Grp>
+              <Grp label="Task area">
+                <select value={areaId} onChange={e => setAreaId(e.target.value)} style={inp}>
+                  <option value="">— What kind of work? —</option>
+                  {areas.filter(a => !a.hidden_at || a.id === areaId).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </Grp>
             </Row>
+            {clientId && projects.some(p => p.client_id === clientId) && (
+              <Grp label="Client project">
+                <select value={clientProjectId} onChange={e => setClientProjectId(e.target.value)} style={inp}>
+                  <option value="">— Select a project —</option>
+                  {projects.filter(p => p.client_id === clientId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </Grp>
+            )}
+            <Grp label="Board (optional)">
+              <select value={projectId} onChange={e => setProjectId(e.target.value)} style={inp}>
+                <option value="">— No board —</option>
+                {projects.filter(p => !p.client_id || p.id === projectId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Grp>
 
             <Row>
               <Grp label="Priority">

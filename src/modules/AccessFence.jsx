@@ -52,7 +52,7 @@ export default function AccessFence() {
       supabase.from('profiles').select('id, full_name, job_title').eq('is_active', true).is('client_id', null).order('full_name'),
       supabase.from('access_assignments').select('profile_id, access_roles(is_owner, archived_at)'),
       supabase.from('access_fence').select('*'),
-      supabase.from('clients').select('id, name').is('archived_at', null).order('name'),   // same list as the Clients tab (archived ones drop off)
+      supabase.from('clients').select('id, name, is_internal').is('archived_at', null).order('name'),   // same list as the Clients tab (archived ones drop off)
       supabase.from('projects').select('id, name, client_id').is('deleted_at', null).order('name'),
       supabase.rpc('my_fence'),
       supabase.from('clients').select('id, name, portal_name').not('portal_name', 'is', null).neq('id', OPSIS_WS).order('portal_name'),
@@ -136,7 +136,7 @@ export default function AccessFence() {
   const setClient = (cid, to) => {
     const ids = theirs(cid), subs = subIds(cid)
     const rest = draft.project_ids.filter(id => !ids.includes(id) && !subs.some(sid => theirs(sid).includes(id)))
-    if (cid === '_none') return set({ internal_all: to === 'all', project_ids: rest })
+    if (cid === '_none') return set({ internal_all: to === 'all', project_ids: rest, client_ids: to === 'all' ? [...new Set([...draft.client_ids, ...(internalId ? [internalId] : [])])] : draft.client_ids.filter(x => x !== internalId) })
     const without = draft.client_ids.filter(x => x !== cid && !subs.includes(x))
     set({ client_ids: to === 'all' ? [...without, cid, ...subs] : without, project_ids: rest })
   }
@@ -203,7 +203,9 @@ export default function AccessFence() {
   const wsLocked = !canWsEdit || isOwner || (isMe && !isOwnerSelf(owners, user))
   const wsDirty = sel && wsDraft && JSON.stringify(toWs(fences[sel.id])) !== JSON.stringify(wsDraft)
   const dirty = sel && draft && JSON.stringify(toDraft(fences[sel.id])) !== JSON.stringify(draft)
-  const groups = [...clients.filter(c => !isSub[c.id]).map(c => ({ id: c.id, name: c.name })), ...((projOf._none || []).length ? [{ id: '_none', name: 'Internal projects (no client)' }] : [])]
+  // 12/8: the built-in Internal client isn't listed as a client; the "Internal" row covers it plus the internal boards
+  const internalId = (clients.find(c => c.is_internal) || {}).id
+  const groups = [...clients.filter(c => !isSub[c.id] && !c.is_internal).map(c => ({ id: c.id, name: c.name })), { id: '_none', name: 'Internal' }]
   const pickedCount = draft ? groups.filter(g => stateOf(g.id) !== 'off').length : 0
   const first = sel ? (sel.full_name || '').split(' ')[0] : ''
   const scopeText = !draft ? '' : draft.mode === 'all' ? 'every client' : pickedCount ? `the ${pickedCount} checked` : 'nothing yet'

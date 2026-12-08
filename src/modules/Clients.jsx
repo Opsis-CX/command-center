@@ -131,7 +131,8 @@ export default function Clients() {
       supabase.rpc('get_client_hours_week'),
     ])
     const all = cliRes.data || []
-    setClients(all.filter(c => !c.archived_at)); setArchivedClients(all.filter(c => c.archived_at))
+    // 12/8: the built-in Internal client (is_internal) isn't a client, so it isn't listed here
+    setClients(all.filter(c => !c.archived_at && !c.is_internal)); setArchivedClients(all.filter(c => c.archived_at && !c.is_internal))
     setProjects((prRes.data || []).filter(p => !p.deleted_at))
     const tc = {}, sc = {}
     ;(taskRes.data || []).forEach(t => { if (t.client_id) tc[t.client_id] = (tc[t.client_id] || 0) + 1 })
@@ -148,7 +149,7 @@ export default function Clients() {
     ])
     setUsageTypes(ut.error ? [] : (ut.data || [])); setUsage(us.error ? [] : (us.data || []))
     setLoading(false)
-    return all.filter(c => !c.archived_at)
+    return all.filter(c => !c.archived_at && !c.is_internal)
   }, [])
 
   // Finance's client data — the same tables Finance uses, so there's one copy of everything.

@@ -24,7 +24,7 @@ import { taskClientChoices } from '../lib/clientChoices'
 export default function TaskModal({ taskId, defaultStatus, defaultProject, defaultName, defaultNotes, onClose }) {
   const {
     tasks, projects, clients, profiles, taskAssignees, projectMembers, userId, me,
-    logActivity, refresh,
+    logActivity, refresh, areas = [],
   } = useProjectsData()
 
   const existing = taskId ? tasks.find(t => t.id === taskId) : null
@@ -32,6 +32,10 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
   const [name, setName] = useState('')
   const [projectId, setProjectId] = useState('')
   const [clientId, setClientId] = useState('')
+  // 12/8 (Brittney): Client → Client project (that client's projects, from the Clients page) → Task area (the kind of work).
+  // "Board" (optional) = the old internal projects with no client, kept as boards.
+  const [clientProjectId, setClientProjectId] = useState('')
+  const [areaId, setAreaId] = useState('')
   const [status, setStatus] = useState('todo')
   const [priority, setPriority] = useState('medium')
   const [due, setDue] = useState('')
@@ -66,6 +70,8 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       setName(existing.name || '')
       setProjectId(existing.project_id || '')
       setClientId(existing.client_id || '')
+      setClientProjectId(existing.client_project_id || '')
+      setAreaId(existing.area_id || '')
       setStatus(existing.status || 'todo')
       setPriority(existing.priority || 'medium')
       setDue(existing.due_date || '')
@@ -92,18 +98,24 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
     // due date is fine, but "someday, somebody, for someone" is not a task. The
     // client is also what routes the completion announcement to the right
     // channel, so a task without one goes nowhere when it's finished.
+    const cps = projects.filter(p => p.client_id && p.client_id === clientId)
     const missing = {
       name: !name.trim(),
       client: !clientId,
+      // required on new tasks; older tasks can be saved without them (fill them in when you can)
+      cproject: !taskId && !!clientId && cps.length > 0 && !clientProjectId,
+      area: !taskId && !areaId,
       assignees: !assignees.length,
       due: !recurring && !due,
     }
     setNameError(missing.name)
     setFieldErrors(missing)
-    if (missing.name || missing.client || missing.assignees || missing.due) {
+    if (missing.name || missing.client || missing.cproject || missing.area || missing.assignees || missing.due) {
       const labels = [
         missing.name && 'a task name',
         missing.client && 'a client',
+        missing.cproject && 'a client project',
+        missing.area && 'a task area',
         missing.assignees && 'someone to assign it to',
         missing.due && 'a due date (an approximate one is fine)',
       ].filter(Boolean)
@@ -125,6 +137,8 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       name: name.trim(),
       project_id: projectId || null,
       client_id: clientId || null,
+      client_project_id: clientProjectId || null,
+      area_id: areaId || null,
       priority,
       due_offset_days: parseInt(dueOffset, 10) || 0,
       frequency,
@@ -156,6 +170,8 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       status, priority,
       project_id: projectId || null,
       client_id: clientId || null,
+      client_project_id: clientProjectId || null,
+      area_id: areaId || null,
       due_date: due || null,
       notes: notesHtml,
       created_by: userId,
@@ -169,7 +185,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       // Only send what actually changed — and never "created by" (saving used to quietly
       // make whoever saved the task its creator).
       const changed = {}
-      for (const k of ['name', 'status', 'priority', 'project_id', 'client_id', 'due_date', 'notes']) {
+      for (const k of ['name', 'status', 'priority', 'project_id', 'client_id', 'client_project_id', 'area_id', 'due_date', 'notes']) {
         if ((taskData[k] ?? null) !== (existing?.[k] ?? null)) changed[k] = taskData[k]
       }
       if (Object.keys(changed).length) {
@@ -287,21 +303,43 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
                 style={{ ...inp, borderColor: nameError ? 'var(--failed)' : 'var(--line)' }} />
             </Grp>
 
-            <Row>
-              <Grp label="Project">
-                <select value={projectId} disabled={lockStructure} onChange={e => setProjectId(e.target.value)} style={inp}>
-                  <option value="">— No project —</option>
-                  {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </Grp>
+            <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--canvas)' }}>
               <Grp label="Client *">
-                <select value={clientId} disabled={lockStructure} onChange={e => { setClientId(e.target.value); setFieldErrors(f => ({ ...f, client: false })) }}
+                <select value={clientId} disabled={lockStructure} onChange={e => { setClientId(e.target.value); setClientProjectId(''); setFieldErrors(f => ({ ...f, client: false, cproject: false })) }}
                   style={{ ...inp, borderColor: fieldErrors.client ? 'var(--failed)' : 'var(--line)' }}>
                   <option value="">— Select a client —</option>
                   {taskClientChoices(clients, clientId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </Grp>
-            </Row>
+              {(() => {
+                const cps = projects.filter(p => p.client_id && p.client_id === clientId)
+                if (!clientId || (!cps.length && !clientProjectId)) return null
+                return (
+                  <Grp label="Client project *">
+                    <select value={clientProjectId} disabled={lockStructure} onChange={e => { setClientProjectId(e.target.value); setFieldErrors(f => ({ ...f, cproject: false })) }}
+                      style={{ ...inp, borderColor: fieldErrors.cproject ? 'var(--failed)' : 'var(--line)' }}>
+                      <option value="">— Select a project —</option>
+                      {cps.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {clientProjectId && !cps.some(p => p.id === clientProjectId) && <option value={clientProjectId}>{projects.find(p => p.id === clientProjectId)?.name || 'Project'}</option>}
+                    </select>
+                  </Grp>
+                )
+              })()}
+              <Grp label="Task area *">
+                <select value={areaId} disabled={lockStructure} onChange={e => { setAreaId(e.target.value); setFieldErrors(f => ({ ...f, area: false })) }}
+                  style={{ ...inp, borderColor: fieldErrors.area ? 'var(--failed)' : 'var(--line)' }}>
+                  <option value="">— What kind of work? —</option>
+                  {areas.filter(a => !a.hidden_at || a.id === areaId).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </Grp>
+            </div>
+
+            <Grp label="Board (optional)">
+              <select value={projectId} disabled={lockStructure} onChange={e => setProjectId(e.target.value)} style={inp}>
+                <option value="">— No board —</option>
+                {projects.filter(p => !p.client_id || p.id === projectId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Grp>
 
             <Row>
               <Grp label="Status">

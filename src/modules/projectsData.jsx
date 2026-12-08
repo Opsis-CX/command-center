@@ -56,6 +56,7 @@ export function ProjectsDataProvider({ children }) {
   const [attachments, setAttachments] = useState([])
   const [timeEntries, setTimeEntries] = useState([])
   const [subtasks, setSubtasks] = useState([])
+  const [areas, setAreas] = useState([])   // 12/8: task areas (Configuration › Task areas)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -97,6 +98,7 @@ export function ProjectsDataProvider({ children }) {
       setActivity(actRes.data || [])
       setAttachments(attRes || [])
       setSubtasks(subRes || [])
+      supabase.from('task_areas').select('*').order('sort').order('name').then(({ data }) => setAreas(data || []))
       setError(null)
     } catch (e) {
       setError(e.message || 'Failed to load project data')
@@ -184,7 +186,7 @@ export function ProjectsDataProvider({ children }) {
   const value = {
     me, isAdmin, userId,
     profiles, projects, clients, recurring, projectMembers,
-    tasks, taskAssignees, comments, activity, attachments, timeEntries, subtasks, subtaskCounts,
+    tasks, taskAssignees, comments, activity, attachments, timeEntries, subtasks, subtaskCounts, areas,
     loading, error,
     refresh: fetchAll,
     myVisibleTasks, myVisibleProjects,
