@@ -36,6 +36,15 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
   // "Board" (optional) = the old internal projects with no client, kept as boards.
   const [clientProjectId, setClientProjectId] = useState('')
   const [areaId, setAreaId] = useState('')
+  // The picked client's projects, read fresh from the database (projects added on the Clients page show right away)
+  const [cpList, setCpList] = useState([])
+  useEffect(() => {
+    if (!clientId) { setCpList([]); return }
+    let off = false
+    supabase.from('projects').select('id, name, client_id').eq('client_id', clientId).is('deleted_at', null).order('name')
+      .then(({ data }) => { if (!off) setCpList(data || []) })
+    return () => { off = true }
+  }, [clientId])
   const [status, setStatus] = useState('todo')
   const [priority, setPriority] = useState('medium')
   const [due, setDue] = useState('')
@@ -98,7 +107,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
     // due date is fine, but "someday, somebody, for someone" is not a task. The
     // client is also what routes the completion announcement to the right
     // channel, so a task without one goes nowhere when it's finished.
-    const cps = projects.filter(p => p.client_id && p.client_id === clientId)
+    const cps = cpList
     const missing = {
       name: !name.trim(),
       client: !clientId,
@@ -313,7 +322,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
               </Grp>
               {(() => {
                 // 12/8: always shown. Its choices are the picked client's projects (Clients page); required only when the client has some.
-                const cps = projects.filter(p => p.client_id && p.client_id === clientId)
+                const cps = cpList
                 const isInternal = !!clients.find(c => c.id === clientId)?.is_internal
                 const none = !clientId ? '— Pick a client first —' : isInternal ? '— Not needed for Internal —' : cps.length ? '— Select a project —' : '— This client has no projects yet —'
                 return (

@@ -176,6 +176,14 @@ function RecurringModal({ recurringId, onClose }) {
   const [clientId, setClientId] = useState('')
   const [clientProjectId, setClientProjectId] = useState('')   // 12/8: client project + task area, like the task form
   const [areaId, setAreaId] = useState('')
+  const [cpList, setCpList] = useState([])   // the picked client's projects, read fresh
+  useEffect(() => {
+    if (!clientId) { setCpList([]); return }
+    let off = false
+    supabase.from('projects').select('id, name, client_id').eq('client_id', clientId).is('deleted_at', null).order('name')
+      .then(({ data }) => { if (!off) setCpList(data || []) })
+    return () => { off = true }
+  }, [clientId])
   const [priority, setPriority] = useState('medium')
   const [dueOffset, setDueOffset] = useState(0)
   const [frequency, setFrequency] = useState('daily')
@@ -288,9 +296,9 @@ function RecurringModal({ recurringId, onClose }) {
               </Grp>
             </Row>
             <Grp label="Client project">
-              <select value={clientProjectId} disabled={!clientId || !projects.some(p => p.client_id === clientId)} onChange={e => setClientProjectId(e.target.value)} style={inp}>
-                <option value="">{!clientId ? '— Pick a client first —' : clients.find(c => c.id === clientId)?.is_internal ? '— Not needed for Internal —' : projects.some(p => p.client_id === clientId) ? '— Select a project —' : '— This client has no projects yet —'}</option>
-                {projects.filter(p => p.client_id === clientId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <select value={clientProjectId} disabled={!cpList.length} onChange={e => setClientProjectId(e.target.value)} style={inp}>
+                <option value="">{!clientId ? '— Pick a client first —' : clients.find(c => c.id === clientId)?.is_internal ? '— Not needed for Internal —' : cpList.length ? '— Select a project —' : '— This client has no projects yet —'}</option>
+                {cpList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </Grp>
             <Grp label="Board (optional)">
