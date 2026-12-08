@@ -178,6 +178,11 @@ function RolesTab({ initialRoleId = null }) {
   }, [catalog])
 
   const locked = !canEdit || draft?.is_owner
+  // 12/8 (Brittney): each section opens and closes like the sidebar groups. Starts closed; remembered on this device.
+  const [openMods, setOpenMods] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('rm_open_mods') || '[]')) } catch { return new Set() } })
+  const saveOpen = (next) => { try { localStorage.setItem('rm_open_mods', JSON.stringify([...next])) } catch { /* ignore */ } return next }
+  const flipMod = (id) => setOpenMods(o => { const n = new Set(o); n.has(id) ? n.delete(id) : n.add(id); return saveOpen(n) })
+  const setAllMods = (ids, on) => setOpenMods(o => { const n = new Set(o); ids.forEach(id => on ? n.add(id) : n.delete(id)); return saveOpen(n) })
   const has = (k) => draft?.is_owner || draft?.perms.has(k)
   const toggle = (k) => { if (locked) return; setDraft(d => { const p = new Set(d.perms); p.has(k) ? p.delete(k) : p.add(k); return { ...d, perms: p } }) }
   const setMany = (keys, on) => { if (locked) return; setDraft(d => { const p = new Set(d.perms); keys.forEach(k => on ? p.add(k) : p.delete(k)); return { ...d, perms: p } }) }
@@ -372,7 +377,13 @@ function RolesTab({ initialRoleId = null }) {
                     const mods = admin ? [{ module: '_admin', label: 'Company-wide settings', items: g.modules.flatMap(m => m.items) }] : g.modules
                     return (
                       <React.Fragment key={g.name}>
-                        <tr className="grp"><td colSpan={2}>{admin ? 'Administration — company-wide settings' : g.name}</td></tr>
+                        <tr className="grp"><td colSpan={2}>
+                          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                            <span>{admin ? 'Administration — company-wide settings' : g.name}</span>
+                            {(() => { const ids = mods.map(m => g.name + '|' + m.module); const allOpen = ids.every(id => openMods.has(id)); return (
+                              <button type="button" className="rm-row-all" style={{ textTransform: 'none', letterSpacing: 0 }} onClick={() => setAllMods(ids, !allOpen)}>{allOpen ? 'Close all' : 'Open all'}</button>) })()}
+                          </span>
+                        </td></tr>
                         {mods.map(m => {
                           const items0 = m.list || admin ? m.items : ACTIONS.map(([a]) => m.cells[a]).filter(Boolean)
                           // the "opens the tab" box goes first
@@ -387,14 +398,21 @@ function RolesTab({ initialRoleId = null }) {
                           return (
                             <React.Fragment key={m.module}>
                               <tr className="sub-head">
-                                <td>{m.label}</td>
+                                <td>
+                                  <button type="button" onClick={() => flipMod(g.name + '|' + m.module)} aria-expanded={openMods.has(g.name + '|' + m.module)}
+                                    style={{ display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'none', padding: 0, font: 'inherit', fontWeight: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+                                    <span aria-hidden="true" style={{ display: 'inline-block', fontSize: 11, opacity: .7, transition: 'transform .15s ease', transform: openMods.has(g.name + '|' + m.module) ? 'rotate(90deg)' : 'rotate(0deg)' }}>▸</span>
+                                    {m.label}
+                                    <span className="page-sub" style={{ fontSize: 12, fontWeight: 500, margin: 0 }}>{keys.filter(has).length} of {keys.length}</span>
+                                  </button>
+                                </td>
                                 <td style={{ whiteSpace: 'nowrap' }}>{!locked && <>
                                   {viewKeys.length > 0 && viewKeys.length < keys.length && <button className="rm-row-all" style={{ marginRight: 6, fontWeight: isViewOnly ? 800 : undefined }} title="Turn on only the boxes that open and see things here, and turn off every box that changes something"
                                     onClick={() => { setMany(keys.filter(k => !viewKeys.includes(k)), false); setMany(viewKeys, true) }}>{isViewOnly ? '✓ View only' : 'View only'}</button>}
                                   <button className="rm-row-all" onClick={() => setMany(keys, !allOn)}>{allOn ? 'None' : 'All'}</button>
                                 </>}</td>
                               </tr>
-                              {items.map((c, i) => (
+                              {openMods.has(g.name + '|' + m.module) && items.map((c, i) => (
                                 <tr key={c.key} className={'sub-item' + (i === items.length - 1 ? ' last' : '')}>
                                   <td colSpan={2}>
                                     <label title={c.label + (c.scopeable ? ' · can be limited to projects/clients' : '')} style={{ cursor: locked ? 'default' : 'pointer' }}>
