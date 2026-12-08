@@ -320,8 +320,8 @@ function useKb() {
       supabase.from('kb_files').select('id, name, folder_id, article_id, kind, mime_type, size_bytes, restricted, uploaded_by, created_at'),
       user ? supabase.from('kb_favorites').select('object_type, object_id, created_at').eq('profile_id', user.id) : Promise.resolve({ data: [] }),
       supabase.rpc('kb_admin_powers'),
-      supabase.from('clients').select('id, name').order('name'),
-      supabase.from('projects').select('id, name, client_id').is('deleted_at', null).order('name'),
+      supabase.from('clients').select('id, name, is_internal, archived_at').order('name'),
+      supabase.from('projects').select('id, name, client_id, is_personal').is('deleted_at', null).order('name'),
     ])
     const people = [...new Set([...(a.data || []).map(r => r.author_id), ...(x.data || []).map(r => r.uploaded_by)].filter(Boolean))]
     const { data: pr } = people.length ? await supabase.from('profiles').select('id, full_name').in('id', people) : { data: [] }
@@ -331,6 +331,17 @@ function useKb() {
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const h = () => load(); window.addEventListener('kb-favs-changed', h); return () => window.removeEventListener('kb-favs-changed', h) }, [load])
   return [d, load]
+}
+
+// 12/8: client / project pickers follow the task form — Internal first, archived clients hidden (unless already picked),
+// Internal's projects are the internal boards, personal boards never offered
+function kbClientOpts(clients, keep) {
+  const live = (clients || []).filter(c => !c.archived_at || c.id === keep)
+  return [...live.filter(c => c.is_internal), ...live.filter(c => !c.is_internal)]
+}
+function kbProjectOpts(projects, clients, clientId) {
+  const internal = (clients || []).find(c => c.id === clientId)?.is_internal
+  return (projects || []).filter(p => !p.is_personal && (!clientId || (internal ? !p.client_id : p.client_id === clientId)))
 }
 
 export default function KnowledgeBase() {
@@ -681,8 +692,8 @@ function SearchView({ ctx, initialQ, onQ, hideBox }) {
       </form>}
       <div className="kb-bar" style={{ alignItems: 'flex-end' }}>
         {sel('section', 'Section', kb.sections)}
-        {kb.clients.length > 0 && sel('client', 'Client', kb.clients)}
-        {kb.projects.length > 0 && sel('project', 'Project', kb.projects.filter(p => !f.client || p.client_id === f.client))}
+        {kb.clients.length > 0 && sel('client', 'Client', kbClientOpts(kb.clients, f.client))}
+        {kb.projects.length > 0 && sel('project', 'Project', kbProjectOpts(kb.projects, kb.clients, f.client))}
         {sel('type', 'Type', [{ id: 'article', name: 'Articles' }, { id: 'file', name: 'Files' }, { id: 'recording', name: 'Recordings' }, { id: 'folder', name: 'Folders' }])}
         <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-soft)' }}>Folder
           <select className="kb-in" style={{ display: 'block', marginTop: 4, minWidth: 180 }} value={f.folder} onChange={e => setF(x => ({ ...x, folder: e.target.value }))}>
@@ -727,11 +738,11 @@ function FolderModal({ ctx, parentType, parentId, editId, onClose }) {
       <textarea className="kb-in" rows={2} value={v.description} onChange={e => set('description', e.target.value)} placeholder="What's in this folder?" />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 200px' }}><label className="kb-lbl">Client <span style={{ fontWeight: 400 }}>(optional)</span></label>
-          <select className="kb-in" value={v.client_id} onChange={e => { set('client_id', e.target.value); set('project_id', '') }}><option value="">{inherited ? `Same as parent (${inherited})` : 'None'}</option>{kb.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+          <select className="kb-in" value={v.client_id} onChange={e => { set('client_id', e.target.value); set('project_id', '') }}><option value="">{inherited ? `Same as parent (${inherited})` : 'None'}</option>{kbClientOpts(kb.clients, v.client_id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div style={{ flex: '1 1 200px' }}><label className="kb-lbl">Project <span style={{ fontWeight: 400 }}>(optional)</span></label>
-          <select className="kb-in" value={v.project_id} onChange={e => set('project_id', e.target.value)}><option value="">None</option>{kb.projects.filter(p => !v.client_id || p.client_id === v.client_id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+          <select className="kb-in" value={v.project_id} onChange={e => set('project_id', e.target.value)}><option value="">None</option>{kbProjectOpts(kb.projects, kb.clients, v.client_id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
       </div>
-      <p className="page-sub" style={{ fontSize: 12, marginTop: 10 }}>🔒 Linked to a client or project, this folder (and everything inside) is only seen by <b>people working on it</b> — on its schedules, assigned its tasks, or with a role scoped to it — plus anyone with “See every client's and project's resources.” Share it with others any time via ⋯ → Manage access. {ex ? '' : 'Otherwise, new folders get the same access as where you create them.'}</p>
+      <p className="page-sub" style={{ fontSize: 12, marginTop: 10 }}>🔒 Linked to a client or project, this folder (and everything inside) is only seen by <b>people working on it</b> — on its schedules, assigned its tasks, a member of the project, or given that client / project under Access &amp; Permissions → Client &amp; project access — plus anyone with “See every client's and project's resources.” Share it with others any time via ⋯ → Manage access. {ex ? '' : 'Otherwise, new folders get the same access as where you create them.'}</p>
     </KbModal>
   )
 }
