@@ -176,14 +176,15 @@ function RecurringModal({ recurringId, onClose }) {
   const [clientId, setClientId] = useState('')
   const [clientProjectId, setClientProjectId] = useState('')   // 12/8: client project + task area, like the task form
   const [areaId, setAreaId] = useState('')
-  const [cpList, setCpList] = useState([])   // the picked client's projects, read fresh
+  const [cpList, setCpList] = useState([])   // the picked client's projects (Internal → internal boards), read fresh
+  const isInt = !!(clients || []).find(c => c.id === clientId)?.is_internal
   useEffect(() => {
     if (!clientId) { setCpList([]); return }
     let off = false
-    supabase.from('projects').select('id, name, client_id').eq('client_id', clientId).is('deleted_at', null).order('name')
-      .then(({ data }) => { if (!off) setCpList(data || []) })
+    const q = supabase.from('projects').select('id, name, client_id').is('deleted_at', null).order('name')
+    ;(isInt ? q.is('client_id', null) : q.eq('client_id', clientId)).then(({ data }) => { if (!off) setCpList(data || []) })
     return () => { off = true }
-  }, [clientId])
+  }, [clientId, isInt])
   const [priority, setPriority] = useState('medium')
   const [dueOffset, setDueOffset] = useState(0)
   const [frequency, setFrequency] = useState('daily')
@@ -233,7 +234,7 @@ function RecurringModal({ recurringId, onClose }) {
       name: name.trim(),
       project_id: projectId || null,
       client_id: clientId || null,
-      client_project_id: clientProjectId || null,
+      client_project_id: isInt ? null : (clientProjectId || null),
       area_id: areaId || null,
       priority,
       due_offset_days: parseInt(dueOffset, 10) || 0,
@@ -295,18 +296,18 @@ function RecurringModal({ recurringId, onClose }) {
                 </select>
               </Grp>
             </Row>
-            <Grp label="Client project">
-              <select value={clientProjectId} disabled={!cpList.length} onChange={e => setClientProjectId(e.target.value)} style={inp}>
-                <option value="">{!clientId ? '— Pick a client first —' : clients.find(c => c.id === clientId)?.is_internal ? '— Not needed for Internal —' : cpList.length ? '— Select a project —' : '— This client has no projects yet —'}</option>
+            <Grp label={isInt ? 'Project' : 'Client project'}>
+              <select value={isInt ? projectId : clientProjectId} disabled={!cpList.length} onChange={e => isInt ? setProjectId(e.target.value) : setClientProjectId(e.target.value)} style={inp}>
+                <option value="">{!clientId ? '— Pick a client first —' : cpList.length ? '— Select a project —' : '— This client has no projects yet —'}</option>
                 {cpList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </Grp>
-            <Grp label="Board (optional)">
+            {!isInt && <Grp label="Board (optional)">
               <select value={projectId} onChange={e => setProjectId(e.target.value)} style={inp}>
                 <option value="">— No board —</option>
                 {projects.filter(p => !p.client_id || p.id === projectId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-            </Grp>
+            </Grp>}
 
             <Row>
               <Grp label="Priority">

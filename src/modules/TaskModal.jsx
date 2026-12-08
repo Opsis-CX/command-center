@@ -38,13 +38,16 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
   const [areaId, setAreaId] = useState('')
   // The picked client's projects, read fresh from the database (projects added on the Clients page show right away)
   const [cpList, setCpList] = useState([])
+  // 12/8: for the Internal client the "project" is one of the internal boards (tasks.project_id); for a client it's
+  // one of that client's projects (tasks.client_project_id)
+  const isInt = !!(clients || []).find(c => c.id === clientId)?.is_internal
   useEffect(() => {
     if (!clientId) { setCpList([]); return }
     let off = false
-    supabase.from('projects').select('id, name, client_id').eq('client_id', clientId).is('deleted_at', null).order('name')
-      .then(({ data }) => { if (!off) setCpList(data || []) })
+    const q = supabase.from('projects').select('id, name, client_id, is_personal').is('deleted_at', null).order('name')
+    ;(isInt ? q.is('client_id', null) : q.eq('client_id', clientId)).then(({ data }) => { if (!off) setCpList(data || []) })
     return () => { off = true }
-  }, [clientId])
+  }, [clientId, isInt])
   const [status, setStatus] = useState('todo')
   const [priority, setPriority] = useState('medium')
   const [due, setDue] = useState('')
@@ -112,7 +115,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       name: !name.trim(),
       client: !clientId,
       // required on new tasks; older tasks can be saved without them (fill them in when you can)
-      cproject: !taskId && !!clientId && cps.length > 0 && !clientProjectId,
+      cproject: !taskId && !!clientId && cps.length > 0 && !(isInt ? projectId : clientProjectId),
       area: !taskId && !areaId,
       assignees: !assignees.length,
       due: !recurring && !due,
@@ -146,7 +149,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       name: name.trim(),
       project_id: projectId || null,
       client_id: clientId || null,
-      client_project_id: clientProjectId || null,
+      client_project_id: isInt ? null : (clientProjectId || null),
       area_id: areaId || null,
       priority,
       due_offset_days: parseInt(dueOffset, 10) || 0,
@@ -179,7 +182,7 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
       status, priority,
       project_id: projectId || null,
       client_id: clientId || null,
-      client_project_id: clientProjectId || null,
+      client_project_id: isInt ? null : (clientProjectId || null),
       area_id: areaId || null,
       due_date: due || null,
       notes: notesHtml,
@@ -323,15 +326,19 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
               {(() => {
                 // 12/8: always shown. Its choices are the picked client's projects (Clients page); required only when the client has some.
                 const cps = cpList
-                const isInternal = !!clients.find(c => c.id === clientId)?.is_internal
-                const none = !clientId ? '— Pick a client first —' : isInternal ? '— Not needed for Internal —' : cps.length ? '— Select a project —' : '— This client has no projects yet —'
+                const val = isInt ? projectId : clientProjectId
+                const none = !clientId ? '— Pick a client first —' : cps.length ? '— Select a project —' : '— This client has no projects yet —'
+                const pick = (v) => { if (isInt) setProjectId(v); else setClientProjectId(v); setFieldErrors(f => ({ ...f, cproject: false })) }
                 return (
-                  <Grp label={'Client project' + (cps.length ? ' *' : '')}>
-                    <select value={clientProjectId} disabled={lockStructure || !cps.length} onChange={e => { setClientProjectId(e.target.value); setFieldErrors(f => ({ ...f, cproject: false })) }}
+                  <Grp label={(isInt ? 'Project' : 'Client project') + (cps.length ? ' *' : '')}>
+                    <select value={val} disabled={lockStructure || !cps.length} onChange={e => pick(e.target.value)}
                       style={{ ...inp, borderColor: fieldErrors.cproject ? 'var(--failed)' : 'var(--line)', opacity: cps.length ? 1 : 0.7 }}>
                       <option value="">{none}</option>
-                      {cps.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                      {clientProjectId && !cps.some(p => p.id === clientProjectId) && <option value={clientProjectId}>{projects.find(p => p.id === clientProjectId)?.name || 'Project'}</option>}
+                      {isInt ? <>
+                        <optgroup label="Internal boards">{cps.filter(p => !p.is_personal).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+                        {cps.some(p => p.is_personal) && <optgroup label="Personal boards">{cps.filter(p => p.is_personal).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
+                      </> : cps.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {val && !cps.some(p => p.id === val) && <option value={val}>{projects.find(p => p.id === val)?.name || 'Project'}</option>}
                     </select>
                   </Grp>
                 )
@@ -345,12 +352,12 @@ export default function TaskModal({ taskId, defaultStatus, defaultProject, defau
               </Grp>
             </div>
 
-            <Grp label="Board (optional)">
+            {!isInt && <Grp label="Board (optional)">
               <select value={projectId} disabled={lockStructure} onChange={e => setProjectId(e.target.value)} style={inp}>
                 <option value="">— No board —</option>
                 {projects.filter(p => !p.client_id || p.id === projectId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-            </Grp>
+            </Grp>}
 
             <Row>
               <Grp label="Status">
