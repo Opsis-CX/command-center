@@ -380,7 +380,9 @@ function RolesTab({ initialRoleId = null }) {
                           const keys = items.map(i => i.key)
                           const allOn = keys.every(has)
                           // View only (12/8): the tab-opening box + every "see" box on; every change/create/delete box off
-                          const viewKeys = items.filter(i => OPENS[i.key] || i.action === 'view').map(i => i.key)
+                          // 12/8: never in setup / admin sections, and never a setup box (those are admin pages, not "viewing").
+                          const adminish = admin || ['Admin settings', 'Configuration', 'Administration'].includes(g.name) || items.some(i => /\.setup/.test(i.key))
+                          const viewKeys = adminish ? [] : items.filter(i => OPENS[i.key] || i.action === 'view').map(i => i.key)
                           const isViewOnly = viewKeys.length > 0 && viewKeys.every(has) && keys.filter(k => !viewKeys.includes(k)).every(k => !has(k))
                           return (
                             <React.Fragment key={m.module}>
