@@ -10,6 +10,7 @@ import { useBroccoliAccess } from '../lib/broccoliAccess'
 import { useRsnAccess } from '../lib/rsnAccess'
 import { useFinanceAccess } from '../lib/financeAccess'
 import ChangePassword from './ChangePassword'
+import { useTurriApprover } from '../lib/turriAccess'
 // Sidebar navigation, organized into labelled GROUPS.
 //
 // NAV = [ { group: 'Main', items: [ ...items ] }, ... ]
@@ -135,6 +136,7 @@ const NAV_MAIN = [
       { type: 'link', to: '/call-qa', label: 'Call QA (AI)', ic: '🤖', perm: 'quality_audit.call_reviews' },
       { type: 'link', to: '/tokens', label: 'Tokens', ic: '🎟️', perm: 'tokens' },
       { type: 'link', to: '/help', label: 'Help Center', ic: '🛟', perm: null },
+      { type: 'link', to: '/turri-requests', label: 'Turri requests', ic: '🪼', perm: '__turri' }, // what people asked Turri to change, waiting on Brittney/Becky/Corinne (12/8)
       { type: 'link', to: '/get-to-know-you', label: 'Get to Know You', ic: '👋', perm: null },
       {
         type: 'section', key: 'reporting', label: 'Reporting', ic: '📈',
@@ -211,6 +213,7 @@ export default function Sidebar({ open, onNavigate }) {
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // '__social' = admins + social_users
   const broccoliOk = useBroccoliAccess() // '__broccoli' = admins + broccoli_users
+  const turriOk = useTurriApprover() // '__turri' = Turri's approvers only
   // Finance links are gated by the database too: '__finance' = Admins/Owners, '__finance_submit' = roles allowed to submit purchases.
   const fin = useFinanceAccess()
   const isOwner = level >= 100 || (roles || []).includes('owner')
@@ -232,6 +235,7 @@ export default function Sidebar({ open, onNavigate }) {
     p === '__rsn' ? rsnOk === true
     : p === '__social' ? socialOk === true
     : p === '__broccoli' ? broccoliOk === true
+    : p === '__turri' ? turriOk === true
     : p === '__finance' ? fin?.manager === true
     : p === '__finance_submit' ? fin?.submitter === true
     : p === '__admin' ? (isAdmin || isOwner)
