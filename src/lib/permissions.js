@@ -155,8 +155,8 @@ export const LEGACY_MAP = {
   'hiring.view_stage_only': ['hiring.view'],
   'sales.all': ['sales.edit'],
   'sales.view_only': ['sales.view'],
-  'web_chat.all': ['sales.edit'],
-  'web_chat.reply': ['sales.edit'],
+  'web_chat.all': ['webchat.view', 'webchat.inbox', 'webchat.gaps', 'webchat.knowledge', 'webchat.live_switch', 'webchat.go_on_chat'],   // 12/8: was sales.edit by mistake
+  'web_chat.reply': ['webchat.view', 'webchat.inbox', 'webchat.go_on_chat'],
   'certifications.all': ['learning.cert_edit', 'learning.cert_delete', 'learning.assign', 'learning.records'],
   'certifications.builder': ['learning.course_create', 'learning.course_edit', 'learning.course_quiz', 'learning.course_publish', 'learning.course_delete'],
   'certifications.assigned_to_complete': ['learning.view'],
