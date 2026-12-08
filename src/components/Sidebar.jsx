@@ -313,14 +313,10 @@ export function useNavLayout() {
   return st
 }
 
+// Classic menu retired (Brittney 12/8): everyone is on the one-platform menu. Kept as a hook so callers don't change.
 export function useOneMenu() {
-  const [on, setOn] = useState(() => { try { return localStorage.getItem('cc_classic_nav') !== '1' } catch { return true } })
-  const set = (v) => { try { localStorage.setItem('cc_classic_nav', v ? '0' : '1') } catch { /* ignore */ } setOn(v); window.dispatchEvent(new Event('cc-nav-mode')) }
-  useEffect(() => {
-    const h = () => { try { setOn(localStorage.getItem('cc_classic_nav') !== '1') } catch { /* ignore */ } }
-    window.addEventListener('cc-nav-mode', h); return () => window.removeEventListener('cc-nav-mode', h)
-  }, [])
-  return [on, set]
+  useEffect(() => { try { localStorage.removeItem('cc_classic_nav') } catch { /* ignore */ } }, [])
+  return [true, () => {}]
 }
 const NAV_DEFAULT = NAV_MAIN
 const NAV_ADMIN = NAV_MAIN
@@ -410,17 +406,12 @@ export default function Sidebar({ open, onNavigate }) {
     : p === '__phone' ? (!NO_CALL_ROLES.includes(appRole) || onCampaign || inQueue)
     : (!p || canAny(appRole, p))
   // One shared ordering now; both names resolve to the same array.
-  const [oneMenu, setOneMenu] = useOneMenu()
+  const [oneMenu] = useOneMenu()
   const navLayout = useNavLayout()
   const wsTabs = useWorkspaceTabs()
   const NAV = oneMenu ? layoutToNav(navLayout.layout, wsTabs.off) : (isAdmin || level >= 100 || (roles || []).includes('owner')) ? NAV_ADMIN : NAV_DEFAULT
-  const [showTags, setShowTags] = useState(() => { try { return localStorage.getItem('cc_nav_tags') !== '0' } catch { return true } })
-  const flipTags = () => setShowTags(v => { try { localStorage.setItem('cc_nav_tags', v ? '0' : '1') } catch { /* ignore */ } return !v })
-  // the account menu (top right) can turn the labels back on
-  useEffect(() => {
-    const h = () => { try { setShowTags(localStorage.getItem('cc_nav_tags') !== '0') } catch { /* ignore */ } }
-    window.addEventListener('cc-nav-tags', h); return () => window.removeEventListener('cc-nav-tags', h)
-  }, [])
+  // Page origin labels retired (Brittney 12/8).
+  const showTags = false
   const tagEl = (t) => (oneMenu && showTags && t && TAGS[t]) ? <span className={'nav-tag nav-tag-' + t} title={TAGS[t][1]}>{TAGS[t][0]}</span> : null
   // Show the person's real name. useAuth only gives us the auth user (email),
   // so pull full_name from their profile. Fall back to the email prefix only
@@ -584,13 +575,6 @@ export default function Sidebar({ open, onNavigate }) {
           )
         })}
       </div>
-      {oneMenu && showTags && (
-        <div className="nav-legend">
-          <div style={{ fontWeight: 700, color: '#fff', display: 'flex', justifyContent: 'space-between' }}>Where each page came from <button type="button" onClick={flipTags} title="Hide these labels" aria-label="Hide where-it-came-from labels">✕</button></div>
-          <div><span className="nav-tag nav-tag-cc">CC</span> Command Center <span className="nav-tag nav-tag-p">P</span> Portal</div>
-          <div><span className="nav-tag nav-tag-b">Both</span> In both today <span className="nav-tag nav-tag-n">New</span> New</div>
-        </div>
-      )}
     </aside>
   )
 }

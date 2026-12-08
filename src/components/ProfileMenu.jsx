@@ -6,7 +6,7 @@ import { loadPreviewAccounts, enterPreview, isPreviewing } from '../lib/rolePrev
 import useDismiss from '../lib/useDismiss'
 import { isPortalStaff, PortalPopup } from './PortalMenu'
 import { useWorkspace } from '../lib/workspace'
-import { formatRole, useOneMenu } from './Sidebar'
+import { formatRole } from './Sidebar'
 import ChangePassword from './ChangePassword'
 import { useAdminNav } from './AdminSettings'
 import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
@@ -49,10 +49,8 @@ export default function ProfileMenu() {
   // Turri settings (12/3, Brittney): her own item, since she's for all of Command Center. Same access as the /turri settings page.
   const canTurri = adminNav.some(g => g.items.some(i => i.to === '/turri'))
   // Settings moved here from the bottom of the sidebar (11/27): theme, menu style, page labels, password.
-  const [oneMenu, setOneMenu] = useOneMenu()
   const [theme, setThemeState] = useState(getTheme())
   const [pwOpen, setPwOpen] = useState(false)
-  const [tagsHidden, setTagsHidden] = useState(() => { try { return localStorage.getItem('cc_nav_tags') === '0' } catch { return false } })
   const location = useLocation()
   const portals = ws.list
   const portalErr = ''
@@ -246,10 +244,6 @@ export default function ProfileMenu() {
             <div className="hd-sub" role="group" aria-label="Settings">
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/settings')}>Timezone &amp; notifications</button>
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => { const t = nextTheme(theme); setTheme(t); setThemeState(t) }}>{themeLabel(theme)}</button>
-              <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => setOneMenu(!oneMenu)}>{oneMenu ? 'Switch to classic menu' : 'Switch to one-platform menu'}</button>
-              {oneMenu && tagsHidden && (
-                <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => { try { localStorage.setItem('cc_nav_tags', '1') } catch { /* ignore */ } setTagsHidden(false); window.dispatchEvent(new Event('cc-nav-tags')) }}>Show page origin labels</button>
-              )}
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => { close(); setPwOpen(true) }}>Change password</button>
             </div>
           )}
