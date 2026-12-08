@@ -33,7 +33,7 @@ export default function ToolsOnOff() {
   const canToggle = opsPerm('settings.tools_toggle')   // 12/3: seeing the page and turning tools on/off are separate boxes
   // every tab we've built, in the sidebar's groups (pages hidden in the Sidebar menu editor are listed too)
   const groups = layoutToNav(navLayout.layout ? { ...navLayout.layout, hidden: [] } : null, [])
-  const offCount = groups.reduce((n, g) => n + g.items.reduce((m, it) => m + (it.type === 'section' ? it.children.filter(c => tabs.off.has(c.to)).length : (tabs.off.has(it.to) ? 1 : 0)), 0), 0)
+  const offCount = groups.reduce((n, g) => n + g.items.reduce((m, it) => m + (it.type === 'section' ? it.children.filter(c => tabs.off.has(c.to)).length : (tabs.off.has(it.to) ? 1 : 0) + (it.subs || []).filter(c => tabs.off.has(c.to)).length), 0), 0)
 
   async function flip(path, label, on) {
     setBusy(path); setMsg(null)
@@ -85,7 +85,7 @@ export default function ToolsOnOff() {
                 {it.children.map(c => <Row key={c.to} it={c} indent />)}
               </div>
             )
-            : <Row key={it.to} it={it} />)}
+            : <div key={it.to}><Row it={it} />{(it.subs || []).map(c => <Row key={c.to} it={c} indent />)}</div>)}
         </section>
       ))}
 

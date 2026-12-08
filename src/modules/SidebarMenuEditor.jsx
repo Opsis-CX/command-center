@@ -5,6 +5,9 @@
 //  own checkbox in Access & Permissions (nav.reorder / nav.rename / nav.groups / nav.hide / nav.reset), the
 //  buttons only show for what you're allowed, and nav_layout_save() checks again before saving.
 //  Who can SEE a page is still decided by that page's own permission — the menu only decides where it sits.
+//  12/8: a page can be made a SUB TAB of another page (it shows under that page in the menu), and any sub tab —
+//  under a page or in a dropdown — can be made its own tab again. One level deep: a page that has sub tabs can't
+//  itself become a sub tab until its sub tabs are moved out.
 // ============================================================
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -15,6 +18,8 @@ import { NAV_CATALOG, NAV_DEFAULT_LAYOUT, useNavLayout } from '../components/Sid
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const newId = (p) => p + Math.random().toString(36).slice(2, 8)
 const TAG = { cc: 'CC', p: 'P', b: 'Both', n: 'New' }
+const isDrop = (it) => Array.isArray(it.children) && !NAV_CATALOG[it.id]        // a dropdown (sec-… id)
+const hasSubs = (it) => Array.isArray(it.children) && !!NAV_CATALOG[it.id]      // a page with sub tabs
 
 // every page in the app appears exactly once: anything the saved layout doesn't place yet goes to "More"
 function normalize(layout) {
@@ -23,8 +28,13 @@ function normalize(layout) {
   const seen = new Set()
   for (const g of L.groups) {
     g.items = (g.items || []).filter(it => {
-      if (Array.isArray(it.children)) { it.children = it.children.filter(c => NAV_CATALOG[c.id] && !seen.has(c.id) && seen.add(c.id)); return true }
-      return NAV_CATALOG[it.id] && !seen.has(it.id) && seen.add(it.id)
+      if (isDrop(it)) { it.children = it.children.filter(c => NAV_CATALOG[c.id] && !seen.has(c.id) && seen.add(c.id)); return true }
+      const keep = NAV_CATALOG[it.id] && !seen.has(it.id) && seen.add(it.id)
+      if (keep && Array.isArray(it.children)) {
+        it.children = it.children.filter(c => NAV_CATALOG[c.id] && !seen.has(c.id) && seen.add(c.id)).map(c => { delete c.children; return c })
+        if (!it.children.length) delete it.children
+      }
+      return keep
     })
   }
   const rest = Object.keys(NAV_CATALOG).filter(k => !seen.has(k))
@@ -52,16 +62,20 @@ export default function SidebarMenuEditor() {
   useEffect(() => { if (saved.loaded && !dirty) setDraft(normalize(saved.layout)) }, [saved.loaded, saved.layout]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!draft) return <p className="page-sub">Loading…</p>
-  const change = (fn) => { setDraft(d => { const n = clone(d); fn(n); return n }); setDirty(true); setMsg(null) }
+  // after any change, a page whose last sub tab left goes back to a plain page
+  const tidy = (n) => { for (const g of n.groups) for (const it of g.items) if (hasSubs(it) && !it.children.length) delete it.children }
+  const change = (fn) => { setDraft(d => { const n = clone(d); fn(n); tidy(n); return n }); setDirty(true); setMsg(null) }
   const hidden = new Set(draft.hidden)
 
   // where can things go: every group, and every dropdown
   const targets = draft.groups.flatMap(g => [{ key: g.id, label: g.label || '(no title)' },
-    ...g.items.filter(it => Array.isArray(it.children)).map(it => ({ key: it.id, label: `${g.label || '(no title)'} › ${it.label}`, sec: true }))])
+    ...g.items.filter(isDrop).map(it => ({ key: it.id, label: `${g.label || '(no title)'} › ${it.label}`, sec: true }))])
+  // pages that can take sub tabs: every top-level page (not a dropdown)
+  const parentPages = draft.groups.flatMap(g => g.items.filter(it => !isDrop(it)).map(it => ({ key: it.id, label: `${g.label || '(no title)'} › ${it.label || NAV_CATALOG[it.id]?.label}` })))
   const findList = (d, id) => {
     for (const g of d.groups) {
       if (g.id === id) return g.items
-      for (const it of g.items) if (it.id === id && Array.isArray(it.children)) return it.children
+      for (const it of g.items) if (it.id === id && isDrop(it)) return it.children
     }
     return null
   }
@@ -90,7 +104,7 @@ export default function SidebarMenuEditor() {
     const g = d.groups.find(x => x.id === id); if (g) { g.label = label; return }
     const at = locate(d, id); if (!at) return
     const x = at.list[at.i]
-    if (Array.isArray(x.children)) x.label = label || 'Menu'
+    if (isDrop(x)) x.label = label || 'Menu'
     else if (!label || label === NAV_CATALOG[id]?.label) delete x.label
     else x.label = label
   })
@@ -98,6 +112,28 @@ export default function SidebarMenuEditor() {
   const addGroup = () => change(d => { d.groups.push({ id: newId('g-'), label: 'New group', items: [] }) })
   const addDropdown = (gid) => change(d => { d.groups.find(g => g.id === gid).items.push({ id: newId('sec-'), label: 'New dropdown', ic: '📁', children: [] }) })
   const removeGroup = (gi) => change(d => { if (!d.groups[gi].items.length) d.groups.splice(gi, 1) })
+  // 12/8: make a page a sub tab of another page
+  const makeSub = (id, parentId) => change(d => {
+    const at = locate(d, id); if (!at || id === parentId) return
+    const x = at.list[at.i]; if (Array.isArray(x.children)) return
+    let parent = null
+    for (const g of d.groups) { parent = g.items.find(it => it.id === parentId && !isDrop(it)); if (parent) break }
+    if (!parent) return
+    at.list.splice(at.i, 1)
+    parent.children = [...(parent.children || []), x]
+  })
+  // 12/8: a sub tab (under a page or in a dropdown) becomes its own tab, right below where it was
+  const makeStandalone = (id) => change(d => {
+    for (const g of d.groups) {
+      const pi = g.items.findIndex(it => Array.isArray(it.children) && it.children.some(c => c.id === id))
+      if (pi < 0) continue
+      const parent = g.items[pi], ci = parent.children.findIndex(c => c.id === id)
+      const [x] = parent.children.splice(ci, 1)
+      g.items.splice(pi + 1, 0, x)
+      if (hasSubs(parent) && !parent.children.length) delete parent.children
+      return
+    }
+  })
   const removeDropdown = (id) => change(d => { const at = locate(d, id); const sec = at.list[at.i]; at.list.splice(at.i, 1, ...sec.children.map(c => c)) })
 
   const save = async (layout) => {
@@ -132,18 +168,32 @@ export default function SidebarMenuEditor() {
               {targets.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
             </select>
           </>}
+          {can.reorder && (inSec
+            ? <button type="button" className="sme-btn sme-wide" onClick={() => makeStandalone(it.id)} title="Take it out and make it its own tab">Make its own tab</button>
+            : !hasSubs(it) && <select className="sme-move" value="" onChange={e => e.target.value && makeSub(it.id, e.target.value)} aria-label={`Make ${c.label} a sub tab of`}>
+                <option value="">Make a sub tab of…</option>
+                {parentPages.filter(t => t.key !== it.id).map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+              </select>)}
           {can.hide && <button type="button" className="sme-btn sme-wide" onClick={() => toggleHide(it.id)}>{isHidden ? 'Show' : 'Hide'}</button>}
         </span>
       </div>
     )
   }
+  const renderPage = (it) => hasSubs(it) ? (
+    <div key={it.id} className="sme-sec">
+      {renderRow(it, false)}
+      <div className="page-sub" style={{ margin: '0 0 4px 28px', fontSize: 12 }}>Sub tabs · {it.children.length} (show under {it.label || NAV_CATALOG[it.id].label} in the menu)</div>
+      {it.children.map(c => renderRow(c, true))}
+    </div>
+  ) : renderRow(it, false)
 
   return (
     <div className="sme">
       <h1 className="page-title">Sidebar menu</h1>
       <p className="page-sub" style={{ maxWidth: 760 }}>
         Arrange the menu on the left for everyone. Move pages up and down or into another group or dropdown, make new
-        groups and dropdowns, rename anything, or hide a page. People still only see the pages their role allows.
+        groups and dropdowns, rename anything, or hide a page. Use “Make a sub tab of…” to tuck a page under another page,
+        and “Make its own tab” to bring a sub tab back out. People still only see the pages their role allows.
       </p>
       {saved.updated_at && <p className="page-sub" style={{ fontSize: 12.5 }}>Last changed {new Date(saved.updated_at).toLocaleString()}{saved.updated_by ? ` by ${saved.updated_by}` : ''}.</p>}
       {!Object.values(can).some(Boolean) && <div className="ov-banner">You can look at the menu layout here, but your role can't change it.</div>}
@@ -173,7 +223,7 @@ export default function SidebarMenuEditor() {
             </span>
           </div>
           {g.items.length === 0 && <p className="page-sub" style={{ margin: '6px 0' }}>Empty. Move pages here with "Move to…".</p>}
-          {g.items.map(it => Array.isArray(it.children) ? (
+          {g.items.map(it => isDrop(it) ? (
             <div key={it.id} className="sme-sec">
               <div className="sme-row sme-sechead">
                 <span className="sme-ic" aria-hidden="true">{it.ic || '📁'}</span>
@@ -196,7 +246,7 @@ export default function SidebarMenuEditor() {
               {it.children.length === 0 && <p className="page-sub" style={{ margin: '4px 0 8px 28px' }}>Empty dropdown. Move pages into it with "Move to…".</p>}
               {it.children.map(c => renderRow(c, true))}
             </div>
-          ) : renderRow(it, false))}
+          ) : renderPage(it))}
         </section>
       ))}
     </div>

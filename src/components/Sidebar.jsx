@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { useWorkspaceTabs } from '../lib/workspaceTabs'
 import { useBranding, logoFor } from '../lib/branding'
 import NavIcon from './NavIcon'
@@ -277,11 +277,15 @@ export function layoutToNav(layout, off) {
   }
   const groups = L.groups.map(g => ({
     group: g.label || '',
-    items: (g.items || []).map(it => {
-      if (Array.isArray(it.children)) return { type: 'section', key: it.id, label: it.label || 'Menu', ic: it.ic || '📁', children: it.children.map(leaf).filter(Boolean) }
+    items: (g.items || []).flatMap(it => {
+      // a dropdown (sec-… id, not a page) — a header that opens its pages
+      if (Array.isArray(it.children) && !NAV_CATALOG[it.id]) return [{ type: 'section', key: it.id, label: it.label || 'Menu', ic: it.ic || '📁', children: it.children.map(leaf).filter(Boolean) }]
+      // 12/8: a page with sub tabs under it. If the page itself is hidden, its sub tabs show as their own tabs.
       const l = leaf(it)
-      return l ? { type: 'link', ...l } : null
-    }).filter(Boolean),
+      const subs = Array.isArray(it.children) ? it.children.map(leaf).filter(Boolean) : []
+      if (!l) return subs.map(x => ({ type: 'link', ...x }))
+      return [subs.length ? { type: 'link', ...l, subs } : { type: 'link', ...l }]
+    }),
   }))
   const rest = Object.keys(NAV_CATALOG).filter(k => !used.has(k) && !hidden.has(k))
   if (rest.length) groups.push({ group: 'More', items: rest.map(k => ({ type: 'link', ...NAV_CATALOG[k] })) })
@@ -434,9 +438,9 @@ export default function Sidebar({ open, onNavigate }) {
       let next = prev
       for (const grp of NAV) {
         for (const item of grp.items) {
-          if (item.type !== 'section') continue
-          const hit = item.children.some(c => c.to === path)
-          if (hit && !prev[item.key]) next = { ...next, [item.key]: true }
+          const kids = item.type === 'section' ? item.children : (item.subs || [])
+          const key = item.type === 'section' ? item.key : 'p:' + item.to
+          if (kids.some(c => c.to === path) && !prev[key]) next = { ...next, [key]: true }
         }
       }
       return next
@@ -452,23 +456,55 @@ export default function Sidebar({ open, onNavigate }) {
   })
   useEffect(() => {
     const path = location.pathname
-    const here = NAV.find(grp => grp.items.some(it => it.to === path || (it.children || []).some(c => c.to === path)))?.group
+    const here = NAV.find(grp => grp.items.some(it => it.to === path || (it.children || it.subs || []).some(c => c.to === path)))?.group
     if (here && closedGroups.has(here)) flipGroup(here)
   }, [location.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   // Is a single item visible to this person? Used to decide whether a group
   // header should render at all.
   const itemVisible = (item) => {
-    if (item.type === 'link') return permOk(item.perm, item.to)
+    if (item.type === 'link') return permOk(item.perm, item.to) || (item.subs || []).some(c => permOk(c.perm, c.to))
     return item.children.some(c => permOk(c.perm, c.to))
   }
   // Share this person's allowed pages with the universal search (so its "Pages" results
   // always match their menu exactly). 2026-10-30
   _navIndex = NAV.flatMap(grp => (grp.items || []).flatMap(item => item.type === 'link'
-    ? (permOk(item.perm, item.to) ? [{ label: item.label, to: item.to, ic: item.ic, group: grp.group || '' }] : [])
+    ? [item, ...(item.subs || [])].filter(x => permOk(x.perm, x.to)).map(x => ({ label: x.label, to: x.to, ic: x.ic, group: grp.group || '' }))
     : (item.children || []).filter(c => permOk(c.perm, c.to)).map(c => ({ label: c.label, to: c.to, ic: c.ic || item.ic, group: item.label }))))
   // Render one nav item (link or collapsible section).
   const renderItem = (item) => {
     // --- single top-level link ---
+    if (item.type === 'link' && item.subs) {
+      // 12/8: a page with sub tabs. The page opens as usual; the caret shows or hides its sub tabs.
+      const subs = item.subs.filter(c => permOk(c.perm, c.to))
+      if (!permOk(item.perm, item.to)) return subs.length ? <Fragment key={item.to}>{subs.map(c => renderItem({ type: 'link', ...c }))}</Fragment> : null
+      if (!subs.length) return renderItem({ ...item, subs: undefined })
+      const k = 'p:' + item.to, isOpen = !!openSections[k]
+      return (
+        <div key={item.to} className="nav-section">
+          <div style={{ display: 'flex', alignItems: 'stretch' }}>
+            <NavLink to={item.to} end={item.end} onClick={() => onNavigate && onNavigate()}
+              className={({ isActive }) => 'nav-item' + (isActive ? ' on' : '')} style={{ flex: 1, minWidth: 0 }}>
+              <NavIcon ic={item.ic} line={lineIcons} /> {item.label}
+              <span style={{ marginLeft: 'auto' }}>{tagEl(item.tag)}</span>
+            </NavLink>
+            <button type="button" className="nav-item" onClick={() => toggleSection(k)} aria-expanded={isOpen}
+              aria-label={(isOpen ? 'Hide ' : 'Show ') + item.label + ' sub tabs'} style={{ width: 'auto', flex: 'none', padding: '0 10px', justifyContent: 'center' }}>
+              <span className="nav-caret" style={{ transition: 'transform .15s ease', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', fontSize: 11, opacity: .7 }}>▸</span>
+            </button>
+          </div>
+          {isOpen && (
+            <div className="nav-section-body">
+              {subs.map(c => (
+                <NavLink key={c.to} to={c.to} end={c.end} onClick={() => onNavigate && onNavigate()}
+                  className={({ isActive }) => 'nav-item nav-subitem' + (isActive ? ' on' : '')} style={{ paddingLeft: 34 }}>
+                  {c.label}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
+      )
+    }
     if (item.type === 'link') {
       if (!permOk(item.perm, item.to)) return null
       return (
