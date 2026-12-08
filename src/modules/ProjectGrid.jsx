@@ -56,8 +56,11 @@ export default function ProjectGrid({ onOpenProject, onNewProject, onEditProject
     const out = []
     // clients (not Internal): their client projects + tasks with no project
     const realClients = clients.filter(c => !c.is_internal && !c.archived_at)
+    // a task belongs to the client of its client project when it has one (old "GarageCo: Web Leads" tasks → GarageCo › Web Leads)
+    const projClient = Object.fromEntries(projects.filter(p => p.client_id).map(p => [p.id, p.client_id]))
+    const groupOf = (t) => projClient[t.client_project_id] || t.client_id
     for (const c of realClients) {
-      const ct = tasks.filter(t => t.client_id === c.id)
+      const ct = tasks.filter(t => groupOf(t) === c.id)
       const cps = projects.filter(p => p.client_id === c.id && !p.deleted_at)
       if (!ct.length && !cps.length) continue
       const rows = cps.map(p => { const list = ct.filter(t => t.client_project_id === p.id); return { key: p.id, kind: 'cproject', project: p, name: p.name, color: p.color, client: c.name, list, ...stat(list) } })
