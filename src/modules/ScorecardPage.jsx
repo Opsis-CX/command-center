@@ -51,7 +51,7 @@ export default function ScorecardPage({ fixedTab } = {}) {
 
       {!tab && <div className="card"><p className="page-sub" style={{ margin: 0 }}>None of the Scorecard tabs are part of your access yet. Ask an administrator if you need them.</p></div>}
       {tab === 'mine' && <MyScorecard embedded />}
-      {tab === 'agents' && agentView === 'board' && <ScorecardTeam canSetup={canSetup} onCallQuality={() => setAgentView('csrs')}
+      {tab === 'agents' && agentView === 'board' && <ScorecardTeam canSetup={canSetup} openName={params.get('person')} onCallQuality={() => setAgentView('csrs')}
         onOpenPerson={(name) => { history.replaceState(null, '', '#agent=' + encodeURIComponent(name)); setAgentView('csr') }}
         onCalls={(name) => navigate('/w/calls#v=calls&q=' + encodeURIComponent(name))} />}
       {tab === 'agents' && agentView !== 'board' && (

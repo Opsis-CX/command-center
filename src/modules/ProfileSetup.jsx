@@ -30,7 +30,7 @@ const FIELDS = [['email', 'Email'], ['phone', 'Phone'], ['pronouns', 'Pronouns']
   ['team', 'Team'], ['manager', 'Manager'], ['start_date', 'Start date'], ['timezone', 'Time zone']]
 const SEE = [['everyone', 'Everyone'], ['managers', 'Managers and the person'], ['self', 'Only the person']]
 const EDIT = [['self', 'The person'], ['managers', 'Managers'], ['both', 'Both']]
-const CARD = [['photo', 'Photo'], ['job_title', 'Job title'], ['team', 'Team'], ['languages', 'Languages'], ['status', 'Status'], ['pronouns', 'Pronouns']]
+const CARD = [['photo', 'Photo'], ['job_title', 'Job title'], ['team', 'Team'], ['languages', 'Languages'], ['status', 'Status'], ['pronouns', 'Pronouns'], ['scorecard', 'Scorecard link (on their card)']]
 const PART_LABEL = { sections: 'Profile sections', fields: 'About fields', gtky: 'Get to Know You questions', checklist: 'Checklist and personal touches', directory: 'Directory', availability: 'Availability' }
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12 }
 const sel = { height: 36, border: '1px solid var(--line)', borderRadius: 8, padding: '0 8px', font: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)', width: '100%' }

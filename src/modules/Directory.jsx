@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
+import { isPortalStaff } from '../components/PortalMenu'
 import { FavoritesDetails } from './TeamFavorites'
 import { availabilityStatus, DAY_KEYS, DAY_NAMES, fmtHHMM, viewerTz } from '../lib/availability'
 
@@ -113,6 +116,20 @@ export default function Directory() {
   )
 }
 
+// Scorecard link (Becky 12/8): opens the person's scorecard. Yours → My scorecard; anyone else → Agents with their
+// breakdown open. Shows only if you can see that Scorecard tab, and Admin settings › Configuration › Profile ›
+// Directory › "Scorecard link" is on (on unless turned off).
+function useScorecardLink(personId, name) {
+  const { user, isAdmin, appRole } = useAuth()
+  const [on, setOn] = useState(true)
+  useEffect(() => { supabase.from('profile_settings').select('directory').maybeSingle().then(({ data }) => setOn(data?.directory?.card?.scorecard !== false)) }, [])
+  if (!on || !name) return null
+  const NEW = usingNewPermissions()
+  if (user?.id === personId) return (NEW ? hasPerm('scorecard.tab_mine') : true) ? '/scorecard/mine' : null
+  const canAgents = NEW ? hasPerm('scorecard.tab_agents') : (canAny(appRole, 'service_performance_scorecard.view_all_scorecards') || isPortalStaff(isAdmin, appRole))
+  return canAgents ? '/scorecard/agents?person=' + encodeURIComponent(name) : null
+}
+
 function PersonCard({ id, tabs, onClose }) {
   const [c, setC] = useState(null)
   const [err, setErr] = useState('')
@@ -124,6 +141,7 @@ function PersonCard({ id, tabs, onClose }) {
   const av = c?.availability
   const st = av ? availabilityStatus(av.days, av.timezone) : null
   const a = c?.about || {}
+  const scLink = useScorecardLink(id, p.full_name)
   const row = (label, v) => v ? <div style={kv}><span className="page-sub" style={{ margin: 0 }}>{label}</span><span style={{ textAlign: 'right' }}>{v}</span></div> : null
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 24, overflowY: 'auto' }}>
@@ -135,6 +153,7 @@ function PersonCard({ id, tabs, onClose }) {
               <b style={{ fontSize: 18 }}>{p.full_name}</b>
               <div className="page-sub" style={{ margin: 0 }}>{[p.job_title, p.team].filter(Boolean).join(' · ')}</div>
               {st && <div style={{ fontSize: 12.5, fontWeight: 700, color: st.now ? 'var(--passed, #2F6B3A)' : 'var(--ink-soft)', marginTop: 3 }}>{st.label}</div>}
+              {scLink && <Link to={scLink} onClick={onClose} style={{ display: 'inline-block', marginTop: 4, fontSize: 13.5, fontWeight: 700, color: 'var(--accent)' }}>View scorecard →</Link>}
             </div>
             <button className="btn btn-ghost" onClick={onClose}>Close</button>
           </div>

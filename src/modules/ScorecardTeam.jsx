@@ -86,7 +86,7 @@ function Breakdown({ person, data, onClose, onCallQuality, onCalls }) {
   )
 }
 
-export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, onCalls }) {
+export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, onCalls, openName }) {
   const { ws, wsName } = useScorecardWorkspace()
   const navigate = useNavigate()
   const [days, setDays] = useState(null)
@@ -96,6 +96,15 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
   const [one, setOne] = useState(null)                // one project's scorecard (when filtered)
   const [err, setErr] = useState('')
   const [open, setOpen] = useState(null)
+  // ?person=Name (from the Directory's "View scorecard"): find them and open their breakdown once the data is in.
+  const [asked, setAsked] = useState(null)
+  useEffect(() => { if (openName) setQ(openName) }, [openName])
+  useEffect(() => {
+    if (!openName || !data || asked === openName) return
+    setAsked(openName)
+    const hit = (data.people || []).find(p => (p.name || '').trim().toLowerCase() === openName.trim().toLowerCase())
+    if (hit) setOpen(hit.name)
+  }, [openName, data, asked])
 
   useEffect(() => {
     let live = true
