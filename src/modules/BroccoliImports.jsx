@@ -372,7 +372,8 @@ export default function BroccoliImports() {
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <h2 style={{ margin: 0, fontSize: 16 }}>2. Results, matched to Acumatica</h2>
             <div role="tablist" aria-label="Source" style={{ display: 'flex', gap: 4 }}>
-              {[['broccoli', 'Broccoli calls'], ['online_booking', 'Online booking']].map(([k, l]) => (
+              {/* 12/9 (Becky): Online booking hidden until Rob asks for it — add ['online_booking', 'Online booking'] back here */}
+              {[['broccoli', 'Broccoli calls']].map(([k, l]) => (
                 <button key={k} role="tab" aria-selected={src === k} className={src === k ? 'btn btn-primary' : 'btn btn-ghost'} style={{ padding: '4px 12px' }} onClick={() => setSrc(k)}>{l}</button>
               ))}
             </div>
