@@ -271,20 +271,40 @@ export default function Pools() {
                 })()}
                 {can.members && (
                   <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, display: 'grid', gap: 8 }}>
+                    {/* 12/9 (Brittney): search only — matches appear as you type; pick as many as you like, then Add */}
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       <b style={{ fontSize: 13.5 }}>Add agents</b>
-                      <input style={{ ...inp, width: 200 }} placeholder="Search…" value={addQ} onChange={e => setAddQ(e.target.value)} aria-label="Search agents" />
-                      <button className="btn btn-primary" disabled={busy || !addPick.size} onClick={() => setMembers_([...addPick], true)}>Add {addPick.size || ''}</button>
+                      <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 360 }}>
+                        <input style={{ ...inp, width: '100%', boxSizing: 'border-box' }} placeholder="Search by name…" value={addQ} onChange={e => setAddQ(e.target.value)} aria-label="Search agents to add"
+                          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const f = addable.find(p => !addPick.has(p.id)); if (addQ.trim() && f) { setAddPick(s => new Set([...s, f.id])); setAddQ('') } } if (e.key === 'Escape') setAddQ('') }} />
+                        {addQ.trim() && (
+                          <div role="listbox" aria-label="Matching agents" style={{ position: 'absolute', zIndex: 10, top: '100%', left: 0, right: 0, marginTop: 4, maxHeight: 240, overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.14)', padding: 4 }}>
+                            {addable.filter(p => !addPick.has(p.id)).slice(0, 20).map(p => (
+                              <button key={p.id} type="button" role="option" aria-selected="false" onClick={() => { setAddPick(s => new Set([...s, p.id])); setAddQ('') }}
+                                style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, background: 'none', padding: '8px 10px', borderRadius: 7, font: 'inherit', fontSize: 13.5, cursor: 'pointer', color: 'var(--ink)' }}
+                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--canvas)' }} onMouseLeave={e => { e.currentTarget.style.background = 'none' }}>
+                                {p.full_name}{p.job_title ? <span style={{ color: 'var(--ink-soft)', fontSize: 12.5 }}> · {p.job_title}</span> : null}
+                              </button>
+                            ))}
+                            {!addable.some(p => !addPick.has(p.id)) && <div className="page-sub" style={{ fontSize: 12.5, padding: '8px 10px' }}>Nobody matches.</div>}
+                          </div>
+                        )}
+                      </div>
+                      <button className="btn btn-primary" disabled={busy || !addPick.size} onClick={() => setMembers_([...addPick], true)}>{addPick.size ? `Add ${addPick.size}` : 'Add'}</button>
                       <span className="page-sub" style={{ fontSize: 12.5 }}>Only people tagged {tags.filter(t => !t.archived_at && t.show_in_pools).map(t => <TagChip key={t.id} tag={t} />)}</span>
                     </div>
-                    <div style={{ maxHeight: 200, overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '4px 12px' }}>
-                      {addable.map(p => (
-                        <label key={p.id} style={{ fontSize: 13.5, display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <input type="checkbox" checked={addPick.has(p.id)} onChange={() => setAddPick(s => { const n = new Set(s); n.has(p.id) ? n.delete(p.id) : n.add(p.id); return n })} />{p.full_name}
-                        </label>
-                      ))}
-                      {!addable.length && <span className="page-sub" style={{ fontSize: 12.5 }}>Nobody else to add.</span>}
-                    </div>
+                    {addPick.size > 0 && (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>Ready to add:</span>
+                        {[...addPick].map(id => { const p = people.find(x => x.id === id); return (
+                          <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, padding: '3px 4px 3px 10px', borderRadius: 999, background: 'var(--accent-bg)', color: 'var(--accent)', fontWeight: 600 }}>
+                            {p?.full_name || 'Person'}
+                            <button type="button" aria-label={'Take ' + (p?.full_name || 'person') + ' off the list'} onClick={() => setAddPick(s => { const n = new Set(s); n.delete(id); return n })}
+                              style={{ border: 0, background: 'none', color: 'inherit', cursor: 'pointer', fontSize: 15, lineHeight: 1, padding: '0 4px' }}>×</button>
+                          </span>) })}
+                        <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setAddPick(new Set())}>Clear</button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
