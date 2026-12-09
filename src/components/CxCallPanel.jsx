@@ -23,7 +23,8 @@ const ago = t => { const s = Math.round((Date.now() - new Date(t).getTime()) / 1
 // My phone page (AgentPhone, 11/25) shows the same live call full-page, so this floating panel hides while it's open.
 export const PHONE_PAGE = { on: false }
 
-export default function CxCallPanel() {
+// inline (Becky 12/9, phone v2): rendered inside the CSR Phone page as part of the call screen, not a fixed overlay
+export default function CxCallPanel({ inline = false } = {}) {
   const voice = useVoice()
   const [mine, setMine] = useState(null)           // csr_cx_my_call
   const [iid, setIid] = useState(null)
@@ -161,7 +162,7 @@ export default function CxCallPanel() {
     return () => document.body.classList.remove('cx-docked')
   }, [showing]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!voice || !iid || !i || PHONE_PAGE.on) return null
+  if (!voice || !iid || !i || (PHONE_PAGE.on && !inline)) return null
   if (!liveNow && !ended) return null
 
   async function act(action, extra = {}, label = action) {
@@ -184,7 +185,7 @@ export default function CxCallPanel() {
   const talk = i.answered_at ? Math.round((Date.now() - new Date(i.answered_at).getTime()) / 1000) : 0
   const holdSecs = i.hold_started_at ? Math.round((Date.now() - new Date(i.hold_started_at).getTime()) / 1000) : 0
 
-  if (!open) {
+  if (!open && !inline) {
     return (
       <button onClick={() => setOpen(true)} style={{ ...S.tab, background: i.needs_help ? '#b45309' : G }}>
         {liveNow ? `● Live call · ${mmss(talk)}` : 'Call summary'}{alerts.length && liveNow ? ' · ⚠' : ''}
@@ -193,7 +194,7 @@ export default function CxCallPanel() {
   }
 
   return (
-    <aside style={S.panel} aria-label="Live call">
+    <aside style={inline ? { ...S.panel, position: 'static', top: 'auto', right: 'auto', bottom: 'auto', zIndex: 'auto', width: '100%', maxWidth: 'none', boxShadow: 'none', overflowY: 'visible' } : S.panel} aria-label="Live call">
       <div style={S.head}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, opacity: 0.8, textTransform: 'uppercase', letterSpacing: 0.6 }}>{liveNow ? (i.status === 'held' ? 'On hold' : 'Live call') : 'Call ended'} · {i.direction === 'in' ? 'Inbound' : 'Outbound'}</div>
@@ -586,7 +587,11 @@ export function TransferBox({ iid, onDone, onErr, inbound }) {
     setBusy(true)
     try { await cxControl('transfer', iid, { type, target }); onDone() } catch (e) { onErr(e.message) } finally { setBusy(false) }
   }
-  const people = (dir?.people || []).filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()))
+  // 12/9 (Becky): one search box finds a department (queue), an outside number or a person
+  const hit = t => !q || String(t || '').toLowerCase().includes(q.toLowerCase())
+  const people = (dir?.people || []).filter(p => hit(p.name) || hit(p.location))
+  const queues = (dir?.queues || []).filter(x => hit(x.label) || hit(x.line))
+  const numbers = (dir?.numbers || []).filter(x => hit(x.label))
   return (
     <div style={S.xfer}>
       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
@@ -596,7 +601,7 @@ export function TransferBox({ iid, onDone, onErr, inbound }) {
       </div>
       {!dir ? <div style={S.empty}>Loading…</div> : (
         <>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a teammate…" style={S.input} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search a department or person" aria-label="Search a department or person" style={S.input} />
           <div style={{ maxHeight: 160, overflowY: 'auto', marginTop: 6 }}>
             {people.map(p => (
               <button key={p.id} disabled={busy} onClick={() => go({ profile_id: p.id })} style={S.row}>
@@ -604,18 +609,18 @@ export function TransferBox({ iid, onDone, onErr, inbound }) {
                 <span style={{ fontSize: 11, color: p.state === 'ready' ? '#15803d' : '#64748b' }}>{p.state === 'ready' ? 'Ready' : p.state === 'on_call' ? 'On a call' : p.state === 'not_ready' ? (p.reason || 'Not ready') : 'Offline'}</span>
               </button>
             ))}
-            {people.length === 0 && <div style={S.empty}>Nobody found.</div>}
+            {people.length === 0 && <div style={S.empty}>{q ? 'No teammate by that name.' : 'Nobody found.'}</div>}
           </div>
-          {inbound && (dir.queues || []).length > 0 && (
+          {inbound && queues.length > 0 && (
             <>
               <div style={{ ...S.cap, marginTop: 8 }}>Send back to a queue</div>
-              {dir.queues.map(x => <button key={x.line_id + x.queue} disabled={busy} onClick={() => go({ line_id: x.line_id, queue: x.queue })} style={S.row}><span>{x.label}</span><span style={{ fontSize: 11, opacity: 0.6 }}>{x.line}</span></button>)}
+              {queues.map(x => <button key={x.line_id + x.queue} disabled={busy} onClick={() => go({ line_id: x.line_id, queue: x.queue })} style={S.row}><span>{x.label}</span><span style={{ fontSize: 11, opacity: 0.6 }}>{x.line}</span></button>)}
             </>
           )}
-          {(dir.numbers || []).length > 0 && (
+          {numbers.length > 0 && (
             <>
               <div style={{ ...S.cap, marginTop: 8 }}>Outside numbers</div>
-              {dir.numbers.map((x, n) => <button key={n} disabled={busy} onClick={() => go({ number: x.number, label: x.label })} style={S.row}><span>{x.label}</span><span style={{ fontSize: 11, opacity: 0.6 }}>…{String(x.number).slice(-4)}</span></button>)}
+              {numbers.map((x, n) => <button key={n} disabled={busy} onClick={() => go({ number: x.number, label: x.label })} style={S.row}><span>{x.label}</span><span style={{ fontSize: 11, opacity: 0.6 }}>…{String(x.number).slice(-4)}</span></button>)}
             </>
           )}
           <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>

@@ -75,7 +75,7 @@ export default function Dialer({ embedded = false } = {}) {
       </div>}
       {voice.inboundCall
         ? <InboundWork key={voice.inboundCall.id || voice.inboundCall.answeredAt} call={voice.inboundCall} me={me} />
-        : pbox('dialer.outbound') ? <OutboundWork me={me} />
+        : pbox('dialer.outbound') ? <OutboundWork me={me} embedded={embedded} />
           : <div className="card"><div className="page-sub" style={{ margin: 0 }}>Inbound calls ring you here when you're Ready. Outbound calling isn't turned on for you.</div></div>}
     </div>
   )
@@ -233,7 +233,7 @@ function InboundWork({ call, me }) {
 // =====================================================================
 //  OUTBOUND
 // =====================================================================
-function OutboundWork({ me }) {
+function OutboundWork({ me, embedded = false }) {
   const voice = useVoice()
   const [campaigns, setCampaigns] = useState(null)
   const sel = 'all'   // always every campaign I'm on, in the location's order (no picker)
@@ -394,6 +394,28 @@ function OutboundWork({ me }) {
 
   if (campaigns === null) return <p className="page-sub">Loading…</p>
 
+  if (!contact && embedded) {
+    // 12/9 (Becky, phone v2): the Ready screen's "Next call" card, waiting for the next customer
+    return (
+      <div style={NC.card}>
+        {err && <div style={S.error}>{err}</div>}
+        <div style={NC.eyebrow}>Next call</div>
+        {campaigns.length === 0 ? (
+          <div style={{ fontSize: 16, marginTop: 14, color: 'light-dark(#56605B, #b3c1c7)' }}>
+            {voice.agent.inbound_member ? "You're set up for incoming calls. They connect here on their own when you're Ready." : 'You are not on any calling lists yet. Your manager adds you.'}
+          </div>
+        ) : (
+          <>
+            <div style={{ fontSize: 26, fontWeight: 800, marginTop: 14 }}>{ready ? 'Finding your next customer…' : "You're not Ready"}</div>
+            <div style={{ fontSize: 15, marginTop: 8, color: 'light-dark(#56605B, #b3c1c7)' }}>
+              {ready ? (msg && !/^Saved/.test(msg) ? msg : 'Calls dial on their own. Incoming calls connect first.') : 'Click Ready at the top to start taking calls.'}
+            </div>
+          </>
+        )}
+      </div>
+    )
+  }
+
   if (!contact) {
     return (
       <div className="card" style={{ textAlign: 'center', padding: '40px 16px' }}>
@@ -434,6 +456,24 @@ function OutboundWork({ me }) {
     { label: 'Their local time', value: contact.customer_local_time },
     { label: 'Attempt', value: String((contact.attempts || 0) + (['preview', 'countdown'].includes(phase) ? 1 : 0)) },
   ]
+
+  if (embedded && ['preview', 'countdown'].includes(phase)) {
+    const total = isAutoDial(campaign) ? 1 : popSecs(campaign)
+    const pct = Math.max(0, Math.min(100, Math.round(100 * (1 - countdown / Math.max(1, total)))))
+    return (
+      <div style={NC.card}>
+        <div style={NC.eyebrow}>Next call</div>
+        <div style={NC.why}>{campaign?.name || 'Call back'}{contact.attempts ? ` · try ${(contact.attempts || 0) + 1}` : ''}</div>
+        <h1 style={{ margin: '12px 0 0', fontSize: 34, lineHeight: 1.15 }}>{contact.contact_name || 'Customer'}</h1>
+        <div style={{ fontSize: 18, marginTop: 6, color: 'light-dark(#56605B, #b3c1c7)' }}>{campaign?.brand || ''}{contact.location ? ` · ${contact.location}` : ''}{contact.customer_local_time ? ` · their time ${contact.customer_local_time}` : ''}</div>
+        {mctx.reason && <div style={{ fontSize: 16, marginTop: 14 }}>{mctx.reason}</div>}
+        <div style={{ marginTop: 24, fontSize: 22, fontWeight: 800, color: 'light-dark(#14302A, #9fd6bd)' }}>{countdown > 0 ? `Dialing in ${countdown}…` : 'Dialing…'}</div>
+        <div style={{ height: 6, background: 'light-dark(#EEEAE2, #2a3439)', borderRadius: 99, margin: '10px auto 0', maxWidth: 360 }}><div style={{ width: `${pct}%`, height: 6, background: '#2F7D5B', borderRadius: 99, transition: 'width 1s linear' }} /></div>
+        <button onClick={async () => { const q = contact?.queue_id; setContact(null); setPhase('idle'); if (q) await supabase.rpc('dialer_skip', { p_queue: q }); await voice.setStatus('not_ready', 'Break') }}
+          style={{ marginTop: 18, background: 'transparent', color: 'inherit', border: '1px solid light-dark(#D6D1C6, #3a464c)', borderRadius: 10, padding: '0 18px', minHeight: 44, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Pause auto-dial</button>
+      </div>
+    )
+  }
 
   const notReadyBtn = DCFG.show.pause_after === false ? null : (
     <button onClick={() => setPauseAfter(v => !v)} aria-pressed={pauseAfter} title="No next call: you go Not ready when you save this call"
@@ -497,6 +537,13 @@ function OutboundWork({ me }) {
       showVoicemail
     />
   )
+}
+
+// 12/9 phone v2: the Ready screen's next-call card
+const NC = {
+  card: { background: 'var(--card, #fff)', border: '1px solid light-dark(#E2DDD2, #2a3439)', borderRadius: 18, padding: '32px 24px', textAlign: 'center' },
+  eyebrow: { fontSize: 13, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'light-dark(#56605B, #b3c1c7)' },
+  why: { display: 'inline-block', marginTop: 14, background: 'light-dark(#FBEBE3, #3a2418)', color: 'light-dark(#8A3414, #f0a57e)', borderRadius: 8, padding: '4px 12px', fontWeight: 700, fontSize: 14 },
 }
 
 const S = {
