@@ -389,6 +389,24 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) { const e = new Error(error.message || 'Could not load booking lead time.'); e.status = 400; throw e }
         return data
       },
+      // Sales funnel (Rob 12/9): RPC qa_funnel_baseline_get (raw → qualified → set → invoiced by brand).
+      funnel: csrSelf ? null : async () => {
+        const { data, error } = await supabase.rpc('qa_funnel_baseline_get', { p_client: clientId || me.client })
+        if (error) { const e = new Error(error.message || 'Could not load the sales funnel.'); e.status = 400; throw e }
+        return data
+      },
+      // Callback results (Rob 12/9): RPC qa_callback_report — called back / talked / booked per callback, from LightSpeed.
+      callbackReport: csrSelf ? null : async ({ start, end, brands }) => {
+        const { data, error } = await supabase.rpc('qa_callback_report', { p_client: clientId || me.client, p_from: start, p_to: end, p_brands: brands && brands.length ? brands : null })
+        if (error) { const e = new Error(error.message || 'Could not load callback results.'); e.status = 400; throw e }
+        return data
+      },
+      // Ask Turri: is it in Acumatica? (Becky/Rob 12/9): RPC qa_acu_lookup by phone or name.
+      acuLookup: csrSelf ? null : async (q) => {
+        const { data, error } = await supabase.rpc('qa_acu_lookup', { p_client: clientId || me.client, p_q: q })
+        if (error) { const e = new Error(error.message || 'Turri couldn’t look that up.'); e.status = 400; throw e }
+        return data
+      },
       // AI & Online Booking (Becky 12/8): RPC qa_booking_report with the user's own session (same access + brand lock; GMs = their location).
       // source: 'broccoli' (Broccoli AI calls) or 'online_booking' (GarageCo Online Booking from GoHighLevel).
       broccoli: csrSelf ? null : async ({ start, end, brands, source }) => {

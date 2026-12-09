@@ -261,7 +261,7 @@ export function mountOpsisQA(ROOT, cfg) {
       connect: 'M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-12 0V8z', kb: 'M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 1 2 2z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
       hub: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z', hubask: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z', hubwins: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',
       scorecards: 'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8 11h8M8 15h8M8 19h5', reporting: 'M12 3v12M7 10l5 5 5-5M4 17v3h16v-3', money: 'M12 2v20M17 6.5c0-1.9-2.2-3.5-5-3.5s-5 1.6-5 3.5 2.2 3.2 5 3.5 5 1.6 5 3.5-2.2 3.5-5 3.5-5-1.6-5-3.5', team: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20v-1a5 5 0 0 1 10 0v1M17 11a3 3 0 1 0 0-6M22 20v-1a5 5 0 0 0-4-4.9', qasettings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h12M20 18h0M15 4v4M9 10v4M18 16v4'
-    }[k] || (k === 'callbacks' ? 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3v6h6M21 3l-6 6' : '');
+    }[k] || (k === 'funnel' ? 'M3 4h18l-7 8v6l-4 2v-8z' : '') || (k === 'callbacks' ? 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3v6h6M21 3l-6 6' : '');
   }
 
   // ---------------- nav + top bar ----------------
@@ -272,7 +272,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
   var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && bzNav() ? [['reviews', BZ_NAME]] : [])
     .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [] : [['brands', W_BRANDS]])
-    .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []).concat(CFG.broccoli && ROLE !== 'viewer' && CFG.portalRole !== 'coach' ? [['broccoli', 'AI & Online Booking']] : []))
+    .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []).concat(CFG.broccoli && ROLE !== 'viewer' && CFG.portalRole !== 'coach' ? [['broccoli', 'AI & Online Booking']].concat(CFG.funnel ? [['funnel', 'Sales funnel']] : []) : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
     .concat(!OPSIS && CFG.supervisor && CFG.coachHistory ? [['coach', 'Coach view']] : [])
     .concat(OPSIS ? [] : [['hub', 'Coaching Hub']])
@@ -335,7 +335,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function setCoachMode(on) { if (COACH_ROLE && !on) return; COACHMODE = !!on; try { localStorage.setItem('oq_coachmode', on ? '1' : '0'); } catch (e) {} if (on) go('coach'); else { renderNav(); renderWho(); } toast(on ? 'Coach mode on: just the coaching pages.' : 'Coach mode off: full menu.'); }
   function renderNav() {
     var cur = S.view === 'brand' ? 'brands' : (S.view === 'csr' ? 'csrs' : (S.view === 'repeat' ? 'insights' : (S.view === 'hubqs' || (S.view === 'redo' && !CFG.csrSelf) ? 'hub' : S.view)));
-    var GRP = { phone: 'Performance', brands: 'Performance', csrs: 'Performance', calls: 'Performance', cardcap: 'Performance', pricetalk: 'Performance', money: 'Performance', leadtime: 'Performance', broccoli: 'Performance',
+    var GRP = { phone: 'Performance', brands: 'Performance', csrs: 'Performance', calls: 'Performance', cardcap: 'Performance', pricetalk: 'Performance', money: 'Performance', leadtime: 'Performance', broccoli: 'Performance', funnel: 'Performance',
       reviews: 'Performance', calib: 'Coaching', coach: 'Coaching', hub: 'Coaching', practice: 'Coaching', redo: 'Coaching', coachclips: 'Coaching',
       reporting: 'Tools', tasks: 'Tools', supervisor: 'Tools', receptionist: 'Tools', aistl: 'Tools', wallboard: 'Tools', myphone: 'Tools', field: 'Tools', wfm: 'Tools', intraday: 'Tools' };
     var ORD = { '': 0, Performance: 1, Coaching: 2, Tools: 3 };
@@ -547,7 +547,8 @@ export function mountOpsisQA(ROOT, cfg) {
         return '<button class="sel" role="tab" aria-selected="' + on + '" data-act="brsrc" data-src="' + x[0] + '" style="' + (on ? 'background:#2F7D5B;color:#fff;border-color:#2F7D5B;font-weight:600' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
   function vBroccoli(tok) {
-    setMain(crumb([['AI & Online Booking']]) + brSwitch() + '<div id="brwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
+    setMain(crumb([['AI & Online Booking']]) + (CFG.acuLookup ? '<div id="turriacu"></div>' : '') + brSwitch() + '<div id="brwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
+    drawTurriAcu();
     loadBroc().then(function (r) { if (tok !== T) return; if ((S.brSrc || 'broccoli') === 'online_booking') drawOnline(r || {}); else drawBroc(r || {}); })
       .catch(function (e) { if (tok === T && $('brwrap')) $('brwrap').innerHTML = errBox(e); });
   }
@@ -588,6 +589,83 @@ export function mountOpsisQA(ROOT, cfg) {
           '<td style="font-weight:600;color:' + col + '">' + esc(st.charAt(0) + st.slice(1).toLowerCase()) + '</td><td>' + (c.acu === true ? '<span style="color:#1F5A41;font-weight:600">Yes</span>' : c.acu === false ? '<span style="color:#A8441A">No</span>' : '<span class="mut">—</span>') + '</td>' +
           '<td style="min-width:260px;font-size:12.5px">' + esc(c.summary || '') + '</td><td>' + (c.rec ? '<a href="' + esc(c.rec) + '" target="_blank" rel="noopener" style="color:#2F7D5B;font-weight:600;white-space:nowrap">Listen ›</a>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     el.innerHTML = h;
+  }
+
+  // ---------- Sales funnel (Rob 12/9): raw → qualified (contacted) → set → invoiced, by brand ----------
+  // RPC qa_funnel_baseline_get via CFG.funnel. Raw = Switchboard leads (brand-wide, can't be split sales/service);
+  // qualified = the QA tool heard a real conversation or Five9 reached them; set and invoiced from QA + Acumatica (PDQ: Azure).
+  var FUN = { d: null, sort: {} };
+  function vFunnel(tok) {
+    setMain(crumb([['AI & Online Booking', 'broccoli'], ['Sales funnel']]) + '<div id="funwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
+    if (!CFG.funnel) { $('funwrap').innerHTML = '<div class="oq-card">This page isn’t available here.</div>'; return; }
+    (FUN.d ? Promise.resolve(FUN.d) : CFG.funnel()).then(function (r) { if (tok !== T) return; FUN.d = r || { rows: [] }; drawFunnel(); })
+      .catch(function (e) { if (tok === T && $('funwrap')) $('funwrap').innerHTML = errBox(e); });
+  }
+  function fnPct(a, b) { a = +a; b = +b; return a && b ? Math.round(1000 * a / b) / 10 : null; }
+  function fnP(v) { return v == null ? '—' : v.toFixed(1) + '%'; }
+  function fnN(v) { return v == null || v === '' ? '—' : fmt(v); }
+  function fnM(v) { return v == null || v === '' ? '—' : '$' + fmt(Math.round(+v)); }
+  function fnTable(id, cols, rows, all) {
+    var st = FUN.sort[id] || {}, data = rows.slice();
+    if (st.k) data.sort(function (a, b) { var x = a[st.k], y = b[st.k]; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (st.dir || -1); });
+    var cell = function (r, c) { var v = r[c.k]; return c.f === 'p' ? fnP(v) : c.f === 'm' ? fnM(v) : c.f === 'n' ? fnN(v) : esc(v == null ? '' : v); };
+    return '<div class="oq-sx" style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr>' + cols.map(function (c) {
+      var on = st.k === c.k; return '<th class="sortable" data-fsort="' + id + '|' + c.k + '" title="Sort">' + esc(c.t) + (c.tip ? itip(c.tip) : '') + (on ? (st.dir === 1 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      data.map(function (r) { return '<tr>' + cols.map(function (c, i) { return '<td class="num"' + (i ? '' : ' style="font-weight:600"') + '>' + cell(r, c) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      (all ? '<tr style="background:#F7F5F0">' + cols.map(function (c, i) { return '<td class="num" style="font-weight:700">' + (i ? cell(all, c) : 'All ' + esc(W_BRANDS.toLowerCase())) + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table></div>';
+  }
+  function drawFunnel() {
+    var el = $('funwrap'); if (!el || !FUN.d) return;
+    var d = FUN.d, plan = d.plan || {}, rows0 = d.rows || [];
+    if (!rows0.length) { el.innerHTML = '<div class="oq-card"><h2 class="ttl">Sales funnel</h2><p class="mut" style="margin-top:10px">No funnel data loaded yet.</p></div>'; return; }
+    var p0 = rows0[0], rows = rows0.filter(function (r) { return r.period_start === p0.period_start && r.period_end === p0.period_end; });
+    var sum = function (k, f) { return rows.filter(f || function () { return true; }).reduce(function (a, r) { return a + (+r[k] || 0); }, 0); };
+    var hasInv = function (pre) { return function (r) { return r[pre + '_invoiced'] != null; }; };
+    var mk = function (r, pre) { return { brand: r.brand, raw: r.raw_leads, q: r[pre + '_qualified'], q_raw: fnPct(r[pre + '_qualified'], r.raw_leads), set: r[pre + '_set'], set_q: fnPct(r[pre + '_set'], r[pre + '_qualified']), set_raw: fnPct(r[pre + '_set'], r.raw_leads), inv: r[pre + '_invoiced'], inv_set: fnPct(r[pre + '_invoiced'], r[pre + '_set']), rev: r[pre + '_revenue'], aov: +r[pre + '_invoiced'] ? Math.round(r[pre + '_revenue'] / r[pre + '_invoiced']) : null }; };
+    var mkAll = function (pre) { var raw = sum('raw_leads'), q = sum(pre + '_qualified'), s = sum(pre + '_set'), inv = sum(pre + '_invoiced'), rev = sum(pre + '_revenue');
+      return { raw: raw, q: q, q_raw: fnPct(q, raw), set: s, set_q: fnPct(s, q), set_raw: fnPct(s, raw), inv: inv, inv_set: fnPct(inv, sum(pre + '_set', hasInv(pre))), rev: rev, aov: inv ? Math.round(rev / inv) : null }; };
+    var c1 = rows.map(function (r) { return { brand: r.brand, raw: r.raw_leads, q: r.qualified, q_pct: fnPct(r.qualified, r.raw_leads), c120: r.contacted_120, c120_pct: fnPct(r.contacted_120, r.raw_leads) }; });
+    var a1 = { raw: sum('raw_leads'), q: sum('qualified'), c120: sum('contacted_120') }; a1.q_pct = fnPct(a1.q, a1.raw); a1.c120_pct = fnPct(a1.c120, a1.raw);
+    var sales = rows.map(function (r) { return mk(r, 'sales'); }), sAll = mkAll('sales'), svc = rows.map(function (r) { return mk(r, 'svc'); }), vAll = mkAll('svc');
+    var vs = function (v, p) { if (v == null || p == null) return ''; var g = Math.round((v - p) * 10) / 10; return '<span style="color:' + (g >= 0 ? '#1F5A41' : '#A8441A') + '">' + (g >= 0 ? '+' : '') + g.toFixed(1) + ' pts vs plan ' + p + '%</span>'; };
+    var fcols = [{ k: 'brand', t: W_BRAND }, { k: 'raw', t: 'Raw leads', f: 'n', tip: 'Every lead in Switchboard for the brand, contacted or not. Raw can’t be split into sales and service, so it’s the brand’s total.' }, { k: 'q', t: 'Qualified callers', f: 'n' }, { k: 'q_raw', t: '% qualified of raw', f: 'p' }, { k: 'set', t: 'Set', f: 'n' }, { k: 'set_q', t: '% set of qualified', f: 'p' }, { k: 'set_raw', t: 'Set ÷ raw', f: 'p', tip: 'Set as a share of the brand’s raw leads.' }, { k: 'inv', t: 'Invoiced', f: 'n' }, { k: 'inv_set', t: '% of set invoiced', f: 'p' }, { k: 'rev', t: 'Revenue', f: 'm' }, { k: 'aov', t: 'AOV', f: 'm', tip: 'Revenue per invoiced customer.' }];
+    var h = '<div class="oq-card"><h2 class="ttl">Sales Funnel: Raw → Qualified → Set → Invoiced</h2><p class="sub">Leads from ' + fdate(p0.period_start) + ' – ' + fdate(p0.period_end) + ' · all ' + esc(W_BRANDS.toLowerCase()) + '. Click any column to sort.</p>' +
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:12px">' +
+      dTile('Raw → qualified', fnP(a1.q_pct), vs(a1.q_pct, plan.lead_to_qualified), '', 'Qualified = contacted: the QA tool heard a real conversation with the customer within 30 days of the lead, or Five9 reached them. No time rule.') +
+      dTile('Raw → contacted (120s rule)', fnP(a1.c120_pct), vs(a1.c120_pct, plan.lead_to_qualified), '', 'Today’s budget model: a call of 2+ minutes.') +
+      dTile('New door: qualified → set', fnP(sAll.set_q), vs(sAll.set_q, plan.qualified_to_set), '', 'Qualified new-door callers who were set (estimate booked).') +
+      dTile('New door: set ÷ raw', fnP(sAll.set_raw), fmt(sAll.set) + ' set of ' + fmt(sAll.raw) + ' raw leads', '', 'New-door sets as a share of all raw leads.') +
+      dTile('Service: qualified → set', fnP(vAll.set_q), 'No plan target for service', '', 'Qualified service callers who booked.') + '</div></div>';
+    h += '<div class="oq-card"><h2 class="ttl">Step 1 · Raw → Qualified (Contacted)</h2><p class="sub">Raw = every Switchboard lead (forms we never reached, abandoned calls). Qualified reads low where QA doesn’t hear every line yet.</p>' +
+      fnTable('c1', [{ k: 'brand', t: W_BRAND }, { k: 'raw', t: 'Raw leads', f: 'n' }, { k: 'q', t: 'Qualified (contacted)', f: 'n' }, { k: 'q_pct', t: '% qualified', f: 'p' }, { k: 'c120', t: 'Contacted (120s)', f: 'n' }, { k: 'c120_pct', t: '% contacted (120s)', f: 'p' }], c1, a1) + '</div>';
+    h += '<div class="oq-card"><h2 class="ttl">Step 2 · Sales (New Door)</h2><p class="sub">Qualified = different callers we reached about a new door. Set = an estimate booked on the call, or a residential install booked in Acumatica within 14 days. Invoiced so far: installs are still being invoiced. PDQ invoices come from Azure; Dan’s has none yet.</p>' + fnTable('s', fcols, sales, sAll) + '</div>';
+    h += '<div class="oq-card"><h2 class="ttl">Step 2 · Residential Service</h2><p class="sub">Qualified = different callers we reached about a repair, tune-up or emergency. Set = booked on the call, or a service visit booked in Acumatica within 14 days.</p>' + fnTable('v', fcols, svc, vAll) + '</div>';
+    h += '<div class="oq-card"><p class="sub" style="margin:0">Plan targets are from the 2027 Finance funnel: lead → qualified ' + (plan.lead_to_qualified || '—') + '%, qualified → set ' + (plan.qualified_to_set || '—') + '%. No “opportunity” step: brands only enter the sure things in Acumatica.</p></div>';
+    el.innerHTML = h;
+    el.onclick = function (ev) { var th = ev.target.closest('[data-fsort]'); if (!th) return; var p = th.getAttribute('data-fsort').split('|'), cur = FUN.sort[p[0]] || {}; FUN.sort[p[0]] = { k: p[1], dir: cur.k === p[1] ? -(cur.dir || -1) : (p[1] === 'brand' ? 1 : -1) }; drawFunnel(); };
+  }
+  // ---------- Ask Turri: is it in Acumatica? (Becky/Rob 12/9) ----------
+  // RPC qa_acu_lookup via CFG.acuLookup: phone or name → Acumatica customer, opportunities, and online/Broccoli bookings.
+  var TAQ = { q: '', d: null, busy: false, err: '' };
+  function drawTurriAcu() {
+    var el = $('turriacu'); if (!el || !CFG.acuLookup) return;
+    var d = TAQ.d, h = '<div class="oq-card" style="margin-bottom:12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:22px" aria-hidden="true">🪼</span><div style="flex:1 1 240px"><h2 class="ttl" style="margin:0">Ask Turri: is it in Acumatica?</h2><p class="sub" style="margin:2px 0 0">Type a phone number or a customer’s name.</p></div>' +
+      '<form id="taqf" style="display:flex;gap:6px;flex:1 1 320px"><label class="sr" for="taqq">Phone number or name</label><input id="taqq" class="oq-field" placeholder="(555) 555-1234 or Smith" value="' + esc(TAQ.q) + '"><button class="sel btnd" type="submit"' + (TAQ.busy ? ' disabled' : '') + '>' + (TAQ.busy ? 'Looking…' : 'Ask') + '</button></form></div>';
+    if (TAQ.err) h += '<p style="color:#A8441A;margin-top:10px">' + esc(TAQ.err) + '</p>';
+    if (d && !TAQ.err) {
+      if (d.error) h += '<p style="color:#A8441A;margin-top:10px">' + esc(d.error) + '</p>';
+      else {
+        var opps = d.opps || [], cs = d.contacts || [], bk = d.bookings || [];
+        var asOf = d.acu_loaded_at ? ' (Acumatica data as of ' + esc(new Date(d.acu_loaded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + ')' : '';
+        h += '<div style="margin-top:12px;font-size:14px">' + (opps.length ? '<b style="color:#1F5A41">Yes.</b> ' + opps.length + ' Acumatica opportunit' + (opps.length === 1 ? 'y' : 'ies') + ' for ' + (cs.length ? cs.map(function (c) { return esc(c.name || '') + ' ' + esc(fphone(c.phone)); }).join(', ') : esc(((d.phones || [])).map(fphone).join(', '))) : '<b style="color:#A8441A">No opportunity found</b> for ' + esc(((d.phones || [])).map(fphone).join(', ') || TAQ.q) + '. It may be under another number, or entered as a service order only.') + asOf + '</div>';
+        if (opps.length) h += '<div style="overflow-x:auto;margin-top:8px"><table class="tbl" style="font-size:12.5px"><thead><tr><th>Created</th><th>Opportunity</th><th>' + W_BRAND + '</th><th>Class</th><th>Status</th><th>Stage</th><th>Amount</th><th>Owner</th><th>Subject</th></tr></thead><tbody>' +
+          opps.slice(0, 25).map(function (o) { return '<tr><td>' + esc(fdate(o.created_on)) + '</td><td class="num">' + esc(o.id || '') + '</td><td>' + esc(o.brand || o.branch || '') + '</td><td>' + esc(o.class || '') + '</td><td>' + esc(o.status || '') + '</td><td>' + esc(o.stage || '') + '</td><td class="num">' + (o.amount != null ? fnM(o.amount) : '—') + '</td><td>' + esc(o.owner || '') + '</td><td style="white-space:normal;min-width:200px">' + esc(o.subject || '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        if (bk.length) h += '<p class="sub" style="margin-top:10px">Booked online or by Broccoli: ' + bk.slice(0, 5).map(function (b) { return esc(b.source) + ' ' + esc(new Date(b.started_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + (b.location ? ' (' + esc(b.location) + ')' : ''); }).join(' · ') + '</p>';
+      }
+    }
+    el.innerHTML = h + '</div>';
+    var f = $('taqf'); if (f) f.onsubmit = function (ev) { ev.preventDefault(); var q = (($('taqq') || {}).value || '').trim(); if (!q) return; TAQ.q = q; TAQ.busy = true; TAQ.err = ''; drawTurriAcu();
+      CFG.acuLookup(q).then(function (r) { TAQ.busy = false; TAQ.d = r || {}; drawTurriAcu(); }).catch(function (e) { TAQ.busy = false; TAQ.err = e.message || 'Turri couldn’t look that up.'; drawTurriAcu(); }); };
   }
   // ---------- Online Booking (Becky 12/8) ----------
   // Every booking made on GarageCo's online booking (GoHighLevel: the "GarageCo Online Booking" emails), synced daily
@@ -2359,11 +2437,35 @@ export function mountOpsisQA(ROOT, cfg) {
   // to each brand's callback owner.
   var CB = { d: null, key: '' };
   function vCallbacks(tok) {
-    setMain(crumb([['Callbacks']]) + '<div class="oq-card" id="cbwrap">' + skel(30, 10) + '</div>');
+    setMain(crumb([['Callbacks']]) + (CFG.callbackReport ? '<div class="oq-card" id="cbrep" style="margin-bottom:16px"></div>' : '') + '<div class="oq-card" id="cbwrap">' + skel(30, 10) + '</div>');
     if (!CFG.callbacks) { $('cbwrap').innerHTML = 'This page isn’t available here.'; return; }
     var w0 = win(), key = [w0.start, w0.end, (w0.brands || []).join('|')].join('~');
+    cbReport(w0, key, tok);
     CFG.callbacks(w0).then(function (r) { if (tok !== T) return; CB.d = r || { rows: [] }; CB.key = key; drawCallbacks(); })
       .catch(function (e) { if (tok === T && $('cbwrap')) $('cbwrap').innerHTML = errBox(e); });
+  }
+
+  // Callback results (Rob 12/9): sent → called back → talked → booked, from LightSpeed outbound calls within 7 days.
+  var CBR = { d: null, key: '' };
+  function cbReport(w0, key, tok) {
+    var el = $('cbrep'); if (!el || !CFG.callbackReport) return;
+    var head = '<h2 class="ttl">Callback Results</h2><p class="sub">Every customer on the callback list in this date range, including ones who booked later: did someone call them back, did we talk, did they book. Called back = an outbound LightSpeed call to that number within 7 days. Talked = answered and 45+ seconds. Booked = a booked call within 7 days. LightSpeed outbound data starts Sep 19.</p>';
+    if (CBR.key !== key || !CBR.d) { el.innerHTML = head + skel(30, 4);
+      CFG.callbackReport(w0).then(function (r) { if (tok !== T) return; CBR.d = r || {}; CBR.key = key; cbReport(w0, key, tok); if (CB.d) drawCallbacks(); }).catch(function (e) { if (tok === T && $('cbrep')) $('cbrep').innerHTML = head + '<p style="color:#A8441A">' + esc(e.message || 'Could not load callback results.') + '</p>'; }); return; }
+    var B = CBR.d.brands || [], s = function (k) { return B.reduce(function (a, b) { return a + (+b[k] || 0); }, 0); };
+    var tot = s('total'), pc = function (a, b) { return b ? Math.round(100 * a / b) + '%' : '—'; };
+    var hrs = (CBR.d.rows || []).map(function (r) { return r.hrs; }).filter(function (x) { return x != null; }).sort(function (a, b) { return a - b; });
+    var med = hrs.length ? hrs[Math.floor(hrs.length / 2)] : null, fh = function (v) { return v == null ? '—' : v < 1 ? Math.round(v * 60) + ' min' : v < 48 ? (Math.round(v * 10) / 10) + ' hrs' : Math.round(v / 24) + ' days'; };
+    if (!tot) { el.innerHTML = head + '<p class="mut" style="margin-top:10px">No callbacks in this date range.</p>'; return; }
+    el.innerHTML = head + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:12px">' +
+      dTile('On the callback list', fmt(tot), 'sent in the 7am emails', '', 'Calls that didn’t book and were worth a call back.') +
+      dTile('Called back', pc(s('dialed'), tot), fmt(s('dialed')) + ' customers', '', 'At least one outbound LightSpeed call to that number within 7 days.') +
+      dTile('Talked', pc(s('spoke_again'), tot), fmt(s('spoke_again')) + ' customers', '', 'We talked to them again: our callback was answered for 45+ seconds, or they called in and we spoke.') +
+      dTile('Booked', pc(s('booked'), tot), fmt(s('booked')) + ' customers', '', 'A booked call with the same number within 7 days.') +
+      dTile('Not called back', pc(s('not_called'), tot), fmt(s('not_called')) + ' customers', '', 'No outbound call to that number within 7 days.') +
+      dTile('Time to first callback', fh(med), 'median', '', 'From the original call to the first outbound call to that number.') + '</div>' +
+      '<div style="overflow-x:auto;margin-top:12px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>On list</th><th>Called back</th><th>% called back</th><th>Talked</th><th>Booked</th><th>% booked</th><th>Not called back</th><th>Time to first callback</th></tr></thead><tbody>' +
+      B.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td><td class="num">' + fmt(b.total) + '</td><td class="num">' + fmt(b.dialed) + '</td><td class="num">' + pc(b.dialed, b.total) + '</td><td class="num">' + fmt(b.spoke_again) + '</td><td class="num">' + fmt(b.booked) + '</td><td class="num">' + pc(b.booked, b.total) + '</td><td class="num" style="color:' + (b.not_called / b.total > 0.5 ? '#A8441A' : 'inherit') + '">' + fmt(b.not_called) + '</td><td class="num">' + fh(b.median_hrs) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function drawCallbacks() {
     var w = $('cbwrap'); if (!w || !CB.d) return; var d = CB.d, rows = d.rows || [], own = d.owners || {}, ed = d.can_edit;
@@ -6803,7 +6905,7 @@ export function mountOpsisQA(ROOT, cfg) {
     }
     T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK && !MGR) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
     if (CFG.onView) { try { CFG.onView(S.view); } catch (e) {} }
-    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, broccoli: vBroccoli, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
+    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, broccoli: vBroccoli, funnel: vFunnel, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];
     if (gk && CFG.features && !(FEAT && FEAT[gk])) {
       if (!FEAT) { setMain('<div class="oq-card">' + skel(30, 4) + '</div>'); featLoad().then(function () { if (tok === T) render(); }); return; }
