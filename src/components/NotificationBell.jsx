@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useUnread } from '../lib/unread'
@@ -42,6 +43,10 @@ export default function NotificationBell() {
   const [prefs, setPrefs] = useState(null)
   const prefsRef = useRef(null)   // always holds latest prefs for the realtime chime
   const wrapRef = useRef(null)
+  const panelRef = useRef(null)
+  // 12/9: the toasts and the list are drawn on document.body (fixed, under the bell) so nothing in the
+  // header's layer, like the seasonal "25 Days of Christmas" button, can cover them.
+  const [anchor, setAnchor] = useState(null)
   const navigate = useNavigate()
   // Pop-up box under the bell for each new notification (Brittney, 2026-10-27), so a new
   // notification is noticed even when the badge number change isn't.
@@ -140,7 +145,7 @@ export default function NotificationBell() {
   }, [meId, armToast])
 
   useEffect(() => {
-    function onDoc(e) { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false) }
+    function onDoc(e) { if (wrapRef.current && !wrapRef.current.contains(e.target) && !(panelRef.current && panelRef.current.contains(e.target))) setOpen(false) }
     document.addEventListener('mousedown', onDoc)
     return () => document.removeEventListener('mousedown', onDoc)
   }, [])
@@ -173,6 +178,16 @@ export default function NotificationBell() {
     if (ids.length) await supabase.from('notifications').delete().in('id', ids)
   }
 
+  const showToasts = !open && toasts.length > 0
+  useEffect(() => {
+    if (!open && !showToasts) return
+    const place = () => { const r = wrapRef.current?.getBoundingClientRect(); if (r) setAnchor({ top: r.bottom + 8, right: Math.max(12, window.innerWidth - r.right) }) }
+    place()
+    window.addEventListener('resize', place); window.addEventListener('scroll', place, true)
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true) }
+  }, [open, showToasts])
+  const fixedAt = anchor ? { position: 'fixed', top: anchor.top, right: anchor.right } : {}
+
   return (
     <div ref={wrapRef} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 4 }}>
       <button type="button" className="hd-icon-btn" onClick={() => setOpen(o => !o)} aria-label="Notifications"
@@ -181,8 +196,8 @@ export default function NotificationBell() {
         {unread > 0 && <span className="hd-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
 
-      {!open && toasts.length > 0 && (
-        <div aria-live="polite" style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 340, maxWidth: 'calc(100vw - 24px)', zIndex: 2900, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {showToasts && anchor && createPortal(
+        <div aria-live="polite" style={{ ...fixedAt, width: 340, maxWidth: 'calc(100vw - 24px)', zIndex: 2147482500, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <style>{'@keyframes ccToastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}'}</style>
           {toasts.map(n => (
             <div key={n.id} role="status"
@@ -199,10 +214,10 @@ export default function NotificationBell() {
             </div>
           ))}
         </div>
-      )}
+      , document.body)}
 
-      {open && (
-        <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 340, maxHeight: 440, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, boxShadow: '0 12px 40px rgba(0,0,0,.15)', zIndex: 3000, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      {open && anchor && createPortal(
+        <div ref={panelRef} style={{ ...fixedAt, width: 340, maxWidth: 'calc(100vw - 24px)', maxHeight: 440, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, boxShadow: '0 12px 40px rgba(0,0,0,.15)', zIndex: 2147482600, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <b style={{ fontSize: 14 }}>Notifications</b>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -232,7 +247,7 @@ export default function NotificationBell() {
             See all notifications
           </button>
         </div>
-      )}
+      , document.body)}
     </div>
   )
 }
