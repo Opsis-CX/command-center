@@ -1114,6 +1114,14 @@ function ScheduleModal({ schedule, callTypes, clients, profiles, audience, onClo
   const [picked, setPicked] = useState(() => new Set(audience.filter(a => a.schedule_id === schedule.id && !a.via_pool).map(a => a.profile_id)))
   const viaPool = useMemo(() => new Set(audience.filter(a => a.schedule_id === schedule.id && a.via_pool).map(a => a.profile_id)), [audience, schedule.id])
   const [audQ, setAudQ] = useState('')   // filter the audience people list
+  // 12/9 (Brittney): pools are added here, on the schedule (only pools set up for schedules show)
+  const [poolList, setPoolList] = useState([])
+  const [poolOn, setPoolOn] = useState(new Set())
+  const [poolWas, setPoolWas] = useState(new Set())
+  useEffect(() => {
+    supabase.from('pools').select('id, name, uses, archived_at').is('archived_at', null).order('name').then(({ data }) => setPoolList((data || []).filter(p => (p.uses || []).includes('schedules'))))
+    if (schedule.id) supabase.from('schedule_pools').select('pool_id').eq('schedule_id', schedule.id).then(({ data }) => { const ids = new Set((data || []).map(r => r.pool_id)); setPoolOn(ids); setPoolWas(new Set(ids)) })
+  }, [schedule.id])
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
 
@@ -1146,6 +1154,9 @@ function ScheduleModal({ schedule, callTypes, clients, profiles, audience, onClo
         const { error: ae } = await supabase.from('schedule_audience').upsert(rows, { onConflict: 'schedule_id,profile_id' })
         if (ae) throw ae
       }
+      // pools added / taken off on this schedule
+      for (const pid of poolOn) if (!poolWas.has(pid)) { const { error: pe } = await supabase.rpc('schedule_pool_set', { p_schedule: scheduleId, p_pool: pid, p_on: true }); if (pe) throw pe }
+      for (const pid of poolWas) if (!poolOn.has(pid)) { const { error: pe } = await supabase.rpc('schedule_pool_set', { p_schedule: scheduleId, p_pool: pid, p_on: false }); if (pe) throw pe }
       await supabase.rpc('schedule_pool_resync', { p_schedule: scheduleId })
       onSaved()
     } catch (e) { setErr(e.message); setSaving(false) }
@@ -1205,7 +1216,20 @@ function ScheduleModal({ schedule, callTypes, clients, profiles, audience, onClo
               </label>
             ))}
           </div>
-          <div className="hint">{picked.size} selected{viaPool.size ? ` · plus ${[...viaPool].filter(id => !picked.has(id)).length} from invited pools (managed on Access & Permissions → Pools)` : ''}. Only these people (plus admins) will see it.</div>
+          <div className="hint">{picked.size} selected{viaPool.size ? ` · plus ${[...viaPool].filter(id => !picked.has(id)).length} from pools` : ''}. Only these people (plus admins) will see it.</div>
+        </div>
+
+        <div className="field">
+          <label>Pools <span style={{ fontWeight: 400 }}>(everyone in the pool can see and pick up shifts)</span></label>
+          {poolList.length === 0 ? <div className="hint">No pools are set up for schedules yet. Turn on "Schedules" for a pool under Access &amp; Permissions → Pools.</div> : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {poolList.map(p => (
+                <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 12px', border: '1px solid var(--line)', borderRadius: 999, fontSize: 13.5, cursor: 'pointer', background: poolOn.has(p.id) ? 'var(--accent-bg)' : 'transparent' }}>
+                  <input type="checkbox" checked={poolOn.has(p.id)} onChange={() => setPoolOn(prev => { const n = new Set(prev); n.has(p.id) ? n.delete(p.id) : n.add(p.id); return n })} />{p.name}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>

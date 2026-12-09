@@ -3235,6 +3235,23 @@ function ChannelMembersPanel({ channelId, channelName, profiles, meId, isOwner, 
   }, [channelId])
 
   useEffect(() => { loadMembers() }, [loadMembers])
+  // 12/9 (Brittney): pools are added on the channel (only pools set up for chat show)
+  const [poolList, setPoolList] = useState([])
+  const [poolOn, setPoolOn] = useState(new Set())
+  const [poolBusy, setPoolBusy] = useState(false)
+  useEffect(() => {
+    if (isDm) return
+    supabase.from('pools').select('id, name, uses, archived_at').is('archived_at', null).order('name').then(({ data }) => setPoolList((data || []).filter(p => (p.uses || []).includes('chat'))))
+    supabase.from('channel_pools').select('pool_id').eq('channel_id', channelId).then(({ data }) => setPoolOn(new Set((data || []).map(r => r.pool_id))))
+  }, [channelId, isDm])
+  async function togglePool(pid, on) {
+    setPoolBusy(true)
+    const { error } = await supabase.rpc('channel_pool_set', { p_channel: channelId, p_pool: pid, p_on: on })
+    setPoolBusy(false)
+    if (error) { window.alert(error.message); return }
+    setPoolOn(prev => { const n = new Set(prev); on ? n.add(pid) : n.delete(pid); return n })
+    loadMembers(); onChanged && onChanged()
+  }
 
   const members = memberIds.map(id => profiles.find(p => p.id === id)).filter(Boolean)
     .sort((a, b) => a.full_name.localeCompare(b.full_name))
@@ -3296,6 +3313,20 @@ function ChannelMembersPanel({ channelId, channelName, profiles, meId, isOwner, 
                 )}
               </div>
             ))}
+
+            {!isDm && poolList.length > 0 && (
+              <div style={{ marginTop: 14, borderTop: '1px solid var(--line-soft)', paddingTop: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Pools</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 8 }}>Everyone in a pool is added, and taken out when they leave the pool.</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {poolList.map(p => (
+                    <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 11px', border: '1px solid var(--line)', borderRadius: 999, fontSize: 13, cursor: canAdd ? 'pointer' : 'default', background: poolOn.has(p.id) ? 'var(--accent-bg)' : 'transparent' }}>
+                      <input type="checkbox" checked={poolOn.has(p.id)} disabled={!canAdd || poolBusy} onChange={e => togglePool(p.id, e.target.checked)} />{p.name}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {canAdd && (
               <div style={{ marginTop: 14, borderTop: '1px solid var(--line-soft)', paddingTop: 12 }}>

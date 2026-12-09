@@ -161,7 +161,7 @@ export default function Pools() {
       const { data: aud } = await supabase.from('schedule_audience').select('profile_id').eq('schedule_id', s.id)
       const ids = [...new Set((aud || []).map(a => a.profile_id).filter(id => agentSet.has(id)))]
       if (ids.length && can.members) { const m = await supabase.rpc('pool_members_set', { p_pool: r.data, p_profiles: ids, p_on: true }); if (m.error) { err = m.error.message; break } }
-      if (can.schedules) { const i = await supabase.rpc('schedule_pool_set', { p_schedule: s.id, p_pool: r.data, p_on: true }); if (i.error) { err = i.error.message; break } }
+      if (can.schedules) { await supabase.rpc('pool_uses_set', { p_pool: r.data, p_uses: ['schedules'] }); const i = await supabase.rpc('schedule_pool_set', { p_schedule: s.id, p_pool: r.data, p_on: true }); if (i.error) { err = i.error.message; break } }
     }
     setBusy(false)
     setMsg(err ? { kind: 'err', text: err } : { kind: 'ok', text: `Created ${made.length} pool${made.length === 1 ? '' : 's'} from the schedule lists.` })
@@ -310,47 +310,40 @@ export default function Pools() {
               </div>
             )}
 
-            {!isNew && sel && (
-              <div style={{ ...box, padding: 18, display: 'grid', gap: 12 }}>
-                <h3 style={{ margin: 0, fontSize: 15 }}>Where this pool is used</h3>
-                <div style={{ display: 'grid', gap: 6 }}>
-                  <b style={{ fontSize: 13.5 }}>Schedules</b>
-                  <span className="page-sub" style={{ fontSize: 12.5 }}>Members of an invited pool can see and pick up that schedule's shifts (they still need its certification if one is set). The schedule's own list of people still works too.</span>
-                  {schedules.filter(s => s.status === 'published' && (invitedIds.includes(s.id) || (s.client_id && canSee(s.client_id)))).slice(0, 12).map(s => (
-                    <label key={s.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5 }}>
-                      <input type="checkbox" disabled={!can.schedules || busy} checked={invitedIds.includes(s.id)} onChange={e => setInvite(s.id, e.target.checked)} />{schedName(s)}
+            {!isNew && sel && (() => {
+              // 12/9 (Brittney): just WHERE the pool can be used. The pool itself is added on the schedule / channel / folder.
+              const uses = sel.uses || []
+              const nSched = invites.filter(i => i.pool_id === sel.id).length
+              const nChan = chanInv.filter(i => i.pool_id === sel.id).length
+              const nKb = kbGrants.filter(g => g.principal_id === sel.id).length
+              const AREAS = [
+                ['schedules', 'Schedules', 'Add the pool on a schedule: Schedule builder → Edit schedule → Pools. Members can then see and pick up its shifts.', nSched, 'schedule'],
+                ['chat', 'Chat channels', 'Add the pool on a channel: open the channel → Members → Pools. Everyone in the pool is added, and taken out when they leave the pool.', nChan, 'channel'],
+                ['kb', 'Knowledge Base folders', 'Share a folder with the pool: Knowledge Base → the folder → Manage access.', nKb, 'folder'],
+              ]
+              const flip = async (k, on, n, noun) => {
+                if (!on && n && !window.confirm(`Turn off ${AREAS.find(a => a[0] === k)[1]} for ${sel.name}? It will be taken off the ${n} ${noun}${n === 1 ? '' : 's'} it's on now.`)) return
+                const next = on ? [...new Set([...uses, k])] : uses.filter(x => x !== k)
+                const res = await run(() => supabase.rpc('pool_uses_set', { p_pool: sel.id, p_uses: next }), 'Saved.')
+                if (res) await load()
+              }
+              return (
+                <div style={{ ...box, padding: 18, display: 'grid', gap: 4 }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>Where this pool can be used</h3>
+                  {AREAS.map(([k, label, help, n, noun]) => (
+                    <label key={k} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 0', borderTop: '1px solid var(--line)', cursor: can.edit ? 'pointer' : 'default' }}>
+                      <input type="checkbox" disabled={!can.edit || busy} checked={uses.includes(k)} onChange={e => flip(k, e.target.checked, n, noun)} style={{ width: 18, height: 18, marginTop: 2 }} />
+                      <span style={{ flex: 1 }}>
+                        <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
+                        {uses.includes(k) && <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}> · on {n} {noun}{n === 1 ? '' : 's'}</span>}
+                        <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ink-soft)', lineHeight: 1.45 }}>{help}</span>
+                      </span>
                     </label>
                   ))}
-                  {!can.schedules && <span className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to invite pools to schedules.</span>}
+                  <div className="page-sub" style={{ fontSize: 12.5, paddingTop: 6 }}>Polls, courses, certifications and the dialer will be able to use pools next.</div>
                 </div>
-                <div style={{ display: 'grid', gap: 6, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-                  <b style={{ fontSize: 13.5 }}>Chat channels</b>
-                  <span className="page-sub" style={{ fontSize: 12.5 }}>Everyone in the pool is added to the channel, and taken out when they leave the pool. People added by hand stay.</span>
-                  <input style={{ ...inp, maxWidth: 260 }} placeholder="Search channels and folders…" value={useQ} onChange={e => setUseQ(e.target.value)} aria-label="Search channels and folders" />
-                  <div style={{ maxHeight: 180, overflow: 'auto', display: 'grid', gap: 4 }}>
-                    {channels.filter(c => chanInv.some(i => i.channel_id === c.id && i.pool_id === sel.id) || !useQ || (c.name || '').toLowerCase().includes(useQ.toLowerCase())).slice(0, 60).map(c => (
-                      <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5 }}>
-                        <input type="checkbox" disabled={!can.chat || busy} checked={chanInv.some(i => i.channel_id === c.id && i.pool_id === sel.id)} onChange={e => setChannel(c.id, e.target.checked)} />#{c.name}
-                      </label>
-                    ))}
-                  </div>
-                  {!can.chat && <span className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to add pools to channels.</span>}
-                </div>
-                <div style={{ display: 'grid', gap: 6, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-                  <b style={{ fontSize: 13.5 }}>Knowledge base folders</b>
-                  <span className="page-sub" style={{ fontSize: 12.5 }}>Members can open and download what's in the folder (and the folders inside it). Agents also see open folders for the clients and projects whose schedules they're on; locked folders need to be shared here.</span>
-                  <div style={{ maxHeight: 200, overflow: 'auto', display: 'grid', gap: 4 }}>
-                    {folders.filter(f => kbGrants.some(g => g.object_id === f.id && g.principal_id === sel.id) || !useQ || folderPath(f).toLowerCase().includes(useQ.toLowerCase())).slice(0, 80).map(f => (
-                      <label key={f.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5 }}>
-                        <input type="checkbox" disabled={!can.kb || busy} checked={kbGrants.some(g => g.object_id === f.id && g.principal_id === sel.id)} onChange={e => setFolder(f.id, e.target.checked)} />{folderPath(f)}
-                      </label>
-                    ))}
-                  </div>
-                  {!can.kb && <span className="page-sub" style={{ fontSize: 12.5 }}>You can look, but you don't have the box to share folders with pools.</span>}
-                </div>
-                <div className="page-sub" style={{ fontSize: 12.5 }}>Polls, courses, certifications and the dialer will be able to use pools next.</div>
-              </div>
-            )}
+              )
+            })()}
 
             {!isNew && can.history && hist.length > 0 && (
               <div style={{ ...box, padding: 18, fontSize: 12.5 }} className="page-sub">
