@@ -2758,7 +2758,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function prLiveHtml() {
     var L = PR.live, sc = L.sc;
     var lines = L.lines.slice(-14).map(function (m) { return '<div style="display:flex;' + (m.me ? 'justify-content:flex-end' : '') + '"><span style="max-width:78%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.45;' + (m.me ? 'background:#E6F0EA;color:#14302A' : 'background:#F3F1EC;color:#1C2421') + '"><b style="font-size:11px;display:block;opacity:.7">' + (m.me ? 'You' : (prIsSales(sc) ? 'Homeowner' : 'Customer')) + '</b>' + esc(m.text) + '</span></div>'; }).join('');
-    if (L.state === 'ringing') return '<div class="oq-card" style="text-align:center;padding:40px 20px"><div class="mut" style="font-size:12px">' + (prIsSales(sc) ? 'Sales visit · ' + esc(short(L.brand)) : 'Incoming call · ' + esc(short(L.brand)) + ' line') + '</div><div style="font-size:42px;margin:14px 0;display:inline-block;animation:prring 1s ease-in-out infinite">☎</div><h2 class="ttl" style="margin:0">' + esc(sc.title) + '</h2><p class="mut" style="margin:8px 0 18px">' + (prIsSales(sc) ? 'You just walked up to the homeowner’s door — greet them first.' : 'Answer like a live call — greet the caller first.') + '</p><div style="display:flex;gap:10px;justify-content:center"><button class="sel" data-act="pranswer" style="background:#2F7D5B;border-color:#2F7D5B;color:#fff;padding:10px 26px;font-size:15px"' + (L.ready ? '' : ' disabled') + '>' + (L.ready ? 'Answer' : 'Getting ready…') + '</button><button class="sel" data-act="prcancel">Cancel</button></div><style>@keyframes prring{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}</style></div>';
+    if (L.state === 'ringing') return '<div class="oq-card" style="text-align:center;padding:40px 20px"><div class="mut" style="font-size:12px">' + (prIsSales(sc) ? 'Sales visit · ' + esc(short(L.brand)) : 'Incoming call · ' + esc(short(L.brand)) + ' line') + '</div>' + (prIsSales(sc) ? '<div style="font-size:42px;margin:14px 0;display:inline-block;animation:prknock 1.2s ease-in-out infinite">🚪</div>' : '<div style="font-size:42px;margin:14px 0;display:inline-block;animation:prring 1s ease-in-out infinite">☎</div>') + '<h2 class="ttl" style="margin:0">' + esc(sc.title) + '</h2><p class="mut" style="margin:8px 0 18px">' + (prIsSales(sc) ? 'You knocked on the homeowner’s door. When it opens, greet them first.' : 'Answer like a live call — greet the caller first.') + '</p><div style="display:flex;gap:10px;justify-content:center"><button class="sel" data-act="pranswer" style="background:#2F7D5B;border-color:#2F7D5B;color:#fff;padding:10px 26px;font-size:15px"' + (L.ready ? '' : ' disabled') + '>' + (L.ready ? (prIsSales(sc) ? 'Door opens' : 'Answer') : 'Getting ready…') + '</button><button class="sel" data-act="prcancel">Cancel</button></div><style>@keyframes prring{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}@keyframes prknock{0%,40%,100%{transform:translateX(0)}8%,24%{transform:translateX(-3px)}16%,32%{transform:translateX(3px)}}</style></div>';
     var st = L.state === 'connecting' ? 'Connecting…' : L.state === 'ending' ? 'Scoring your call…' : (L.mode === 'speaking' ? 'Customer is talking…' : 'Listening — go ahead');
     return '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 440px;min-width:0">' + '<div class="oq-card" style="margin:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="mut" style="font-size:12px">' + (prIsSales(sc) ? 'Practice visit · ' : 'Practice call · ') + esc(short(L.brand)) + '</div><h2 class="ttl" style="margin:2px 0 0">' + esc(sc.title) + '</h2></div><div style="display:flex;align-items:center;gap:12px"><span class="num" id="prclock" style="font-size:20px;font-weight:600">' + fsecs(L.secs || 0) + '</span>' +
       (L.state === 'ending' ? '' : '<button class="sel" data-act="prend" style="background:#A61B1B;border-color:#A61B1B;color:#fff">' + (prIsSales(sc) ? 'End visit' : 'End call') + '</button>') + '</div></div>' +
@@ -2903,12 +2903,28 @@ export function mountOpsisQA(ROOT, cfg) {
   var PR_SDK = null;
   function prSdk() { if (!PR_SDK) PR_SDK = (new Function('u', 'return import(u)'))('https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.35.0/+esm'); return PR_SDK; }
   var PR_RING = null;
-  function prRing(on) {
+  // knock = true for sales visits (Becky 12/8): three knocks on a wooden door instead of a phone ring.
+  function prRing(on, knock) {
     try {
       if (!on) { if (PR_RING) { clearInterval(PR_RING.t); PR_RING.ctx.close(); } PR_RING = null; return; }
       if (PR_RING) return; var ctx = new (window.AudioContext || window.webkitAudioContext)();
-      var burst = function () { [440, 480].forEach(function (f) { var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = 0.06; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 2); }); };
-      burst(); PR_RING = { ctx: ctx, t: setInterval(burst, 4000) };
+      var ringBurst = function () { [440, 480].forEach(function (f) { var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = 0.06; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 2); }); };
+      var thud = function (at) {
+        // low body of the knock
+        var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(180, at); o.frequency.exponentialRampToValueAtTime(70, at + 0.12);
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.5, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+        o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + 0.2);
+        // knuckle click on the wood
+        var n = Math.floor(ctx.sampleRate * 0.05), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+        for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+        var src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g2 = ctx.createGain();
+        src.buffer = b; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2; g2.gain.value = 0.35;
+        src.connect(f); f.connect(g2); g2.connect(ctx.destination); src.start(at);
+      };
+      var knockBurst = function () { var t0 = ctx.currentTime + 0.05; [0, 0.24, 0.48].forEach(function (dt) { thud(t0 + dt); }); };
+      var burst = knock ? knockBurst : ringBurst;
+      burst(); PR_RING = { ctx: ctx, t: setInterval(burst, knock ? 5000 : 4000) };
     } catch (e) { }
   }
   function prStart(id) {
@@ -2916,11 +2932,11 @@ export function mountOpsisQA(ROOT, cfg) {
     PR.busy = true; PR.err = null; PR.result = null;
     var brand = (sc.source_brand) || LOCK || PR.brand || 'Quality Overhead Door';
     var L = PR.live = { sc: sc, brand: brand, lines: [], state: 'ringing', mode: 'listening', secs: 0, conv: null, sid: null, ready: false, assist: { items: null, checks: 0, nudged: {}, busy: false, again: false } };
-    drawPractice(); prRing(true);
+    drawPractice(); prRing(true, prIsSales(sc));
     L.prep = Promise.resolve().then(function () { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser can\u2019t use the microphone here. Try Chrome or Edge.'); return navigator.mediaDevices.getUserMedia({ audio: true }); }).then(function (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); return Promise.all([prIsSales(sc) ? salesApi({ op: 'start', scenario_id: id, brand: brand }) : CFG.csrSelf ? redoApi({ op: 'start_any', scenario_id: id, brand: brand }) : sc.source_review_id ? redoApi({ op: 'start', scenario_id: id }) : api({ action: 'practice', op: 'start', scenario_id: id, brand: brand }), prSdk()]); })
       .then(function (rr) { L.st = rr[0]; L.SDK = rr[1]; L.sid = rr[0].session_id; L.ready = true; if (PR.live === L && L.state === 'ringing') drawPractice(); })
       .catch(function (e) { prFail(L, e); });
-    L.giveUp = setTimeout(function () { if (PR.live === L && L.state === 'ringing') { prRing(false); PR.live = null; PR.busy = false; PR.err = 'Missed call \u2014 click Start call to try again.'; drawPractice(); } }, 45000);
+    L.giveUp = setTimeout(function () { if (PR.live === L && L.state === 'ringing') { prRing(false); PR.live = null; PR.busy = false; PR.err = prIsSales(sc) ? 'The visit timed out \u2014 click Start to try again.' : 'Missed call \u2014 click Start call to try again.'; drawPractice(); } }, 45000);
   }
   function prFail(L, e) { prRing(false); if (L && L.timer) clearInterval(L.timer); if (PR.live !== L) return; PR.live = null; PR.busy = false; PR.err = (e && e.message) || String(e); drawPractice(); }
   function prCancel() { var L = PR.live; if (!L || L.state !== 'ringing') return; prRing(false); clearTimeout(L.giveUp); PR.live = null; PR.busy = false; drawPractice(); }
