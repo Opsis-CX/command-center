@@ -186,6 +186,14 @@ function TicketList({ me, isStaff, pw = {} }) {
   const [profiles, setProfiles] = useState([])
   const [openId, setOpenId] = useState(null)
   const [showNew, setShowNew] = useState(false)
+  // 12/9: sent here from a chat word rule notice — open a new ticket with their message filled in (once, within 10 min).
+  const [prefill] = useState(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem('cc_help_prefill') || 'null'); sessionStorage.removeItem('cc_help_prefill')
+      return v && Date.now() - (v.at || 0) < 600000 ? v.body || '' : null
+    } catch { return null }
+  })
+  useEffect(() => { if (prefill != null && pw.open) setShowNew(true) }, [prefill, pw.open])
   const [statusFilter, setStatusFilter] = useState('active') // active | all | open | pending | resolved | closed
   const [catFilter, setCatFilter] = useState('')
   const [loading, setLoading] = useState(true)
@@ -293,7 +301,7 @@ function TicketList({ me, isStaff, pw = {} }) {
         </div>
       )}
 
-      {showNew && <NewTicketModal me={me} profiles={profiles} onClose={() => setShowNew(false)} onCreated={(id) => { setShowNew(false); load(); setOpenId(id) }} />}
+      {showNew && <NewTicketModal me={me} profiles={profiles} initialBody={prefill || ''} onClose={() => setShowNew(false)} onCreated={(id) => { setShowNew(false); load(); setOpenId(id) }} />}
       {open && <TicketDetail ticket={open} me={me} isStaff={isStaff} pw={pw} profiles={profiles} nameOf={nameOf}
         onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
@@ -301,10 +309,10 @@ function TicketList({ me, isStaff, pw = {} }) {
 }
 
 // ============================================================
-function NewTicketModal({ me, profiles, onClose, onCreated }) {
+function NewTicketModal({ me, profiles, onClose, onCreated, initialBody = '' }) {
   const [category, setCategory] = useState('')
   const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
+  const [body, setBody] = useState(initialBody)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
 

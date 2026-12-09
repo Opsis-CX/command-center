@@ -46,6 +46,55 @@ function uiDialog({ message, input = false, okLabel = 'OK', danger = false }) {
 const uiConfirm = (message) => uiDialog({ message, okLabel: /delete|remove/i.test(message) ? 'Delete' : 'OK', danger: /delete|remove/i.test(message) })
 const uiPrompt = (message) => uiDialog({ message, input: true, okLabel: 'Continue' })
 
+// Chat word rules (Becky 12/9, Admin settings → Chat word rules). The database refuses a channel message that uses a
+// blocked word and says why in an error starting CHAT_WORD_RULE:. Nothing posts; we log the stop, explain it, and
+// offer the right place to ask (Help Center ticket with the text filled in, or the person's support chat).
+function wordRuleInfo(error) {
+  const m = /CHAT_WORD_RULE:(\{.*\})/s.exec(error?.message || '')
+  if (!m) return null
+  try { return JSON.parse(m[1]) } catch { return { message: 'That message can’t be posted in this channel.' } }
+}
+function handleWordRule(error, { channelId, plain }) {
+  const info = wordRuleInfo(error)
+  if (!info) return false
+  if (info.rule) supabase.rpc('chat_word_block_log', { p_rule: info.rule, p_channel: channelId, p_excerpt: (plain || '').slice(0, 300) }).then(() => {}, () => {})
+  const wrap = document.createElement('div')
+  wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true')
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px'
+  const box = document.createElement('div')
+  box.style.cssText = 'background:light-dark(#fff, #161d21);color:light-dark(#1C2421, #E3F1F5);border-radius:14px;max-width:460px;width:100%;padding:20px 20px 16px;box-shadow:0 20px 50px rgba(0,0,0,.25);font:14px/1.5 Montserrat,Arial,sans-serif'
+  const h = document.createElement('div'); h.style.cssText = 'font-weight:700;font-size:15px;margin-bottom:6px'; h.textContent = 'This message wasn’t posted'
+  const p = document.createElement('div'); p.style.cssText = 'white-space:pre-wrap;margin-bottom:6px'; p.textContent = info.message || ''
+  const note = document.createElement('div'); note.style.cssText = 'font-size:12.5px;opacity:.75;margin-bottom:14px'; note.textContent = 'Your message is still in the box, so you can copy or change it.'
+  box.append(h, p, note)
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap'
+  const btn = (label, primary) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;border:1px solid ' + (primary ? '#015974' : '#CBD5E1') + ';background:' + (primary ? '#015974' : 'transparent') + ';color:' + (primary ? '#fff' : 'inherit'); return b }
+  const done = () => { document.removeEventListener('keydown', onKey, true); wrap.remove() }
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); done() } }
+  const close = btn('OK', false); close.onclick = done
+  row.appendChild(close)
+  const to = info.send_to || 'both'
+  if (to === 'support' || to === 'both') {
+    const b = btn('Message Opsis CX Support', to === 'support')
+    b.onclick = () => { done(); window.dispatchEvent(new CustomEvent('cc:chat-open-support', { detail: { text: plain || '' } })) }
+    row.appendChild(b)
+  }
+  if (to === 'help' || to === 'both') {
+    const b = btn('Ask in the Help Center', true)
+    b.onclick = () => {
+      done()
+      try { sessionStorage.setItem('cc_help_prefill', JSON.stringify({ body: plain || '', at: Date.now() })) } catch { /* private mode */ }
+      window.history.pushState({}, '', '/help'); window.dispatchEvent(new PopStateEvent('popstate'))
+    }
+    row.appendChild(b)
+  }
+  box.appendChild(row); wrap.appendChild(box); document.body.appendChild(wrap)
+  document.addEventListener('keydown', onKey, true)
+  wrap.onclick = e => { if (e.target === wrap) done() }
+  setTimeout(() => row.lastChild.focus(), 0)
+  return true
+}
+
 // The #GarageCo: Appointment Setters channel is rendered as an interactive
 // Trade Board instead of a normal chat feed.
 const TRADE_BOARD_CHANNEL_ID = '21ecc8ff-0c15-4f35-8ae3-50c99117d339'
@@ -1228,6 +1277,15 @@ export default function Chat() {
   }
   // agent: "+ DM" → straight to their only line, or pick the project
   const startAgentDM = () => supportOpts.length === 1 ? openSupportLine(supportOpts[0].id) : setShowSupport(true)
+  // From a chat word rule notice: "Message Opsis CX Support" → their support chat (or the Help Center if they have no line).
+  useEffect(() => {
+    const h = () => {
+      if (supportOpts.length) { startAgentDM(); return }
+      window.history.pushState({}, '', '/help'); window.dispatchEvent(new PopStateEvent('popstate'))
+    }
+    window.addEventListener('cc:chat-open-support', h)
+    return () => window.removeEventListener('cc:chat-open-support', h)
+  })
   // staff: open an agent's support chat
   async function openAgentSupport(agentId) {
     const { data: opts, error } = await supabase.rpc('chat_support_options', { p_agent: agentId })
@@ -2289,7 +2347,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
     const { error } = await supabase.from('messages')
       .update({ body, edited_at: now }).eq('id', id).eq('sender_id', me.id)
     setEditSaving(false)
-    if (error) { setMessages(prev); setErr('Could not save edit: ' + error.message); return }
+    if (error) { setMessages(prev); if (!handleWordRule(error, { channelId, plain })) setErr('Could not save edit: ' + error.message); return }
     setEditing(null)
   }
 
@@ -2445,6 +2503,11 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
     if (!error) { expressPush(data?.id); celebrate(); askTurriIfTagged(plain, data?.id) }
 
     if (error) {
+      if (handleWordRule(error, { channelId, plain })) {
+        setMessages(prev => prev.filter(m => m.id !== temp.id)); setPending(filesToSend); setUploading(false)
+        setRequireAck(willRequireAck); composerRef.current?.setHTML?.(rawHtml); htmlRef.current = rawHtml
+        return
+      }
       setErr(error.message)
       setMessages(prev => prev.filter(m => m.id !== temp.id)); setPending(filesToSend); setUploading(false)
       if (/can't accept direct messages|turned off direct messages/i.test(error.message || '')) refreshDmBlock()
@@ -3810,7 +3873,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
     setEditSaving(true); setUploadErr('')
     const { error } = await supabase.from('messages').update({ body, edited_at: now }).eq('id', id).eq('sender_id', me.id)
     setEditSaving(false)
-    if (error) { setReplies(prev); setUploadErr('Could not save edit: ' + error.message); return }
+    if (error) { setReplies(prev); if (!handleWordRule(error, { channelId, plain: htmlToText(rawHtml) })) setUploadErr('Could not save edit: ' + error.message); return }
     setEditingReply(null)
   }
 
@@ -3918,7 +3981,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
 
     const { data, error } = await supabase.from('messages').insert({ channel_id: channelId, sender_id: me.id, body: body || '', parent_id: parentId }).select().single()
     if (!error) { expressPush(data?.id); celebrate(); askTurriIfTagged(plain, data?.id) }
-    if (error) { setReplies(prev => prev.filter(m => m.id !== temp.id)); setPending(filesToSend); setUploading(false); setUploadErr('Could not send: ' + error.message); return }
+    if (error) { setReplies(prev => prev.filter(m => m.id !== temp.id)); setPending(filesToSend); setUploading(false); if (!handleWordRule(error, { channelId, plain })) setUploadErr('Could not send: ' + error.message); return }
 
     // Only clear the editor once the reply actually landed.
     replyEditorRef.current?.clear(); replyHtmlRef.current = ''
