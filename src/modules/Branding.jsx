@@ -177,7 +177,7 @@ export default function Branding() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
             <LogoField label="Logo" hint="For light backgrounds." url={b.logo_url} disabled={!canLogo} onFile={f => upload('logo_url', f)} onRemove={() => setB(x => ({ ...x, logo_url: null }))} />
-            <LogoField label="Logo for dark" hint="Used on the sidebar. Optional." url={b.logo_dark_url} dark disabled={!canLogo} onFile={f => upload('logo_dark_url', f)} onRemove={() => setB(x => ({ ...x, logo_dark_url: null }))} />
+            <LogoField label="Logo for dark" hint="Shown in dark mode. Optional." url={b.logo_dark_url} dark disabled={!canLogo} onFile={f => upload('logo_dark_url', f)} onRemove={() => setB(x => ({ ...x, logo_dark_url: null }))} />
             <LogoField label="Square icon" hint="Browser tab & app icon." url={b.icon_url} disabled={!canColors} onFile={f => upload('icon_url', f)} onRemove={() => setB(x => ({ ...x, icon_url: null }))} />
           </div>
 
