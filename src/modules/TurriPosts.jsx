@@ -4,7 +4,8 @@
 //   - "Turri writes it": a plain-English instruction; each time it runs she looks up fresh
 //     data and writes the post (e.g. "Every Monday 8am, last week's LSA bookings by brand").
 //   - "My message": posted word for word.
-//  Once / daily / weekdays / weekly (pick days) / monthly (day 1-28), at a time in Eastern.
+//  Once / daily / weekdays / weekly (pick days, every N weeks) / monthly (day 1-28), at one or more times in Eastern,
+//  with optional start / end dates (12/8).
 //  Preview (nothing is posted), Post now (posts for real), on/off, history of every run.
 //  Also lists the reports that were built by hand (cron jobs) so they can be paused/resumed.
 //  Rules (Brittney 12/3) — what you'd tell Claude when setting up an automation, per post:
@@ -29,7 +30,7 @@ const EXAMPLES = [
 ]
 const PERIODS = [['none', 'No set period (the instruction says)'], ['yesterday', 'Yesterday (Mondays: the previous Friday)'], ['today', 'Today so far'], ['last_7', 'Last 7 days'], ['week_to_date', 'This week so far'], ['last_week', 'Last full week (Mon–Sun)'], ['month_to_date', 'This month so far'], ['last_month', 'Last full month']]
 const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
-const blank = () => ({ name: '', channel_ids: [], kind: 'turri', body: '', at_here: false, freq: 'weekly', time_et: '08:00', weekdays: [1], month_day: 1, once_date: todayET(), enabled: true,
+const blank = () => ({ name: '', channel_ids: [], kind: 'turri', body: '', at_here: false, freq: 'weekly', time_et: '08:00', weekdays: [1], month_day: 1, once_date: todayET(), enabled: true, extra_times: [], every_n_weeks: 1, start_date: '', end_date: '',
   period: 'none', rules: '', checks: '', example: '', email_to: '', email_cc: '', notify_mode: 'channel', notify_ids: [], notify_owner: true })
 
 function fmt12(t) {
@@ -38,11 +39,18 @@ function fmt12(t) {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 function scheduleText(p) {
-  const at = `at ${fmt12(p.time_et)} ET`
+  // 12/8: several times a day, every N weeks, start / end dates
+  const times = [p.time_et, ...(p.extra_times || [])].filter(Boolean).map((t) => String(t).slice(0, 5)).filter((t, i, a) => a.indexOf(t) === i).sort()
+  const at = `at ${times.map(fmt12).join(', ')} ET`
+  const base = scheduleBase(p, at)
+  const range = p.freq === 'once' ? '' : `${p.start_date ? ` · from ${p.start_date}` : ''}${p.end_date ? ` · until ${p.end_date}` : ''}`
+  return base + range
+}
+function scheduleBase(p, at) {
   if (p.freq === 'once') return `Once on ${new Date(p.once_date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${at}`
   if (p.freq === 'daily') return `Every day ${at}`
   if (p.freq === 'weekdays') return `Weekdays ${at}`
-  if (p.freq === 'weekly') return `Every ${(p.weekdays || []).slice().sort().map((d) => DAYS[d]).join(', ')} ${at}`
+  if (p.freq === 'weekly') return `${(p.every_n_weeks || 1) > 1 ? `Every ${p.every_n_weeks === 2 ? 'other' : p.every_n_weeks + ' weeks on'}` : 'Every'} ${(p.weekdays || []).slice().sort().map((d) => DAYS[d]).join(', ')} ${at}`
   return `Monthly on the ${p.month_day}${['th', 'st', 'nd', 'rd'][(p.month_day % 10 > 3 || [11, 12, 13].includes(p.month_day)) ? 0 : p.month_day % 10]} ${at}`
 }
 const when = (iso) => iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'
@@ -224,7 +232,7 @@ function Modal({ title, onClose, children, footer }) {
 }
 
 function Editor({ draft, channels, people, others = [], onClose, onSaved }) {
-  const [d, setD] = useState({ ...blank(), ...draft, time_et: String(draft.time_et || '08:00').slice(0, 5) })
+  const [d, setD] = useState({ ...blank(), ...draft, time_et: String(draft.time_et || '08:00').slice(0, 5), extra_times: (draft.extra_times || []).map((t) => String(t).slice(0, 5)), start_date: draft.start_date || '', end_date: draft.end_date || '' })
   const [q, setQ] = useState('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
@@ -248,6 +256,8 @@ function Editor({ draft, channels, people, others = [], onClose, onSaved }) {
   async function save() {
     setSaving(true); setErr(null)
     const row = { name: d.name.trim(), channel_ids: d.channel_ids, kind: d.kind, body: d.body.trim(), at_here: d.notify_mode === 'channel' && !!d.at_here, freq: d.freq, time_et: d.time_et, weekdays: d.weekdays, month_day: Number(d.month_day) || 1, once_date: d.freq === 'once' ? d.once_date : null, enabled: d.enabled !== false,
+      extra_times: (d.extra_times || []).filter(Boolean), every_n_weeks: d.freq === 'weekly' ? Math.min(12, Math.max(1, Number(d.every_n_weeks) || 1)) : 1,
+      start_date: d.freq !== 'once' && d.start_date ? d.start_date : null, end_date: d.freq !== 'once' && d.end_date ? d.end_date : null,
       period: d.kind === 'turri' ? d.period : 'none', rules: (d.rules || '').trim(), checks: d.kind === 'turri' ? (d.checks || '').trim() : '', example: (d.example || '').trim(),
       email_to: (d.email_to || '').trim(), email_cc: (d.email_cc || '').trim(), notify_mode: d.notify_mode, notify_ids: d.notify_mode === 'people' ? d.notify_ids : [], notify_owner: !!d.notify_owner }
     const { error } = d.id
@@ -409,7 +419,14 @@ function Editor({ draft, channels, people, others = [], onClose, onSaved }) {
           </select>
         )}
         <span style={{ fontSize: 13.5 }}>at</span>
-        <input type="time" style={inp} value={d.time_et} step={300} onChange={(e) => set('time_et', e.target.value)} />
+        <input type="time" style={inp} value={d.time_et} step={300} onChange={(e) => set('time_et', e.target.value)} aria-label="Time" />
+        {(d.extra_times || []).map((t, i) => (
+          <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+            <input type="time" style={inp} value={t} step={300} aria-label={'Extra time ' + (i + 1)} onChange={(e) => set('extra_times', d.extra_times.map((x, j) => (j === i ? e.target.value : x)))} />
+            <button type="button" aria-label="Remove this time" onClick={() => set('extra_times', d.extra_times.filter((_, j) => j !== i))} style={{ border: 0, background: 'none', cursor: 'pointer', color: 'var(--ink-soft)', fontSize: 16, padding: '4px 6px' }}>×</button>
+          </span>
+        ))}
+        {(d.extra_times || []).length < 11 && <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => set('extra_times', [...(d.extra_times || []), '12:00'])}>+ Another time</button>}
       </div>
       {d.freq === 'weekly' && (
         <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
@@ -417,6 +434,20 @@ function Editor({ draft, channels, people, others = [], onClose, onSaved }) {
             <button key={n} type="button" onClick={() => set('weekdays', d.weekdays.includes(i) ? d.weekdays.filter((x) => x !== i) : [...d.weekdays, i])}
               style={{ ...inp, padding: '6px 10px', cursor: 'pointer', fontWeight: d.weekdays.includes(i) ? 700 : 500, border: d.weekdays.includes(i) ? '2px solid var(--accent)' : '1px solid var(--line)' }}>{n}</button>
           ))}
+          <select style={{ ...inp, marginLeft: 6 }} value={d.every_n_weeks || 1} onChange={(e) => set('every_n_weeks', Number(e.target.value))} aria-label="How often">
+            <option value={1}>every week</option>
+            <option value={2}>every other week</option>
+            {[3, 4, 5, 6, 8, 12].map((n) => <option key={n} value={n}>every {n} weeks</option>)}
+          </select>
+        </div>
+      )}
+      {d.freq !== 'once' && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8, fontSize: 13.5 }}>
+          <span>Starting</span>
+          <input type="date" style={inp} value={d.start_date || ''} onChange={(e) => set('start_date', e.target.value)} aria-label="Start date (optional)" />
+          <span>ending</span>
+          <input type="date" style={inp} value={d.end_date || ''} min={d.start_date || undefined} onChange={(e) => set('end_date', e.target.value)} aria-label="End date (optional)" />
+          <span style={{ color: 'var(--ink-soft)', fontSize: 12.5 }}>both optional · blank = starts now, never ends</span>
         </div>
       )}
       <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 8 }}>{scheduleText(d)}. Posts can arrive up to 5 minutes after the time.</div>
