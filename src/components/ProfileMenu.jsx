@@ -42,6 +42,9 @@ export default function ProfileMenu() {
   const showClients = usingNewPermissions() ? (hasPerm('clients.view') || hasPerm('settings.clients')) : canAny(appRole, 'clients.view_only')
   // 12/9 (Brittney): Updates is its own item here (moved out of Admin settings › Backend). Everyone reads updates;
   // the Updates page itself decides who can post, edit or archive.
+  // 12/9 (Becky): Meetings and Polls & Surveys live under My Tools (out of the sidebar); same access as their pages.
+  const showMeetings = usingNewPermissions() ? (hasPerm('meetings.view') || hasPerm('meetings.view_all')) : canAny(appRole, 'meetings')
+  const showForms = usingNewPermissions() ? (hasPerm('forms.view') || hasPerm('forms.manage')) : canAny(appRole, 'forms')
   const showUpdates = usingNewPermissions() ? (hasPerm('updates.view') || hasPerm('updates.create')) : true
   const showDirectory = profSetup.directory?.on !== false && (usingNewPermissions() ? hasPerm('people.view') : !['client', 'csr', 'agent', 'trainee'].includes(String(appRole || '').toLowerCase()))   // agents don't get the Directory
   const [me, setMe] = useState({ full_name: '', avatar_url: '' })
@@ -230,7 +233,8 @@ export default function ProfileMenu() {
           {sub === 'tools' && (
             <div className="hd-sub" role="group" aria-label="My Tools">
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/notes')}>My Notes</button>
-              <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/calendar')}>Calendar</button>
+              {showMeetings && <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/meetings')}>Meetings</button>}
+              {showForms && <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/forms')}>Polls &amp; Surveys</button>}
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => {
                 // Reminders open as a panel on My Profile (/profile#reminders)
                 close()

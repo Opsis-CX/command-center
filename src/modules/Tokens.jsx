@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
+import PopCalculator from '../components/PopCalculator'
 
 // ============================================================
 // TOKENS — employee rewards (Connecteam Tokens, rebuilt).
@@ -60,12 +61,17 @@ export default function Tokens() {
     : (isAdmin ? ['budgets', 'catalog', 'adjust', 'redemptions', 'settings'] : [])
   const viewAllTokens = canViewAllTokens(isAdmin, appRole)
   const [tab, setTab] = useState('wallet')
+  // 12/9 (Becky): pop up / pop out calculator for everyone except agents (and trainees).
+  const showCalc = !!isAdmin || rolesOf(appRole).some(r => !['agent', 'trainee'].includes(r))
 
   return (
     <div>
-      <div style={{ marginBottom: 14 }}>
-        <h1 className="page-title">Tokens</h1>
-        <p className="page-sub">Earn tokens for great work and redeem them for gift cards. 10 tokens = $1.</p>
+      <div style={{ marginBottom: 14, display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+        <div style={{ flex: 1 }}>
+          <h1 className="page-title">Tokens</h1>
+          <p className="page-sub">Earn tokens for great work and redeem them for gift cards. 10 tokens = $1.</p>
+        </div>
+        {showCalc && <PopCalculator />}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 18 }}>
         <button style={tabBtn(tab === 'wallet')} onClick={() => setTab('wallet')}>My Wallet</button>
