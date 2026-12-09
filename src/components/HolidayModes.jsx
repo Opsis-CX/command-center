@@ -112,7 +112,6 @@ html.cc-hol .sidebar .user-chip { background: rgba(255,255,255,.88); border: 1px
 html.cc-hol .sidebar .user-name { color: ${t.sideInk}; }
 html.cc-hol .sidebar .user-role { color: ${t.sideSub}; }
 html.cc-hol .sidebar .signout { color: ${t.sideSub}; }
-@media (min-width: 1000px) { html.cc-hol .topbar .tb-right { margin-right: 196px; } }
 @keyframes holFlame { 0%, 100% { transform: scale(1) translateY(0); opacity: 1 } 50% { transform: scale(1.12, .92) translateY(.4px); opacity: .88 } }
 .hol-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: holFlame 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hol-flame { animation: none; } }
@@ -136,7 +135,24 @@ const PICKER_CSS = `
 .hol-opt[aria-checked="true"] { background: rgba(31,140,151,.18); font-weight: 800; }
 .hol-opt small { margin-left: auto; font-size: 10.5px; font-weight: 700; color: #7A8F97; }
 `
-const LABELS = { off: ['❄️', 'Standard'], christmas: ['🎄', 'Christmas Mode'], hanukkah: ['🕎', 'Hanukkah Mode'], kwanzaa: ['🕯️', 'Kwanzaa Mode'] }
+export const LABELS = { off: ['❄️', 'Standard'], christmas: ['🎄', 'Christmas Mode'], hanukkah: ['🕎', 'Hanukkah Mode'], kwanzaa: ['🕯️', 'Kwanzaa Mode'] }
+// 12/9 (Brittney): the holiday look picker lives in the profile menu. Seasonal publishes the current
+// look, the choices and the setter here; ProfileMenu reads them. Nothing is published outside a season.
+let _hp = null
+const _hpSubs = new Set()
+export function HolidayPickerPublish({ value, options, onChange }) {
+  const key = value + '|' + options.map(o => o.value + (o.preview ? '*' : '')).join(',')
+  useEffect(() => {
+    _hp = { value, options, onChange }; _hpSubs.forEach(f => f(_hp))
+    return () => { _hp = null; _hpSubs.forEach(f => f(null)) }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+export function useHolidayPicker() {
+  const [v, setV] = useState(_hp)
+  useEffect(() => { _hpSubs.add(setV); setV(_hp); return () => { _hpSubs.delete(setV) } }, [])
+  return v
+}
 export function HolidayPicker({ value, onChange, options, compact }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)

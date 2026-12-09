@@ -14,6 +14,7 @@ import { getTheme, setTheme, nextTheme, themeLabel } from '../lib/theme'
 import { useLocation } from 'react-router-dom'
 import { UsersIcon } from './HeaderIcons'
 import { useProfileSetup } from '../lib/profileSetup'
+import { useHolidayPicker, LABELS as HOLIDAY_LABELS } from './HolidayModes'
 import { EyeIcon, MonitorIcon, UserIcon, GearIcon, HelpIcon, LogoutIcon, CaretIcon, ToolsIcon, ReportIcon, AdminIcon, BuildingIcon, MegaphoneIcon } from './HeaderIcons'
 
 // ============================================================
@@ -53,6 +54,7 @@ export default function ProfileMenu() {
   // Workspace (11/27, Brittney): replaces "Portals". Pick a company to switch Command Center over to it,
   // or ⤢ to open that client's portal in a pop-up. No new tabs.
   const ws = useWorkspace()
+  const holidayPick = useHolidayPicker()
   const adminNav = useAdminNav()   // Admin settings (11/27): shown when there's at least one setup page this person can open
   // Turri settings (12/3, Brittney): her own item, since she's for all of Command Center. Same access as the /turri settings page.
   const canTurri = adminNav.some(g => g.items.some(i => i.to === '/turri'))
@@ -260,6 +262,21 @@ export default function ProfileMenu() {
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => { close(); setPwOpen(true) }}>Change password</button>
             </div>
           )}
+          {holidayPick && holidayPick.options.length > 1 && (<>
+            {/* 12/9 (Brittney): the holiday look picker moved here from the top bar. Only you see your look. */}
+            <button type="button" role="menuitem" className="hd-mi" onClick={() => setSub(x => x === 'holiday' ? null : 'holiday')} aria-expanded={sub === 'holiday'} title="Choose your holiday look (only you see it)">
+              <span aria-hidden="true" style={{ width: 20, textAlign: 'center', fontSize: 16, lineHeight: 1, flex: 'none' }}>{(HOLIDAY_LABELS[holidayPick.value] || HOLIDAY_LABELS.off)[0]}</span> <span className="hd-mi-label">Holiday look</span> <CaretIcon className={'hd-mi-caret' + (sub === 'holiday' ? ' on' : '')} />
+            </button>
+            {sub === 'holiday' && (
+              <div className="hd-sub" role="group" aria-label="Holiday look">
+                {holidayPick.options.map(o => (
+                  <button key={o.value} type="button" role="menuitemradio" aria-checked={holidayPick.value === o.value} className={'hd-mi hd-mi-sub' + (holidayPick.value === o.value ? ' hd-ws-on' : '')} onClick={() => holidayPick.onChange(o.value)}>
+                    {(HOLIDAY_LABELS[o.value] || [''])[0]} {(HOLIDAY_LABELS[o.value] || ['', o.value])[1]}{o.preview ? ' (preview)' : ''}{holidayPick.value === o.value ? ' ✓' : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>)}
           {adminNav.length > 0 && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/admin')}><AdminIcon /> <span className="hd-mi-label">Admin settings</span></button>}
           {canTurri && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/turri')} title="Turri, the Command Center assistant: her name, automated posts and what she can answer"><span aria-hidden="true" style={{ width: 20, textAlign: 'center', fontSize: 17, lineHeight: 1, flex: 'none' }}>🪼</span> <span className="hd-mi-label">Turri settings</span></button>}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/help')}><HelpIcon /> <span className="hd-mi-label">Help &amp; Support</span></button>

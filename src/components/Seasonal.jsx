@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { createPortal } from 'react-dom'
 import Advent from './Advent'
 import Journey from './Journey'
-import { HolidayLayer, HolidayPickerDock, HolidayPicker, HOLIDAY_KEYS, inHolidayWindow } from './HolidayModes'
+import { HolidayLayer, HolidayPickerPublish, HOLIDAY_KEYS, inHolidayWindow } from './HolidayModes'
 
 // ============================================================
 // SEASONAL DECORATIONS (2026-10-27, Brittney) — cute, never scary.
@@ -1028,7 +1028,6 @@ body.cc-christmas [data-cc-chatpane] { background: linear-gradient(180deg, color
 html.cc-xmas body.cc-christmas [data-cc-chatpane] > div[style*="overflow-y: auto"] {
   background: linear-gradient(rgba(15,23,32,var(--xm-shade)), rgba(15,23,32,var(--xm-shade))), linear-gradient(rgba(240,247,252,var(--xm-veil)), rgba(240,247,252,var(--xm-veil))), url(${'/seasonal/christmas/scene.webp'}) right bottom / contain no-repeat;
 }
-@media (min-width: 1000px) { body.cc-christmas .topbar .tb-right { margin-right: 196px; } }
 /* top bar: the icy, snowy banner background (the "Wishing you…" lettering sits on top of it) */
 body.cc-christmas .topbar {
   background: linear-gradient(rgba(15,23,32,var(--xm-shade)), rgba(15,23,32,var(--xm-shade))), url(${'/seasonal/christmas/hdr_bg.webp'}) center / 100% 100% no-repeat !important;
@@ -1082,14 +1081,14 @@ body.cc-christmas [data-cc-chatpane]:has([data-cc-thread]) .btn-primary, body.cc
 // 12/6 (Brittney): the top-bar pieces (holiday picker, banner, Frosty) use z-index 870-880 — above the app header
 // (30) but under drawers and popups (900+), so the Christmas Mode menu never covers a task's details.
 const XM_BANNER = [1240, 112]
-function XmHeader({ mode, setMode, options, garlandRight, onTight }) {
+function XmHeader({ garlandRight, onTight }) {
   const left = useAnchorRect('.topbar .crumb', 800), right = useAnchorRect('.topbar .tb-right', 800), bar = useAnchorRect('.topbar', 800)
   const tightRef = useRef(false)
   useEffect(() => { onTight?.(tightRef.current) })
   if (!left || !right || !bar) return null
   const wide = window.innerWidth >= 1000
   const freeAll = right.left - left.right - 32
-  const togW = wide ? 0 : (freeAll >= 460 ? 176 : freeAll >= 120 ? 70 : 0)
+  const togW = 0   // 12/9: the holiday look picker moved to the profile menu
   const lo = Math.max(left.right + 12, (garlandRight || 0) + 4), hi = right.left - 12 - (togW ? togW + 12 : 0)
   const center = bar.left + bar.width / 2
   const half = Math.min(center - lo, hi - center)
@@ -1106,13 +1105,6 @@ function XmHeader({ mode, setMode, options, garlandRight, onTight }) {
   const bh = bw / ratio
   return (
     <>
-      {wide
-        ? <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.right + 12, width: 186, zIndex: 880, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
-            <HolidayPicker value={mode} onChange={setMode} options={options} />
-          </div>
-        : togW > 0 && <div style={{ position: 'fixed', top: bar.top, height: bar.height, left: right.left - 16 - togW, width: togW, zIndex: 880, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }}>
-            <HolidayPicker value={mode} onChange={setMode} options={options} compact={togW < 100} />
-          </div>}
       {bw > 0 && (
         <img src={XART + 'hdr_text.webp'} alt="Wishing you a season filled with joy!" draggable="false" width={Math.round(bw)} height={Math.round(bh)}
           style={{ position: 'fixed', left: bx, top: bar.top + (bar.height - bh) / 2, zIndex: 870, pointerEvents: 'none', userSelect: 'none', display: 'block' }} />
@@ -1971,11 +1963,11 @@ export default function Seasonal() {
   if (eff === 'hanukkah' || eff === 'kwanzaa') return (
     <>
       <HolidayLayer kind={eff} />
-      <HolidayPickerDock value={eff} onChange={setHoliday} options={holidayOptions} />
+      <HolidayPickerPublish value={eff} onChange={setHoliday} options={holidayOptions} />
     </>
   )
   // Kwanzaa season with nothing picked: just the picker, so Kwanzaa Mode can be turned on
-  if (season.key === 'kwanzaa') return <HolidayPickerDock value="off" onChange={setHoliday} options={holidayOptions} />
+  if (season.key === 'kwanzaa') return <HolidayPickerPublish value="off" onChange={setHoliday} options={holidayOptions} />
   if (season.key === 'christmas') return (
     <>
       <style>{CSS}</style>
@@ -1984,7 +1976,8 @@ export default function Seasonal() {
       {!xmMode && <XmSidebarFlakes />}
       <XmFrame />
       <XmTopGarland onRight={setGarlandRight} hidden={garlandAway} />
-      <XmHeader mode={holiday} setMode={setHoliday} options={holidayOptions} garlandRight={garlandRight} onTight={setGarlandAway} />
+      <HolidayPickerPublish value={eff} onChange={setHoliday} options={holidayOptions} />
+      <XmHeader garlandRight={garlandRight} onTight={setGarlandAway} />
       <XmButton onOpen={() => setAdventOpen(true)} onOpenJourney={() => setJourneyOpen(true)} />
       {adventOpen && createPortal(
         <AdventGuard onClose={() => setAdventOpen(false)}>
