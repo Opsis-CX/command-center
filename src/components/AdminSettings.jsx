@@ -73,6 +73,7 @@ export const ADMIN_NAV = [
     { to: '/knowledge/setup', tab: '/knowledge', key: 'kb.setup', label: 'Knowledge Base', perm: '__admin', edit: ['kb.setup_features', 'kb.setup_new', 'kb.setup_trash_limits'] },
     { to: '/meetings/setup', tab: '/meetings', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
+    { to: '/chat-words', key: 'settings.chat_words', label: 'Chat word rules', perm: '__admin', edit: ['chat.words_manage'] }, // words that don't post in channels (Becky 12/9)
     // 12/8: Clients moved to the profile menu (its own item)
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
     { to: '/account-automations/setup', key: 'accounts.setup', label: 'Inactive & banned (automations)', perm: '__admin', edit: ['accounts.setup_edit', 'accounts.setup_history'] },

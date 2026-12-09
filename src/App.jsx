@@ -157,6 +157,7 @@ import DashboardSettings from './modules/DashboardSettings'
 import ScheduleSettings from './modules/ScheduleSettings'
 import ScheduleRules from './modules/ScheduleRules'
 import ChatSupportLines from './modules/ChatSupportLines'
+import ChatWordRules from './modules/ChatWordRules'
 import Integrations from './modules/Integrations'
 import TaskAreas from './modules/TaskAreas' // Configuration › Task areas (Brittney 12/8)
 import TaskHoursCaps from './modules/TaskHoursCaps' // weekly task hours cap + overtime approvals (Brittney 12/8)
@@ -653,6 +654,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                   sms_consents / sms_consent_status are readable only by is_app_admin(). */}
               <Route path="/sms-consents" element={isAdmin ? <SmsConsentReport /> : <NoAccess />} />
               {/* Backend (2026-11-04): content that powers Command Center */}
+              <Route path="/chat-words" element={(usingNewPermissions() ? (hasPerm('settings.chat_words') || hasPerm('chat.words_manage')) : isAdmin) ? <ChatWordRules /> : <NoAccess />} />
               <Route path="/chat-support" element={(usingNewPermissions() ? (hasPerm('settings.chat_support') || hasPerm('chat.support_manage')) : isAdmin) ? <ChatSupportLines /> : <NoAccess />} />
               <Route path="/integrations" element={(usingNewPermissions() ? ['settings.integrations', 'integrations.view'].some(k => hasPerm(k)) : isAdmin) ? <Integrations /> : <NoAccess />} />
               <Route path="/schedule-rules" element={(usingNewPermissions() ? (hasPerm('settings.schedule_rules') || hasPerm('schedule.rules_view')) : isAdmin) ? <ScheduleRules /> : <NoAccess />} />
@@ -820,7 +822,7 @@ function titleFor(path) {
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
-    '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Alerts', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
+    '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Alerts', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/chat-words': 'Chat word rules', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
     '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,

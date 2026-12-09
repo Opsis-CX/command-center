@@ -809,6 +809,7 @@ export function RichEditor({
     if (!editorRef || !editor) return
     editorRef.current = {
       clear: () => editor.commands.clearContent(true),
+      setHTML: (html) => editor.commands.setContent(html || '', true),   // put text back (e.g. a message a chat word rule held back)
       focus: () => editor.commands.focus('end'),
       insertText: (t) => editor.chain().focus().insertContent(t).run(),
       getHTML: () => editor.getHTML(),
