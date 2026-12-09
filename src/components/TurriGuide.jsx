@@ -1,6 +1,6 @@
 // ============================================================
 //  TURRI GUIDE (12/9, Brittney) — Turri walks people through Command Center.
-//  - Sidebar tour: on someone's first login, a Turri card points at each sidebar tab THEY can open
+//  - Sidebar tour: on someone's first login, a Turri card OPENS each sidebar tab THEY can open (and rings it in the menu)
 //    (from the menu's own allowed-pages list, getNavIndex) in their menu order, plus Turri's button and
 //    the profile menu. Back / Next / Skip; Esc skips.
 //  - Page tours: the first time someone opens a page that has steps, a short tour of that page.
@@ -11,7 +11,7 @@
 //  Data: guide_settings (cfg), guide_steps, guide_progress (one row per person per tour, done / skipped).
 // ============================================================
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -35,6 +35,7 @@ export default function TurriGuide() {
   const { session } = useAuth()
   const me = session?.user?.id
   const location = useLocation()
+  const navigate = useNavigate()
   const [cfg, setCfg] = useState(null)
   const [steps, setSteps] = useState([])
   const [done, setDone] = useState(null)          // Set of tours this person finished or skipped
@@ -76,7 +77,7 @@ export default function TurriGuide() {
     const list = tour === 'sidebar' ? sidebarList() : steps.filter((s) => s.tour === tour)
     if (!list.length) return false
     setAsk({ q: '', busy: false, a: '' })
-    setRun({ tour, list, i: 0, preview })
+    setRun({ tour, list, i: 0, preview, from: window.location.pathname })
     return true
   }, [steps, sidebarList])
 
@@ -105,6 +106,10 @@ export default function TurriGuide() {
   }, [start, load])
 
   const step = run ? run.list[run.i] : null
+  // 12/9 (Brittney): the sidebar tour OPENS each tab as it goes (then highlights it in the menu)
+  useEffect(() => {
+    if (run?.tour === 'sidebar' && step?.target?.startsWith('/') && window.location.pathname !== step.target) navigate(step.target)
+  }, [run?.tour, step, navigate])
   // follow the highlighted element
   useEffect(() => {
     if (!step) { setRect(null); return }
@@ -112,18 +117,20 @@ export default function TurriGuide() {
     if (el) { try { el.scrollIntoView({ block: 'nearest' }) } catch { /* old browser */ } }
     const measure = () => { const e2 = findTarget(step); setRect(e2 && window.innerWidth >= 900 ? e2.getBoundingClientRect() : null); setTick((x) => x + 1) }
     measure()
-    const t = setTimeout(measure, 250)
+    const t = setTimeout(measure, 250), t2 = setTimeout(measure, 700)
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true)
-    return () => { clearTimeout(t); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
+    return () => { clearTimeout(t); clearTimeout(t2); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
   }, [step])
 
   const finish = useCallback(async (status) => {
     const r = run
     setRun(null)
+    // the sidebar tour opened tabs along the way: bring them back to where they started
+    if (r?.tour === 'sidebar' && r.from && window.location.pathname !== r.from) navigate(r.from)
     if (!r || r.preview || !me) return
     setDone((d) => new Set([...(d || []), r.tour]))
     await supabase.from('guide_progress').upsert({ profile_id: me, tour: r.tour, status, at: new Date().toISOString() })
-  }, [run, me])
+  }, [run, me, navigate])
   const next = () => (run.i + 1 >= run.list.length ? finish('done') : (setAsk({ q: '', busy: false, a: '' }), setRun({ ...run, i: run.i + 1 })))
   const back = () => run.i > 0 && setRun({ ...run, i: run.i - 1 })
   useEffect(() => {
