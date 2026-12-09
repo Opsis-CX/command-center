@@ -25,6 +25,10 @@ export default function Pools() {
   const [pools, setPools] = useState([])
   const [members, setMembers] = useState([])
   const [people, setPeople] = useState([])
+  const [banned, setBanned] = useState(new Set())
+  const [memQ, setMemQ] = useState('')
+  const [memSort, setMemSort] = useState('name')
+  const [memPick, setMemPick] = useState(new Set())
   const [tags, setTags] = useState([])
   const [byPerson, setByPerson] = useState({})
   const [clients, setClients] = useState([])
@@ -51,8 +55,8 @@ export default function Pools() {
   const load = useCallback(async () => {
     const [po, pm, pr, cl, pj, my, t, sc, sp, ch, cp, kf, kg] = await Promise.all([
       supabase.from('pools').select('*').order('name'),
-      supabase.from('pool_members').select('pool_id, profile_id'),
-      supabase.from('profiles').select('id, full_name, job_title, role').eq('is_active', true).is('client_id', null).order('full_name'),
+      supabase.from('pool_members').select('pool_id, profile_id, added_at'),
+      supabase.from('profiles').select('id, full_name, job_title, role, is_active').is('client_id', null).order('full_name'),   // 12/9: inactive too, so members show their status
       supabase.from('clients').select('id, name').order('name'),
       supabase.from('projects').select('id, name, client_id').is('deleted_at', null).order('name'),
       supabase.rpc('my_fence'),
@@ -64,6 +68,10 @@ export default function Pools() {
       supabase.from('kb_folders').select('id, name, parent_id').order('name'),
       supabase.from('kb_grants').select('object_id, principal_id').eq('object_type', 'folder').eq('principal_type', 'pool'),
     ])
+    // 12/9: who has the BANNED tag (shown on the member list)
+    const { data: bt } = await supabase.from('tags').select('id').eq('namespace', 'team').eq('key', 'banned').maybeSingle()
+    const { data: bx } = bt ? await supabase.from('taggables').select('entity_id').eq('tag_id', bt.id).eq('entity_type', 'profile') : { data: [] }
+    setBanned(new Set((bx || []).map(x => x.entity_id)))
     setPools(po.data || []); setMembers(pm.data || []); setPeople(pr.data || []); setClients(cl.data || []); setProjects(pj.data || [])
     setMine(my.data || { all: false, clients: [], projects: [] }); setTags(t.tags); setByPerson(t.byPerson)
     setSchedules(sc.data || []); setInvites(sp.data || [])
@@ -76,7 +84,7 @@ export default function Pools() {
   const pName = useMemo(() => Object.fromEntries(projects.map(p => [p.id, p.name])), [projects])
   const projOf = useMemo(() => { const m = {}; projects.forEach(p => { if (p.client_id) (m[p.client_id] = m[p.client_id] || []).push(p) }); return m }, [projects])
   const poolTagIds = tags.filter(t => !t.archived_at && t.show_in_pools).map(t => t.id)
-  const poolPeople = people.filter(p => (byPerson[p.id] || []).some(id => poolTagIds.includes(id)))
+  const poolPeople = people.filter(p => p.is_active !== false && !banned.has(p.id) && (byPerson[p.id] || []).some(id => poolTagIds.includes(id)))
   const sel = pools.find(p => p.id === selId) || null
   const memberIds = (pid) => members.filter(m => m.pool_id === pid).map(m => m.profile_id)
   const subText = (p) => {
@@ -87,7 +95,7 @@ export default function Pools() {
   const canSeeProj = (pid) => mine.all || (mine.projects || []).includes(pid)
 
   const pick = async (p) => {
-    setMsg(null); setOpen({}); setAddPick(new Set()); setAddQ('')
+    setMsg(null); setOpen({}); setAddPick(new Set()); setAddQ(''); setMemPick(new Set()); setMemQ('')
     if (p === 'new') { setSelId('new'); setDraft({ ...blank }); setHist([]); return }
     setSelId(p.id)
     setDraft({ name: p.name, description: p.description || '' })
@@ -115,7 +123,7 @@ export default function Pools() {
   const setMembers_ = async (ids, on) => {
     const res = await run(() => supabase.rpc('pool_members_set', { p_pool: sel.id, p_profiles: ids, p_on: on }),
       on ? `Added ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.` : 'Removed.')
-    if (res) { setAddPick(new Set()); await load() }
+    if (res) { setAddPick(new Set()); setMemPick(new Set()); await load() }
   }
   const setChannel = async (channelId, on) => {
     const res = await run(() => supabase.rpc('channel_pool_set', { p_channel: channelId, p_pool: sel.id, p_on: on }), on ? 'Added to the channel.' : 'Taken out of the channel.')
@@ -223,15 +231,44 @@ export default function Pools() {
 
             {!isNew && sel && (
               <div style={{ ...box, padding: 18, display: 'grid', gap: 12 }}>
-                <h3 style={{ margin: 0, fontSize: 15 }}>Members · {mIds.length}</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
-                  {mIds.map(id => { const p = people.find(x => x.id === id); return (
-                    <div key={id} style={{ border: '1px solid var(--line)', borderRadius: 9, padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 13.5 }}>
-                      <span>{p?.full_name || 'Inactive person'}</span>
-                      {can.members && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 8px' }} disabled={busy} onClick={() => setMembers_([id], false)}>Remove</button>}
-                    </div>) })}
-                  {!mIds.length && <div className="page-sub" style={{ fontSize: 13 }}>No members yet.</div>}
-                </div>
+                {(() => {
+                  // 12/9 (Brittney): members as a sortable, searchable list with each person's status
+                  const status = (id, p) => banned.has(id) ? ['Banned', '#991B1B', '#FEE2E2'] : p && p.is_active === false ? ['Inactive', '#475569', '#E2E8F0'] : !p ? ['Not found', '#475569', '#E2E8F0'] : ['Active', '#065F46', '#D1FAE5']
+                  const added = Object.fromEntries(members.filter(m => m.pool_id === sel.id).map(m => [m.profile_id, m.added_at]))
+                  const rows = mIds.map(id => ({ id, p: people.find(x => x.id === id), at: added[id] }))
+                    .filter(r => !memQ || (r.p?.full_name || '').toLowerCase().includes(memQ.toLowerCase()))
+                    .sort((x, y) => memSort === 'added' ? String(y.at || '').localeCompare(String(x.at || '')) : memSort === 'status' ? status(x.id, x.p)[0].localeCompare(status(y.id, y.p)[0]) || (x.p?.full_name || '').localeCompare(y.p?.full_name || '') : (x.p?.full_name || '').localeCompare(y.p?.full_name || ''))
+                  const allPicked = rows.length > 0 && rows.every(r => memPick.has(r.id))
+                  const flip = (id) => setMemPick(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+                  const off = rows.filter(r => status(r.id, r.p)[0] !== 'Active').length
+                  return (<>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <h3 style={{ margin: 0, fontSize: 15, flex: 1 }}>Members · {mIds.length}{off ? <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--failed)' }}> · {off} not active</span> : null}</h3>
+                      <input style={{ ...inp, width: 200 }} placeholder="Search members…" value={memQ} onChange={e => setMemQ(e.target.value)} aria-label="Search members" />
+                      <select style={inp} value={memSort} onChange={e => setMemSort(e.target.value)} aria-label="Sort members">
+                        <option value="name">A–Z</option><option value="added">Newest first</option><option value="status">By status</option>
+                      </select>
+                      {can.members && memPick.size > 0 && <button className="btn btn-ghost" style={{ color: 'var(--failed)' }} disabled={busy} onClick={() => setMembers_([...memPick], false)}>Remove {memPick.size} selected</button>}
+                    </div>
+                    <div style={{ border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: (can.members ? '34px ' : '') + 'minmax(0,2fr) 110px 120px' + (can.members ? ' 80px' : ''), gap: 10, alignItems: 'center', padding: '8px 12px', background: 'var(--canvas)', fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>
+                        {can.members && <input type="checkbox" aria-label="Select all shown" checked={allPicked} onChange={() => setMemPick(allPicked ? new Set() : new Set(rows.map(r => r.id)))} />}
+                        <span>Name</span><span>Status</span><span>Added</span>{can.members && <span />}
+                      </div>
+                      <div style={{ maxHeight: 420, overflowY: 'auto' }}>
+                        {rows.map(({ id, p, at }) => { const [st, fg, bg] = status(id, p); return (
+                          <div key={id} style={{ display: 'grid', gridTemplateColumns: (can.members ? '34px ' : '') + 'minmax(0,2fr) 110px 120px' + (can.members ? ' 80px' : ''), gap: 10, alignItems: 'center', padding: '7px 12px', borderTop: '1px solid var(--line)', fontSize: 13.5 }}>
+                            {can.members && <input type="checkbox" aria-label={'Select ' + (p?.full_name || 'person')} checked={memPick.has(id)} onChange={() => flip(id)} />}
+                            <span style={{ minWidth: 0 }}><span style={{ fontWeight: 600 }}>{p?.full_name || 'Unknown person'}</span>{p?.job_title ? <span style={{ color: 'var(--ink-soft)', fontSize: 12.5 }}> · {p.job_title}</span> : null}</span>
+                            <span><span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 9px', borderRadius: 999, color: fg, background: bg }}>{st}</span></span>
+                            <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{at ? new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</span>
+                            {can.members && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '3px 8px', justifySelf: 'end' }} disabled={busy} onClick={() => setMembers_([id], false)}>Remove</button>}
+                          </div>) })}
+                        {!rows.length && <div className="page-sub" style={{ fontSize: 13, padding: 12 }}>{mIds.length ? 'Nobody matches.' : 'No members yet.'}</div>}
+                      </div>
+                    </div>
+                  </>)
+                })()}
                 {can.members && (
                   <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, display: 'grid', gap: 8 }}>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
