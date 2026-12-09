@@ -74,6 +74,21 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
   const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16)
 }))
 
+// Some Excel exports carry a size header with rows but no columns (e.g. "1:250"),
+// which the reader rejects. Work the range out from the cells.
+function fixRef(XLSX, ws) {
+  if (!ws) return
+  let r0 = Infinity, c0 = Infinity, r1 = -1, c1 = -1
+  for (const k of Object.keys(ws)) {
+    if (k[0] === '!') continue
+    const a = XLSX.utils.decode_cell(k)
+    if (a.r < 0 || a.c < 0) continue
+    if (a.r < r0) r0 = a.r; if (a.c < c0) c0 = a.c
+    if (a.r > r1) r1 = a.r; if (a.c > c1) c1 = a.c
+  }
+  if (r1 >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } })
+}
+
 let xlsxPromise = null
 const loadXlsx = () => (xlsxPromise ||= import(/* @vite-ignore */ XLSX_URL))
 
@@ -86,6 +101,7 @@ async function readFile(file) {
     ? XLSX.read(await file.text(), { type: 'string', raw: true })
     : XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: true })
   const ws = wb.Sheets[wb.SheetNames[0]]
+  fixRef(XLSX, ws)
   const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: !isCsv ? true : false })
   const headers = rows.length ? Object.keys(rows[0]) : []
   return { rows, headers }
