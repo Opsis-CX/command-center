@@ -5,7 +5,7 @@ name: Turri PR updates
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, closed]
-    branches: [staging]
+    branches: [main]
 
 jobs:
   notify:
