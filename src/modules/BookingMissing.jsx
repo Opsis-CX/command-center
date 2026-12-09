@@ -84,11 +84,7 @@ export default function BookingMissing({ refreshKey }) {
           {data && <span style={{ fontSize: 13, color: openCount ? '#b42318' : 'var(--ink-soft)', fontWeight: 600 }}>{openCount} to follow up</span>}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, flexWrap: 'wrap' }}>
-          <select value={src} onChange={e => setSrc(e.target.value)}>
-            <option value="">Broccoli and online booking</option>
-            <option value="broccoli">Broccoli calls</option>
-            <option value="online_booking">Online booking</option>
-          </select>
+          {/* 12/9 (Becky): source picker hidden — Broccoli calls only until Rob asks for online booking */}
           From <input type="date" value={range.from} onChange={e => setRange(r => ({ ...r, from: e.target.value }))} />
           To <input type="date" value={range.to} onChange={e => setRange(r => ({ ...r, to: e.target.value }))} />
           <button className="btn btn-ghost" style={{ padding: '4px 10px' }} onClick={() => setRange({ from: yesterday(), to: yesterday() })}>Yesterday</button>
