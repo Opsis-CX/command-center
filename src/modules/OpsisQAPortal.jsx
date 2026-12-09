@@ -63,7 +63,7 @@ async function ccInvoke(body) {
 // exported (11/25) so merged one-platform pages can read a client's data the same way the portal does
 export async function invoke(body) {
   // Reporting (call export + scorecard reports) is served by its own read-only function.
-  const fn = (body?.action === 'pwfm' || body?.action === 'ps2l') ? 'opsis-portal-ops' : body?.action === 'qaextras' ? 'opsis-qa-insights' : String(body?.action || '').startsWith('calib') ? 'opsis-qa-calibration' : body?.action === 'hubparts' ? 'hub-call-parts' : body?.action === 'coachplan' ? 'opsis-coaching-plan' : String(body?.action || '').startsWith('hub') ? 'opsis-coaching-hub' : ['export', 'scorecards', 'money', 'excused', 'billing', 'jobvalues', 'invoices', 'bucketcalls', 'callchat', 'scorereq', 'xfercalls', 'factcalls', 'rubric', 'teaminvite', 'calledit', 'callmetrics'].includes(body?.action) ? 'opsis-qa-reports' : 'opsis-qa-portal'
+  const fn = (body?.action === 'pwfm' || body?.action === 'ps2l') ? 'opsis-portal-ops' : body?.action === 'qaextras' ? 'opsis-qa-insights' : String(body?.action || '').startsWith('calib') ? 'opsis-qa-calibration' : body?.action === 'hubparts' ? 'hub-call-parts' : body?.action === 'coachplan' ? 'opsis-coaching-plan' : String(body?.action || '').startsWith('hub') ? 'opsis-coaching-hub' : (body?.action === 'ask' && body?.mode !== 'summary') ? 'turri-portal' : ['export', 'scorecards', 'money', 'excused', 'billing', 'jobvalues', 'invoices', 'bucketcalls', 'callchat', 'scorereq', 'xfercalls', 'factcalls', 'rubric', 'teaminvite', 'calledit', 'callmetrics'].includes(body?.action) ? 'opsis-qa-reports' : 'opsis-qa-portal'
   const { data, error } = await supabase.functions.invoke(fn, { body })
   if (error) {
     let msg = 'Something went wrong loading that.'
