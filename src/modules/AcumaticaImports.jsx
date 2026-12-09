@@ -77,13 +77,16 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
   const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16)
 }))
 
-// Acumatica's Excel exports can carry a size header with rows but no columns
-// (e.g. "1:250"), which the reader rejects. Work the range out from the cells.
+// Acumatica's Excel exports carry a broken size header (e.g. "1:A111207") and
+// lowercase cell addresses, which the reader rejects. Rebuild both from the cells.
 function fixRef(XLSX, ws) {
   if (!ws) return
   let r0 = Infinity, c0 = Infinity, r1 = -1, c1 = -1
-  for (const k of Object.keys(ws)) {
-    if (k[0] === '!') continue
+  for (const k0 of Object.keys(ws)) {
+    if (k0[0] === '!') continue
+    // Acumatica writes cell addresses in lowercase ("a1"); the reader needs "A1".
+    let k = k0
+    if (k0 !== k0.toUpperCase()) { k = k0.toUpperCase(); ws[k] = ws[k0]; delete ws[k0] }
     const a = XLSX.utils.decode_cell(k)
     if (a.r < 0 || a.c < 0) continue
     if (a.r < r0) r0 = a.r; if (a.c < c0) c0 = a.c

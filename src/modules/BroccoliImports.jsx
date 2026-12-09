@@ -79,8 +79,11 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
 function fixRef(XLSX, ws) {
   if (!ws) return
   let r0 = Infinity, c0 = Infinity, r1 = -1, c1 = -1
-  for (const k of Object.keys(ws)) {
-    if (k[0] === '!') continue
+  for (const k0 of Object.keys(ws)) {
+    if (k0[0] === '!') continue
+    // Acumatica writes cell addresses in lowercase ("a1"); the reader needs "A1".
+    let k = k0
+    if (k0 !== k0.toUpperCase()) { k = k0.toUpperCase(); ws[k] = ws[k0]; delete ws[k0] }
     const a = XLSX.utils.decode_cell(k)
     if (a.r < 0 || a.c < 0) continue
     if (a.r < r0) r0 = a.r; if (a.c < c0) c0 = a.c
