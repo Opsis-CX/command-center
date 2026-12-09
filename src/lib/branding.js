@@ -103,6 +103,28 @@ export function logoFor(b, onDark = true) {
   return (onDark ? (b.logo_dark_url || b.logo_url) : (b.logo_url || b.logo_dark_url)) || DEFAULT_LOGO
 }
 
+// True when the app is showing dark mode — either forced (<html data-theme="dark">)
+// or 'System' with the device set to dark. Re-renders when the theme changes.
+function themeIsDark() {
+  const t = document.documentElement.getAttribute('data-theme')
+  if (t === 'dark') return true
+  if (t === 'light') return false
+  try { return window.matchMedia('(prefers-color-scheme: dark)').matches } catch { return false }
+}
+
+export function useIsDark() {
+  const [dark, setDark] = useState(() => themeIsDark())
+  useEffect(() => {
+    const update = () => setDark(themeIsDark())
+    const obs = new MutationObserver(update)
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    let mq = null
+    try { mq = window.matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', update) } catch { mq = null }
+    return () => { obs.disconnect(); if (mq) mq.removeEventListener('change', update) }
+  }, [])
+  return dark
+}
+
 export function useBranding() {
   const [b, setB] = useState(_b)
   useEffect(() => { _subs.add(setB); if (!_b) loadBranding().then(setB).catch(() => {}); return () => { _subs.delete(setB) } }, [])

@@ -1,6 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import { useWorkspaceTabs } from '../lib/workspaceTabs'
-import { useBranding, logoFor } from '../lib/branding'
+import { useBranding, logoFor, useIsDark } from '../lib/branding'
 import NavIcon from './NavIcon'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -359,6 +359,7 @@ export const NEW_PAGE_PERMS = {
 
 export default function Sidebar({ open, onNavigate }) {
   const branding = useBranding()   // company logo (Configuration → Branding)
+  const isDark = useIsDark()       // light mode → Logo, dark mode → Logo for dark
   const lineIcons = branding?.nav_icon_style === 'bw'   // "Line icons" option
   const { isAdmin, level, roles, user, signOut, appRole } = useAuth()
   const navigate = useNavigate()
@@ -561,7 +562,7 @@ export default function Sidebar({ open, onNavigate }) {
   return (
     <aside className={'sidebar' + (open ? ' open' : '')}>
       <div className="brand">
-        <img className="brand-logo" src={logoFor(branding, true)} alt={branding?.company_name || 'Opsis'} />
+        <img className="brand-logo" src={logoFor(branding, isDark)} alt={branding?.company_name || 'Opsis'} />
       </div>
       {/* Only THIS region scrolls when the nav outgrows the window — the page
           itself never gets a scrollbar, and the user chip stays pinned below. */}
