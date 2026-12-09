@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import AcumaticaImports from './AcumaticaImports'
+import BookingMissing from './BookingMissing'
 
 // ============================================================
 // BROCCOLI IMPORTS (Becky 12/7/2026)
@@ -426,6 +427,9 @@ export default function BroccoliImports() {
           </table>
         </div>
       </div>
+
+      {/* Daily follow-up list for Sarah (Becky 12/8): bookings with no Acumatica opportunity */}
+      <BookingMissing refreshKey={summary} />
 
       <div className="card">
         <h2 style={{ margin: '0 0 10px', fontSize: 16 }}>Broccoli import history</h2>
