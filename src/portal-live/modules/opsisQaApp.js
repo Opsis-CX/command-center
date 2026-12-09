@@ -2225,6 +2225,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var lg = $('oqlogo'), lt = $('oqlogotxt');
     if (b.logo && !lg && lt) { lt.insertAdjacentHTML('afterend', '<img id="oqlogo" alt="">'); lt.remove(); lg = $('oqlogo'); }
     if (lg && b.logo) { lg.src = b.logo; lg.alt = b.name || CLIENT; }
+    if (!OPSIS) applyTabIcon(b.logo || null);
   }
   function vBrandSet(tok) {
     setMain(crumb([['Portal settings']]) + '<div id="bswrap"><div class="oq-card">' + skel(40, 6) + '</div></div>');
@@ -2232,7 +2233,57 @@ export function mountOpsisQA(ROOT, cfg) {
       .catch(function (e) { if (tok === T && $('bswrap')) $('bswrap').innerHTML = errBox(e); });
   }
   var BR_FIELDS = [['company', 'Company name', 'Legal or display name'], ['tagline', 'Tagline', 'Shown under your name in reports (optional)'], ['website', 'Website', 'https://'], ['phone', 'Main phone', '(555) 555-5555'], ['email', 'Support email', 'support@company.com'], ['contact_name', 'Primary contact', 'Name'], ['contact_email', 'Primary contact email', 'name@company.com'], ['address', 'Address', 'Street, city, state, ZIP'], ['timezone', 'Time zone', 'e.g. America/New_York']];
-  function drawBrandSet() {
+  function drawBrandSet() { drawBrandSet0.apply(null, arguments); tabIconCard(); }
+  // ---------- Tab icon / favicon (Becky 12/9) ----------
+  // The browser tab shows the client's own icon: an uploaded square image (clients.portal_icon_url, a 64×64 PNG made here),
+  // or, until one is uploaded, a square cut from the left of their logo (e.g. GarageCo's garage-door mark).
+  var TI = { custom: undefined, crop: null, cropFor: null, busy: false };
+  function setFavicon(href) {
+    if (!href) return; var link = document.querySelector('link[rel="icon"]');
+    if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+    link.type = 'image/png'; link.href = href;
+  }
+  function iconCanvas(img, sx, sy, sw, sh) {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d');
+    var k = Math.min(64 / sw, 64 / sh), w = sw * k, h = sh * k; x.drawImage(img, sx, sy, sw, sh, (64 - w) / 2, (64 - h) / 2, w, h);
+    return c.toDataURL('image/png');
+  }
+  function cropLogo(src, cb) {
+    var img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = function () {
+      try {
+        var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height; if (!W || !H) return cb(null);
+        var sc = Math.min(1, 800 / W), cw = Math.max(1, Math.round(W * sc)), ch = Math.max(1, Math.round(H * sc));
+        var c = document.createElement('canvas'); c.width = cw; c.height = ch; var x = c.getContext('2d'); x.drawImage(img, 0, 0, cw, ch);
+        var d = x.getImageData(0, 0, cw, ch).data, minX = cw, minY = ch, maxY = -1;
+        for (var yy = 0; yy < ch; yy++) for (var xx = 0; xx < cw; xx++) { var i = (yy * cw + xx) * 4; if (d[i + 3] > 40 && (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235)) { if (xx < minX) minX = xx; if (yy < minY) minY = yy; if (yy > maxY) maxY = yy; } }
+        if (maxY < 0) return cb(null);
+        var side = maxY - minY + 1; if (minX + side > cw) side = cw - minX;
+        cb(iconCanvas(c, minX, minY, side, side));
+      } catch (e) { cb(null); }
+    };
+    img.onerror = function () { cb(null); }; img.src = src;
+  }
+  function applyTabIcon(logo) {
+    var done = function () { var u = TI.custom || TI.crop; if (u) setFavicon(u); if ($('bsiconwrap')) tabIconCard(); };
+    if (TI.custom === undefined && CFG.tabIcon) { TI.custom = null; CFG.tabIcon().then(function (u) { TI.custom = u || null; done(); }).catch(function () { done(); }); }
+    if (logo && TI.cropFor !== logo) { TI.cropFor = logo; cropLogo(logo, function (u) { TI.crop = u; done(); }); }
+    done();
+  }
+  function tabIconCard() {
+    var el = $('bsiconwrap'); if (!el) return; var can = !!(BR.d && BR.d.can_edit) && !!CFG.tabIconSet, cur = TI.custom || TI.crop;
+    el.innerHTML = '<div class="l">Browser tab icon</div><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="width:48px;height:48px;border:1px dashed #CFCAC0;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fff">' + (cur ? '<img src="' + esc(cur) + '" alt="Current tab icon" style="width:32px;height:32px">' : '<span class="mut" style="font-size:11px">None</span>') + '</div>' +
+      (can ? '<label class="sel" style="cursor:pointer">' + (TI.busy ? 'Saving…' : (TI.custom ? 'Replace tab icon' : 'Upload tab icon')) + '<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" id="bsiconfile" style="display:none"></label>' + (TI.custom ? '<button class="sel" id="bsiconreset">Use the logo instead</button>' : '') : '') +
+      '</div><div class="mut" style="font-size:11.5px;margin-top:6px">' + (TI.custom ? 'Your uploaded icon.' : 'Right now: a square cut from the left of your logo.') + ' Best: a square image of just your mark, at least 64 × 64 px. Shows in the browser tab for everyone on your account.</div>';
+    var f = $('bsiconfile'); if (f) f.onchange = function () {
+      var file = f.files && f.files[0]; if (!file) return; if (file.size > 3e6) { toast('Use an image under 3 MB.'); return; }
+      var rd = new FileReader(); rd.onload = function () { var img = new Image(); img.onload = function () {
+        var w = img.naturalWidth || img.width || 64, h = img.naturalHeight || img.height || 64, data = iconCanvas(img, 0, 0, w, h);
+        TI.busy = true; tabIconCard(); CFG.tabIconSet(data).then(function () { TI.busy = false; TI.custom = data; setFavicon(data); tabIconCard(); toast('Tab icon saved.'); }).catch(function (e) { TI.busy = false; tabIconCard(); toast(e.message); }); };
+        img.onerror = function () { toast('That image couldn’t be read.'); }; img.src = rd.result; }; rd.readAsDataURL(file); };
+    var r = $('bsiconreset'); if (r) r.onclick = function () { TI.busy = true; tabIconCard(); CFG.tabIconSet(null).then(function () { TI.busy = false; TI.custom = null; if (TI.crop) setFavicon(TI.crop); tabIconCard(); toast('The tab shows your logo again.'); }).catch(function (e) { TI.busy = false; tabIconCard(); toast(e.message); }); };
+  }
+  function drawBrandSet0() {
     var el = $('bswrap'); if (!el || !BR.d) return; var d = BR.draft, can = BR.d.can_edit, dis = can ? '' : ' disabled';
     var color = function (k, label, help) { return '<div style="flex:1 1 220px"><label class="l" for="bs_' + k + '">' + label + '</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="bs_' + k + 'p" data-bscolor="' + k + '" value="' + esc(d[k]) + '"' + dis + ' style="width:44px;height:40px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer"><input class="oq-field" id="bs_' + k + '" data-bshex="' + k + '" value="' + esc(d[k]) + '" maxlength="7"' + dis + ' style="width:110px;font-family:monospace"></div><div class="mut" style="font-size:11.5px;margin-top:4px">' + help + '</div></div>'; };
     var logo = BR.d.logo;
@@ -2241,6 +2292,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<div style="margin-top:14px"><label class="l" for="bs_name">Portal name</label><input class="oq-field" id="bs_name" value="' + esc(d.name) + '" maxlength="80"' + dis + ' placeholder="Your company name"></div>' +
       '<div style="margin-top:16px"><div class="l">Logo</div><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="width:180px;height:72px;border:1px dashed #CFCAC0;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#fff;padding:6px">' + (logo ? '<img src="' + esc(logo) + '" alt="Current logo" style="max-width:100%;max-height:100%">' : '<span class="mut" style="font-size:12px">No logo yet</span>') + '</div>' +
         (can ? '<label class="sel" style="cursor:pointer">' + (BR.busy === 'logo' ? 'Uploading…' : (logo ? 'Replace logo' : 'Upload logo')) + '<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" data-bslogo="1" style="display:none"></label>' + (logo ? '<button class="sel" data-act="bsnologo">Remove</button>' : '') : '') + '</div><div class="mut" style="font-size:11.5px;margin-top:6px">PNG, JPG, SVG or WebP. Best: about 600 × 150 px, on a transparent or white background. Large images are shrunk automatically.</div></div>' +
+      '<div id="bsiconwrap" style="margin-top:16px"></div>' +
       '<div class="row" style="margin-top:16px;gap:18px">' + color('sidebar', 'Sidebar and button color', 'The left menu and main buttons.') + color('highlight', 'Menu highlight', 'The selected page in the left menu.') + color('accent', 'Accent color', 'Charts and positive numbers.') + '</div>' +
       (can ? '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="sel btnd" data-act="bssave"' + (BR.busy ? ' disabled' : '') + '>' + (BR.busy === 'save' ? 'Saving…' : 'Save branding') + '</button><button class="sel" data-act="bsreset">Reset colors to default</button></div>' : '') + '</div>' +
       '<div class="oq-card" style="flex:1 1 360px"><h2 class="ttl">Preview</h2><p class="sub">Updates as you change colors. Save to apply.</p><div style="margin-top:12px">' + preview + '</div></div></div>' +

@@ -389,6 +389,17 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) { const e = new Error(error.message || 'Could not load booking lead time.'); e.status = 400; throw e }
         return data
       },
+      // Browser tab icon (Becky 12/9): RPCs qa_portal_icon_get / qa_portal_icon_set (admins), a 64×64 PNG data URL.
+      tabIcon: async () => {
+        const { data, error } = await supabase.rpc('qa_portal_icon_get', { p_client: clientId || me.client })
+        if (error) throw new Error(error.message || 'Could not load the tab icon.')
+        return data
+      },
+      tabIconSet: csrSelf ? null : async (icon) => {
+        const { data, error } = await supabase.rpc('qa_portal_icon_set', { p_client: clientId || me.client, p_icon: icon })
+        if (error) throw new Error(error.message || 'Could not save the tab icon.')
+        return data
+      },
       // Sales funnel (Rob 12/9): RPC qa_funnel_baseline_get (raw → qualified → set → invoiced by brand).
       funnel: csrSelf ? null : async () => {
         const { data, error } = await supabase.rpc('qa_funnel_baseline_get', { p_client: clientId || me.client })
