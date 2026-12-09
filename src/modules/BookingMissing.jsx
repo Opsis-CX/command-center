@@ -21,7 +21,8 @@ const ymd = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' 
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d) }
 const fdt = (s) => s ? new Date(s).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'
 const fphone = (p) => p && p.length === 10 ? `(${p.slice(0, 3)}) ${p.slice(3, 6)}-${p.slice(6)}` : (p || 'No phone')
-const srcLabel = (s) => s === 'online_booking' ? 'Online booking' : 'Broccoli'
+// 12/9: 'web_lead' = web leads our team booked on GarageCo's central calendar (the "Affiliate … Booked" emails)
+const srcLabel = (s) => s === 'web_lead' ? 'Web lead (our team)' : s === 'online_booking' ? 'Online booking' : 'Broccoli'
 
 const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, color: 'var(--ink-soft)', fontWeight: 600, whiteSpace: 'nowrap', borderBottom: '1px solid var(--line)' }
 const td = { padding: '8px 10px', borderBottom: '1px solid var(--line)', fontSize: 13.5, verticalAlign: 'top' }
