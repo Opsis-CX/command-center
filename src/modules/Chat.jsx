@@ -398,15 +398,20 @@ function useTyping(topic, meId, meName, inbox = null) {
 }
 
 // ---- file attachments ----
-const MAX_FILE_BYTES = 50 * 1024 * 1024 // 50MB
+// 12/9 (Brittney): raised from 50MB so phone videos (mp4/mov) can be shared
+const MAX_FILE_MB = 500
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024
 
 async function uploadChatFile(file, channelId, meId) {
-  if (file.size > MAX_FILE_BYTES) throw new Error(`"${file.name}" is over 50MB.`)
+  if (file.size > MAX_FILE_BYTES) throw new Error(`"${file.name}" is over ${MAX_FILE_MB}MB.`)
   const ext = file.name.includes('.') ? file.name.split('.').pop() : 'bin'
   const rand = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()))
   const path = `${channelId}/${rand}.${ext}`
   const { error: upErr } = await supabase.storage.from('chat-attachments').upload(path, file, { contentType: file.type || undefined, upsert: false })
-  if (upErr) throw upErr
+  if (upErr) {
+    if (/maximum allowed size|too large|413/i.test(upErr.message || '') || upErr.statusCode === '413') throw new Error(`"${file.name}" is bigger than our file storage allows right now. Ask an admin to raise the upload limit.`)
+    throw upErr
+  }
   const { data: pub } = supabase.storage.from('chat-attachments').getPublicUrl(path)
   return { file_name: file.name, file_type: file.type || '', file_size: file.size, storage_path: path, public_url: pub.publicUrl }
 }
@@ -2220,7 +2225,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
     if (cpw?.max_file_mb && [...(fileList || [])].some(f => f.size > cpw.max_file_mb * 1048576)) { window.alert(`Files can be up to ${cpw.max_file_mb} MB.`); return }
     const arr = Array.from(fileList || [])
     const tooBig = arr.find(f => f.size > MAX_FILE_BYTES)
-    if (tooBig) { setErr(`"${tooBig.name}" is over 50MB.`); return }
+    if (tooBig) { setErr(`"${tooBig.name}" is over ${MAX_FILE_MB}MB.`); return }
     setPending(prev => [...prev, ...arr.map(f => ({ file: f, name: f.name, type: f.type }))])
   }
 
@@ -3959,7 +3964,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
     if (cpw?.max_file_mb && [...(fileList || [])].some(f => f.size > cpw.max_file_mb * 1048576)) { window.alert(`Files can be up to ${cpw.max_file_mb} MB.`); return }
     const arr = Array.from(fileList || [])
     const tooBig = arr.find(f => f.size > MAX_FILE_BYTES)
-    if (tooBig) { setUploadErr(`"${tooBig.name}" is over 50MB.`); return }
+    if (tooBig) { setUploadErr(`"${tooBig.name}" is over ${MAX_FILE_MB}MB.`); return }
     setUploadErr('')
     setPending(prev => [...prev, ...arr.map(f => ({ file: f, name: f.name, type: f.type }))])
   }
