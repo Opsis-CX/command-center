@@ -14,7 +14,7 @@ import { getTheme, setTheme, nextTheme, themeLabel } from '../lib/theme'
 import { useLocation } from 'react-router-dom'
 import { UsersIcon } from './HeaderIcons'
 import { useProfileSetup } from '../lib/profileSetup'
-import { EyeIcon, MonitorIcon, UserIcon, GearIcon, HelpIcon, LogoutIcon, CaretIcon, ToolsIcon, ReportIcon, AdminIcon, BuildingIcon } from './HeaderIcons'
+import { EyeIcon, MonitorIcon, UserIcon, GearIcon, HelpIcon, LogoutIcon, CaretIcon, ToolsIcon, ReportIcon, AdminIcon, BuildingIcon, MegaphoneIcon } from './HeaderIcons'
 
 // ============================================================
 // PROFILE MENU (top bar, upper right, 2026-11-02)
@@ -40,6 +40,9 @@ export default function ProfileMenu() {
   const profSetup = useProfileSetup()
   // 12/8 (Brittney): Clients is its own item here (moved out of Admin settings › Configuration)
   const showClients = usingNewPermissions() ? (hasPerm('clients.view') || hasPerm('settings.clients')) : canAny(appRole, 'clients.view_only')
+  // 12/9 (Brittney): Updates is its own item here (moved out of Admin settings › Backend). Everyone reads updates;
+  // the Updates page itself decides who can post, edit or archive.
+  const showUpdates = usingNewPermissions() ? (hasPerm('updates.view') || hasPerm('updates.create')) : true
   const showDirectory = profSetup.directory?.on !== false && (usingNewPermissions() ? hasPerm('people.view') : !['client', 'csr', 'agent', 'trainee'].includes(String(appRole || '').toLowerCase()))   // agents don't get the Directory
   const [me, setMe] = useState({ full_name: '', avatar_url: '' })
   const [sub, setSub] = useState(null)                // 'viewas' | 'portals' | 'tools' | 'reports' | 'settings' | null
@@ -222,6 +225,7 @@ export default function ProfileMenu() {
           {/* 12/9 Turri guide: replay the sidebar tour */}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('cc:guide-start', { detail: { tour: 'sidebar' } })), 150) }}><span aria-hidden="true" style={{ width: 18, display: 'inline-flex', justifyContent: 'center' }}>🪼</span> <span className="hd-mi-label">Show me around</span></button>
           {showClients && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/clients')}><BuildingIcon /> <span className="hd-mi-label">Clients</span></button>}
+          {showUpdates && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/updates')}><MegaphoneIcon /> <span className="hd-mi-label">Updates</span></button>}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => setSub(x => x === 'tools' ? null : 'tools')} aria-expanded={sub === 'tools'}><ToolsIcon /> <span className="hd-mi-label">My Tools</span> <CaretIcon className={'hd-mi-caret' + (sub === 'tools' ? ' on' : '')} /></button>
           {sub === 'tools' && (
             <div className="hd-sub" role="group" aria-label="My Tools">

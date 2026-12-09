@@ -80,7 +80,7 @@ export const ADMIN_NAV = [
     { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', perm: '__admin', edit: ['settings.turri_edit', 'turri.scheduled_posts'] },
   ] },
   { group: 'Backend', items: [
-    { to: '/updates', key: 'settings.updates', label: 'Updates', perm: '__updates_post' },
+    // 12/9 (Brittney): Updates moved to its own item in the profile menu. The page checks who can post itself.
     { to: '/backend/quotes', key: 'settings.quotes', label: 'Daily quotes', perm: '__admin', edit: ['content.quotes'] },
     { to: '/backend/spotlight', key: 'settings.spotlight', label: 'Spotlight', perm: '__admin', edit: ['content.spotlight'] },
     { to: '/sms-consents', key: 'settings.sms_consent', label: 'SMS consent', perm: '__admin', edit: ['settings.sms_export'] },
