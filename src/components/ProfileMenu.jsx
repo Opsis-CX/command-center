@@ -219,6 +219,8 @@ export default function ProfileMenu() {
 
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/profile')}><UserIcon /> <span className="hd-mi-label">My Profile</span></button>
           {showDirectory && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/directory')}><UsersIcon /> <span className="hd-mi-label">Directory</span></button>}
+          {/* 12/9 Turri guide: replay the sidebar tour */}
+          <button type="button" role="menuitem" className="hd-mi" onClick={() => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('cc:guide-start', { detail: { tour: 'sidebar' } })), 150) }}><span aria-hidden="true" style={{ width: 18, display: 'inline-flex', justifyContent: 'center' }}>🪼</span> <span className="hd-mi-label">Show me around</span></button>
           {showClients && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/clients')}><BuildingIcon /> <span className="hd-mi-label">Clients</span></button>}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => setSub(x => x === 'tools' ? null : 'tools')} aria-expanded={sub === 'tools'}><ToolsIcon /> <span className="hd-mi-label">My Tools</span> <CaretIcon className={'hd-mi-caret' + (sub === 'tools' ? ' on' : '')} /></button>
           {sub === 'tools' && (

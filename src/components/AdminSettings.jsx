@@ -75,6 +75,7 @@ export const ADMIN_NAV = [
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
     // 12/8: Clients moved to the profile menu (its own item)
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
+    { to: '/guide/setup', key: 'guide.setup', label: 'Turri guide (first-login tour)', perm: '__admin', edit: ['guide.setup_edit', 'guide.setup_progress'] },
     { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', perm: '__admin', edit: ['settings.turri_edit', 'turri.scheduled_posts'] },
   ] },
   { group: 'Backend', items: [
