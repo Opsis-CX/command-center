@@ -1546,6 +1546,7 @@ html.cc-xmas body.cc-christmas .sidebar .brand {
 html.cc-xmas body.cc-christmas .sidebar .nav-item, html.cc-xmas body.cc-christmas .sidebar .nav-subitem { color: #0F2B36; }
 html.cc-xmas body.cc-christmas .sidebar .nav-subitem { color: #26444F; }
 html.cc-xmas body.cc-christmas .sidebar .nav-label, html.cc-xmas body.cc-christmas .sidebar .nav-group-label { color: #5A7883; }
+html.cc-xmas body.cc-christmas .sidebar .nav-group-label { color: var(--nav-group-ink-light, #5A7883) !important; }
 html.cc-xmas body.cc-christmas .sidebar .nav-item .ic, html.cc-xmas body.cc-christmas .sidebar .nav-item svg, html.cc-xmas body.cc-christmas .sidebar .nav-caret { color: #0F2B36; }
 html.cc-xmas body.cc-christmas .sidebar .nav-item:hover { background: rgba(19,112,122,.08); color: #0B2530; }
 html.cc-xmas body.cc-christmas .sidebar .nav-item.on { background: linear-gradient(180deg, #86D6E4 0%, #48B6CC 100%); color: #08303A; box-shadow: 0 8px 18px -12px rgba(18,110,130,.8), inset 0 1px 0 rgba(255,255,255,.5); }

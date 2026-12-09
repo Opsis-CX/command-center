@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { hasPerm, usingNewPermissions } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
 import NavIcon from '../components/NavIcon'
-import { loadBranding, applyBranding, inkOn, FONTS, fontStack, loadFont, logoStyle, ICON_FILTERS } from '../lib/branding'
+import { loadBranding, applyBranding, inkOn, readableOn, FONTS, fontStack, loadFont, logoStyle, ICON_FILTERS } from '../lib/branding'
 
 // ============================================================
 // 🎨 Branding (Configuration, 2026-11-04) — the company's own look for Command Center:
@@ -91,7 +91,7 @@ export function BrandPreview({ name, logo, primary, sidebar, b = {} }) {
           : <b style={{ fontSize: 13 }}>{name || 'Your company'}</b>}</div>
         {[['🏠', 'Home'], ['💬', 'Chat'], ['📊', 'Reporting'], ['🗂️', 'Projects']].map(([ic, x], i) => (<Fragment key={x}>
           {(i === 0 || i === 2) && <div style={{ fontSize: (b.nav_group_size || 11.5) * 0.8, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase',
-            color: hexOk(b.nav_group_color) ? b.nav_group_color : 'rgba(255,255,255,.92)', padding: i === 2 ? '8px 4px 0' : '2px 4px 0',
+            color: hexOk(b.nav_group_color) ? readableOn(b.nav_group_color, hexOk(b.sidebar_color) ? b.sidebar_color : '#0a0f11') : 'rgba(255,255,255,.92)', padding: i === 2 ? '8px 4px 0' : '2px 4px 0',
             borderTop: i === 2 ? `1px solid ${b.nav_dividers === false ? 'transparent' : hexOk(b.nav_divider_color) ? b.nav_divider_color : 'rgba(255,255,255,.12)'}` : 0 }}>{i === 0 ? 'Team' : 'Reports'}</div>}
           <div style={{ fontSize: b.nav_font_size ? b.nav_font_size * 0.86 : 12, fontFamily: fontStack(b.nav_font) || 'inherit', padding: '5px 8px', borderRadius: 7, display: 'flex', gap: 6, alignItems: 'center',
             background: i === 2 ? `color-mix(in srgb, ${hexOk(b.nav_active_color) ? b.nav_active_color : '#22E3E3'} 22%, transparent)` : 'transparent', opacity: i === 2 ? 1 : .85,

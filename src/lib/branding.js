@@ -17,6 +17,16 @@ function luminance(hex) {
   const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) })
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
+const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+const mixHex = (a, b, t) => { const p = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('') }
+// 12/9: a chosen text color that's hard to read on a background is nudged toward white (dark
+// background) or black (light background) until it reads, keeping its hue. Readable colors are untouched.
+export function readableOn(hex, bg, min = 4.5) {
+  if (!hexOk(hex) || !hexOk(bg) || contrast(hex, bg) >= min) return hex
+  const to = luminance(bg) < 0.4 ? '#ffffff' : '#000000'
+  for (let t = 0.1; t <= 1.0001; t += 0.1) { const c = mixHex(hex, to, t); if (contrast(c, bg) >= min) return c }
+  return to
+}
 // readable text on top of a color
 export const inkOn = (hex) => hexOk(hex) && luminance(hex) > 0.45 ? '#111827' : '#ffffff'
 
@@ -55,7 +65,11 @@ export function applyBranding(b) {
   setOr('--nav-size', b?.nav_font_size ? b.nav_font_size + 'px' : '')
   setOr('--nav-ink', hexOk(b?.nav_text_color) ? b.nav_text_color : '')
   // group names, lines between groups, selected-tab highlight (12/1)
-  setOr('--nav-group-ink', hexOk(b?.nav_group_color) ? b.nav_group_color : '')
+  // 12/9: the group names stay readable on whichever sidebar shows: the brand/standard dark sidebar,
+  // or the light Christmas sidebar (--nav-group-ink-light, used by Seasonal.jsx).
+  const sideBg = hexOk(b?.sidebar_color) ? b.sidebar_color : '#0a0f11'
+  setOr('--nav-group-ink', hexOk(b?.nav_group_color) ? readableOn(b.nav_group_color, sideBg) : '')
+  setOr('--nav-group-ink-light', hexOk(b?.nav_group_color) ? readableOn(b.nav_group_color, '#EEF5FA') : '')
   setOr('--nav-group-size', b?.nav_group_size ? b.nav_group_size + 'px' : '')
   setOr('--nav-divider', b?.nav_dividers === false ? 'transparent' : hexOk(b?.nav_divider_color) ? b.nav_divider_color : '')
   setOr('--nav-active', hexOk(b?.nav_active_color) ? b.nav_active_color : '')
