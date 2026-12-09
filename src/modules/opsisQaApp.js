@@ -612,7 +612,8 @@ export function mountOpsisQA(ROOT, cfg) {
     loadLead().then(function (r) { if (tok !== T) return; drawLead(r || {}); })
       .catch(function (e) { if (tok === T && $('ltwrap')) $('ltwrap').innerHTML = errBox(e); });
   }
-  // Install / replace (Becky 11/25): business days from the customer's call to the first free-estimate appointment, from the
+  // New door (Becky 11/25; Rob 12/8 "lead", not "call"): business days from the first lead (call over 30 s, web form, online
+  // booking, Modernize, etc.) to the first sales/estimate appointment, from the
   // estimate scheduled on the install opportunity in Acumatica. Brands that don't schedule estimates there show
   // "Not tracked", never a stand-in number; under 5 estimates shows the count only.
   var LT_EST_MIN = 5;
@@ -625,7 +626,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function ltEstTip(rows) {
     var ok = rows.filter(function (b) { return ((b.install || {}).orders || 0) >= LT_EST_MIN; }).map(function (b) { return b.brand; });
     var no = rows.filter(function (b) { return !((b.install || {}).orders || 0); }).map(function (b) { return b.brand; });
-    return 'Average business days from the customer’s call to the first free-estimate appointment on a new door, replacement or install opportunity (number of estimates in brackets). Counted only when the estimate is scheduled on the opportunity in Acumatica and the call is in LightSpeed. ' +
+    return 'Average business days from the new-door lead to the sales (free estimate) appointment, on new door, replacement and install opportunities (number of appointments in brackets). The clock starts at the customer’s first lead in the 2 days before the opportunity: a call over 30 seconds, a web form, an online booking or a Modernize or similar lead. Counted only when the sales appointment is scheduled on the opportunity in Acumatica. ' +
       (ok.length ? 'Tracked in this range: ' + ok.join(', ') + '. ' : '') + (no.length ? 'Not tracked (estimates aren’t scheduled in Acumatica): ' + no.join(', ') + '.' : '');
   }
   function drawLead(r) {
@@ -637,13 +638,13 @@ export function mountOpsisQA(ROOT, cfg) {
       dTile('Residential service', '<span style="color:' + ltColor(o.avg) + '">' + ltDays(o.avg) + '</span>', 'Average business days to the appointment', '', LT_TIP) +
       dTile('Same or next business day', dPct(o.le1), 'Share of residential service orders', '', 'Residential service orders whose first appointment is the same business day or the next one.') +
       dTile('Orders', fmt(o.orders), 'Residential service orders booked', '', 'Residential service orders created in Acumatica in this date range that have a scheduled appointment.') + '</div></div>';
-    h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Service = repairs, springs, openers, gates and entry-door service. Install / replace = call to the free estimate appointment, only where the estimate is scheduled in Acumatica.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
+    h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Service = repairs, springs, openers, gates and entry-door service. New door = first lead (call, web form, online booking) to the sales appointment, only where that appointment is scheduled in Acumatica.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
       '<th>Resi service' + itip('Average business days from booking to the first appointment, residential service orders.') + '</th>' +
       '<th>Same / next day' + itip('Residential service orders scheduled the same or the next business day.') + '</th>' +
       '<th>2–3 days' + itip('Residential service orders scheduled 2 or 3 business days out.') + '</th>' +
       '<th>Orders' + itip('Residential service orders with a scheduled appointment.') + '</th>' +
       '<th>Commercial service' + itip('Average business days, commercial service orders.') + '</th>' +
-      '<th>Install / replace: call to free estimate' + itip(ltEstTip(rows)) + '</th>' +
+      '<th>New door: lead to sales appointment' + itip(ltEstTip(rows)) + '</th>' +
       '<th>Maintenance' + itip('Average business days, maintenance agreement visits.') + '</th></tr></thead><tbody>';
     if (!rows.length) h += '<tr><td colspan="8" class="mut">No Acumatica service orders for these ' + W_BRANDS.toLowerCase() + ' in this range. PDQ and Dan’s Doors aren’t in Acumatica.</td></tr>';
     rows.forEach(function (b) { var rs = b.resi_service || {};
