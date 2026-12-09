@@ -218,6 +218,7 @@ const NAV_ONE = [
   ] },
   { group: 'Team', items: [
     { type: 'link', to: '/chat', label: 'Chat', ic: '💬', perm: 'chat', tag: 'cc' },
+    { type: 'link', to: '/calendar', label: 'Calendar', ic: '📅', perm: null, tag: 'cc' }, // back in the sidebar under Chat (Becky 12/9)
     { type: 'link', to: '/knowledge', label: 'Knowledge base', ic: '📚', perm: null, tag: 'b' },
     { type: 'link', to: '/forms', label: 'Polls & Surveys', ic: '🗳️', perm: 'forms', tag: 'cc' }, // from live 12/3
     { type: 'link', to: '/social', label: 'Social', ic: '📣', perm: '__social', tag: 'cc' }, // from live 12/3 — admins + social_users
@@ -239,6 +240,7 @@ const NAV_ONE = [
   { group: 'Reporting', items: [
     { type: 'link', to: '/reporting', label: 'Reporting hub', ic: '📈', perm: 'reporting', tag: 'b' },
     { type: 'link', to: '/reporting/hourly', label: 'Hourly', ic: '🕐', perm: 'reporting', tag: 'cc' },
+    { type: 'link', to: '/broccoli-imports', label: 'Broccoli imports', ic: '🥦', perm: '__broccoli', tag: 'cc' }, // dropped at go-live; back 12/9 (admins + broccoli_users)
     { type: 'link', to: '/w/reporting', label: 'Client reports', ic: '📑', perm: '__portal', tag: 'p' },
   ] },
 ]
