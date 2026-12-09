@@ -36,9 +36,17 @@ export default function Softphone() {
   const drag = useRef(null)
   // 11/27 (Becky): calls auto-answer (lib/voice.jsx). When one connects, go to the call screen like a click on Answer did.
   // (Hooks stay above the early returns below — React error #310 otherwise.)
+  // 12/9 (Becky, phone v2): on the CSR Phone page the call is the page — no floating button, popup or side panel there
+  const [onPhonePage, setOnPhonePage] = useState(() => typeof document !== 'undefined' && document.body.classList.contains('csr-phone'))
+  useEffect(() => {
+    const sync = () => setOnPhonePage(document.body.classList.contains('csr-phone'))
+    const mo = new MutationObserver(sync); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    return () => mo.disconnect()
+  }, [])
   const answeredAt = v?.inboundCall?.answeredAt
-  useEffect(() => { if (answeredAt) { navigate('/dialer'); v?.setOpen(false) } }, [answeredAt]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (answeredAt && !document.body.classList.contains('csr-phone')) { navigate('/dialer'); v?.setOpen(false) } }, [answeredAt]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!v) return null
+  if (onPhonePage) return null
   const onDown = (e) => { if (e.button !== undefined && e.button !== 0) return; drag.current = { x: e.clientX, y: e.clientY, r: pos.right, b: pos.bottom, moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId) } catch (x) { } }
   const onMove = (e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.abs(dx) + Math.abs(dy) < 6) return; d.moved = true; setPos(clampPos({ right: d.r - dx, bottom: d.b - dy })) }
   const onUp = () => { const d = drag.current; drag.current = null; if (!d) return; if (d.moved) { try { localStorage.setItem(POS_KEY, JSON.stringify(pos)) } catch (x) { } } else v.setOpen(!v.open) }

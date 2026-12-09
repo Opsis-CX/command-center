@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabase'
 import { useVoice } from '../lib/voice'
 import CallScreen from '../components/CallScreen'
 import Dialer from './Dialer'
+import CxCallPanel from '../components/CxCallPanel'
 
 const REASONS = ['Break', 'Lunch', 'Meeting', 'Training', 'Coaching', 'Other']
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -83,10 +84,16 @@ export default function CsrPhone({ accent = '#14302A' }) {
   const [saveErr, setSaveErr] = useState('')
   const [now, setNow] = useState(Date.now())
   const started = useRef(false)
+  // 12/9 (Becky, phone v2): the call is this page. body.csr-phone hides the floating phone button/popup
+  // (Softphone) and the live call panel renders inline below instead of as a fixed column.
+  useEffect(() => { document.body.classList.add('csr-phone'); return () => document.body.classList.remove('csr-phone') }, [])
+  const [booked, setBooked] = useState(0)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('csr_phone_get')
     if (error) setErr(error.message); else { setD(data); setErr('') }
+    const b = await supabase.rpc('csr_today_booked')
+    if (!b.error) setBooked(Number(b.data) || 0)
   }, [])
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t) }, [load])
   // 11/28 (Becky): a call that ended without a disposition (page refreshed, box closed) — offer to finish it
@@ -169,8 +176,24 @@ export default function CsrPhone({ accent = '#14302A' }) {
   const onInbound = !!(voice?.inboundCall || voice?.incoming)
 
   // ---------- an answered inbound call: the guided call screen ----------
+  // auto-answer (lib/voice.jsx answers after a short ring): show who's calling while it connects
+  if (voice?.incoming && !voice?.inboundCall && phase === 'idle') {
+    return (
+      <div className="csr-wrap" style={S.wrap}>{CSS}
+        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
+        <div style={{ ...S.center, marginTop: 40 }}>
+          <div style={{ ...S.card, textAlign: 'center', padding: '36px 24px' }}>
+            <div style={S.eyebrow}>Incoming call</div>
+            <h1 style={{ margin: '12px 0 0', fontSize: 34 }}>{voice.label || 'Caller'}</h1>
+            {voice.sub && <div style={{ fontSize: 17, marginTop: 6, color: 'light-dark(#56605B, #b3c1c7)' }}>{voice.sub}</div>}
+            <div style={{ marginTop: 22, display: 'inline-flex', alignItems: 'center', gap: 10, background: 'light-dark(#E9F1ED, #16302a)', borderRadius: 12, padding: '12px 18px', fontWeight: 700 }}>Connecting you now. Greet them with the brand and your name.</div>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (onInbound && phase === 'idle') {
-    return <div className="csr-wrap" style={S.wrap}><StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} /><div style={{ marginTop: 12 }}><Dialer embedded /></div></div>
+    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />{callRow(<Dialer embedded />)}</div>
   }
 
   // ---------- a manual call in progress / wrapping up ----------
@@ -192,28 +215,32 @@ export default function CsrPhone({ accent = '#14302A' }) {
       </div>
     )
     return (
-      <div className="csr-wrap" style={S.wrap}>
+      <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}
         <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
-        <div style={{ marginTop: 12 }}>
+        {callRow(<>
           <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', customer_name: call.name || '', brand: call.brand || '' }}
             context={[{ label: 'Calling', value: `${call.name || 'Customer'} · …${call.last4}` }, { label: 'Brand', value: call.brand }]}
             contact={null} contactNote="You typed this number." callBar={callBar}
             dispositions={call.dispositions || []} canSave={phase === 'dispo'} onSave={saveDispo} saving={saving} error={saveErr}
             saveHint="pick now, save when the call ends" />
-        </div>
+        </>)}
       </div>
     )
   }
 
-  // ---------- home ----------
+  // ---------- home (12/9 phone v2): status bar, the next call, today's four numbers ----------
   const t = d.today || {}
-  const focus = loggedIn && (d.queue_campaigns || 0) > 0 && (docked || ['connecting', 'ringing', 'in-call'].includes(voice?.status))
-  const aside = focus ? { display: 'none' } : null
+  const onCall = loggedIn && (d.queue_campaigns || 0) > 0 && (docked || ['connecting', 'ringing', 'in-call', 'ended'].includes(voice?.status))
+  const tiles = [
+    ['Calls today', (t.inbound || 0) + (t.outbound || 0)],
+    ['Booked', booked],
+    ['Talk time', hhmm((t.talk_secs || 0) + (t.inbound_talk || 0))],
+    ['Logged in', hhmm(dayLen)],
+  ]
   return (
-    <div className="csr-wrap" style={{ ...S.wrap, display: 'flex', flexDirection: 'column' }}>
+    <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
-      <div style={aside || undefined}><CardExport /></div>
       {resume && (
         <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>
           <span style={{ flex: 1, minWidth: 220 }}><b>Your {resume.at ? tme(resume.at) : 'last'} call{resume.name ? ` with ${resume.name}` : ''} (…{resume.last4}) still needs a disposition.</b></span>
@@ -222,113 +249,75 @@ export default function CsrPhone({ accent = '#14302A' }) {
       )}
 
       {!loggedIn ? (
-        <div style={{ ...S.card, marginTop: 12, textAlign: 'center', padding: '36px 16px', order: 5 }}>
-          <div style={{ fontSize: 20, fontWeight: 800, color: accent }}>Good to see you{d.me?.name ? `, ${d.me.name.split(' ')[0]}` : ''}.</div>
-          <p style={{ color: 'light-dark(#475569, #b3c1c7)', margin: '8px 0 18px' }}>Log in for the day when you're at your desk. Calls will start ringing here, and you can make calls.</p>
-          <button disabled={busy} onClick={() => act('csr_day_start')} style={{ ...S.big, background: accent }}>Log in for the day</button>
-          <p style={{ fontSize: 12.5, color: 'light-dark(#64748b, #9fb4bb)', marginTop: 14 }}>Use a headset. Your browser will ask to use the microphone the first time.</p>
+        <div style={{ ...S.center, marginTop: 40 }}>
+          <div style={{ ...S.card, textAlign: 'center', padding: '40px 20px' }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: accent }}>Good to see you{d.me?.name ? `, ${d.me.name.split(' ')[0]}` : ''}.</div>
+            <p style={{ color: 'light-dark(#475569, #b3c1c7)', margin: '8px 0 20px', fontSize: 15 }}>Log in for the day when you're at your desk with your headset on. Calls come to you on their own.</p>
+            <button disabled={busy} onClick={() => act('csr_day_start')} style={{ ...S.big, background: accent }}>Log in for the day</button>
+            <p style={{ fontSize: 12.5, color: 'light-dark(#64748b, #9fb4bb)', marginTop: 14 }}>Your browser will ask to use the microphone the first time.</p>
+          </div>
         </div>
+      ) : onCall ? (
+        callRow(<Dialer embedded />)
       ) : (
-        <div style={{ ...S.grid, order: 5, ...(aside || {}) }}>
-          <div style={S.card}>
-            <div style={S.h}>Make a call</div>
-            {!d.manual ? <p style={S.mut}>You're not set up to make calls yet. Ask your manager.</p> : (
-              <>
-                <label style={S.lbl}>Phone number
-                  <input value={num} onChange={e => setNum(e.target.value)} placeholder="(785) 555-0123" inputMode="tel" style={S.input}
-                    onKeyDown={e => { if (e.key === 'Enter' && num) dial() }} />
-                </label>
-                <label style={S.lbl}>Customer name (optional)
-                  <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Kerri Smith" style={S.input} />
-                </label>
-                <div style={S.pad}>
-                  {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) => k === '' ? <span key={i} /> : (
-                    <button key={i} style={S.key} onClick={() => setNum(n => k === '⌫' ? n.slice(0, -1) : (n + k).slice(0, 14))}>{k}</button>
-                  ))}
-                </div>
-                <button disabled={busy || !num.replace(/\D/g, '')} onClick={dial} style={{ ...S.big, width: '100%', background: '#16a34a', opacity: busy || !num.replace(/\D/g, '') ? 0.5 : 1 }}>
-                  ☎ Call {num ? fmtPhone(num) : ''}
-                </button>
-                <p style={{ ...S.mut, marginTop: 8 }}>Calls are recorded. Numbers on the do-not-call list and calls outside calling hours are blocked.</p>
-              </>
-            )}
-          </div>
-
-          <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-            {d.inbound_only && <div style={{ ...S.card, background: 'light-dark(#FFF8E8, #392e13)', borderColor: 'light-dark(#F0DDB0, #64532b)' }}><b>Inbound only.</b> <span style={S.mut}>Your manager has you taking incoming calls only right now, so no list calls will come to you.</span></div>}
-            <div style={S.card}>
-              <div style={S.h}>Taking calls</div>
-              {(d.lines || []).length === 0 ? <p style={S.mut}>No phone line is assigned to you yet.</p> : (d.lines || []).map((l, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderTop: i ? '1px solid #eef2f6' : 'none' }}>
-                  <span style={{ fontWeight: 600 }}>{l.name}</span>
-                  <span style={{ fontSize: 12.5, color: l.live ? '#16a34a' : 'light-dark(#b45309, #e07524)' }}>{l.live ? (l.number ? fmtPhone(l.number) : 'Live') : 'Not connected yet (test)'}</span>
-                </div>
-              ))}
-              <p style={{ ...S.mut, marginTop: 8 }}>{st === 'ready' ? (voice?.registered ? 'You’re Ready — calls will ring here. Click Answer when one comes in.' : 'Connecting your phone… calls start ringing here as soon as it’s connected (a few seconds). Don’t click Ready again.') : 'Set yourself to Ready to get calls.'}</p>
+        <div style={{ ...S.center, marginTop: 28, display: 'grid', gap: 16 }}>
+          {(d.queue_campaigns || 0) > 0 ? <Dialer embedded /> : (
+            <div style={{ ...S.card, textAlign: 'center', padding: '32px 24px' }}>
+              <div style={S.eyebrow}>Next call</div>
+              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 12 }}>{st === 'ready' ? (voice?.registered ? 'Waiting for your next call…' : 'Connecting your phone…') : "You're not Ready"}</div>
+              <div style={{ fontSize: 15, marginTop: 8, color: 'light-dark(#56605B, #b3c1c7)' }}>{st === 'ready' ? 'Calls connect here on their own.' : 'Click Ready at the top to start taking calls.'}</div>
             </div>
-            <div style={S.card}>
-              <div style={S.h}>Today</div>
-              <div style={S.stats}>
-                <Stat label="Calls in" value={t.inbound || 0} />
-                <Stat label="Calls out" value={t.outbound || 0} />
-                <Stat label="Talk time" value={hhmm((t.talk_secs || 0) + (t.inbound_talk || 0))} />
-                <Stat label="Logged in" value={hhmm(dayLen)} />
+          )}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+            {tiles.map(([l, v]) => (
+              <div key={l} style={{ ...S.card, textAlign: 'center', padding: 14 }}>
+                <div style={{ fontSize: 26, fontWeight: 800 }}>{v}</div>
+                <div style={{ fontSize: 13, color: 'light-dark(#56605B, #9fb4bb)' }}>{l}</div>
               </div>
-            </div>
-            <div style={S.card}>
-              <div style={S.h}>Call history <span style={{ fontWeight: 500, fontSize: 12, opacity: 0.6, textTransform: 'none', letterSpacing: 0 }}>· click a call to open its details</span></div>
-              {(d.recent || []).length === 0 ? <p style={S.mut}>No calls yet.</p> : (
-                <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}><tbody>
-                  {(d.recent || []).slice(0, 12).map((r, i) => (
-                    <tr key={i} onClick={r.iid ? () => window.dispatchEvent(new CustomEvent('cx-open-call', { detail: { iid: r.iid } })) : undefined} title={r.iid ? 'Open this call' : undefined} style={{ borderTop: '1px solid light-dark(#eef2f6, #2a3439)', cursor: r.iid ? 'pointer' : 'default' }}>
-                      <td style={{ padding: '6px 4px', whiteSpace: 'nowrap' }}>{r.kind === 'in' ? '↘ In' : '↗ Out'}</td>
-                      <td style={{ padding: '6px 4px' }}>{r.name || 'Customer'} <span style={{ opacity: 0.55 }}>…{r.last4}</span></td>
-                      <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', color: 'light-dark(#475569, #b3c1c7)' }}>{r.kind === 'out' && !r.disposition && r.attempt_id && !/no-answer|busy|failed|canceled/.test(r.status || '')
-                        ? <button onClick={e => { e.stopPropagation(); openDispo(r.attempt_id) }} style={{ ...S.btn, padding: '3px 9px', fontSize: 12, borderColor: '#b45309', color: 'light-dark(#b45309, #e07524)' }}>Disposition</button>
-                        : (r.disposition || r.status || '')}</td>
-                      <td style={{ padding: '6px 4px', whiteSpace: 'nowrap', textAlign: 'right', color: 'light-dark(#64748b, #9fb4bb)' }}>{mmss(r.secs)} · {tme(r.at)}</td>
-                    </tr>
-                  ))}
-                </tbody></table>
-              )}
-            </div>
+            ))}
           </div>
-        </div>
-      )}
-      {/* My tasks (Becky 11/20): follow-ups assigned to this CSR (csr_tasks_mine / csr_task_set). "Call" fills the dial pad. */}
-      <div style={{ order: 6, ...(aside || {}) }}><MyTasks onCall={(p, n) => { setNum(p || ''); setName(n || ''); window.scrollTo({ top: 0, behavior: 'smooth' }) }} /></div>
-      {/* Calls from your lists (2026-11-10): blended outbound — next contact comes in the location's order
-          (missed calls, speed to lead, callbacks…), paused while a customer is waiting on your line. */}
-      {loggedIn && (d.queue_campaigns || 0) > 0 && (
-        <div style={{ marginTop: 12, order: focus ? 1 : 7 }}>
-          <div style={{ ...S.h, margin: '4px 2px 8px' }}>{focus ? 'On a call' : 'Calls from your lists'}</div>
-          <Dialer embedded />
+          {d.inbound_only && <div style={{ fontSize: 13, color: 'light-dark(#56605B, #9fb4bb)', textAlign: 'center' }}>Your manager has you on incoming calls only right now.</div>}
+          <CardExport />
         </div>
       )}
     </div>
   )
 }
 
+// 12/9 phone v2: on a call, the call screen and the live call panel sit side by side on the page (no overlay)
+function callRow(main) {
+  return (
+    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 }}>
+      <div style={{ flex: '999 1 560px', minWidth: 0 }}>{main}</div>
+      <div className="csr-cxcol" style={{ flex: '1 1 420px', minWidth: 300, maxWidth: 520 }}><CxCallPanel inline /></div>
+    </div>
+  )
+}
+const CSS = <style>{'.csr-cxcol:empty{display:none} body.csr-phone.cx-docked .cs-root{padding-right:0 !important} body.csr-phone .sp-fab{display:none !important}'}</style>
+
 function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent }) {
   const [reason, setReason] = useState('Break')
   const st = d.status?.state || 'offline'
+  const brands = [...new Set((d.lines || []).map(l => String(l.name || '').split(/\s+[—·-]\s+/)[0]).filter(Boolean))]
+  const bar = { display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', background: accent, color: '#fff', borderRadius: 14, padding: '12px 16px' }
+  const ghost = { background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.35)', borderRadius: 10, padding: '0 14px', minHeight: 44, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
   return (
-    <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ ...S.pill, color: look.color, background: look.bg }}><span style={{ ...S.dot, background: look.color }} />{look.label}{st === 'not_ready' && d.status?.reason ? ` · ${d.status.reason}` : ''}</span>
-        {loggedIn && <span style={S.mut}>for {since >= 3600 ? hhmm(since) : mmss(since)} · logged in since {tme(d.day.started_at)} ({Math.floor(dayLen / 3600)}h {Math.floor((dayLen % 3600) / 60)}m)</span>}
-        {d.me?.location && <span style={S.mut}>{d.me.brand} · {d.me.location}</span>}
-      </div>
-      {loggedIn && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          {st !== 'ready' && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...S.btn, background: '#16a34a', color: '#fff', borderColor: '#16a34a' }}>Ready</button>}
-          {st === 'ready' && (<>
-            <select value={reason} onChange={e => setReason(e.target.value)} style={{ ...S.input, width: 'auto', marginTop: 0 }}>{REASONS.map(r => <option key={r}>{r}</option>)}</select>
-            <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'not_ready', p_reason: reason })} style={S.btn}>Not ready</button>
-          </>)}
-          <button disabled={busy} onClick={() => { if (window.confirm('Log out for the day? Calls will stop ringing for you.')) act('csr_day_end') }} style={{ ...S.btn, borderColor: accent, color: accent }}>Log out for the day</button>
-        </div>
-      )}
+    <div style={bar}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 999, fontWeight: 800, fontSize: 15, background: st === 'ready' ? '#2F7D5B' : 'rgba(255,255,255,0.16)' }}>
+        <span style={{ width: 10, height: 10, borderRadius: 999, background: st === 'ready' ? '#B8F5D0' : look.color }} />
+        {look.label}{st === 'not_ready' && d.status?.reason ? ` · ${d.status.reason}` : ''}{loggedIn ? ` · ${since >= 3600 ? hhmm(since) : mmss(since)}` : ''}
+      </span>
+      <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.78)' }}>{d.me?.name || ''}{brands.length ? ` · ${brands.join(', ')}` : d.me?.brand ? ` · ${d.me.brand}` : ''}</span>
+      <span style={{ flex: 1 }} />
+      {loggedIn && (<>
+        {st !== 'ready' && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...ghost, background: '#2F7D5B', borderColor: '#2F7D5B', fontWeight: 800 }}>Ready</button>}
+        {st === 'ready' && (<>
+          <label style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }} htmlFor="csr-break">Reason</label>
+          <select id="csr-break" value={reason} onChange={e => setReason(e.target.value)} style={{ ...ghost, paddingRight: 8 }}>{REASONS.map(r => <option key={r} style={{ color: '#1C2421' }}>{r}</option>)}</select>
+          <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'not_ready', p_reason: reason })} style={ghost}>Take a break</button>
+        </>)}
+        <button disabled={busy} onClick={() => { if (window.confirm('Log out for the day? Calls will stop coming to you.')) act('csr_day_end') }} style={{ ...ghost, border: 'none', color: 'rgba(255,255,255,0.75)' }}>Log out</button>
+      </>)}
     </div>
   )
 }
@@ -452,6 +441,8 @@ function AiHistory({ h }) {
 }
 
 const S = {
+  center: { width: '100%', maxWidth: 760, marginLeft: 'auto', marginRight: 'auto' },
+  eyebrow: { fontSize: 13, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'light-dark(#56605B, #b3c1c7)' },
   wrap: { maxWidth: 1180, margin: '0 auto', padding: '16px 16px 8px' },
   card: { background: 'light-dark(#fff, #161d21)', border: '1px solid light-dark(#e2e8f0, #2a3439)', borderRadius: 14, padding: 16 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, marginTop: 12 },
