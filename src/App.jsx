@@ -99,6 +99,9 @@ import TimeAdmin from './modules/TimeAdmin'
 import NewHireSurvey from './modules/NewHireSurvey'
 // Polls, Surveys & Forms (2026-12-03) — builder, answer page, results/gallery, public link /f/:token
 import { FormsHome, FormBuilder, FormRespond, FormResults, PublicForm } from './modules/Forms'
+// Client Intake Hub (Becky 12/9) — sellable module + its public pages (intake form, booking, client page)
+import IntakeHub from './modules/IntakeHub'
+import { PublicIntake, PublicBooking, ClientPage } from './modules/IntakePublic'
 // GarageCo CSR coaching scorecards (2026-09-27). One module, three views:
 // CSR (own only), client manager (their brand / all brands), Opsis QA staff (edit).
 import CsrScorecard from './modules/CsrScorecard'
@@ -256,7 +259,7 @@ export default function App() {
   // signed in can reach the application and assessment forms.
   // /sms-consent is the agent SMS opt-in page — public on purpose (carrier/Twilio
   // review). Note it's an exact match: the admin report at /sms-consents is NOT public.
-  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech', '/f'] // /f/:token = public poll/survey/form link // /tech/:token = FSM tech/rep phone page (secret link)
+  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech', '/f', '/intake-form', '/book', '/client'] // /f/:token = public poll/survey/form link // /tech/:token = FSM tech/rep phone page (secret link)
   const isPublic = publicPaths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
   // /mock-call is public ONLY for someone with no session at all (the legacy
   // emailed link). Anyone signed in — client portal, trainee, staff — must fall
@@ -277,6 +280,9 @@ export default function App() {
         <Route path="/sms-consent" element={<SmsConsentForm />} />
         <Route path="/tech/:token" element={<TechDay />} />
         <Route path="/f/:token" element={<PublicForm />} />
+        <Route path="/intake-form/:token" element={<PublicIntake />} />
+        <Route path="/book/:token" element={<PublicBooking />} />
+        <Route path="/client/:token" element={<ClientPage />} />
         <Route path="/mock-call/:appId" element={<MockCallRoute />} />
         <Route path="/mock-call" element={<Login />} />
       </Routes>
@@ -771,6 +777,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
                   the aggregate results below it. Responses are anonymous by DB design. */}
               <Route path="/survey" element={<NewHireSurvey />} />
               {/* Polls & Surveys — everyone answers what's sent to them; staff build (RLS enforces both). */}
+              {/* Client Intake Hub — boxes intake.view / intake.manage (old system: admins). Data is per workspace; RLS enforces. */}
+              <Route path="/intake" element={(usingNewPermissions() ? ['intake.view', 'intake.manage'].some(k => hasPerm(k)) : isAdmin) ? <IntakeHub /> : <NoAccess />} />
               <Route path="/forms" element={<FormsHome />} />
               <Route path="/forms/new" element={<FormBuilder key="new" />} />
               <Route path="/forms/:id/edit" element={<FormBuilder />} />
@@ -823,7 +831,7 @@ function titleFor(path) {
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Alerts', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/chat-words': 'Chat word rules', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/intake': 'Client Intake Hub',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so

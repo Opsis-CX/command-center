@@ -112,6 +112,7 @@ const NAV_MAIN = [
       },
       { type: 'link', to: '/hiring', label: 'Hiring', ic: '🧲', perm: 'hiring' },
       { type: 'link', to: '/sales', label: 'Sales', ic: '📊', perm: 'sales' },
+      { type: 'link', to: '/intake', label: 'Client Intake Hub', ic: '🧭', perm: '__admin' }, // Becky 12/9 — sellable; new system uses intake.view/intake.manage
       { type: 'link', to: '/rsn', label: 'RSN Pipeline', ic: '🔗', perm: '__rsn' },
       { type: 'link', to: '/quality', label: 'Quality', ic: '✅', perm: 'quality_audit.call_reviews' },
       { type: 'link', to: '/meetings', label: 'Meetings', ic: '🎙️', perm: 'meetings' },
@@ -233,6 +234,7 @@ const NAV_ONE = [
     { type: 'section', key: 'business', label: 'Business', ic: '💼', tag: 'cc', children: [
       { to: '/sales', label: 'Sales', perm: 'sales' },
       { to: '/rsn', label: 'RSN Pipeline', perm: '__rsn' },
+      { to: '/intake', label: 'Client Intake Hub', perm: '__admin' }, // Becky 12/9 — sellable module (locked for client workspaces until bought)
       { to: '/finance', label: 'Finance', perm: '__finance' },
       { to: '/submit-purchase', label: 'Submit a purchase', perm: '__finance_submit' },
     ] },
@@ -354,7 +356,7 @@ export const NEW_PAGE_PERMS = {
   '/help': ['help.open', 'help.queue', 'help.reporting'], '/updates': ['updates.view', 'updates.create'], '/chat': 'chat.view',
   '/projects': ['tasks.view', 'projects.create', 'projects.edit'], '/people': ['settings.people', 'people.edit', 'people.create', 'people.delete'],
   '/clients': ['clients.view', 'settings.clients'], '/positions': ['settings.positions', 'positions.edit'], '/meetings': ['meetings.view', 'meetings.view_all'],
-  '/tokens': 'rewards.view', '/forms': ['forms.view', 'forms.manage'], '/workforce': 'workforce.view', '/w/insights': 'insights.view',
+  '/tokens': 'rewards.view', '/forms': ['forms.view', 'forms.manage'], '/intake': ['intake.view', 'intake.manage'], '/workforce': 'workforce.view', '/w/insights': 'insights.view',
   '/scorecard': ['scorecard.tab_mine', 'scorecard.tab_agents'], '/get-to-know-you': 'profile.gtky_view_all',
   '/business-reviews': 'biz_review.view', '/schedule-builder': 'schedule.create', '/call-qa': ['qa.view', 'callqa.view_all', 'callqa.tab_briefing', 'callqa.tab_dashboard', 'callqa.tab_overview', 'callqa.tab_scorecards', 'callqa.tab_humanai', 'callqa.tab_opportunities', 'callqa.tab_missed', 'callqa.tab_conversion', 'callqa.tab_bookings', 'callqa.tab_calls', 'callqa.tab_fails'],
 }
