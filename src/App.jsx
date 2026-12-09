@@ -76,7 +76,9 @@ import QualityAudit from './modules/QualityAudit'
 import CallQA from './modules/CallQA'
 // Opsis QA client portal v2 (2026-10-20): new look for garageco.opsiscx.com. Client logins get it
 // when clients.portal_v2 = true; Opsis QA staff can preview it at /opsis-qa.
-import OpsisQAPortal from './modules/OpsisQAPortal'
+// GarageCo's standalone portal (and the other standalone portal views) run live's portal frozen at go-live — see src/portal-live/README.md.
+// Command Center's own workspace view (WorkspacePage) uses the staging copy in ./modules/OpsisQAPortal.
+import OpsisQAPortal from './portal-live/modules/OpsisQAPortal'
 // One-platform shell (Becky's merged mockup, 11/24): new Overview + client portal pages inside Command Center at /w/<page>
 import Overview from './modules/Overview'
 import WorkspacePage from './modules/WorkspacePage'
@@ -795,6 +797,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/weekly-sync" element={canAny(appRole, 'weekly_sync') ? <WeeklySync /> : <NoAccess />} />
               <Route path="/business-reviews" element={(usingNewPermissions() ? hasPerm('biz_review.view') : isAdmin) ? <BusinessReviews /> : <NoAccess />} />
               <Route path="/broccoli-imports" element={broccoliOk === null ? <p className="page-sub">Loading…</p> : broccoliOk ? <BroccoliImports /> : <NoAccess />} />
+              <Route path="/acumatica-imports" element={<Navigate to="/broccoli-imports#acumatica-imports" replace />} />
               <Route path="/schedule-builder" element={canAny(appRole, 'schedule.create_schedules') ? <ScheduleBuilder /> : <NoAccess />} />
               <Route path="/positions" element={canAny(appRole, 'positions.view_only') ? <Positions /> : <NoAccess />} />
               <Route path="/insights" element={oneMenu ? <Navigate to="/schedule?tab=staffing&view=insights" replace /> : (canAny(appRole, 'schedule.all') || canAny(appRole, 'schedule.view_insights_assigned')) ? <ScheduleInsights /> : <NoAccess />} />

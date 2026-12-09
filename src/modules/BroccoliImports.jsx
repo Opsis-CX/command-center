@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import AcumaticaImports from './AcumaticaImports'
+import BookingMissing from './BookingMissing'
 
 // ============================================================
 // BROCCOLI IMPORTS (Becky 12/7/2026)
@@ -73,6 +75,24 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
   const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16)
 }))
 
+// Some Excel exports carry a size header with rows but no columns (e.g. "1:250"),
+// which the reader rejects. Work the range out from the cells.
+function fixRef(XLSX, ws) {
+  if (!ws) return
+  let r0 = Infinity, c0 = Infinity, r1 = -1, c1 = -1
+  for (const k0 of Object.keys(ws)) {
+    if (k0[0] === '!') continue
+    // Acumatica writes cell addresses in lowercase ("a1"); the reader needs "A1".
+    let k = k0
+    if (k0 !== k0.toUpperCase()) { k = k0.toUpperCase(); ws[k] = ws[k0]; delete ws[k0] }
+    const a = XLSX.utils.decode_cell(k)
+    if (a.r < 0 || a.c < 0) continue
+    if (a.r < r0) r0 = a.r; if (a.c < c0) c0 = a.c
+    if (a.r > r1) r1 = a.r; if (a.c > c1) c1 = a.c
+  }
+  if (r1 >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } })
+}
+
 let xlsxPromise = null
 const loadXlsx = () => (xlsxPromise ||= import(/* @vite-ignore */ XLSX_URL))
 
@@ -85,6 +105,7 @@ async function readFile(file) {
     ? XLSX.read(await file.text(), { type: 'string', raw: true })
     : XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: true })
   const ws = wb.Sheets[wb.SheetNames[0]]
+  fixRef(XLSX, ws)
   const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: !isCsv ? true : false })
   const headers = rows.length ? Object.keys(rows[0]) : []
   return { rows, headers }
@@ -133,13 +154,18 @@ export default function BroccoliImports() {
   const [range, setRange] = useState({ from: '', to: '' })
   const [open, setOpen] = useState({})
   const [drag, setDrag] = useState(false)
+  const [src, setSrc] = useState('broccoli') // results source: 'broccoli' or 'online_booking' (Becky 12/8)
+  const OB = src === 'online_booking'
 
   const loadSummary = async () => {
-    const { data, error } = await supabase.rpc('broccoli_summary', { p_from: range.from || null, p_to: range.to || null })
+    const { data, error } = await supabase.rpc('booking_summary', { p_from: range.from || null, p_to: range.to || null, p_source: src })
     if (error) setMsg({ bad: true, text: 'Couldn\'t load results. ' + error.message })
     else setSummary(data)
   }
-  useEffect(() => { loadSummary() }, [range.from, range.to]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Broccoli history is kept separately so the import history doesn't empty out when Online booking is picked.
+  const [broBatches, setBroBatches] = useState(null)
+  useEffect(() => { if (summary?.source === 'broccoli') setBroBatches(summary.batches || []) }, [summary])
+  useEffect(() => { setSummary(null); loadSummary() }, [range.from, range.to, src]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = (id, patch) => setFiles(fs => fs.map(f => (f.id === id ? { ...f, ...patch } : f)))
 
@@ -233,11 +259,11 @@ export default function BroccoliImports() {
         {sub ? (r.location || '(no location)') : r.brand}
       </td>
       <td style={td(true)}>{fmt(r.calls)}</td>
-      <td style={td(true)}>{fmt(r.opps)}</td>
-      <td style={td(true)}>{pct(r.bro_booked, r.opps)}</td>
+      {!OB && <td style={td(true)}>{fmt(r.opps)}</td>}
+      {!OB && <td style={td(true)}>{pct(r.bro_booked, r.opps)}</td>}
       <td style={td(true)} title={r.in_acu && r.acu_from ? `Counts calls from ${fdate(r.acu_from)} on, when this brand's Acumatica data starts (${fmt(r.acu_opps)} of ${fmt(r.opps)} opportunities).` : ''}>{r.in_acu ? (r.acu_opps ? pct(r.acu_booked, r.acu_opps) : '—') : <span style={{ color: 'var(--ink-soft)' }}>Not in Acumatica</span>}</td>
-      <td style={td(true)}>{fmt(r.transferred)}</td>
-      <td style={td(true)}>{fmt(r.excused)}</td>
+      {!OB && <td style={td(true)}>{fmt(r.transferred)}</td>}
+      {!OB && <td style={td(true)}>{fmt(r.excused)}</td>}
       <td style={td()}>{fdate(r.first_at)} – {fdate(r.last_at)}</td>
     </tr>
   )
@@ -247,7 +273,7 @@ export default function BroccoliImports() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div>
           <h1 className="page-title">Broccoli imports</h1>
-          <p className="page-sub">Load Broccoli's call exports and see how its calls turned into real bookings in Acumatica.</p>
+          <p className="page-sub">Load Broccoli's call exports and Acumatica's opportunity exports, and see how Broccoli calls and online bookings turned into real bookings in Acumatica.</p>
         </div>
         <span style={{ fontSize: 12, background: '#FEF3C7', color: '#92400E', padding: '5px 10px', borderRadius: 8, fontWeight: 600 }}>Manual until Broccoli sends a daily feed</span>
       </div>
@@ -338,23 +364,37 @@ export default function BroccoliImports() {
         )}
       </div>
 
+      {/* Acumatica exports load here too (Becky 12/8): one place for both imports; results below use them right away */}
+      <AcumaticaImports embedded onLoaded={loadSummary} />
+
       <div className="card" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>2. Broccoli results, matched to Acumatica</h2>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>2. Results, matched to Acumatica</h2>
+            <div role="tablist" aria-label="Source" style={{ display: 'flex', gap: 4 }}>
+              {[['broccoli', 'Broccoli calls'], ['online_booking', 'Online booking']].map(([k, l]) => (
+                <button key={k} role="tab" aria-selected={src === k} className={src === k ? 'btn btn-primary' : 'btn btn-ghost'} style={{ padding: '4px 12px' }} onClick={() => setSrc(k)}>{l}</button>
+              ))}
+            </div>
+          </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
             From <input type="date" value={range.from} onChange={e => setRange(r => ({ ...r, from: e.target.value }))} />
             To <input type="date" value={range.to} onChange={e => setRange(r => ({ ...r, to: e.target.value }))} />
             {(range.from || range.to) && <button className="btn btn-ghost" style={{ padding: '4px 10px' }} onClick={() => setRange({ from: '', to: '' })}>All dates</button>}
           </div>
         </div>
+        {OB && <p className="page-sub" style={{ marginTop: 0, marginBottom: 12 }}>Every appointment booked on GarageCo's online booking (the "GarageCo Online Booking" emails). Nothing to upload: it syncs from GoHighLevel through Switchboard each weekday morning{summary?.synced_at ? ` (last sync ${fdt(summary.synced_at)})` : ''}.</p>}
         {groups.length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 }}>
-            {[
+            {(OB ? [
+              ['Online bookings', fmt(all.calls), 'Every appointment booked online for these dates.'],
+              ['Booked in Acumatica', pct(all.acu_booked, all.acu_opps), 'Online bookings with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone, created on the booking date through 7 days after. Only counts bookings from the date each brand\'s Acumatica data starts. Not PDQ or Dan\'s Doors.'],
+            ] : [
               ['Broccoli calls', fmt(all.calls), 'Every call loaded for these dates.'],
               ['Opportunities', fmt(all.opps), 'Calls Broccoli marked BOOKED or UNBOOKED: the caller wanted service. Excused and transferred calls are not opportunities.'],
               ['Broccoli says booked', pct(all.bro_booked, all.opps), 'BOOKED calls ÷ opportunities, as Broccoli reports it.'],
               ['Booked in Acumatica', pct(all.acu_booked, all.acu_opps), 'Opportunities with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone, created on the call date through 7 days after ÷ opportunities. Only counts calls from the date each brand\'s Acumatica data starts. Not PDQ or Dan\'s Doors. Each Acumatica booking counts once.'],
-            ].map(([l, v, t]) => (
+            ]).map(([l, v, t]) => (
               <div key={l} style={{ background: 'var(--canvas)', borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{l}<Tip text={t} /></div>
                 <div style={{ fontSize: 22, fontWeight: 700 }}>{v}</div>
@@ -366,13 +406,13 @@ export default function BroccoliImports() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <Th tip="Click a brand to see its locations.">Brand</Th>
-              <Th right tip="Every call loaded for these dates.">Calls</Th>
-              <Th right tip="Calls Broccoli marked BOOKED or UNBOOKED: the caller wanted service.">Opportunities</Th>
-              <Th right tip="BOOKED ÷ opportunities, as Broccoli reports it.">Broccoli says booked</Th>
+              <Th right tip={OB ? 'Every appointment booked online for these dates.' : 'Every call loaded for these dates.'}>{OB ? 'Bookings' : 'Calls'}</Th>
+              {!OB && <Th right tip="Calls Broccoli marked BOOKED or UNBOOKED: the caller wanted service.">Opportunities</Th>}
+              {!OB && <Th right tip="BOOKED ÷ opportunities, as Broccoli reports it.">Broccoli says booked</Th>}
               <Th right tip="Opportunities with a booked Acumatica opportunity (status Booked or Won, or stage Won) for the same phone, created on the call date through 7 days after. Only counts calls from the date the brand\'s Acumatica data starts (hover a number to see it). Each Acumatica booking counts once, for the earliest Broccoli call.">Booked in Acumatica</Th>
-              <Th right tip="Calls Broccoli transferred to a person.">Transferred</Th>
-              <Th right tip="Calls Broccoli excused: no service need, wrong number, callback request, billing and similar.">Excused</Th>
-              <Th tip="First and last call loaded.">Data covers</Th>
+              {!OB && <Th right tip="Calls Broccoli transferred to a person.">Transferred</Th>}
+              {!OB && <Th right tip="Calls Broccoli excused: no service need, wrong number, callback request, billing and similar.">Excused</Th>}
+              <Th tip={OB ? 'First and last booking loaded.' : 'First and last call loaded.'}>Data covers</Th>
             </tr></thead>
             <tbody>
               {groups.map(b => (
@@ -381,27 +421,30 @@ export default function BroccoliImports() {
                   {open[b.brand] && b.rows.map(r => <Row key={r.location} r={r} sub />)}
                 </React.Fragment>
               ))}
-              {summary && !groups.length && <tr><td colSpan={8} style={{ ...td(), color: 'var(--ink-soft)' }}>Nothing loaded yet. Add Broccoli exports above to start.</td></tr>}
+              {summary && !groups.length && <tr><td colSpan={8} style={{ ...td(), color: 'var(--ink-soft)' }}>{OB ? 'No online bookings for these dates.' : 'Nothing loaded yet. Add Broccoli exports above to start.'}</td></tr>}
               {!summary && <tr><td colSpan={8} style={{ ...td(), color: 'var(--ink-soft)' }}>Loading…</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
 
+      {/* Daily follow-up list for Sarah (Becky 12/8): bookings with no Acumatica opportunity */}
+      <BookingMissing refreshKey={summary} />
+
       <div className="card">
-        <h2 style={{ margin: '0 0 10px', fontSize: 16 }}>Import history</h2>
+        <h2 style={{ margin: '0 0 10px', fontSize: 16 }}>Broccoli import history</h2>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><Th>When</Th><Th>Who</Th><Th>File</Th><Th>Location</Th><Th right>Rows</Th><Th right>New</Th><Th right tip="Already loaded, so updated instead of added.">Updated</Th><Th tip="First and last call in the file.">Dates</Th></tr></thead>
             <tbody>
-              {(summary?.batches || []).map(b => (
+              {(broBatches || []).map(b => (
                 <tr key={b.id}>
                   <td style={td()}>{fdt(b.at)}</td><td style={td()}>{b.by || '—'}</td><td style={td()}>{b.file}</td><td style={td()}>{b.location || '—'}</td>
                   <td style={td(true)}>{fmt(b.rows)}</td><td style={td(true)}>{fmt(b.new)}</td><td style={td(true)}>{fmt(b.updated)}</td>
                   <td style={td()}>{fdate(b.min_at)} – {fdate(b.max_at)}</td>
                 </tr>
               ))}
-              {summary && !(summary.batches || []).length && <tr><td colSpan={8} style={{ ...td(), color: 'var(--ink-soft)' }}>No imports yet.</td></tr>}
+              {broBatches && !broBatches.length && <tr><td colSpan={8} style={{ ...td(), color: 'var(--ink-soft)' }}>No imports yet.</td></tr>}
             </tbody>
           </table>
         </div>

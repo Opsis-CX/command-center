@@ -492,6 +492,13 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) { const e = new Error(error.message || 'Could not load booking lead time.'); e.status = 400; throw e }
         return data
       },
+      // AI & Online Booking (Becky 12/8): RPC qa_booking_report with the user's own session (same access + brand lock; GMs = their location).
+      // source: 'broccoli' (Broccoli AI calls) or 'online_booking' (GarageCo Online Booking from GoHighLevel).
+      broccoli: csrSelf ? null : async ({ start, end, brands, source }) => {
+        const { data, error } = await supabase.rpc('qa_booking_report', { p_client: clientId || me.client, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null, p_source: source === 'online_booking' ? 'online_booking' : 'broccoli' })
+        if (error) { const e = new Error(error.message || 'Could not load booking results.'); e.status = 400; throw e }
+        return data
+      },
       // Workforce (Erlang C) and AI Speed to Lead, scoped to this login's client through opsis-portal-ops.
       mountExt: (kind, el, pick = {}) => {
         if (kind === 'myphone' && phoneRef.current) { const ph = phoneRef.current; ph.show(el); return () => ph.park() }
