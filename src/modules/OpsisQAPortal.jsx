@@ -504,6 +504,12 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) { const e = new Error(error.message || 'Could not load the bookings.'); e.status = 400; throw e }
         return data
       },
+      // Broccoli spreadsheet table (12/10): RPC qa_broccoli_table (won overflow / after hours, open resi / comm, AOV, bookings).
+      broccoliTable: csrSelf ? null : async ({ start, end, brands }) => {
+        const { data, error } = await supabase.rpc('qa_broccoli_table', { p_client: clientId || me.client, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null })
+        if (error) { const e = new Error(error.message || 'Could not load the Broccoli table.'); e.status = 400; throw e }
+        return data
+      },
       // Sales funnel (Rob 12/9): RPC qa_funnel_baseline_get (raw → qualified → set → invoiced by brand).
       funnel: csrSelf ? null : async () => {
         const { data, error } = await supabase.rpc('qa_funnel_baseline_get', { p_client: clientId || me.client })
