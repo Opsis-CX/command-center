@@ -57,13 +57,18 @@ export default function Login({ brandOverride = null }) {
   }
 
   return (
-    <div className="login-wrap">
+    <div className="login-wrap" style={brand.accent ? {
+      // A desk's own sign-in page (Becky 12/10): their colors instead of Opsis CX teal.
+      '--accent': brand.dark || brand.accent, '--cta': brand.accent, '--cta-ink': brand.dark || '#1f2937', '--grad-cyan': `linear-gradient(135deg, ${brand.accent}, color-mix(in srgb, ${brand.accent} 78%, ${brand.dark || '#000'}))`,
+      '--glow-cyan': `0 10px 26px -12px ${brand.accent}`, background: `radial-gradient(1000px 520px at 50% -10%, color-mix(in srgb, ${brand.dark || '#1f2937'} 85%, #fff) 0%, ${brand.dark || '#0b0f14'} 70%)`,
+    } : undefined}>
       <div className="login-card">
         <div className="login-brand" style={{ justifyContent: 'center', marginBottom: 8 }}>
           {brand.src ? <img src={brand.src} alt={brand.alt} style={{ maxWidth: 280, width: '100%', height: 'auto', objectFit: 'contain' }} /> : <div style={{ fontSize: 24, fontWeight: 800, color: brand.color || 'var(--ink)', textAlign: 'center' }}>{brand.alt}</div>}
         </div>
         {brand.subtitle && <div style={{ textAlign: 'center', fontSize: 14, color: 'var(--muted, #6b7280)', marginBottom: 14 }}>{brand.subtitle}</div>}
 
+        {brand.accent && <style>{`.login-card .field label{color:${brand.dark || 'inherit'}} .login-card input:focus{border-color:${brand.accent}; box-shadow:0 0 0 3px ${brand.accent}33}`}</style>}
         {err && <div className="login-err">{err}</div>}
 
         {mode === 'signin' && (

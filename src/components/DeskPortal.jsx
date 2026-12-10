@@ -48,7 +48,7 @@ export default function DeskPortal({ sub, session }) {
   }, [session, brand])
   if (brand === undefined) return <div className="loading-screen">Loading…</div>
   if (brand === null) return <div className="login-wrap"><div className="login-card" style={{ textAlign: 'center' }}>There's no Executive Desk at this address.<div style={{ marginTop: 12 }}><a href="https://app.opsiscx.com">Go to Opsis CX</a></div></div></div>
-  if (!session) return <Login brandOverride={{ src: brand.logo_url || null, alt: brand.title, color: brand.brand_primary, subtitle: brand.logo_url ? brand.title : null, poweredBy: true }} />
+  if (!session) return <Login brandOverride={{ src: brand.logo_url || null, alt: brand.title, color: brand.brand_primary, subtitle: brand.logo_url ? brand.title : null, poweredBy: true, accent: brand.brand_secondary || brand.brand_primary, dark: brand.brand_primary }} />
   if (access === null) return <div className="loading-screen">Loading…</div>
   if (!access) return (
     <div className="login-wrap"><div className="login-card" style={{ textAlign: 'center' }}>
