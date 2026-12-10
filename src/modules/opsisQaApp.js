@@ -787,6 +787,52 @@ export function mountOpsisQA(ROOT, cfg) {
         : '<p class="mut" style="margin-top:12px">No bookings match.</p>');
     }).catch(function (e) { var d = $('obld'); if (d) d.innerHTML = errBox(e); });
   }
+
+  // ---------- Online booking charts (Becky 12/10): bookings vs entered in Acumatica, by month, new door and service side by side ----------
+  var OBC = { k: '', p: null, brand: '' };
+  function obChartData() {
+    if (!CFG.bookingLeads) return Promise.resolve([]);
+    var end = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), k = S.brands.join('|') + '~' + end;
+    if (OBC.k !== k || !OBC.p) { OBC.k = k; OBC.p = CFG.bookingLeads({ start: '2026-06-01', end: end, brands: S.brands.length ? S.brands : null, source: 'online_booking' }); OBC.p.catch(function () { OBC.p = null; }); }
+    return OBC.p;
+  }
+  function obBarSvg(mons, data, label) {
+    var W = 560, H = 250, L = 34, R = 8, T = 26, B = 34, mx = Math.max.apply(null, data.map(function (d) { return d.n; }).concat([4]));
+    var step = Math.pow(10, Math.floor(Math.log10(mx))), top = Math.ceil(mx / step) * step; if (top / step < 4) { step = step / 2; }
+    var gw = (W - L - R) / mons.length, bw = Math.min(22, gw * 0.32), y = function (v) { return T + (H - T - B) * (1 - v / top); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + esc(label) + '" style="display:block">';
+    for (var g = 0; g <= top + 1e-9; g += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#ECE8E1"/><text x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end" font-size="10.5" fill="#8A918D">' + fmt(Math.round(g)) + '</text>';
+    data.forEach(function (d, i) {
+      var cx = L + gw * i + gw / 2, x1 = cx - bw - 2, x2 = cx + 2, pct = d.ck ? Math.round(100 * d.f / d.ck) : null;
+      s += '<rect x="' + x1 + '" y="' + y(d.n) + '" width="' + bw + '" height="' + (y(0) - y(d.n)) + '" rx="3" fill="#C9D8D0"><title>' + esc(d.m + ': ' + fmt(d.n) + ' bookings') + '</title></rect>';
+      s += '<rect x="' + x2 + '" y="' + y(d.f) + '" width="' + bw + '" height="' + (y(0) - y(d.f)) + '" rx="3" fill="#2F7D5B"><title>' + esc(d.m + ': ' + fmt(d.f) + ' entered in Acumatica' + (pct != null ? ' (' + pct + '% of checked bookings)' : '')) + '</title></rect>';
+      if (d.n) s += '<text x="' + (x1 + bw / 2) + '" y="' + (y(d.n) - 4) + '" text-anchor="middle" font-size="10.5" fill="#5F6763">' + fmt(d.n) + '</text>';
+      if (d.f) s += '<text x="' + (x2 + bw / 2) + '" y="' + (y(d.f) - 4) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1F5A41">' + fmt(d.f) + '</text>';
+      s += '<text x="' + cx + '" y="' + (H - 18) + '" text-anchor="middle" font-size="11" fill="#3B4541">' + esc(d.m) + '</text>';
+      if (pct != null) s += '<text x="' + cx + '" y="' + (H - 5) + '" text-anchor="middle" font-size="10" fill="' + (pct < 80 ? '#A8441A' : '#8A918D') + '">' + pct + '%</text>';
+    });
+    return s + '</svg>';
+  }
+  function obCharts(rows) {
+    var el = $('obchart'); if (!el) return;
+    if (!rows.length) { el.innerHTML = ''; return; }
+    var MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var mkey = function (r) { var d = new Date(r.at); var p = d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); return p.slice(0, 7); };
+    var brands = rows.map(function (r) { return r.brand; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort();
+    if (OBC.brand && brands.indexOf(OBC.brand) < 0) OBC.brand = '';
+    var R = rows.filter(function (r) { return !OBC.brand || r.brand === OBC.brand; });
+    var mons = rows.map(mkey).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+    var series = function (t) { return mons.map(function (m) { var x = R.filter(function (r) { return r.type === t && mkey(r) === m; }), ck = x.filter(function (r) { return r.checked; });
+      return { m: MN[+m.slice(5) - 1], n: x.length, ck: ck.length, f: ck.filter(function (r) { return r.found; }).length }; }); };
+    var ns = R.filter(function (r) { return r.type === 'Not stated'; }).length;
+    var nsm = mons.map(function (m) { var x = R.filter(function (r) { return r.type === 'Not stated' && mkey(r) === m; }); return MN[+m.slice(5) - 1] + ' ' + fmt(x.length); }).join(' · ');
+    var chips = '<div class="row" style="gap:6px;margin-top:10px">' + [''].concat(brands).map(function (b) { return '<button class="chip' + (OBC.brand === b ? ' on' : '') + '" data-obcb="' + esc(b) + '">' + esc(b || 'All ' + W_BRANDS.toLowerCase()) + '</button>'; }).join('') + '</div>';
+    var legend = '<div style="display:flex;gap:14px;font-size:12px;margin-top:6px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#C9D8D0;margin-right:5px"></span>Bookings</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#2F7D5B;margin-right:5px"></span>Entered in Acumatica</span><span class="mut">% = entered ÷ bookings checked</span></div>';
+    var card = function (t, ttl) { return '<div class="oq-card" style="flex:1 1 420px;min-width:0"><h2 class="ttl">' + ttl + '</h2>' + legend + obBarSvg(mons, series(t), ttl) + '</div>'; };
+    el.innerHTML = '<div class="oq-card" style="padding-bottom:12px"><h2 class="ttl">Online Bookings vs Acumatica, by Month</h2><p class="sub">Jun 1 to today, whatever the date range above. Entered = an Acumatica opportunity for that customer from the day before the booking to 14 days after (PDQ: an Azure invoice within 30 days). Bookings from before a ' + W_BRAND.toLowerCase() + ' was on Acumatica count as bookings but aren’t checked.' + '</p>' + chips + (ns ? '<div class="banner" style="margin-top:10px"><b>Read these with care outside Cedar Park.</b> Only Cedar Park’s form asks new door or service, so for other ' + W_BRANDS.toLowerCase() + ' the type is only known once a booking is entered in Acumatica, and those bars run close to 100%. The bookings that never got entered have no type and aren’t in either chart: ' + nsm + '. The “Booked, but Not in Acumatica” card below counts them.</div>' : '') + '</div>' +
+      '<div class="row" style="align-items:stretch">' + card('New door', 'Sales (New Door)') + card('Service', 'Residential Service') + '</div>';
+    el.onclick = function (ev) { var b = ev.target.closest('[data-obcb]'); if (!b) return; OBC.brand = b.getAttribute('data-obcb'); obCharts(rows); };
+  }
   // ---------- Online Booking (Becky 12/8) ----------
   // Every booking made on GarageCo's online booking (GoHighLevel: the "GarageCo Online Booking" emails), synced daily
   // from Switchboard, next to Acumatica. Same RPC with source = online_booking; every row is a confirmed booking.
@@ -828,8 +874,9 @@ export function mountOpsisQA(ROOT, cfg) {
       calls.map(function (c) {
         return '<tr><td style="white-space:nowrap">' + esc(new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(c.location || c.brand || '') + '</td><td class="num">' + esc(c.phone ? '(' + c.phone.slice(0, 3) + ') ' + c.phone.slice(3, 6) + '-' + c.phone.slice(6) : '') + '</td><td style="font-size:12.5px">' + esc(c.reason || '') + '</td>' +
           '<td style="font-size:12.5px">' + esc(String(c.tags || '').split(';').join(' · ')) + '</td><td>' + (c.acu === true ? '<span style="color:#1F5A41;font-weight:600">Yes</span>' : c.acu === false ? '<span style="color:#A8441A">No</span>' : '<span class="mut">—</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
-    h = (CFG.acuGap ? '<div id="acugap"></div>' : '') + h;
+    h = (CFG.bookingLeads ? '<div id="obchart" style="display:flex;flex-direction:column;gap:16px;margin-bottom:16px"><div class="oq-card">' + skel(30, 5) + '</div></div>' : '') + (CFG.acuGap ? '<div id="acugap"></div>' : '') + h;
     el.innerHTML = h; drawAcuGap();
+    if (CFG.bookingLeads) obChartData().then(function (L) { obCharts(L || []); }).catch(function (e) { var c = $('obchart'); if (c) c.innerHTML = errBox(e); });
     if (CFG.bookingLeads) { loadObLeads().then(function (L) { obTypeCard(L || []); }).catch(function (e) { var t = $('obtype'); if (t) t.innerHTML = errBox(e); }); }
     el.onclick = function (ev) { var t = ev.target.closest('[data-obl]'); if (!t || ev.target.closest('th')) return; var p = t.getAttribute('data-obl').split('|'); openObLeads(p[0] || '', p[1] || '', p[2] || ''); };
   }
