@@ -147,12 +147,7 @@ export default function ProfileMenu() {
 
   return (
     <div ref={wrapRef} className="hd-profile">
-      {canPortals && ws.current && (
-        <span className="hd-ws-chip" title={`You're working in ${ws.current.name}`}>
-          <button type="button" onClick={() => { setOpen(true); setSub('portals') }} aria-label={`Workspace: ${ws.current.name}. Switch workspace`}>{ws.current.name}</button>
-          {canOpsisWs && <button type="button" onClick={() => switchTo('')} aria-label="Back to Opsis CX" title="Back to Opsis CX">✕</button>}
-        </span>
-      )}
+      {/* 12/10 (Brittney): the workspace chip is gone. Workspaces open in a pop-up or a new tab; Command Center itself stays Opsis CX. */}
       <button ref={btnRef} type="button" className="hd-avatar-btn" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open}
         aria-label={`Account menu for ${name}, ${roleLabel}`} title={name}>
         <Avatar size={36} />
@@ -199,24 +194,20 @@ export default function ProfileMenu() {
               </button>
               {sub === 'portals' && (
                 <div className="hd-sub" role="group" aria-label="Workspace">
-                  <div className="hd-sub-note">Pick a company to switch Command Center over to it, or ⤢ to open a client's portal in a pop-up. Changes you make are real.</div>
-                  {canOpsisWs && <div className="hd-portal-row">
-                    <button type="button" role="menuitemradio" aria-checked={!ws.id} className={'hd-mi hd-mi-sub hd-portal' + (!ws.id ? ' hd-ws-on' : '')} onClick={() => switchTo('')} title="Switch to Opsis CX">
-                      <span className="hd-portal-logo hd-portal-init" style={{ background: '#13D9E8', color: '#021116' }}>O</span>
-                      <span className="hd-portal-name">Opsis CX</span>{!ws.id && <span aria-hidden="true" className="hd-portal-go">✓</span>}
-                    </button>
-                  </div>}
+                  <div className="hd-sub-note">Open a company's workspace in a pop-up (⤢) or in a new tab (↗). Changes you make there are real.</div>
                   {portals === null && <div className="hd-sub-note">Loading…</div>}
                   {portals && portals.length === 0 && <div className="hd-sub-note">No client workspaces you can open yet.</div>}
                   {(portals || []).map(p => (
                     <div key={p.client_id} className="hd-portal-row">
-                      <button type="button" role="menuitemradio" aria-checked={ws.id === p.client_id} className={'hd-mi hd-mi-sub hd-portal' + (ws.id === p.client_id ? ' hd-ws-on' : '')} onClick={() => switchTo(p.client_id)} title={`Switch to ${p.name}`}>
+                      {/* 12/10 (Brittney): the name itself does nothing; use ⤢ or ↗ */}
+                      <span className="hd-mi hd-mi-sub hd-portal" style={{ cursor: 'default' }}>
                         {p.logo_url
                           ? <img src={p.logo_url} alt="" className="hd-portal-logo" />
                           : <span className="hd-portal-logo hd-portal-init" style={{ background: p.accent || 'var(--accent)' }}>{(p.name || '?')[0]}</span>}
-                        <span className="hd-portal-name">{p.name}</span>{ws.id === p.client_id && <span aria-hidden="true" className="hd-portal-go">✓</span>}
-                      </button>
-                      <button type="button" className="hd-popbtn" onClick={() => openPortalPop(p)} title={`Open ${p.name} portal in a pop-up`} aria-label={`Open ${p.name} portal in a pop-up`}>⤢</button>
+                        <span className="hd-portal-name">{p.name}</span>
+                      </span>
+                      <button type="button" className="hd-popbtn" onClick={() => openPortalPop(p)} title={`Open ${p.name} in a pop-up`} aria-label={`Open ${p.name} in a pop-up`}>⤢</button>
+                      <a className="hd-popbtn" href={`/opsis-qa?client=${p.client_id}`} target="_blank" rel="noopener noreferrer" onClick={() => close()} title={`Open ${p.name} in a new tab`} aria-label={`Open ${p.name} in a new tab`} style={{ textDecoration: 'none' }}>↗</a>
                     </div>
                   ))}
                 </div>

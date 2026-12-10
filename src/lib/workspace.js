@@ -13,12 +13,15 @@ let _list = null
 let _all = []
 let _loading = null
 
+// 12/10 (Brittney): Command Center no longer switches over to a client. Client workspaces open in a pop-up or a
+// new tab from the profile menu, so the in-app workspace is always Opsis CX. Any old saved choice is cleared.
+try { localStorage.removeItem(KEY) } catch { /* private window */ }
 export function getWorkspace() {
-  try { return localStorage.getItem(KEY) || '' } catch { return '' }
+  return ''
 }
-export function setWorkspace(id) {
-  try { if (id) localStorage.setItem(KEY, id); else localStorage.removeItem(KEY) } catch { /* private window */ }
-  window.dispatchEvent(new CustomEvent(EVT, { detail: id || '' }))
+export function setWorkspace() {
+  try { localStorage.removeItem(KEY) } catch { /* private window */ }
+  window.dispatchEvent(new CustomEvent(EVT, { detail: '' }))
 }
 export function loadWorkspaces() {
   if (_list) return Promise.resolve(_list)
