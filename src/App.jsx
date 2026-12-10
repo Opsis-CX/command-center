@@ -101,6 +101,7 @@ import NewHireSurvey from './modules/NewHireSurvey'
 import { FormsHome, FormBuilder, FormRespond, FormResults, PublicForm } from './modules/Forms'
 // Client Intake Hub (Becky 12/9) — sellable module + its public pages (intake form, booking, client page)
 import IntakeHub from './modules/IntakeHub'
+import ExecDesk from './modules/ExecDesk'
 import { PublicIntake, PublicBooking, ClientPage } from './modules/IntakePublic'
 // GarageCo CSR coaching scorecards (2026-09-27). One module, three views:
 // CSR (own only), client manager (their brand / all brands), Opsis QA staff (edit).
@@ -779,6 +780,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               {/* Polls & Surveys — everyone answers what's sent to them; staff build (RLS enforces both). */}
               {/* Client Intake Hub — boxes intake.view / intake.manage (old system: admins). Data is per workspace; RLS enforces. */}
               <Route path="/intake" element={(usingNewPermissions() ? ['intake.view', 'intake.manage'].some(k => hasPerm(k)) : isAdmin) ? <IntakeHub /> : <NoAccess />} />
+              {/* Executive Desk (Becky 12/10) — boxes exec.view / exec.manage (old system: admins). Which desks: exec_desk_members; RLS (_exec_ok) enforces. */}
+              <Route path="/exec-desk" element={(usingNewPermissions() ? ['exec.view', 'exec.manage'].some(k => hasPerm(k)) : isAdmin) ? <ExecDesk /> : <NoAccess />} />
               <Route path="/forms" element={<FormsHome />} />
               <Route path="/forms/new" element={<FormBuilder key="new" />} />
               <Route path="/forms/:id/edit" element={<FormBuilder />} />
@@ -831,7 +834,7 @@ function titleFor(path) {
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Alerts', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/chat-words': 'Chat word rules', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/intake': 'Client Intake Hub',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/intake': 'Client Intake Hub', '/exec-desk': 'Executive Desk',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so
