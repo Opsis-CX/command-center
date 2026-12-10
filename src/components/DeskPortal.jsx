@@ -39,7 +39,13 @@ export default function DeskPortal({ sub, session }) {
   }, [sub])
   useEffect(() => {
     if (brand) document.title = brand.title || 'Executive Desk'
-    if (brand?.logo_url) { let l = document.querySelector("link[rel='icon']"); if (l) l.href = brand.logo_url }
+    // Their tab icon (square mark) — falls back to the logo. Also the home-screen icon on phones.
+    const icon = brand?.icon_url || brand?.logo_url
+    if (icon) {
+      document.querySelectorAll("link[rel='icon'], link[rel='shortcut icon']").forEach(l => l.remove())
+      const l = document.createElement('link'); l.rel = 'icon'; l.type = 'image/png'; l.href = icon; document.head.appendChild(l)
+      const a = document.querySelector("link[rel='apple-touch-icon']"); if (a) a.href = icon
+    }
   }, [brand])
   useEffect(() => {
     if (!session || !brand) return

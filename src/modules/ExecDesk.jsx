@@ -1027,14 +1027,14 @@ function Branding({ d, reload, setErr, isAdmin }) {
   const [f, setF] = useState({ portal_title: desk.portal_title || '', subdomain: desk.subdomain || '', brand_primary: desk.brand_primary || '#0089A6', brand_secondary: desk.brand_secondary || '#13D9E8' })
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
-  async function upload(file) {
+  async function upload(file, col = 'logo_url') {
     if (!file) return
     setBusy(true)
-    const path = `${desk.id}/logo-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase()}`
+    const path = `${desk.id}/${col === 'icon_url' ? 'icon' : 'logo'}-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase()}`
     const up = await supabase.storage.from('exec-brand').upload(path, file, { contentType: file.type || undefined, upsert: true })
     if (up.error) { setErr(up.error.message); setBusy(false); return }
     const { data } = supabase.storage.from('exec-brand').getPublicUrl(path)
-    const { error } = await supabase.from('exec_desks').update({ logo_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('id', desk.id)
+    const { error } = await supabase.from('exec_desks').update({ [col]: data.publicUrl, updated_at: new Date().toISOString() }).eq('id', desk.id)
     if (error) setErr(error.message)
     setBusy(false); reload()
   }
@@ -1053,6 +1053,11 @@ function Branding({ d, reload, setErr, isAdmin }) {
           {desk.logo_url ? <img src={desk.logo_url} alt="Logo" style={{ maxWidth: '100%', maxHeight: 90, objectFit: 'contain' }} /> : <div style={{ color: 'var(--ink-faint)', fontSize: 13, padding: '18px 0' }}>No logo yet</div>}
           <label className="btn btn-ghost" style={{ cursor: 'pointer', marginTop: 8, display: 'inline-block' }}>{busy ? 'Uploading…' : desk.logo_url ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files[0])} /></label>
           {desk.logo_url && <div><button className="btn btn-ghost" style={{ marginTop: 6 }} onClick={async () => { await supabase.from('exec_desks').update({ logo_url: null }).eq('id', desk.id); reload() }}>Remove</button></div>}
+          <div style={{ borderTop: '1px solid var(--line)', marginTop: 12, paddingTop: 12 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)' }}>Browser tab icon<Info text="A square version of the logo (just the mark) for the browser tab and phone home screen. Without one, the full logo is used." /></div>
+            {desk.icon_url ? <img src={desk.icon_url} alt="Tab icon" style={{ width: 48, height: 48, objectFit: 'contain', marginTop: 6 }} /> : <div style={{ fontSize: 12, color: 'var(--ink-faint)', marginTop: 6 }}>None — uses the logo</div>}
+            <label className="btn btn-ghost" style={{ cursor: 'pointer', marginTop: 6, display: 'inline-block' }}>{desk.icon_url ? 'Replace icon' : 'Upload icon'}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files[0], 'icon_url')} /></label>
+          </div>
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
           <L t="Name at the top of the menu"><input className="field" placeholder="e.g. Legacy Executive Desk" value={f.portal_title} onChange={e => setF({ ...f, portal_title: e.target.value })} /></L>
