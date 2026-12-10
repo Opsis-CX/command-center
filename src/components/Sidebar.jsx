@@ -113,7 +113,6 @@ const NAV_MAIN = [
       { type: 'link', to: '/hiring', label: 'Hiring', ic: '🧲', perm: 'hiring' },
       { type: 'link', to: '/sales', label: 'Sales', ic: '📊', perm: 'sales' },
       { type: 'link', to: '/intake', label: 'Client Intake Hub', ic: '🧭', perm: '__admin' }, // Becky 12/9 — sellable; new system uses intake.view/intake.manage
-      { type: 'link', to: '/exec-desk', label: 'Executive Desk', ic: '🗂️', perm: '__admin' }, // Becky 12/10 — sellable; new system uses exec.view/exec.manage
       { type: 'link', to: '/rsn', label: 'RSN Pipeline', ic: '🔗', perm: '__rsn' },
       { type: 'link', to: '/quality', label: 'Quality', ic: '✅', perm: 'quality_audit.call_reviews' },
       { type: 'link', to: '/meetings', label: 'Meetings', ic: '🎙️', perm: 'meetings' },
@@ -236,7 +235,6 @@ const NAV_ONE = [
       { to: '/sales', label: 'Sales', perm: 'sales' },
       { to: '/rsn', label: 'RSN Pipeline', perm: '__rsn' },
       { to: '/intake', label: 'Client Intake Hub', perm: '__admin' }, // Becky 12/9 — sellable module (locked for client workspaces until bought)
-      { to: '/exec-desk', label: 'Executive Desk', perm: '__admin' }, // Becky 12/10 — one desk per executive; people are added per desk in its Settings
       { to: '/finance', label: 'Finance', perm: '__finance' },
       { to: '/submit-purchase', label: 'Submit a purchase', perm: '__finance_submit' },
     ] },
