@@ -615,6 +615,42 @@ export function mountOpsisQA(ROOT, cfg) {
     var f = $('taqf'); if (f) f.onsubmit = function (ev) { ev.preventDefault(); var q = (($('taqq') || {}).value || '').trim(); if (!q) return; TAQ.q = q; TAQ.busy = true; TAQ.err = ''; drawTurriAcu();
       CFG.acuLookup(q).then(function (r) { TAQ.busy = false; TAQ.d = r || {}; drawTurriAcu(); }).catch(function (e) { TAQ.busy = false; TAQ.err = e.message || 'Turri couldn’t look that up.'; drawTurriAcu(); }); };
   }
+
+  // ---------- Booked but not in Acumatica (Becky/Rob 12/9) ----------
+  // Online bookings (and Opsis Five9 bookings) Jun 1 – Dec 6 with no Acumatica opportunity or service order on the customer's
+  // account; PDQ (not on Acumatica) checked against Azure invoices. RPC qa_booking_acu_gap_get via CFG.acuGap (loaded from Switchboard).
+  var AG = { d: null, src: 'online', busy: false };
+  function drawAcuGap() {
+    var el = $('acugap'); if (!el || !CFG.acuGap) return;
+    if (!AG.d) { if (!AG.busy) { AG.busy = true; el.innerHTML = '<div class="oq-card">' + skel(30, 4) + '</div>'; CFG.acuGap().then(function (r) { AG.busy = false; AG.d = r || { rows: [] }; drawAcuGap(); }).catch(function (e) { AG.busy = false; el.innerHTML = errBox(e); }); } return; }
+    var rows = (AG.d.rows || []).filter(function (r) { return r.src === AG.src; }), aov = AG.d.aov || {};
+    if (!(AG.d.rows || []).length) { el.innerHTML = ''; return; }
+    var MN = { '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr', '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug', '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec' };
+    var mons = rows.map(function (r) { return r.mon; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+    var label = function (b) { return b === 'GarageCo' ? 'GarageCo central calendar' : b; };
+    var acu = rows.filter(function (r) { return r.brand !== 'PDQ'; }), pdq = rows.filter(function (r) { return r.brand === 'PDQ'; });
+    var brands = acu.map(function (r) { return r.brand; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var tot = function (L, k) { return L.reduce(function (a, r) { return a + (+r[k] || 0); }, 0); };
+    brands.sort(function (a, b) { var f = function (x) { var L = acu.filter(function (r) { return r.brand === x; }); return tot(L, 'not_found') / Math.max(1, tot(L, 'bookings')); }; return f(b) - f(a); });
+    var nB = tot(acu, 'bookings'), nF = tot(acu, 'not_found'), nI = tot(acu, 'invoiced_anyway');
+    var mix = 0.16 * (+aov.new_door || 0) + 0.84 * (+aov.service || 0);
+    var pc = function (a, b) { return b ? Math.round(100 * a / b) + '%' : '—'; };
+    var cell = function (L) { var b = tot(L, 'bookings'), f = tot(L, 'not_found'); if (!b) return '<td class="num mut">—</td>'; return '<td class="num"' + (f / b >= 0.3 ? ' style="color:#A8441A;font-weight:600"' : '') + '>' + fmt(f) + ' <span class="mut" style="font-size:11.5px">of ' + fmt(b) + '</span></td>'; };
+    var h = '<div class="oq-card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h2 class="ttl">Booked, but Not in Acumatica</h2><p class="sub">Jun 1 – Dec 6 (each brand from the day its Acumatica data starts). Checked against everything on the customer’s account in Acumatica, every phone and email: an opportunity, a service order, or an open job from the 45 days before. Not by the date range at the top.</p></div>' +
+      '<div class="flatseg" role="tablist" aria-label="Who booked">' + [['online', 'Online booking'], ['five9', 'Opsis (Five9)']].map(function (x) { return '<button role="tab" aria-selected="' + (AG.src === x[0]) + '" class="' + (AG.src === x[0] ? 'on' : '') + '" data-agsrc="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">' +
+      dTile('Bookings checked', fmt(nB), AG.src === 'online' ? 'customers booked themselves' : 'booked by Opsis agents in Five9', '', 'Bookings at brands on Acumatica, from each brand’s Acumatica start date. PDQ is checked against Azure below.') +
+      dTile('Not in Acumatica', pc(nF, nB), fmt(nF) + ' bookings', '', 'No opportunity, service order or open job on the customer’s account in Acumatica.') +
+      dTile('Invoiced anyway', fmt(nI), 'job done, no Acumatica record', '', 'Not in Acumatica, but an invoice shows up in Azure within 90 days.') +
+      dTile('Possible value', '$' + fmt(Math.round(nF * (+aov.service || 0) / 1000)) + 'K – $' + fmt(Math.round(nF * mix / 1000)) + 'K', 'at the funnel’s AOVs', '', 'Low = every missing booking valued as service ($' + fmt(aov.service) + '). High = 16% new door ($' + fmt(aov.new_door) + '), the mix Cedar Park’s booking form shows. Not every booking would have been invoiced.') + '</div>' +
+      '<div class="oq-sx" style="overflow-x:auto;margin-top:12px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' + mons.map(function (m) { return '<th>' + MN[m.slice(5)] + '</th>'; }).join('') + '<th>Total</th><th>% not in Acumatica</th></tr></thead><tbody>' +
+      brands.map(function (b) { var L = acu.filter(function (r) { return r.brand === b; }); return '<tr><td style="font-weight:600">' + esc(label(b)) + '</td>' + mons.map(function (m) { return cell(L.filter(function (r) { return r.mon === m; })); }).join('') + cell(L) + '<td class="num" style="font-weight:600">' + pc(tot(L, 'not_found'), tot(L, 'bookings')) + '</td></tr>'; }).join('') +
+      '<tr style="background:#F7F5F0"><td style="font-weight:700">All</td>' + mons.map(function (m) { return cell(acu.filter(function (r) { return r.mon === m; })); }).join('') + cell(acu) + '<td class="num" style="font-weight:700">' + pc(nF, nB) + '</td></tr></tbody></table></div>';
+    if (pdq.length) h += '<p class="sub" style="margin-top:12px"><b>PDQ</b> isn’t on Acumatica, so its online bookings are checked against Azure, which only has completed invoices: ' + fmt(tot(pdq, 'bookings') - tot(pdq, 'invoiced')) + ' of ' + fmt(tot(pdq, 'bookings')) + ' have no invoice within 90 days (a cancellation, a no-show, or a job not done or not invoiced yet). Dan’s Doors has no booking system data to check.</p>';
+    h += '<p class="mut" style="font-size:12px;margin-top:8px">Data from Switchboard, loaded ' + (AG.d.loaded_at ? esc(new Date(AG.d.loaded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '—') + '. “GarageCo central calendar” = bookings on the shared calendar with no brand on them. Red = 30% or more not in Acumatica.</p></div>';
+    el.innerHTML = h;
+    el.onclick = function (ev) { var b = ev.target.closest('[data-agsrc]'); if (!b) return; AG.src = b.getAttribute('data-agsrc'); drawAcuGap(); };
+  }
   // ---------- Online Booking (Becky 12/8) ----------
   // Every booking made on GarageCo's online booking (GoHighLevel: the "GarageCo Online Booking" emails), synced daily
   // from Switchboard, next to Acumatica. Same RPC with source = online_booking; every row is a confirmed booking.
@@ -655,7 +691,8 @@ export function mountOpsisQA(ROOT, cfg) {
       calls.map(function (c) {
         return '<tr><td style="white-space:nowrap">' + esc(new Date(c.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(c.location || c.brand || '') + '</td><td class="num">' + esc(c.phone ? '(' + c.phone.slice(0, 3) + ') ' + c.phone.slice(3, 6) + '-' + c.phone.slice(6) : '') + '</td><td style="font-size:12.5px">' + esc(c.reason || '') + '</td>' +
           '<td style="font-size:12.5px">' + esc(String(c.tags || '').split(';').join(' · ')) + '</td><td>' + (c.acu === true ? '<span style="color:#1F5A41;font-weight:600">Yes</span>' : c.acu === false ? '<span style="color:#A8441A">No</span>' : '<span class="mut">—</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
-    el.innerHTML = h;
+    h = (CFG.acuGap ? '<div id="acugap"></div>' : '') + h;
+    el.innerHTML = h; drawAcuGap();
   }
   // Brand page card (Becky 12/8)
   function fillBrocCard(brand, tok) {

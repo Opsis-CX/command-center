@@ -400,6 +400,12 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) throw new Error(error.message || 'Could not save the tab icon.')
         return data
       },
+      // Booked but not in Acumatica (12/9): RPC qa_booking_acu_gap_get (by month and brand, loaded from Switchboard).
+      acuGap: csrSelf ? null : async () => {
+        const { data, error } = await supabase.rpc('qa_booking_acu_gap_get', { p_client: clientId || me.client })
+        if (error) { const e = new Error(error.message || 'Could not load the Acumatica check.'); e.status = 400; throw e }
+        return data
+      },
       // Sales funnel (Rob 12/9): RPC qa_funnel_baseline_get (raw → qualified → set → invoiced by brand).
       funnel: csrSelf ? null : async () => {
         const { data, error } = await supabase.rpc('qa_funnel_baseline_get', { p_client: clientId || me.client })
