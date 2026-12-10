@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { MentionInput, MessageBody, findMentions, useDeskPeople } from './ExecChat'
 
 const STATUS = { planning: ['Planning', '#8b5cf6'], active: ['Active', '#0089A6'], on_hold: ['On hold', '#f59e0b'], done: ['Done', '#64748b'] }
 const CAT = { announcement: ['Announcement', '#ef4444'], update: ['Update', '#0089A6'], question: ['Question', '#f59e0b'], idea: ['Idea', '#10b981'], decision: ['Decision', '#8b5cf6'] }
@@ -446,15 +447,16 @@ function Schedule({ p, d, h, L, tz, reload, setErr }) {
   )
 }
 
-// ---------- Chat ----------
+// ---------- Chat (with @mentions) ----------
 function ProjectChat({ p, d, h, nm, reload, setErr }) {
   const [msg, setMsg] = useState('')
   const [me, setMe] = useState(null)
+  const people = useDeskPeople(d.desk.id)
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data?.user?.id || null)) }, [])
   async function send() {
     const body = msg.trim(); if (!body) return
     setMsg('')
-    const { error } = await supabase.from('exec_project_chat').insert({ project_id: p.id, desk_id: d.desk.id, body })
+    const { error } = await supabase.from('exec_project_chat').insert({ project_id: p.id, desk_id: d.desk.id, body, mentions: findMentions(body, people) })
     if (error) { setErr(error.message); setMsg(body) } else reload()
   }
   return (
@@ -465,15 +467,15 @@ function ProjectChat({ p, d, h, nm, reload, setErr }) {
           return <div key={x.id} style={{ display: 'flex', gap: 8, flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'flex-end' }}>
             {!mine && <Avatar name={nm(x.author_id)} size={26} color={p.color || '#0089A6'} />}
             <div style={{ maxWidth: '72%', background: mine ? 'var(--accent)' : 'var(--bg-soft, #f1f5f9)', color: mine ? '#fff' : 'var(--ink)', padding: '7px 11px', borderRadius: 12, fontSize: 13.5, whiteSpace: 'pre-wrap' }}>
-              {!mine && <div style={{ fontSize: 11.5, fontWeight: 700, opacity: .8 }}>{nm(x.author_id)}</div>}{x.body}
+              {!mine && <div style={{ fontSize: 11.5, fontWeight: 700, opacity: .8 }}>{nm(x.author_id)}</div>}<MessageBody text={x.body} people={people} me={me} />
               <div style={{ fontSize: 10.5, opacity: .65, marginTop: 2 }}>{ago(x.created_at)}</div>
             </div>
           </div>
         })}
-        {!h.chat.length && <Empty>No messages yet. This chat is just for {p.name}.</Empty>}
+        {!h.chat.length && <Empty>No messages yet. This chat is just for {p.name}. Type @ to mention someone — they get a notification.</Empty>}
       </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-        <textarea className="field" rows={2} style={{ flex: 1 }} placeholder={`Message ${p.name}… (Enter to send, Shift+Enter for a new line)`} value={msg} onChange={e => setMsg(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
+      <div style={{ display: 'flex', gap: 6, marginTop: 10, alignItems: 'flex-end' }}>
+        <MentionInput value={msg} onChange={setMsg} onSend={send} people={people} placeholder={`Message ${p.name}… (@ to mention, Enter to send)`} />
         <button className="btn btn-primary" onClick={send}>Send</button>
       </div>
     </div>

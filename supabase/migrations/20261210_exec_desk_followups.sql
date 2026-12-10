@@ -1,0 +1,7 @@
+-- Applied to live 12/10 via MCP (see Supabase migration history for full SQL):
+--   exec_projects_v2_exec_view      — visible_to_exec on hubs, exec_task_meta, decisions suggestion/answer, executive-view RPCs
+--   exec_projects_v2b_done_at       — done_at from activity_log, exec_task_share, activity logging in exec_task_set_status
+--   exec_desk_tasks_client_scope    — desk tasks = every task of the desk's client (no project = team only)
+--   exec_desk_chat_branding_portal  — desk Chat (channels, DMs, reads, unread RPC), @mentions + notifications trigger,
+--                                      exec_desk_people, exec-brand bucket, exec_desk_brand(sub) for the sign-in page,
+--                                      exec_desks.subdomain / portal_title (Legacy = legacy)

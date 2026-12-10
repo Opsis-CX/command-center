@@ -19,14 +19,14 @@ function friendlyError(message) {
   return message
 }
 
-export default function Login() {
+export default function Login({ brandOverride = null }) {
   const [mode, setMode] = useState('signin') // 'signin' | 'forgot'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
-  const brand = loginBrand()
+  const brand = brandOverride || loginBrand()
 
   async function submit(e) {
     e.preventDefault()
@@ -60,8 +60,9 @@ export default function Login() {
     <div className="login-wrap">
       <div className="login-card">
         <div className="login-brand" style={{ justifyContent: 'center', marginBottom: 8 }}>
-          <img src={brand.src} alt={brand.alt} style={{ maxWidth: 280, width: '100%', height: 'auto', objectFit: 'contain' }} />
+          {brand.src ? <img src={brand.src} alt={brand.alt} style={{ maxWidth: 280, width: '100%', height: 'auto', objectFit: 'contain' }} /> : <div style={{ fontSize: 24, fontWeight: 800, color: brand.color || 'var(--ink)', textAlign: 'center' }}>{brand.alt}</div>}
         </div>
+        {brand.subtitle && <div style={{ textAlign: 'center', fontSize: 14, color: 'var(--muted, #6b7280)', marginBottom: 14 }}>{brand.subtitle}</div>}
 
         {err && <div className="login-err">{err}</div>}
 

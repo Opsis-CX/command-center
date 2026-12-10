@@ -102,6 +102,7 @@ import { FormsHome, FormBuilder, FormRespond, FormResults, PublicForm } from './
 // Client Intake Hub (Becky 12/9) — sellable module + its public pages (intake form, booking, client page)
 import IntakeHub from './modules/IntakeHub'
 import ExecDesk from './modules/ExecDesk'
+import DeskPortal, { deskSubdomain } from './components/DeskPortal'
 import { PublicIntake, PublicBooking, ClientPage } from './modules/IntakePublic'
 // GarageCo CSR coaching scorecards (2026-09-27). One module, three views:
 // CSR (own only), client manager (their brand / all brands), Opsis QA staff (edit).
@@ -289,6 +290,9 @@ export default function App() {
       </Routes>
     )
   }
+  // Executive Desk portal (Becky 12/10): <desk>.opsiscx.com shows only that desk, branded, with its own sign-in page.
+  const deskSub = deskSubdomain()
+  if (deskSub) return <DeskPortal sub={deskSub} session={session} />
   if (!session) return <Login />
   // External CSR login (a brand's front-desk employee in the GarageCo coaching
   // program): a branded shell that shows ONLY their own coaching scorecard.

@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import ExecProjects from './ExecProjects'
+import DeskChat from './ExecChat'
 import { useAuth } from '../lib/auth'
 
 const DAY = 864e5
@@ -76,7 +77,7 @@ async function fn(body) {
   return data
 }
 
-export default function ExecDesk() {
+export default function ExecDesk({ portal = null }) {
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const [desks, setDesks] = useState(null)
@@ -85,9 +86,16 @@ export default function ExecDesk() {
   const [syncing, setSyncing] = useState(false)
   const [note, setNote] = useState('')
   const [preview, setPreview] = useState(false)
-  const deskId = params.get('desk') || desks?.[0]?.id || ''
+  const [unread, setUnread] = useState(0)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const deskId = portal?.deskId || params.get('desk') || desks?.[0]?.id || ''
   const tab = params.get('tab') || 'today'
   const setTab = t => { const p = new URLSearchParams(params); p.set('tab', t); if (deskId) p.set('desk', deskId); p.delete('google'); p.delete('msg'); setParams(p, { replace: true }) }
+  const loadUnread = useCallback(() => {
+    if (!deskId) return
+    supabase.rpc('exec_chat_unread', { p_desk: deskId }).then(({ data }) => setUnread((data || []).reduce((a, x) => a + (x.unread || 0), 0)))
+  }, [deskId])
+  useEffect(() => { loadUnread(); const t = setInterval(loadUnread, 60000); return () => clearInterval(t) }, [loadUnread])
 
   useEffect(() => { supabase.rpc('exec_my_desks').then(({ data, error }) => { if (error) setErr(error.message); else setDesks(data || []) }) }, [])
   useEffect(() => {
@@ -156,41 +164,80 @@ export default function ExecDesk() {
   const canManage = isMgr && !preview
   const church = d.desk.is_church
   const demo = [d.emails, d.trips, d.receipts, d.events, d.metrics, d.books].some(a => a.some(x => x.is_demo))
-  const TABS = [['today', 'Today'], ['inbox', 'Inbox'], ['calendar', 'Calendar'], ['travel', 'Travel'], ['tasks', 'Tasks & projects'], ['events', church ? 'Church events' : 'Events'],
-    ['meetings', 'Meetings'], ['receipts', 'Receipts'], ['reach', 'Reach'], ['books', 'Books'], ...(canManage ? [['settings', 'Settings']] : [])]
-    .map(([k, l]) => k === 'tasks' ? [k, 'Projects'] : [k, l])
+  const TABS = [
+    ['today', 'Today', '🏠'], ['inbox', 'Inbox', '📥'], ['chat', 'Chat', '💬'], ['tasks', 'Projects', '🗂️'], ['calendar', 'Calendar', '📅'], ['travel', 'Travel', '✈️'],
+    ['events', church ? 'Church events' : 'Events', church ? '⛪' : '🎟️'], ['meetings', 'Meetings', '🎙️'], ['receipts', 'Receipts', '🧾'], ['reach', 'Reach', '📣'], ['books', 'Books', '📚'],
+    ...(canManage ? [['settings', 'Settings', '⚙️']] : []),
+  ]
   const P = { d, tz: d.desk.timezone, canManage, execView, isMgr, reload: load, setTab, setErr, setNote, uid: user?.id }
+  const brand = d.desk.brand_primary || '#0089A6'
+  const brand2 = d.desk.brand_secondary || brand
+  // Their brand (Becky 12/10): the desk's colors drive buttons, links and the active menu item.
+  const brandVars = { '--accent': brand, '--accent-bg': brand + '1f', '--grad-accent': `linear-gradient(135deg, ${brand}, ${brand2})`, '--accent-ink': '#ffffff' }
+  const title = d.desk.portal_title || 'Executive Desk'
+  const nav = (
+    <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {TABS.map(([k, l, ic]) => <button key={k} type="button" onClick={() => { setTab(k); setMenuOpen(false) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', border: 0, borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontSize: 14, fontWeight: tab === k ? 700 : 500, background: tab === k ? brand + '1f' : 'transparent', color: tab === k ? brand : 'var(--ink)', boxShadow: tab === k ? `inset 3px 0 0 ${brand}` : 'none' }}>
+        <span style={{ width: 20, textAlign: 'center' }}>{ic}</span><span style={{ flex: 1 }}>{l}</span>
+        {k === 'chat' && unread > 0 && <span className="badge" style={{ background: brand, color: '#fff' }}>{unread}</span>}
+      </button>)}
+    </nav>
+  )
+  const logo = d.desk.logo_url ? <img src={d.desk.logo_url} alt={d.desk.org_name || 'Logo'} style={{ maxWidth: '100%', maxHeight: 64, objectFit: 'contain' }} /> : <div style={{ fontWeight: 800, fontSize: 17, color: brand }}>{d.desk.org_name || d.desk.exec_name}</div>
+  const sidebar = (
+    <aside style={{ width: 220, flex: '0 0 220px', display: 'flex', flexDirection: 'column', gap: 14, padding: portal ? '18px 12px' : '4px 8px 4px 0', borderRight: '1px solid var(--line)', background: portal ? 'var(--surface, var(--card))' : 'transparent', position: portal ? 'sticky' : 'static', top: 0, height: portal ? '100vh' : 'auto', overflowY: 'auto' }} className="exec-side">
+      <div style={{ padding: '0 6px' }}>{logo}<div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 6 }}>{title}</div></div>
+      {nav}
+      {portal && <div style={{ marginTop: 'auto', fontSize: 12.5, color: 'var(--ink-soft)', padding: '0 6px' }}>
+        <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{portal.userName}</div>
+        <button className="btn btn-ghost" style={{ marginTop: 6, width: '100%' }} onClick={portal.onSignOut}>Sign out</button>
+        <div style={{ fontSize: 11, marginTop: 10, color: 'var(--ink-faint)' }}>Powered by Opsis CX</div>
+      </div>}
+    </aside>
+  )
   return (
-    <div className="page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-        <div>
-          <h1 className="page-title">Executive Desk</h1>
-          <p className="page-sub">{d.desk.exec_name}{d.desk.title ? ` · ${d.desk.title}` : ''}{d.desk.org_name ? ` · ${d.desk.org_name}` : ''}{demo && <> · <b>includes sample data</b> (clear it in Settings once the real connections are in)</>}</p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {desks.length > 1 && <select className="field" value={deskId} onChange={e => setParams({ desk: e.target.value, tab })}>{desks.map(x => <option key={x.id} value={x.id}>{x.exec_name}</option>)}</select>}
-          {isMgr && <button className={'btn ' + (preview ? 'btn-primary' : 'btn-ghost')} onClick={() => { setPreview(v => !v); if (tab === 'settings') setTab('today') }} title="See exactly what the executive sees">{preview ? '✕ Exit preview' : `👁 Preview ${d.desk.exec_name.split(' ').slice(0, 2).join(' ')}'s view`}</button>}
-          {canManage && <button className="btn btn-ghost" disabled={syncing} onClick={sync}>{syncing ? 'Refreshing…' : '↻ Refresh now'}</button>}
-          {role === 'admin' && <NewDesk compact onDone={id => { supabase.rpc('exec_my_desks').then(({ data }) => { setDesks(data || []); setParams({ desk: id, tab: 'settings' }) }) }} />}
-        </div>
+    <div className={portal ? '' : 'page'} style={{ ...brandVars, ...(portal ? { display: 'flex', minHeight: '100vh', background: 'var(--canvas, var(--bg))' } : {}) }}>
+      <style>{`@media (max-width: 820px){ .exec-shell{ flex-direction:column } .exec-side{ display:none !important } .exec-mtop{ display:flex !important } .exec-side.open{ display:flex !important; width:100% !important; height:auto !important; position:static !important; border-right:0 !important } }`}</style>
+      <div className="exec-shell" style={{ display: 'flex', gap: 18, flex: 1, minWidth: 0 }}>
+        <div className={'exec-side' + (menuOpen ? ' open' : '')} style={{ display: 'flex' }}>{sidebar}</div>
+        <main style={{ flex: 1, minWidth: 0, padding: portal ? '22px 26px' : 0 }}>
+          <div className="exec-mtop" style={{ display: 'none', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <div style={{ maxWidth: 160 }}>{logo}</div>
+            <button className="btn btn-ghost" onClick={() => setMenuOpen(v => !v)}>☰ Menu</button>
+          </div>
+          {menuOpen && <div className="card" style={{ marginBottom: 12 }}>{nav}</div>}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <h1 className="page-title" style={{ margin: 0 }}>{TABS.find(t => t[0] === tab)?.[1] || 'Executive Desk'}</h1>
+              <p className="page-sub">{d.desk.exec_name}{d.desk.title ? ` · ${d.desk.title}` : ''}{d.desk.org_name ? ` · ${d.desk.org_name}` : ''}{demo && isMgr && <> · <b>includes sample data</b> (clear it in Settings once the real connections are in)</>}</p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              {!portal && desks.length > 1 && <select className="field" value={deskId} onChange={e => setParams({ desk: e.target.value, tab })}>{desks.map(x => <option key={x.id} value={x.id}>{x.exec_name}</option>)}</select>}
+              {isMgr && <button className={'btn ' + (preview ? 'btn-primary' : 'btn-ghost')} onClick={() => { setPreview(v => !v); if (tab === 'settings') setTab('today') }} title="See exactly what the executive sees">{preview ? '✕ Exit preview' : `👁 Preview ${d.desk.exec_name.split(' ').slice(0, 2).join(' ')}'s view`}</button>}
+              {canManage && <button className="btn btn-ghost" disabled={syncing} onClick={sync}>{syncing ? 'Refreshing…' : '↻ Refresh now'}</button>}
+              {!portal && role === 'admin' && <NewDesk compact onDone={id => { supabase.rpc('exec_my_desks').then(({ data }) => { setDesks(data || []); setParams({ desk: id, tab: 'settings' }) }) }} />}
+              {!portal && d.desk.subdomain && <a className="btn btn-ghost" href={`https://${d.desk.subdomain}.opsiscx.com`} target="_blank" rel="noreferrer">{d.desk.subdomain}.opsiscx.com ↗</a>}
+            </div>
+          </div>
+          {preview && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, background: '#f59e0b22', borderColor: '#f59e0b' }}>Previewing what {d.desk.exec_name} sees: only projects and tasks shared with him, simple statuses, and “Team” instead of names. Settings are hidden.</div>}
+          {note && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>{note}</span><button className="btn btn-ghost" onClick={() => setNote('')}>✕</button></div>}
+          {err && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, color: 'var(--danger, #dc2626)', display: 'flex', justifyContent: 'space-between' }}><span>{err}</span><button className="btn btn-ghost" onClick={() => setErr('')}>✕</button></div>}
+          <div style={{ marginTop: 16 }}>
+            {tab === 'today' && <Today {...P} />}
+            {tab === 'inbox' && <Inbox {...P} />}
+            {tab === 'chat' && <DeskChat d={d} canManage={canManage} onRead={loadUnread} />}
+            {tab === 'calendar' && <CalendarTab {...P} />}
+            {tab === 'travel' && <Travel {...P} />}
+            {tab === 'tasks' && <ExecProjects d={d} tz={d.desk.timezone} canManage={canManage} execView={execView} allTasks={<Tasks {...P} />} />}
+            {tab === 'events' && <Events {...P} />}
+            {tab === 'meetings' && <Meetings {...P} />}
+            {tab === 'receipts' && <Receipts {...P} />}
+            {tab === 'reach' && <Reach {...P} />}
+            {tab === 'books' && <Books {...P} />}
+            {tab === 'settings' && canManage && <Settings {...P} role={role} />}
+          </div>
+        </main>
       </div>
-      {preview && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, background: '#f59e0b22', borderColor: '#f59e0b' }}>Previewing what {d.desk.exec_name} sees: only projects and tasks shared with him, simple statuses, and “Team” instead of names. Settings are hidden.</div>}
-      {note && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>{note}</span><button className="btn btn-ghost" onClick={() => setNote('')}>✕</button></div>}
-      {err && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, color: 'var(--danger, #dc2626)', display: 'flex', justifyContent: 'space-between' }}><span>{err}</span><button className="btn btn-ghost" onClick={() => setErr('')}>✕</button></div>}
-      <div style={{ display: 'flex', gap: 4, margin: '14px 0 16px', borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
-        {TABS.map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} style={{ background: 'none', border: 0, padding: '10px 13px', cursor: 'pointer', fontWeight: 600, fontSize: 14, color: tab === k ? 'var(--accent)' : 'var(--ink-soft)', borderBottom: tab === k ? '2px solid var(--accent)' : '2px solid transparent', whiteSpace: 'nowrap' }}>{l}</button>)}
-      </div>
-      {tab === 'today' && <Today {...P} />}
-      {tab === 'inbox' && <Inbox {...P} />}
-      {tab === 'calendar' && <CalendarTab {...P} />}
-      {tab === 'travel' && <Travel {...P} />}
-      {tab === 'tasks' && <ExecProjects d={d} tz={d.desk.timezone} canManage={canManage} execView={execView} allTasks={<Tasks {...P} />} />}
-      {tab === 'events' && <Events {...P} />}
-      {tab === 'meetings' && <Meetings {...P} />}
-      {tab === 'receipts' && <Receipts {...P} />}
-      {tab === 'reach' && <Reach {...P} />}
-      {tab === 'books' && <Books {...P} />}
-      {tab === 'settings' && canManage && <Settings {...P} role={role} />}
     </div>
   )
 }
@@ -235,7 +282,7 @@ function Today({ d, tz, setTab, canManage, reload, execView }) {
   const events = d.events.filter(e => new Date(e.starts_at) >= new Date()).slice(0, 4)
   return (
     <div>
-      <div style={{ borderRadius: 16, padding: '22px 24px', color: '#fff', background: `linear-gradient(135deg, ${desk.brand_primary || '#0089A6'} 0%, #021116 100%)`, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, alignItems: 'center' }}>
+      <div style={{ borderRadius: 16, padding: '22px 24px', color: '#fff', background: `linear-gradient(135deg, ${desk.brand_primary || '#0089A6'} 0%, color-mix(in srgb, ${desk.brand_secondary || desk.brand_primary || '#0089A6'} 35%, #021116) 100%)`, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, alignItems: 'center' }}>
         <div>
           <div style={{ fontSize: 13, opacity: .8 }}>{fmt(new Date(), tz, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
           <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>{greet}</div>
@@ -854,7 +901,7 @@ const PROVIDERS = [
 ]
 function Settings({ d, canManage, reload, setErr, setNote, role }) {
   const desk = d.desk
-  const [f, setF] = useState(() => ({ exec_name: desk.exec_name, title: desk.title || '', org_name: desk.org_name || '', timezone: desk.timezone, is_church: desk.is_church, day_off: desk.day_off || '', assistant_initials: desk.assistant_initials || '', brand_primary: desk.brand_primary || '#0089A6', brand_secondary: desk.brand_secondary || '#13D9E8', client_id: desk.client_id || '' }))
+  const [f, setF] = useState(() => ({ exec_name: desk.exec_name, title: desk.title || '', org_name: desk.org_name || '', timezone: desk.timezone, is_church: desk.is_church, day_off: desk.day_off || '', assistant_initials: desk.assistant_initials || '', client_id: desk.client_id || '' }))
   const [rules, setRules] = useState(() => ({ vip: (desk.triage_rules?.vip || []).join(', '), urgent_words: (desk.triage_rules?.urgent_words || []).join(', '), ignore: (desk.triage_rules?.ignore || []).join(', '), notes: desk.triage_rules?.notes || '', travel: (desk.travel_senders || []).join(', '), receipts: (desk.receipt_words || []).join(', ') }))
   const [clients, setClients] = useState([])
   const [saved, setSaved] = useState('')
@@ -886,7 +933,6 @@ function Settings({ d, canManage, reload, setErr, setNote, role }) {
           <L t="Time zone"><select className="field" value={f.timezone} onChange={e => setF({ ...f, timezone: e.target.value })}>{['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'Pacific/Honolulu', 'Europe/London', 'Africa/Nairobi'].map(z => <option key={z}>{z}</option>)}</select></L>
           <L t="Day off (Sabbath)" i="Shaded gray on This Week and the Calendar."><select className="field" value={f.day_off} onChange={e => setF({ ...f, day_off: e.target.value })}><option value="">None</option>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(x => <option key={x}>{x}</option>)}</select></L>
           <L t="Assistant initials" i="Calendar events that start with {these initials} are shown as the assistant's, not the executive's."><input className="field" value={f.assistant_initials} onChange={e => setF({ ...f, assistant_initials: e.target.value.toUpperCase() })} maxLength={4} /></L>
-          <L t="Brand colors"><div style={{ display: 'flex', gap: 6 }}><input type="color" value={f.brand_primary} onChange={e => setF({ ...f, brand_primary: e.target.value })} /><input type="color" value={f.brand_secondary} onChange={e => setF({ ...f, brand_secondary: e.target.value })} /></div></L>
         </div>
         <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, padding: 10, borderRadius: 10, background: 'var(--bg-soft, #f8fafc)' }}>
           <input type="checkbox" checked={f.is_church} onChange={e => setF({ ...f, is_church: e.target.checked })} />
@@ -908,6 +954,7 @@ function Settings({ d, canManage, reload, setErr, setNote, role }) {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}><button className="btn btn-primary" onClick={saveRules}>Save rules</button>{saved === 'rules' && <span style={{ fontSize: 12.5, color: 'var(--ok, #059669)' }}>Saved — applies to new emails</span>}</div>
       </div>
 
+      <Branding d={d} reload={reload} setErr={setErr} isAdmin={role === 'admin'} />
       <People d={d} reload={reload} isAdmin={role === 'admin'} setErr={setErr} />
       <Quotes d={d} reload={reload} />
       {d.desk && <SampleData d={d} reload={reload} setNote={setNote} />}
@@ -971,6 +1018,51 @@ function ConnRow({ p, d, reload, setErr, setNote }) {
         <select className="field" defaultValue={rows[0]?.config?.brand_id || ''} onChange={e => e.target.value && saveSocial(e.target.value)}><option value="">Pick a brand…</option>{(brands || []).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         <Link to="/social" style={{ fontSize: 12.5 }}>Connect pages on the Social page ↗</Link>
       </div>}
+    </div>
+  )
+}
+
+function Branding({ d, reload, setErr, isAdmin }) {
+  const desk = d.desk
+  const [f, setF] = useState({ portal_title: desk.portal_title || '', subdomain: desk.subdomain || '', brand_primary: desk.brand_primary || '#0089A6', brand_secondary: desk.brand_secondary || '#13D9E8' })
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  async function upload(file) {
+    if (!file) return
+    setBusy(true)
+    const path = `${desk.id}/logo-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase()}`
+    const up = await supabase.storage.from('exec-brand').upload(path, file, { contentType: file.type || undefined, upsert: true })
+    if (up.error) { setErr(up.error.message); setBusy(false); return }
+    const { data } = supabase.storage.from('exec-brand').getPublicUrl(path)
+    const { error } = await supabase.from('exec_desks').update({ logo_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('id', desk.id)
+    if (error) setErr(error.message)
+    setBusy(false); reload()
+  }
+  async function save() {
+    const sub = f.subdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '')
+    if (sub && ['app', 'www', 'garageco', 'api', 'mail'].includes(sub)) { setErr(`${sub}.opsiscx.com is taken.`); return }
+    const patch = { portal_title: f.portal_title || null, brand_primary: f.brand_primary, brand_secondary: f.brand_secondary, updated_at: new Date().toISOString(), ...(isAdmin ? { subdomain: sub || null } : {}) }
+    const { error } = await supabase.from('exec_desks').update(patch).eq('id', desk.id)
+    if (error) setErr(error.message.includes('subdomain') ? 'That web address is already used by another desk.' : error.message); else { setSaved(true); reload() }
+  }
+  return (
+    <div className="card">
+      <H info="Their logo and colors replace Opsis CX's everywhere on this desk — the left menu, buttons, Today banner, and the sign-in page at their web address.">Branding and web address</H>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 260px) 1fr', gap: 18, alignItems: 'start' }}>
+        <div style={{ border: '1px dashed var(--line)', borderRadius: 12, padding: 14, textAlign: 'center' }}>
+          {desk.logo_url ? <img src={desk.logo_url} alt="Logo" style={{ maxWidth: '100%', maxHeight: 90, objectFit: 'contain' }} /> : <div style={{ color: 'var(--ink-faint)', fontSize: 13, padding: '18px 0' }}>No logo yet</div>}
+          <label className="btn btn-ghost" style={{ cursor: 'pointer', marginTop: 8, display: 'inline-block' }}>{busy ? 'Uploading…' : desk.logo_url ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files[0])} /></label>
+          {desk.logo_url && <div><button className="btn btn-ghost" style={{ marginTop: 6 }} onClick={async () => { await supabase.from('exec_desks').update({ logo_url: null }).eq('id', desk.id); reload() }}>Remove</button></div>}
+        </div>
+        <div style={{ display: 'grid', gap: 10 }}>
+          <L t="Name at the top of the menu"><input className="field" placeholder="e.g. Legacy Executive Desk" value={f.portal_title} onChange={e => setF({ ...f, portal_title: e.target.value })} /></L>
+          <L t="Brand colors (main, second)"><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="color" value={f.brand_primary} onChange={e => setF({ ...f, brand_primary: e.target.value })} /><input type="color" value={f.brand_secondary} onChange={e => setF({ ...f, brand_secondary: e.target.value })} /><span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{f.brand_primary} · {f.brand_secondary}</span></div></L>
+          <L t="Web address" i="Their own sign-in page and full-screen desk, with only their logo and colors. Opsis CX admins set this. A new address also needs one DNS record (CNAME) before it opens.">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 13.5 }}>https://</span><input className="field" style={{ width: 160 }} disabled={!isAdmin} value={f.subdomain} onChange={e => setF({ ...f, subdomain: e.target.value })} /><span style={{ fontSize: 13.5 }}>.opsiscx.com</span></div>
+          </L>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn btn-primary" onClick={save}>Save branding</button>{saved && <span style={{ fontSize: 12.5, color: 'var(--ok, #059669)' }}>Saved</span>}</div>
+        </div>
+      </div>
     </div>
   )
 }
