@@ -565,7 +565,6 @@ export function mountOpsisQA(ROOT, cfg) {
       dTile('Booked in Acumatica', brPct(o.acu_booked, o.acu_opps), fmt(o.acu_booked) + ' of ' + fmt(o.acu_opps) + ' opportunities', '', BR_ACU_TIP) +
       dTile('Won revenue in Acumatica', xMoney(o.won_amt), fmt(o.won_n) + ' calls led to a won opportunity', '', BR_WON_TIP) +
       dTile('New / open in Acumatica', xMoney(o.open_amt), fmt(o.open_n) + ' open opportunities', '', BR_OPEN_TIP) + '</div></div>';
-    h += brReasons(r);
     h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Gap = Booked in Acumatica minus what Broccoli says, on the same calls. ⚠ = most of Broccoli’s bookings have no Acumatica record, so that rate is under review.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' +
       '<th>Calls' + itip('Every call Broccoli answered.') + '</th><th>Booked % of calls' + itip(BR_CALLS_TIP) + '</th><th>Opportunities' + itip(BR_OPP_TIP) + '</th><th>Broccoli says booked' + itip(BR_SAYS_TIP) + '</th>' +
       '<th>Booked in Acumatica' + itip(BR_ACU_TIP) + '</th><th>Gap' + itip('Booked in Acumatica minus Broccoli’s booked rate, both on the opportunities inside the Acumatica window. Negative = Broccoli reports more bookings than Acumatica shows.') + '</th>' +
@@ -581,6 +580,7 @@ export function mountOpsisQA(ROOT, cfg) {
         return '<div style="display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px"><span style="flex:0 0 46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(String(x.tag).replace(/_/g, ' ')) + '</span><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(3, Math.round(100 * x.n / mx)) + '%"></span></span><span class="num" style="width:52px;text-align:right">' + fmt(x.n) + '</span></div>'; }).join('') : '<p class="mut">None in this range.</p>') + '</div>';
     };
     h += '<div class="row" style="align-items:flex-start">' + tagList('unbooked', 'Why Opportunities Didn’t Book', 'Broccoli’s tags on UNBOOKED calls. A call can have more than one tag.') + tagList('excused', 'Why Calls Were Excused', 'Broccoli’s tags on EXCUSED calls.') + '</div>';
+    h += brReasons(r);
     var calls = r.calls || [];
     h += '<div class="oq-card"><h2 class="ttl">Latest Broccoli Calls</h2><p class="sub">The ' + fmt(calls.length) + ' most recent calls in this range. “In Acumatica” shows only for opportunities inside the Acumatica window.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>When</th><th>Location</th><th>Customer</th><th>Calling about</th><th>Broccoli status</th><th>In Acumatica' + itip('Yes = a booked Acumatica opportunity for this phone within 7 days of the call.') + '</th><th>Summary</th><th></th></tr></thead><tbody>' +
       calls.map(function (c) {
