@@ -12,6 +12,7 @@ export const RULES = {
   lock_enabled: true, lock_hours: 96,
   grace_enabled: true, grace_min: 15,
   auto_checkout_enabled: true, auto_checkout_min: 15,
+  fill_mode: 'pick', fill_notify: true,   // How intervals get filled (2026-12-10): 'pick' | 'assign' | 'both'
 }
 // Per-schedule overrides (2026-11-05): a schedule can replace whole sections of the company rules.
 export const OVERRIDES = {}   // schedule_id → { cap_hours: …, lock_enabled: …, … }
@@ -42,6 +43,11 @@ export const capHours = (sid) => Number(rulesFor(sid).cap_hours) || 40
 export const lockOn = (sid) => rulesFor(sid).lock_enabled !== false
 export const lockHours = (sid) => Number(rulesFor(sid).lock_hours) || 96
 export const graceOn = (sid) => rulesFor(sid).grace_enabled !== false
+// How intervals get filled: 'pick' = agents pick their own, 'assign' = managers assign (no self pick-up), 'both'
+export const fillMode = (sid) => (['pick', 'assign', 'both'].includes(rulesFor(sid).fill_mode) ? rulesFor(sid).fill_mode : 'pick')
+export const canSelfPick = (sid) => fillMode(sid) !== 'assign'
+export const assignsOn = (sid) => fillMode(sid) !== 'pick'
+export const fillNotify = (sid) => rulesFor(sid).fill_notify !== false
 export const graceMin = (sid) => Number(rulesFor(sid).grace_min) || 15
 const hrsLabel = (h) => h % 24 === 0 ? `${h / 24}-day (${h}-hour)` : `${h}-hour`
 export function commitmentText(sid) {

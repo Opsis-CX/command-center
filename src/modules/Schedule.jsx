@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import ScheduleTeam, { ST_CSS, colorVars, useScheduleSettings } from './ScheduleTeam'
-import { useScheduleRules, capOn, capHours, lockOn, lockHours, graceOn, graceMin, commitmentText, lockLabel, releaseText } from '../lib/scheduleRules'
+import { useScheduleRules, capOn, capHours, lockOn, lockHours, graceOn, graceMin, commitmentText, lockLabel, releaseText, canSelfPick, fillNotify } from '../lib/scheduleRules'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { can, canAny, hasPerm, usingNewPermissions, canOld } from '../lib/permissions'
@@ -714,7 +714,7 @@ export default function Schedule() {
       return
     }
     logActivity('assigned', block, target.full_name)
-    try {
+    if (fillNotify(block.schedule_id)) try {
       notifyIntervalAssigned({
         recipientId: profileId, actorId: me.id, actorName: me.full_name,
         when: `${formatTime(block.start_time)}–${formatTime(block.end_time)} on ${block.block_date}`,
@@ -999,7 +999,9 @@ function AgentGrid({ days, todayStr, weekBlocks, claims, me, hasIntervalStarted,
       if (!showAll && b.release_at && new Date(b.release_at).getTime() > Date.now()) continue   // not released yet
       const cl = claims.filter(c => c.shift_block_id === b.id)
       if (cl.some(c => c.profile_id === me.id)) continue
-      const left = b.total_spots - cl.length, tr = tradeFor(b.id)
+      // "Managers assign" schedules (Schedule rules → How intervals get filled): no open spots to pick up, trades only
+      const selfOk = canSelfPick(b.schedule_id)
+      const left = selfOk ? b.total_spots - cl.length : 0, tr = tradeFor(b.id)
       if (left <= 0 && !tr) continue
       const k = `${b.schedule_id}|${b.start_time}|${b.end_time}|${left > 0 ? 'o' : 't'}`
       const g = groups[k] = groups[k] || { b, open: 0, trade: left <= 0 }
@@ -1010,6 +1012,7 @@ function AgentGrid({ days, todayStr, weekBlocks, claims, me, hasIntervalStarted,
   const mineFor = (ds) => weekBlocks.filter(b => b.block_date === ds && claims.some(c => c.shift_block_id === b.id && c.profile_id === me.id))
     .sort((a, b) => a.start_time.localeCompare(b.start_time))
   const totalOpen = days.reduce((n, d) => n + openFor(isoDate(d)).reduce((s, g) => s + g.open, 0), 0)
+  const allAssigned = weekBlocks.length > 0 && weekBlocks.every(b => !canSelfPick(b.schedule_id))
 
   return (
     <div className={'st-client' + (schedSettings.density === 'comfortable' ? ' st-comfy' : '')} style={{ marginBottom: 0, ...colorVars(schedSettings.colors) }}>
@@ -1027,7 +1030,7 @@ function AgentGrid({ days, todayStr, weekBlocks, claims, me, hasIntervalStarted,
             <tr className="openrow">
               <td className="who"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 19v-6h12v6M5 13V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5M8 19v2M16 19v2" /></svg>
-                <span>Open intervals<div className="page-sub" style={{ fontSize: 11.5, fontWeight: 500 }}>{totalOpen} available to claim</div></span></span></td>
+                <span>Open intervals<div className="page-sub" style={{ fontSize: 11.5, fontWeight: 500 }}>{allAssigned ? 'Your scheduler assigns your intervals' : `${totalOpen} available to claim`}</div></span></span></td>
               {days.map(d => { const ds = isoDate(d); const gs = openFor(ds)
                 return <td key={ds}>{gs.length === 0 ? <span className="page-sub">—</span> : gs.map((g, i) => (
                   <div key={i} className="st-chip stack open" onClick={() => onPop(g.b)} title={`${tm(g.b)}${g.b.role ? ' · ' + g.b.role : ''}`}>
@@ -1232,7 +1235,7 @@ function IntervalPopover({ block, claims, profiles, me, canClaim, isAdmin, canAs
           }}>Check out</button>}
         </> : othersTrade && canClaim ? (
           <button className="btn btn-primary" onClick={() => onAcceptTrade(othersTrade)}>{hasIntervalStarted(block) ? 'Accept (already started)' : 'Accept this interval'}</button>
-        ) : (!isFull && canClaim && <button className="btn btn-primary" onClick={() => onClaim(block)}>{hasIntervalStarted(block) ? 'Claim (already started)' : 'Claim this interval'}</button>)}
+        ) : (!isFull && canClaim && canSelfPick(block.schedule_id) && <button className="btn btn-primary" onClick={() => onClaim(block)}>{hasIntervalStarted(block) ? 'Claim (already started)' : 'Claim this interval'}</button>)}
       </div>
     </div>
   </div>

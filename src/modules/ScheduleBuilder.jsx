@@ -1,5 +1,9 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
+import { canOld } from '../lib/permissions'
+import { useScheduleRules, assignsOn, fillMode, fillNotify } from '../lib/scheduleRules'
+import { notifyIntervalAssigned } from '../lib/notify'
 
 // ============================================================
 // SCHEDULE BUILDER — Stage 2 (admin)
@@ -47,6 +51,10 @@ function isoToLocalInput(iso) {
 function localInputToISO(v) { return v ? new Date(v).toISOString() : null }
 
 export default function ScheduleBuilder() {
+  const { isAdmin, appRole } = useAuth()
+  useScheduleRules()   // loads "How intervals get filled" (Configuration → Schedule rules)
+  // Bulk Assign (2026-12-10): same permission as assigning in the Schedule's interval popup
+  const canAssign = canOld(isAdmin, appRole, 'schedule.ability_to_assign_intervals_to_agents')
   const [schedules, setSchedules] = useState([])
   const [blocks, setBlocks] = useState([])
   const [claims, setClaims] = useState([])
@@ -283,6 +291,7 @@ export default function ScheduleBuilder() {
               <div className="page-sub" style={{ padding: '6px 0' }}>No intervals yet.</div>
             ) : (viewBySchedule[s.id] || 'grid') === 'grid' ? (
               <ScheduleGrid blocks={sBlocks} claims={claims} today={today} scheduleId={s.id}
+                canAssign={canAssign} meId={meId} profiles={profiles} audienceIds={audience.filter(a => a.schedule_id === s.id).map(a => a.profile_id)}
                 onEdit={(b) => setEditBlock({ scheduleId: s.id, block: b })}
                 onAdd={(dayISO, startHM, mins) => setEditBlock({ scheduleId: s.id, preset: { date: dayISO, start: startHM, end: addMinsHM(startHM, mins) } })}
                 onDeleteDay={(dayISO) => deleteDay(s, dayISO)}
@@ -588,7 +597,7 @@ function ReviewCard({ claim, block, person, meId, onDone }) {
 //    Empty slots can be picked in the same way, then added as new intervals
 //    in one go (same length and spots for each).
 // Past days are read-only: the DB refuses to re-time, re-size or delete them.
-function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, onDeleteMany, onChanged, today, scheduleId }) {
+function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, onDeleteMany, onChanged, today, scheduleId, canAssign, meId, profiles = [], audienceIds = [] }) {
   const claimCount = (b) => claims.filter(c => c.shift_block_id === b.id).length
 
   // One week (Mon–Sun) at a time. Opens on this week, or the schedule's next
@@ -612,6 +621,10 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
   const [busy, setBusy] = useState(false)
   const [bulkErr, setBulkErr] = useState('')
   const [setTo, setSetTo] = useState('')
+  const [assignTo, setAssignTo] = useState('')
+  // Bulk Assign shows when the schedule is set to "Managers assign" or "Both" (Schedule rules → How intervals get filled)
+  const showAssign = !!canAssign && !!scheduleId && assignsOn(scheduleId)
+  const assignPeople = (audienceIds.length ? profiles.filter(p => audienceIds.includes(p.id)) : profiles)
   const [tStart, setTStart] = useState('')
   const [tEnd, setTEnd] = useState('')
   // Empty slots picked in Select mode, keyed "YYYY-MM-DD|HH:MM".
@@ -735,6 +748,34 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
     onChanged(`${label} on ${ok} interval${ok !== 1 ? 's' : ''}`)
   }
 
+  // Put one person on every selected interval. The database checks each one (full, overlap, weekly cap,
+  // certification) and we report what was skipped and why.
+  async function assignMany() {
+    const person = profiles.find(p => p.id === assignTo)
+    if (!person) { setBulkErr('Pick a person to assign.'); return }
+    setBusy(true); setBulkErr('')
+    let ok = 0; const fails = []; const done = []
+    for (const b of [...selBlocks].sort((x, y) => (x.block_date + x.start_time).localeCompare(y.block_date + y.start_time))) {
+      if (claims.some(c => c.shift_block_id === b.id && c.profile_id === person.id)) continue
+      const { error } = await supabase.from('shift_claims').insert({ shift_block_id: b.id, profile_id: person.id, status: 'claimed' })
+      if (error) fails.push(`${fmtDate(b.block_date)} ${formatTime(b.start_time)}: ${error.code === '23505' ? 'already on it' : error.message}`)
+      else { ok++; done.push(b) }
+    }
+    if (done.length) {
+      try {
+        await supabase.from('schedule_activity_log').insert(done.map(b => ({ actor_id: meId, action: 'assigned', schedule_id: scheduleId, shift_block_id: b.id,
+          block_label: `${formatTime(b.start_time)}–${formatTime(b.end_time)} on ${b.block_date}`, affected_profile_name: person.full_name })))
+      } catch (e) { /* non-blocking */ }
+      if (fillNotify(scheduleId)) try {
+        await notifyIntervalAssigned({ recipientId: person.id, actorId: meId, actorName: profiles.find(p => p.id === meId)?.full_name || 'Your scheduler',
+          when: done.length === 1 ? `${formatTime(done[0].start_time)}–${formatTime(done[0].end_time)} on ${done[0].block_date}` : `${done.length} intervals (${done[0].block_date} to ${done[done.length - 1].block_date})` })
+      } catch (e) { /* non-blocking */ }
+    }
+    setBusy(false)
+    if (fails.length) setBulkErr(`${fails.length} not assigned — ${fails.slice(0, 3).join(' · ')}${fails.length > 3 ? ' …' : ''}`)
+    onChanged(`Assigned ${person.full_name} to ${ok} interval${ok !== 1 ? 's' : ''}`)
+  }
+
   function bumpSpots(delta) {
     runBulk(b => {
       const next = Math.max(1, b.total_spots + delta, claimCount(b))
@@ -841,6 +882,16 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
             <button className="btn btn-ghost" style={small} disabled={busy || !tStart || !tEnd} onClick={setTimes}>Apply</button>
             <button className="btn btn-ghost" style={{ ...small, color: 'var(--failed)', marginLeft: 'auto' }} disabled={busy}
               onClick={() => onDeleteMany(selBlocks)}>🗑 Delete {sel.size}</button>
+            {showAssign && <>
+              <span style={{ flexBasis: '100%', height: 0 }} />
+              <span className="page-sub" title={fillMode(scheduleId) === 'assign' ? 'This schedule is set to Managers assign' : 'This schedule is set to Both'}>Assign</span>
+              <select value={assignTo} onChange={e => setAssignTo(e.target.value)} style={{ padding: '5px 8px', border: '1px solid var(--line)', borderRadius: 6, minWidth: 200, font: 'inherit', fontSize: 13 }} aria-label="Person to assign">
+                <option value="">Select a person…</option>
+                {assignPeople.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+              </select>
+              <button className="btn btn-primary" style={small} disabled={busy || !assignTo} onClick={assignMany}>Assign to {sel.size} interval{sel.size !== 1 ? 's' : ''}</button>
+              <span className="page-sub" style={{ fontSize: 12 }}>Checks spots, overlaps and the weekly cap on each one.</span>
+            </>}
             <button className="btn btn-ghost" style={small} disabled={busy} onClick={() => setSel(new Set())}>Clear</button>
           </>}
           {sel.size === 0 && emptySel.size === 0 && <span className="page-sub">Pick intervals to change, or empty slots to add, in the grid below.</span>}

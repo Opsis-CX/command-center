@@ -25,15 +25,25 @@ const CSS = `
 .sr-seg button + button { border-left: 1px solid var(--line); }
 .sr-seg button.on { background: var(--accent); color: var(--accent-ink); }
 .sr-wave { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.sr-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sr-opt { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.sr-opt b { display: block; font-size: 14px; margin-bottom: 4px; }
+.sr-opt span { font-size: 12.5px; color: var(--ink-soft); line-height: 1.4; }
+.sr-opt.on { border: 2px solid var(--accent); padding: 11px 13px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .sr-cond { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; padding: 4px 0; }
 `
+const FILL_MODES = [
+  ['pick', 'Agents pick their own', 'Intervals release by wave and people pick them up, first come, first served. Schedulers can still place someone on a single interval.'],
+  ['assign', 'Managers assign', 'Schedulers assign every interval. People see only their own intervals and can’t pick up open ones. Trades still work.'],
+  ['both', 'Both', 'Schedulers assign first (bulk Assign in the Schedule builder). Whatever is left releases to agents by wave.'],
+]
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const clock = (t, add = 0) => { const [h, m] = String(t || '11:00').split(':').map(Number); const x = h * 60 + m + add; const hh = Math.floor(x / 60) % 24, mm = x % 60; return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}` }
 
 // group = which section a setting belongs to (same as the database)
 const groupOf = (k) => k.startsWith('release_') ? 'release' : k.startsWith('waves') ? 'waves' : k.startsWith('cap_') ? 'cap'
-  : k.startsWith('lock_') ? 'lock' : k.startsWith('grace_') ? 'grace' : k.startsWith('auto_checkout_') ? 'autocheckout' : null
-const GROUP_LABEL = { release: 'release', waves: 'waves', cap: 'weekly cap', lock: 'commitment lock', checkout: 'check-out', grace: 'grace period', autocheckout: 'auto check-out' }
+  : k.startsWith('lock_') ? 'lock' : k.startsWith('grace_') ? 'grace' : k.startsWith('auto_checkout_') ? 'autocheckout' : k.startsWith('fill_') ? 'fill' : null
+const GROUP_LABEL = { release: 'release', waves: 'waves', cap: 'weekly cap', lock: 'commitment lock', checkout: 'check-out', grace: 'grace period', autocheckout: 'auto check-out', fill: 'how intervals get filled' }
 
 function Section({ title, sub, enabledKey, r, set, can, children, sched }) {
   // sched (when editing one schedule): { custom, onToggle } — "Company default" sections are read-only here
@@ -105,7 +115,7 @@ export default function ScheduleRules() {
   const savedCustom = target ? [...new Set(Object.keys(overrides[target] || {}).map(groupOf).filter(Boolean))] : []
   const customChanged = target && (savedCustom.some(g => !custom[g]) || Object.keys(custom).some(g => custom[g] && !savedCustom.includes(g)))
   const dirty = changed.length > 0 || customChanged
-  const anyEdit = (acc.release || acc.waves || acc.cap || acc.lock || acc.checkout) && (!target || acc.per_schedule)
+  const anyEdit = (acc.fill || acc.release || acc.waves || acc.cap || acc.lock || acc.checkout) && (!target || acc.per_schedule)
   const NUMS = ['cap_hours', 'lock_hours', 'grace_min', 'auto_checkout_min', 'release_weekday', 'release_weeks_before', 'release_days_before', 'release_now_days']
   const schedName = (id) => { const x = schedules.find(s => s.id === id); return x ? `${x.title}${x.clients?.name ? ` · ${x.clients.name}` : ''}` : 'Schedule' }
   const sch = (g) => target ? { custom: !!custom[g], onToggle: (on) => toggleSection(g, on) } : undefined
@@ -168,6 +178,22 @@ export default function ScheduleRules() {
         {target && <span className="page-sub" style={{ fontSize: 12.5 }}>Each section can follow the company rule or be custom for this schedule.</span>}
       </div>
       {msg && <div style={{ padding: '9px 12px', borderRadius: 9, fontSize: 13, marginBottom: 12, background: msg.kind === 'ok' ? '#ECFDF5' : '#FEF2F2', color: msg.kind === 'ok' ? '#047857' : '#B91C1C' }}>{msg.text}</div>}
+
+      <Section sched={sch('fill')} title="👥 How intervals get filled" r={r} set={set} can={acc.fill && (!target || acc.per_schedule)}
+        sub="Whether people pick up their own intervals, a scheduler assigns them, or both. Set it for the whole company, or per schedule (for example, one client's schedule) with Rules for above.">
+        <div className="sr-opts">
+          {FILL_MODES.map(([k, l, d]) => (
+            <button key={k} type="button" className={'sr-opt' + ((r.fill_mode || 'pick') === k ? ' on' : '')} onClick={() => set('fill_mode', k)} aria-pressed={(r.fill_mode || 'pick') === k}>
+              <b>{l}</b><span>{d}</span>
+            </button>
+          ))}
+        </div>
+        {(r.fill_mode || 'pick') !== 'pick' && (
+          <div className="sr-line">
+            <label className="sr-switch" style={{ fontWeight: 600 }}><input type="checkbox" checked={r.fill_notify !== false} onChange={e => set('fill_notify', e.target.checked)} />Notify people when they're assigned an interval</label>
+          </div>
+        )}
+      </Section>
 
       <Section sched={sch('release')} title="📅 Release schedule" enabledKey="release_enabled" r={r} set={set} can={acc.release && (!target || acc.per_schedule)}
         sub="When new intervals become available to pick up. Off = intervals are available as soon as they're published. Changing this re-times intervals that haven't been released yet.">
