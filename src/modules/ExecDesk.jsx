@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import ExecProjects from './ExecProjects'
 import { useAuth } from '../lib/auth'
 
 const DAY = 864e5
@@ -83,6 +84,7 @@ export default function ExecDesk() {
   const [err, setErr] = useState('')
   const [syncing, setSyncing] = useState(false)
   const [note, setNote] = useState('')
+  const [preview, setPreview] = useState(false)
   const deskId = params.get('desk') || desks?.[0]?.id || ''
   const tab = params.get('tab') || 'today'
   const setTab = t => { const p = new URLSearchParams(params); p.set('tab', t); if (deskId) p.set('desk', deskId); p.delete('google'); p.delete('msg'); setParams(p, { replace: true }) }
@@ -114,7 +116,7 @@ export default function ExecDesk() {
       q('exec_decisions').order('created_at', { ascending: false }).limit(100),
       q('exec_quotes').order('text'),
       supabase.from('exec_desk_members').select('user_id, role, profiles(full_name)').eq('desk_id', deskId),
-      c ? supabase.from('tasks').select('id, name, status, priority, due_date, project_id').eq('client_id', c).is('deleted_at', null).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }).limit(300) : { data: [] },
+      c ? supabase.rpc('exec_desk_tasks', { p_desk: deskId }) : { data: [] },
       c ? supabase.from('projects').select('id, name, color').eq('client_id', c).is('deleted_at', null).order('name') : { data: [] },
       c ? supabase.from('meetings').select('id, title, meeting_date, started_at, duration_min, summary, decisions, status').eq('client_id', c).order('started_at', { ascending: false, nullsFirst: false }).limit(25) : { data: [] },
       supabase.rpc('exec_quote_today', { p_desk: deskId }),
@@ -122,7 +124,7 @@ export default function ExecDesk() {
     setErr('')
     setD({ desk: desk.data, conns: conns.data || [], emails: emails.data || [], trips: trips.data || [], items: items.data || [], receipts: receipts.data || [],
       cal: cal.data || [], events: events.data || [], metrics: metrics.data || [], books: books.data || [], decisions: decisions.data || [], quotes: quotes.data || [],
-      members: members.data || [], tasks: tasks.data || [], projects: projects.data || [], meetings: meetings.data || [], verse: (verse.data || [])[0] || null })
+      members: members.data || [], tasks: (tasks.data || []).filter(t => t.status !== 'done'), doneTasks: (tasks.data || []).filter(t => t.status === 'done'), projects: projects.data || [], meetings: meetings.data || [], verse: (verse.data || [])[0] || null })
   }, [deskId])
   useEffect(() => { setD(null); load() }, [load])
   // first load after a Google connect: pull right away
@@ -148,12 +150,16 @@ export default function ExecDesk() {
 
   const me = desks.find(x => x.id === deskId)
   const role = me?.my_role || 'staff'
-  const canManage = role === 'admin' || role === 'assistant'
+  const isMgr = role === 'admin' || role === 'assistant'
+  // Executive view (Chelsea 12/10): what the executive sees — only shared projects/tasks, simple statuses, "Team" for names.
+  const execView = !isMgr || preview
+  const canManage = isMgr && !preview
   const church = d.desk.is_church
   const demo = [d.emails, d.trips, d.receipts, d.events, d.metrics, d.books].some(a => a.some(x => x.is_demo))
   const TABS = [['today', 'Today'], ['inbox', 'Inbox'], ['calendar', 'Calendar'], ['travel', 'Travel'], ['tasks', 'Tasks & projects'], ['events', church ? 'Church events' : 'Events'],
     ['meetings', 'Meetings'], ['receipts', 'Receipts'], ['reach', 'Reach'], ['books', 'Books'], ...(canManage ? [['settings', 'Settings']] : [])]
-  const P = { d, tz: d.desk.timezone, canManage, reload: load, setTab, setErr, setNote, uid: user?.id }
+    .map(([k, l]) => k === 'tasks' ? [k, 'Projects'] : [k, l])
+  const P = { d, tz: d.desk.timezone, canManage, execView, isMgr, reload: load, setTab, setErr, setNote, uid: user?.id }
   return (
     <div className="page">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
@@ -163,10 +169,12 @@ export default function ExecDesk() {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {desks.length > 1 && <select className="field" value={deskId} onChange={e => setParams({ desk: e.target.value, tab })}>{desks.map(x => <option key={x.id} value={x.id}>{x.exec_name}</option>)}</select>}
+          {isMgr && <button className={'btn ' + (preview ? 'btn-primary' : 'btn-ghost')} onClick={() => { setPreview(v => !v); if (tab === 'settings') setTab('today') }} title="See exactly what the executive sees">{preview ? '✕ Exit preview' : `👁 Preview ${d.desk.exec_name.split(' ').slice(0, 2).join(' ')}'s view`}</button>}
           {canManage && <button className="btn btn-ghost" disabled={syncing} onClick={sync}>{syncing ? 'Refreshing…' : '↻ Refresh now'}</button>}
           {role === 'admin' && <NewDesk compact onDone={id => { supabase.rpc('exec_my_desks').then(({ data }) => { setDesks(data || []); setParams({ desk: id, tab: 'settings' }) }) }} />}
         </div>
       </div>
+      {preview && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, background: '#f59e0b22', borderColor: '#f59e0b' }}>Previewing what {d.desk.exec_name} sees: only projects and tasks shared with him, simple statuses, and “Team” instead of names. Settings are hidden.</div>}
       {note && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>{note}</span><button className="btn btn-ghost" onClick={() => setNote('')}>✕</button></div>}
       {err && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, color: 'var(--danger, #dc2626)', display: 'flex', justifyContent: 'space-between' }}><span>{err}</span><button className="btn btn-ghost" onClick={() => setErr('')}>✕</button></div>}
       <div style={{ display: 'flex', gap: 4, margin: '14px 0 16px', borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
@@ -176,7 +184,7 @@ export default function ExecDesk() {
       {tab === 'inbox' && <Inbox {...P} />}
       {tab === 'calendar' && <CalendarTab {...P} />}
       {tab === 'travel' && <Travel {...P} />}
-      {tab === 'tasks' && <Tasks {...P} />}
+      {tab === 'tasks' && <ExecProjects d={d} tz={d.desk.timezone} canManage={canManage} execView={execView} allTasks={<Tasks {...P} />} />}
       {tab === 'events' && <Events {...P} />}
       {tab === 'meetings' && <Meetings {...P} />}
       {tab === 'receipts' && <Receipts {...P} />}
@@ -212,7 +220,7 @@ const inTrip = (trips, day) => trips.find(t => t.start_date && t.end_date && day
 const dayName = day => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
 
 // ---------------- Today ----------------
-function Today({ d, tz, setTab, canManage, reload }) {
+function Today({ d, tz, setTab, canManage, reload, execView }) {
   const x = useDerived(d, tz)
   const desk = d.desk
   const hour = Number(fmt(new Date(), tz, { hour: 'numeric', hour12: false }))
@@ -220,7 +228,6 @@ function Today({ d, tz, setTab, canManage, reload }) {
   const greet = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', ' + (desk.is_church && /pastor/i.test(desk.exec_name + desk.title) ? 'Pastor ' + first : first)
   const days = weekDays(tz)
   const todayKey = dkey(Date.now(), tz)
-  const tasks = [...d.tasks].sort((a, b) => ['critical', 'high', 'medium', 'low'].indexOf(a.priority) - ['critical', 'high', 'medium', 'low'].indexOf(b.priority)).slice(0, 7)
   const lastWeek = d.metrics.length ? d.metrics[0].week_start : null
   const reach = d.metrics.filter(m => m.week_start === lastWeek)
   const lastBook = d.books.length ? d.books.filter(b => b.month === d.books[0].month) : []
@@ -279,7 +286,7 @@ function Today({ d, tz, setTab, canManage, reload }) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14, marginTop: 14 }}>
-        <Decisions d={d} canManage={canManage} reload={reload} />
+        <Decisions d={d} canManage={canManage} reload={reload} wide />
         <div className="card">
           <H info="The newest open Urgent, Decision and Needs-action emails. Open the Inbox for everything." right={<button className="btn btn-ghost" onClick={() => setTab('inbox')}>Inbox →</button>}>Inbox needs</H>
           {x.open.filter(e => ['urgent', 'decision', 'needs_action'].includes(e.triage)).slice(0, 6).map(e => (
@@ -290,11 +297,7 @@ function Today({ d, tz, setTab, canManage, reload }) {
           ))}
           {!x.open.some(e => ['urgent', 'decision', 'needs_action'].includes(e.triage)) && <Empty>Nothing waiting. 🎉</Empty>}
         </div>
-        <div className="card">
-          <H info="Open tasks for this desk's client in Command Center Projects, Critical → High → Medium → Low." right={<button className="btn btn-ghost" onClick={() => setTab('tasks')}>All tasks →</button>}>Action list</H>
-          {tasks.map(t => <Row key={t.id}><PrioDot p={t.priority} /><Link to={`/projects?task=${t.id}`} style={{ flex: 1, fontSize: 13.5, color: 'var(--ink)' }}>{t.name}</Link><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{t.due_date ? fmt(t.due_date + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' }) : ''}</span></Row>)}
-          {!tasks.length && <Empty>No open tasks{d.desk.client_id ? '' : ' — link a client in Settings'}.</Empty>}
-        </div>
+        <TeamWork d={d} execView={execView} setTab={setTab} />
         <div className="card">
           <H info="Trips that haven't ended, with the bookings found in email." right={<button className="btn btn-ghost" onClick={() => setTab('travel')}>Travel →</button>}>Upcoming trips</H>
           {upcomingTrips.map(t => {
@@ -321,35 +324,83 @@ function Today({ d, tz, setTab, canManage, reload }) {
     </div>
   )
 }
+
+// What the team is doing for the executive (Chelsea 12/10): only shared tasks, grouped by his projects,
+// simple statuses (In progress / Waiting on others / Done this week) and "Team" instead of names.
+function TeamWork({ d, execView, setTab }) {
+  const shared = d.tasks.filter(t => t.shared)
+  const prog = shared.filter(t => t.simple_status === 'In progress')
+  const wait = shared.filter(t => t.simple_status === 'Waiting on others')
+  const done = d.doneTasks.filter(t => t.shared && t.done_at && Date.now() - new Date(t.done_at) < 7 * DAY)
+  const Group = ({ title, color, items, info, max = 6 }) => <div style={{ marginBottom: 10 }}>
+    <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', color }}>{title} · {items.length}<Info text={info} /></div>
+    {items.slice(0, max).map(t => <Row key={t.id}><span style={{ flex: 1, fontSize: 13.5, textDecoration: t.status === 'done' ? 'line-through' : 'none' }}>{t.name}</span><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{t.project_name}</span><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{execView ? 'Team' : (t.assignees || []).join(', ') || 'Team'}</span></Row>)}
+    {items.length > max && <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>+{items.length - max} more</div>}
+    {!items.length && <Empty>None.</Empty>}
+  </div>
+  return (
+    <div className="card">
+      <H info={execView ? 'What the team is working on for you, by project.' : 'Only tasks shared with the executive show here — the team’s daily routines stay on your side. Share or hide in Projects.'} right={<button className="btn btn-ghost" onClick={() => setTab('tasks')}>Projects →</button>}>{execView ? 'What the team is handling' : 'What the executive sees'}</H>
+      <Group title="In progress" color="#0089A6" items={prog} info="Shared tasks the team is working on." />
+      <Group title="Waiting on others" color="#f59e0b" items={wait} info="Shared tasks held up by someone outside the team (marked Blocked in Projects)." />
+      <Group title="Done this week" color="#059669" items={done} info="Shared tasks finished in the last 7 days." />
+      {!shared.length && !execView && <div style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>Nothing is shared yet. Create his projects (Brazil trip, CEO dinners…) in Projects — their tasks are shared automatically — or share single tasks from a team project.</div>}
+    </div>
+  )
+}
 const range = t => t.start_date ? `${fmt(t.start_date + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' })}${t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' }) : ''}` : 'Dates TBD'
 const PrioDot = ({ p }) => <span title={p} style={{ width: 9, height: 9, borderRadius: 9, flex: '0 0 9px', background: { critical: '#ef4444', high: '#f59e0b', medium: '#0ea5e9', low: '#94a3b8' }[p] || '#94a3b8' }} />
 
-function Decisions({ d, canManage, reload }) {
+function Decisions({ d, canManage, reload, wide }) {
   const [adding, setAdding] = useState(false)
-  const [title, setTitle] = useState('')
-  const [open, setOpen] = useState(null)
+  const [f, setF] = useState({ title: '', detail: '', suggestion: '', due_date: '' })
+  const [other, setOther] = useState(null)
   const [answer, setAnswer] = useState('')
-  const waiting = d.decisions.filter(x => x.status === 'waiting')
-  async function add() { if (!title.trim()) return; await supabase.from('exec_decisions').insert({ desk_id: d.desk.id, title: title.trim(), source: 'manual' }); setTitle(''); setAdding(false); reload() }
-  async function decide(x) { await supabase.from('exec_decisions').update({ status: 'decided', decision: answer || 'Decided', decided_at: new Date().toISOString() }).eq('id', x.id); setOpen(null); setAnswer(''); reload() }
+  const waiting = d.decisions.filter(x => x.status === 'waiting').sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
+  const recent = d.decisions.filter(x => x.status === 'decided' && x.decided_at && Date.now() - new Date(x.decided_at) < 7 * DAY)
+  async function add() {
+    if (!f.title.trim()) return
+    await supabase.from('exec_decisions').insert({ desk_id: d.desk.id, title: f.title.trim(), detail: f.detail || null, suggestion: f.suggestion || null, due_date: f.due_date || null, source: 'manual' })
+    setF({ title: '', detail: '', suggestion: '', due_date: '' }); setAdding(false); reload()
+  }
+  async function decide(x, ans, text) {
+    await supabase.from('exec_decisions').update({ status: 'decided', answer: ans, decision: text || (ans === 'yes' ? 'Yes' : ans === 'no' ? 'No' : 'Answered'), decided_at: new Date().toISOString() }).eq('id', x.id)
+    setOther(null); setAnswer(''); reload()
+  }
+  async function undo(x) { await supabase.from('exec_decisions').update({ status: 'waiting', answer: null, decision: null, decided_at: null }).eq('id', x.id); reload() }
   return (
-    <div className="card">
-      <H info="Everything waiting on the executive. The executive (or assistant) records the answer here; it drops off once decided." right={canManage && <button className="btn btn-ghost" onClick={() => setAdding(v => !v)}>+ Add</button>}>Decisions waiting</H>
-      {adding && <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}><input className="field" style={{ flex: 1 }} placeholder="What needs a decision?" value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} /><button className="btn btn-primary" onClick={add}>Add</button></div>}
-      {waiting.map(x => (
-        <div key={x.id} style={{ borderBottom: '1px solid var(--line)', padding: '9px 0' }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }} onClick={() => setOpen(open === x.id ? null : x.id)}>
-            <span style={{ flex: 1, fontWeight: 600, fontSize: 13.5 }}>{x.title}</span>
-            {x.due_date && <span style={{ fontSize: 12, color: new Date(x.due_date) < new Date() ? 'var(--danger, #dc2626)' : 'var(--ink-soft)' }}>by {fmt(x.due_date + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' })}</span>}
-            <Tag color="#8b5cf6">{x.source}</Tag>
+    <div className="card" style={{ gridColumn: wide ? '1 / -1' : undefined, borderTop: '3px solid #8b5cf6' }}>
+      <H info="What we need from the executive, by when, and what the team suggests. One tap answers it; the team is notified on the desk." right={canManage && <button className="btn btn-ghost" onClick={() => setAdding(v => !v)}>+ Ask for a decision</button>}>Needs your decision{waiting.length ? ` · ${waiting.length}` : ''}</H>
+      {adding && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6, marginBottom: 10 }}>
+        <input className="field" placeholder="What needs a decision?" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
+        <input className="field" placeholder="What we need (short note)" value={f.detail} onChange={e => setF({ ...f, detail: e.target.value })} />
+        <input className="field" placeholder="What we suggest" value={f.suggestion} onChange={e => setF({ ...f, suggestion: e.target.value })} />
+        <input className="field" type="date" title="Needed by" value={f.due_date} onChange={e => setF({ ...f, due_date: e.target.value })} />
+        <button className="btn btn-primary" onClick={add}>Add</button>
+      </div>}
+      {waiting.map(x => {
+        const late = x.due_date && x.due_date < new Date().toISOString().slice(0, 10)
+        return (
+          <div key={x.id} style={{ borderBottom: '1px solid var(--line)', padding: '10px 0', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ flex: 1, minWidth: 240 }}>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>{x.title}</div>
+              {x.detail && <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 2 }}><b>We need:</b> {x.detail}</div>}
+              {x.suggestion && <div style={{ fontSize: 12.5, marginTop: 2 }}><b>We suggest:</b> {x.suggestion}</div>}
+              {x.due_date && <div style={{ fontSize: 12, marginTop: 2, color: late ? 'var(--danger, #dc2626)' : 'var(--ink-soft)' }}>Needed by {fmt(x.due_date + 'T12:00:00Z', 'UTC', { weekday: 'short', month: 'short', day: 'numeric' })}{late ? ' — past due' : ''}</div>}
+            </div>
+            {other === x.id ? <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 240 }}><input className="field" style={{ flex: 1 }} autoFocus placeholder="Your answer" value={answer} onChange={e => setAnswer(e.target.value)} onKeyDown={e => e.key === 'Enter' && decide(x, 'other', answer)} /><button className="btn btn-primary" onClick={() => decide(x, 'other', answer)}>Send</button></div> :
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button className="btn btn-primary" style={{ background: '#059669', borderColor: '#059669' }} onClick={() => decide(x, 'yes')}>Yes</button>
+                <button className="btn btn-primary" style={{ background: '#dc2626', borderColor: '#dc2626' }} onClick={() => decide(x, 'no')}>No</button>
+                <button className="btn btn-ghost" onClick={() => { setOther(x.id); setAnswer('') }}>Reply…</button>
+              </div>}
           </div>
-          {open === x.id && <div style={{ marginTop: 6 }}>
-            {x.detail && <div style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 6 }}>{x.detail}</div>}
-            <div style={{ display: 'flex', gap: 6 }}><input className="field" style={{ flex: 1 }} placeholder="The decision (e.g. Yes — approve)" value={answer} onChange={e => setAnswer(e.target.value)} /><button className="btn btn-primary" onClick={() => decide(x)}>Record</button></div>
-          </div>}
-        </div>
-      ))}
-      {!waiting.length && <Empty>Nothing waiting on a decision.</Empty>}
+        )
+      })}
+      {!waiting.length && <Empty>Nothing needs a decision right now.</Empty>}
+      {recent.length > 0 && <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--ink-soft)' }}>
+        <b>Answered this week:</b> {recent.map(x => <span key={x.id} style={{ marginRight: 10 }}>{x.title} — <b style={{ color: x.answer === 'yes' ? '#059669' : x.answer === 'no' ? '#dc2626' : 'var(--ink)' }}>{x.decision}</b>{canManage && <button className="btn btn-ghost" style={{ padding: '0 4px', fontSize: 11.5 }} onClick={() => undo(x)}>undo</button>}</span>)}
+      </div>}
     </div>
   )
 }
@@ -544,32 +595,48 @@ function TripCard({ t, items, tz }) {
 }
 
 // ---------------- Tasks & projects ----------------
-function Tasks({ d }) {
+function Tasks({ d, execView, canManage, reload, setErr }) {
   const [proj, setProj] = useState('')
-  const pn = Object.fromEntries(d.projects.map(p => [p.id, p]))
-  const list = d.tasks.filter(t => !proj || t.project_id === proj)
-  const overdue = d.tasks.filter(t => t.due_date && t.due_date < dkey(Date.now(), d.desk.timezone)).length
+  const [show, setShow] = useState(execView ? 'shared' : 'all')
+  const tk = dkey(Date.now(), d.desk.timezone)
+  const base = d.tasks.filter(t => show === 'all' || (show === 'shared' ? t.shared : !t.shared))
+  const projects = [...new Map(base.map(t => [t.project_id, t.project_name])).entries()].sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))
+  const list = base.filter(t => !proj || t.project_id === proj)
+  const done = d.doneTasks.filter(t => (show === 'all' || (show === 'shared' ? t.shared : !t.shared)) && t.done_at && Date.now() - new Date(t.done_at) < 7 * DAY && (!proj || t.project_id === proj))
+  async function share(t, v) { const { error } = await supabase.rpc('exec_task_share', { p_desk: d.desk.id, p_task: t.id, p_shared: v }); if (error) setErr(error.message); else reload() }
+  async function setStatus(t, st) { const { error } = await supabase.rpc('exec_task_set_status', { p_desk: d.desk.id, p_task: t.id, p_status: st }); if (error) setErr(error.message); else reload() }
+  const SS = { 'In progress': '#0089A6', 'Waiting on others': '#f59e0b', Done: '#059669' }
   if (!d.desk.client_id) return <div className="card">Link this desk to a client in Settings to show its tasks and projects.</div>
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
-        <Tile label="Open tasks" value={d.tasks.length} info="Tasks for this desk's client that aren't Done (Command Center Projects)." />
-        <Tile label="Overdue" value={overdue} color="#ef4444" info="Open tasks whose due date is before today." />
-        <Tile label="High or critical" value={d.tasks.filter(t => ['high', 'critical'].includes(t.priority)).length} color="#f59e0b" info="Open tasks marked High or Critical priority." />
-        <Tile label="Projects" value={d.projects.length} info="Projects under this desk's client." />
+        <Tile label="In progress" value={list.filter(t => t.simple_status === 'In progress').length} color="#0089A6" info="Open tasks not marked Blocked." />
+        <Tile label="Waiting on others" value={list.filter(t => t.simple_status === 'Waiting on others').length} color="#f59e0b" info="Tasks marked Blocked in Projects — held up by someone outside the team." />
+        <Tile label="Overdue" value={list.filter(t => t.due_date && t.due_date < tk).length} color="#ef4444" info="Open tasks whose due date is before today." />
+        <Tile label="Done this week" value={done.length} color="#059669" info="Tasks finished in the last 7 days." />
       </div>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-        <button className={'btn ' + (!proj ? 'btn-primary' : 'btn-ghost')} onClick={() => setProj('')}>All projects</button>
-        {d.projects.map(p => <button key={p.id} className={'btn ' + (proj === p.id ? 'btn-primary' : 'btn-ghost')} onClick={() => setProj(p.id)}>{p.name} ({d.tasks.filter(t => t.project_id === p.id).length})</button>)}
-        <Link className="btn btn-ghost" to="/projects" style={{ marginLeft: 'auto' }}>Open Projects ↗</Link>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10, alignItems: 'center' }}>
+        {!execView && [['all', 'Everything'], ['shared', `Shared with ${d.desk.exec_name.split(' ').slice(0, 2).join(' ')}`], ['team', 'Team only']].map(([k, l]) => <button key={k} className={'btn ' + (show === k ? 'btn-primary' : 'btn-ghost')} onClick={() => { setShow(k); setProj('') }}>{l}</button>)}
+        <select className="field" value={proj} onChange={e => setProj(e.target.value)} style={{ marginLeft: execView ? 0 : 'auto' }}><option value="">All projects</option>{projects.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
       </div>
       <div className="card" style={{ padding: '4px 14px' }}>
-        {list.map(t => <Row key={t.id}><PrioDot p={t.priority} /><Link to={`/projects?task=${t.id}`} style={{ flex: 1, fontSize: 13.5, color: 'var(--ink)' }}>{t.name}</Link>
-          <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{pn[t.project_id]?.name || ''}</span>
-          <span className="badge">{t.status === 'inprogress' ? 'In progress' : t.status}</span>
-          <span style={{ fontSize: 12, width: 60, textAlign: 'right', color: t.due_date && t.due_date < dkey(Date.now(), d.desk.timezone) ? 'var(--danger, #dc2626)' : 'var(--ink-soft)' }}>{t.due_date ? fmt(t.due_date + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' }) : ''}</span></Row>)}
-        {!list.length && <Empty>No open tasks.</Empty>}
+        {list.map(t => <Row key={t.id}>
+          <PrioDot p={t.priority} />
+          {execView ? <span style={{ flex: 1, fontSize: 13.5 }}>{t.name}</span> : <Link to={`/projects?task=${t.id}`} style={{ flex: 1, fontSize: 13.5, color: 'var(--ink)' }}>{t.name}</Link>}
+          <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{t.project_name}</span>
+          <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{execView ? 'Team' : (t.assignees || []).join(', ')}</span>
+          {canManage ? <select className="field" style={{ fontSize: 12 }} value={t.status === 'blocked' ? 'blocked' : 'open'} onChange={e => setStatus(t, e.target.value === 'blocked' ? 'blocked' : (t.status === 'blocked' ? 'inprogress' : t.status))}><option value="open">In progress</option><option value="blocked">Waiting on others</option></select>
+            : <Tag color={SS[t.simple_status]}>{t.simple_status}</Tag>}
+          {canManage && <button className="btn btn-ghost" title={t.shared ? 'Shared with the executive — click to hide' : 'Team only — click to share with the executive'} onClick={() => share(t, !t.shared)} style={{ fontSize: 12 }}>{t.shared ? '👁 Shared' : '🔒 Team'}</button>}
+          {canManage && <button className="btn btn-ghost" title="Mark done" onClick={() => setStatus(t, 'done')}>✓</button>}
+          <span style={{ fontSize: 12, width: 56, textAlign: 'right', color: t.due_date && t.due_date < tk ? 'var(--danger, #dc2626)' : 'var(--ink-soft)' }}>{t.due_date ? fmt(t.due_date + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' }) : ''}</span>
+        </Row>)}
+        {!list.length && <Empty>No open tasks here.</Empty>}
       </div>
+      {done.length > 0 && <div className="card" style={{ marginTop: 12, padding: '4px 14px' }}>
+        <div style={{ fontWeight: 700, fontSize: 13.5, padding: '8px 0' }}>Done this week<Info text="Finished in the last 7 days." /></div>
+        {done.map(t => <Row key={t.id}><span style={{ color: '#059669' }}>✓</span><span style={{ flex: 1, fontSize: 13.5 }}>{t.name}</span><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{t.project_name}</span><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{fmt(t.done_at, d.desk.timezone, { weekday: 'short' })}</span></Row>)}
+      </div>}
     </div>
   )
 }
