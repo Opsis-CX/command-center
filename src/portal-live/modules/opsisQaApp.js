@@ -459,10 +459,10 @@ export function mountOpsisQA(ROOT, cfg) {
   function brAcu(r) {
     if (!r.in_acu) return '<span class="mut" style="font-size:12px">Not in Acumatica</span>';
     if (!+r.acu_opps) return '<span class="mut" style="font-size:12px">No Acumatica data yet</span>';
-    return brPct(r.acu_booked, r.acu_opps) + (brLow(r) ? ' <span title="Most of Broccoli’s bookings here have no Acumatica record for that phone number, so this rate is under review." style="color:#9A6A00;cursor:help">⚠</span>' : '');
+    return brPct(r.acu_booked, r.acu_opps) + (r.via_azure ? ' <span class="mut" style="font-size:11px;cursor:help" title="PDQ isn’t on Acumatica, so this counts a completed Azure invoice within 30 days of the call.">(Azure)</span>' : '') + (brLow(r) && !r.via_azure ? ' <span title="Most of Broccoli’s bookings here have no Acumatica record for that phone number, so this rate is under review." style="color:#9A6A00;cursor:help">⚠</span>' : '');
   }
   function brGap(r) {
-    if (!r.in_acu || !+r.acu_opps || brLow(r)) return '<td class="num mut">—</td>';
+    if (!r.in_acu || !+r.acu_opps || (brLow(r) && !r.via_azure)) return '<td class="num mut">—</td>';
     var g = 100 * (+r.acu_booked) / r.acu_opps - 100 * (+r.acu_bro_booked) / r.acu_opps;
     return '<td class="num" style="font-weight:600;color:' + (g <= -20 ? '#A8441A' : g <= -5 ? '#9A6A00' : '#1F5A41') + '">' + (g > 0 ? '+' : '') + g.toFixed(1) + ' pts</td>';
   }
@@ -695,7 +695,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function obAcu(r) {
     if (!r.in_acu) return '<span class="mut" style="font-size:12px">Not in Acumatica</span>';
     if (!+r.acu_opps) return '<span class="mut" style="font-size:12px">No Acumatica data yet</span>';
-    return brPct(r.acu_booked, r.acu_opps);
+    return brPct(r.acu_booked, r.acu_opps) + (r.via_azure ? ' <span class="mut" style="font-size:11px;cursor:help" title="PDQ isn’t on Acumatica, so this counts a completed Azure invoice within 30 days of the call.">(Azure)</span>' : '');
   }
   function drawOnline(r) {
     var el = $('brwrap'); if (!el) return;
