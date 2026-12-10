@@ -747,6 +747,46 @@ export function mountOpsisQA(ROOT, cfg) {
     el.innerHTML = h;
     el.onclick = function (ev) { var b = ev.target.closest('[data-agsrc]'); if (!b) return; AG.src = b.getAttribute('data-agsrc'); drawAcuGap(); };
   }
+
+  // ---------- Online booking: the leads behind each row, and new door vs service (Becky 12/10) ----------
+  // RPC qa_booking_leads via CFG.bookingLeads. Type = the booking form (Cedar Park asks), else the matched Acumatica opportunity's
+  // class (PDQ: the Azure invoice type), else "Not stated".
+  var OBL = { k: '', p: null };
+  function loadObLeads() {
+    if (!CFG.bookingLeads) return Promise.resolve([]);
+    var k = [S.start, S.end, S.brands.join('|')].join('~');
+    if (OBL.k !== k || !OBL.p) { OBL.k = k; OBL.p = CFG.bookingLeads({ start: S.start, end: S.end, brands: S.brands.length ? S.brands : null, source: 'online_booking' }); OBL.p.catch(function () { OBL.p = null; }); }
+    return OBL.p;
+  }
+  function obTypeCard(rows) {
+    var el = $('obtype'); if (!el) return;
+    if (!rows.length) { el.innerHTML = ''; return; }
+    var brands = rows.map(function (r) { return r.brand || '(no brand)'; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+    var st = function (L, t) { var x = L.filter(function (r) { return r.type === t; }), ck = x.filter(function (r) { return r.checked; }), bk = ck.filter(function (r) { return r.booked; });
+      return { n: x.length, ck: ck.length, bk: bk.length, amt: bk.reduce(function (a, r) { return a + (+r.amount || 0); }, 0) }; };
+    var cells = function (L, t, b) { var s = st(L, t); if (!s.n) return '<td class="num mut">—</td><td class="num mut">—</td><td class="num mut">—</td>';
+      return '<td class="num click" data-obl="' + esc(b) + '||' + t + '" style="font-weight:600;text-decoration:underline dotted;text-underline-offset:3px">' + fmt(s.n) + '</td><td class="num">' + (s.ck ? brPct(s.bk, s.ck) : '—') + '</td><td class="num">' + (s.bk ? xMoney(s.amt) : '—') + '</td>'; };
+    var row = function (b, L, all) { var ns = L.filter(function (r) { return r.type === 'Not stated'; }).length;
+      return '<tr' + (all ? ' style="background:#F7F5F0"' : '') + '><td style="font-weight:' + (all ? 700 : 600) + '">' + (all ? 'All' : '<span class="click" data-obl="' + esc(b) + '||" style="text-decoration:underline dotted;text-underline-offset:3px">' + esc(b) + '</span>') + '</td><td class="num">' + fmt(L.length) + '</td>' + cells(L, 'New door', all ? '' : b) + cells(L, 'Service', all ? '' : b) +
+        '<td class="num">' + (ns ? '<span class="click" data-obl="' + (all ? '' : esc(b)) + '||Not stated" style="text-decoration:underline dotted;text-underline-offset:3px">' + fmt(ns) + '</span>' : '—') + '</td></tr>'; };
+    el.innerHTML = '<div class="oq-card"><h2 class="ttl">New Door vs Service</h2><p class="sub">Click any ' + W_BRAND.toLowerCase() + ' or number to see the bookings behind it. Type comes from the booking form where it asks (Cedar Park), otherwise from the Acumatica opportunity the booking turned into (PDQ: the Azure invoice). A booking that never shows up in Acumatica has nothing to read the type from, so it’s “Not stated”. Booked % = booked in Acumatica (PDQ: invoiced in Azure), inside each ' + W_BRAND.toLowerCase() + '’s Acumatica window.</p>' +
+      '<div class="oq-sx" style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Bookings</th><th>New door</th><th>New door booked %</th><th>New door won $</th><th>Service</th><th>Service booked %</th><th>Service won $</th><th>Not stated</th></tr></thead><tbody>' +
+      brands.map(function (b) { return row(b, rows.filter(function (r) { return (r.brand || '(no brand)') === b; })); }).join('') + (brands.length > 1 ? row('', rows, true) : '') + '</tbody></table></div></div>';
+  }
+  function openObLeads(brand, loc, type) {
+    $('layer').innerHTML = '<div class="overlay" data-close="1"><div class="drawer" role="dialog" aria-modal="true" aria-label="Online bookings" id="obld" style="width:960px">' + skel(60, 1) + skel(40, 8) + '</div></div>';
+    loadObLeads().then(function (all) {
+      var L = (all || []).filter(function (r) { return (!brand || (r.brand || '(no brand)') === brand) && (!loc || r.location === loc) && (!type || r.type === type); }), d = $('obld'); if (!d) return;
+      var ph = function (p) { return p ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : ''; };
+      var acu = function (r) { if (!r.checked) return '<span class="mut">Not checked</span>'; if (r.booked) return '<span style="color:#1F5A41;font-weight:600">Booked</span>'; if (r.found) return '<span style="color:#9A6A00;font-weight:600">In Acumatica, not booked</span>'; return '<span style="color:#A8441A;font-weight:600">Not found</span>'; };
+      var bk = L.filter(function (r) { return r.checked && r.booked; }).length, ck = L.filter(function (r) { return r.checked; }).length;
+      d.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><div class="cap">Online bookings</div><b style="font-size:18px">' + esc([brand, loc, type].filter(Boolean).join(' · ') || 'All') + '</b><div class="mut" style="font-size:12.5px;margin-top:4px">' + fdate(S.start) + ' – ' + fdate(S.end) + ' · ' + fmt(L.length) + ' bookings · ' + (ck ? brPct(bk, ck) + ' booked in Acumatica' : 'outside the Acumatica window') + '</div></div><button class="sel" data-close="1" aria-label="Close" style="width:44px;justify-content:center">✕</button></div>' +
+        (L.length ? '<div style="overflow:auto;margin-top:12px"><table class="tbl" style="font-size:12.5px"><thead><tr><th>Booked</th><th>Customer</th><th>Phone</th><th>Location</th><th>Type</th><th>Booked for</th><th>In Acumatica</th><th>Acumatica record</th><th>Amount</th></tr></thead><tbody>' +
+          L.map(function (r) { return '<tr><td style="white-space:nowrap">' + esc(new Date(r.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(r.name || '') + '</td><td class="num">' + esc(ph(r.phone)) + '</td><td>' + esc(r.location || r.brand || '') + '</td>' +
+            '<td>' + esc(r.type) + (r.type_src && r.type_src !== 'form' ? ' <span class="mut" style="font-size:11px">(' + (r.type_src === 'azure' ? 'Azure' : 'Acumatica') + ')</span>' : '') + '</td><td>' + esc(r.reason || '') + '</td><td>' + acu(r) + '</td><td style="white-space:normal;min-width:180px">' + esc(r.acu || '') + '</td><td class="num">' + (r.amount != null ? xMoney(r.amount) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="mut" style="margin-top:12px">No bookings match.</p>');
+    }).catch(function (e) { var d = $('obld'); if (d) d.innerHTML = errBox(e); });
+  }
   // ---------- Online Booking (Becky 12/8) ----------
   // Every booking made on GarageCo's online booking (GoHighLevel: the "GarageCo Online Booking" emails), synced daily
   // from Switchboard, next to Acumatica. Same RPC with source = online_booking; every row is a confirmed booking.
@@ -770,15 +810,16 @@ export function mountOpsisQA(ROOT, cfg) {
       dTile('Booked in Acumatica', brPct(o.acu_booked, o.acu_opps), fmt(o.acu_booked) + ' of ' + fmt(o.acu_opps) + ' bookings', '', OB_ACU_TIP) +
       dTile('Won revenue in Acumatica', xMoney(o.won_amt), fmt(o.won_n) + ' bookings led to a won opportunity', '', OB_WON_TIP) +
       dTile('New / open in Acumatica', xMoney(o.open_amt), fmt(o.open_n) + ' open opportunities', '', OB_OPEN_TIP) + '</div></div>';
+    if (CFG.bookingLeads) h += '<div id="obtype"><div class="oq-card">' + skel(30, 4) + '</div></div>';
     var rs = r.reasons || [], tot = rs.reduce(function (a, x) { return a + (+x.calls || 0); }, 0), mx = Math.max.apply(null, rs.map(function (x) { return +x.calls || 0; }).concat([1]));
     if (tot) h += '<div class="oq-card"><h2 class="ttl">What People Booked For</h2><p class="sub">From the service type picked on the booking form. Only Cedar Park’s form asks it today; other ' + W_BRAND.toLowerCase() + 's show “Not stated on the booking form”.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>Booked for</th><th>Bookings</th><th>% of bookings</th><th>Won $' + itip(OB_WON_TIP) + '</th><th>New / open $' + itip(OB_OPEN_TIP) + '</th></tr></thead><tbody>' +
       rs.map(function (x) { return '<tr><td style="font-weight:600">' + esc(x.reason) + '</td><td class="num">' + fmt(x.calls) + '</td><td class="num" style="min-width:150px"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(2, Math.round(100 * x.calls / mx)) + '%"></span></span>' + brPct(x.calls, tot) + '</div></td><td class="num">' + xMoney(x.won_amt) + '</td><td class="num">' + xMoney(x.open_amt) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     var head = '<th>Bookings</th><th>Reserve with Google' + itip(OB_RWG_TIP) + '</th><th>Booked in Acumatica' + itip(OB_ACU_TIP) + '</th><th>Won $' + itip(OB_WON_TIP) + '</th><th>New / open $' + itip(OB_OPEN_TIP) + '</th>';
     var cells = function (b) { return '<td class="num">' + fmt(b.calls) + '</td><td class="num">' + brPct(b.rwg, b.calls) + '</td><td class="num" style="font-weight:600">' + obAcu(b) + '</td><td class="num">' + (b.in_acu ? xMoney(b.won_amt) : '—') + '</td><td class="num">' + (b.in_acu ? xMoney(b.open_amt) : '—') + '</td>'; };
     h += '<div class="oq-card"><h2 class="ttl">By ' + W_BRAND + '</h2><p class="sub">Bookings made on GarageCo’s central booking page are assigned to a ' + W_BRAND.toLowerCase() + ' by the customer’s state.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th>' + head + '</tr></thead><tbody>' +
-      rows.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td>' + cells(b) + '</tr>'; }).join('') + '</tbody></table></div></div>';
+      rows.map(function (b) { return '<tr' + (CFG.bookingLeads ? ' class="click" data-obl="' + esc(b.brand) + '||" title="See these bookings"' : '') + '><td style="font-weight:600">' + esc(b.brand) + '</td>' + cells(b) + '</tr>'; }).join('') + '</tbody></table></div></div>';
     if (locs.length > 1) h += '<div class="oq-card"><h2 class="ttl">By Location</h2><p class="sub">“GarageCo booking” rows came through GarageCo’s central booking page rather than a location’s own page.</p><div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th>' + head + '</tr></thead><tbody>' +
-      locs.map(function (l) { return '<tr><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td>' + cells(l) + '</tr>'; }).join('') + '</tbody></table></div></div>';
+      locs.map(function (l) { return '<tr' + (CFG.bookingLeads ? ' class="click" data-obl="' + esc(l.brand) + '|' + esc(l.location) + '|" title="See these bookings"' : '') + '><td>' + esc(l.brand) + '</td><td style="font-weight:600">' + esc(l.location) + '</td>' + cells(l) + '</tr>'; }).join('') + '</tbody></table></div></div>';
     var ch = (r.tags || []).filter(function (x) { return x.k === 'channel'; }), cmx = ch.length ? ch[0].n : 1;
     if (ch.length) h += '<div class="oq-card"><h2 class="ttl">Where Bookings Came From</h2><p class="sub">The traffic source GoHighLevel recorded for each booking. Reserve with Google bookings also carry their traffic source, so the bars can add up to more than the total.</p>' + ch.map(function (x) {
       return '<div style="display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px"><span style="flex:0 0 40%">' + esc(x.tag) + '</span><span style="flex:1;height:8px;background:#EEF2EF;border-radius:99px"><span style="display:block;height:8px;border-radius:99px;background:#2F7D5B;width:' + Math.max(3, Math.round(100 * x.n / cmx)) + '%"></span></span><span class="num" style="width:60px;text-align:right">' + fmt(x.n) + '</span></div>'; }).join('') + '</div>';
@@ -789,6 +830,8 @@ export function mountOpsisQA(ROOT, cfg) {
           '<td style="font-size:12.5px">' + esc(String(c.tags || '').split(';').join(' · ')) + '</td><td>' + (c.acu === true ? '<span style="color:#1F5A41;font-weight:600">Yes</span>' : c.acu === false ? '<span style="color:#A8441A">No</span>' : '<span class="mut">—</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     h = (CFG.acuGap ? '<div id="acugap"></div>' : '') + h;
     el.innerHTML = h; drawAcuGap();
+    if (CFG.bookingLeads) { loadObLeads().then(function (L) { obTypeCard(L || []); }).catch(function (e) { var t = $('obtype'); if (t) t.innerHTML = errBox(e); }); }
+    el.onclick = function (ev) { var t = ev.target.closest('[data-obl]'); if (!t || ev.target.closest('th')) return; var p = t.getAttribute('data-obl').split('|'); openObLeads(p[0] || '', p[1] || '', p[2] || ''); };
   }
   // Brand page card (Becky 12/8)
   function fillBrocCard(brand, tok) {

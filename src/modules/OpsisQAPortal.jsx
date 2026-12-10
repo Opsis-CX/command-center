@@ -498,6 +498,12 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         if (error) { const e = new Error(error.message || 'Could not load the Acumatica check.'); e.status = 400; throw e }
         return data
       },
+      // Online booking leads (12/10): RPC qa_booking_leads (the bookings behind each row, with new door vs service).
+      bookingLeads: csrSelf ? null : async ({ start, end, brands, source }) => {
+        const { data, error } = await supabase.rpc('qa_booking_leads', { p_client: clientId || me.client, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null, p_source: source || 'online_booking' })
+        if (error) { const e = new Error(error.message || 'Could not load the bookings.'); e.status = 400; throw e }
+        return data
+      },
       // Sales funnel (Rob 12/9): RPC qa_funnel_baseline_get (raw → qualified → set → invoiced by brand).
       funnel: csrSelf ? null : async () => {
         const { data, error } = await supabase.rpc('qa_funnel_baseline_get', { p_client: clientId || me.client })
