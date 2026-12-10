@@ -529,6 +529,40 @@ export function mountOpsisQA(ROOT, cfg) {
     el.innerHTML = h;
   }
 
+
+  // Every table column sorts (Becky 12/10): click any header in a .tbl table. Headers that already sort themselves
+  // (class "sortable" or data-fsort) keep their own logic. "All" / "Total" rows stay at the bottom.
+  if (!window.__oqSortAll) {
+    window.__oqSortAll = true;
+    try { var stS = document.createElement('style'); stS.textContent = '#oqa .tbl thead th{cursor:pointer;user-select:none}#oqa .tbl thead th:hover{color:var(--ink)}#oqa .tbl thead th .oqar{font-size:9px;margin-left:3px}'; document.head.appendChild(stS); } catch (e) { /* ignore */ }
+    var sortVal = function (td) {
+      if (!td) return null; var t = (td.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t || t === '—' || t === '-') return null;
+      var m = t.replace(/[$,]/g, '').match(/^[+-]?\d+(\.\d+)?/);
+      if (m) { var v = parseFloat(m[0]); if (/^\s*\$?[\d.,]+\s*K\b/i.test(t)) v *= 1000; if (/\bmin\b/i.test(t)) v /= 60; if (/\bdays?\b/i.test(t)) v *= 24; return v; }
+      var d = Date.parse(t); if (!isNaN(d) && /\d/.test(t) && /[A-Za-z]{3}|\//.test(t)) return d;
+      return t.toLowerCase();
+    };
+    document.addEventListener('click', function (ev) {
+      var th = ev.target && ev.target.closest ? ev.target.closest('#oqa table.tbl > thead > tr > th') : null;
+      if (!th || th.classList.contains('sortable') || th.hasAttribute('data-fsort') || th.querySelector('button,input,select,[data-sort]') || ev.target.closest('.itip,[data-tip],button')) return;
+      var table = th.closest('table'), tb = table && table.tBodies[0]; if (!tb || table.hasAttribute('data-nosort')) return;
+      var idx = th.cellIndex, rows = [].slice.call(tb.rows); if (rows.length < 2) return;
+      var pin = function (tr) { var f = tr.cells[0] ? tr.cells[0].textContent.trim() : ''; return /^(all\b|total\b|all brands|grand total)/i.test(f) || tr.classList.contains('all') || tr.cells.length < (rows[0].cells.length - 1); };
+      var body = rows.filter(function (r) { return !pin(r); }), pinned = rows.filter(pin);
+      var dir = th.getAttribute('data-oqdir') === 'desc' ? 'asc' : 'desc';
+      [].forEach.call(th.parentNode.children, function (x) { x.removeAttribute('data-oqdir'); var a = x.querySelector('.oqar'); if (a) a.remove(); });
+      th.setAttribute('data-oqdir', dir); th.insertAdjacentHTML('beforeend', '<span class="oqar" aria-hidden="true">' + (dir === 'desc' ? '▼' : '▲') + '</span>');
+      var keyed = body.map(function (r, i) { return { r: r, i: i, v: sortVal(r.cells[idx]) }; });
+      keyed.sort(function (a, b) {
+        if (a.v === null && b.v === null) return a.i - b.i; if (a.v === null) return 1; if (b.v === null) return -1;
+        var c = (typeof a.v === 'number' && typeof b.v === 'number') ? a.v - b.v : String(a.v).localeCompare(String(b.v));
+        if (idx === 0 && typeof a.v !== 'number') c = -c;
+        return (dir === 'desc' ? -c : c) || a.i - b.i;
+      });
+      keyed.forEach(function (k) { tb.appendChild(k.r); }); pinned.forEach(function (r) { tb.appendChild(r); });
+    });
+  }
   // ---------- Sales funnel (Rob 12/9): raw → qualified (contacted) → set → invoiced, by brand ----------
   // RPC qa_funnel_baseline_get via CFG.funnel. Raw = Switchboard leads (brand-wide, can't be split sales/service);
   // qualified = the QA tool heard a real conversation or Five9 reached them; set and invoiced from QA + Acumatica (PDQ: Azure).
