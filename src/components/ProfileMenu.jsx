@@ -63,6 +63,14 @@ export default function ProfileMenu() {
   const [pwOpen, setPwOpen] = useState(false)
   const location = useLocation()
   const portals = ws.list
+  // Executive Desks (Becky 12/10) are workspaces too: each opens full-screen at /desk/<sub> (their own address once DNS is set).
+  const [desks, setDesks] = useState(null)
+  useEffect(() => {
+    if (sub !== 'portals' || desks) return
+    supabase.from('exec_desks').select('id, exec_name, org_name, portal_title, subdomain, logo_url, brand_primary').order('exec_name')
+      .then(({ data }) => setDesks((data || []).map(x => ({ client_id: 'desk-' + x.id, name: x.portal_title || x.org_name || x.exec_name, logo_url: x.logo_url, accent: x.brand_primary,
+        url: x.subdomain ? `/desk/${x.subdomain}` : `/exec-desk?desk=${x.id}` }))))
+  }, [sub, desks])
   const portalErr = ''
   const [busy, setBusy] = useState(null)
   const [viewing, setViewing] = useState(null)        // portal shown in the big pop-up (kept here so it survives the menu closing)
@@ -196,8 +204,8 @@ export default function ProfileMenu() {
                 <div className="hd-sub" role="group" aria-label="Workspace">
                   <div className="hd-sub-note">Open a company's workspace in a pop-up (⤢) or in a new tab (↗). Changes you make there are real.</div>
                   {portals === null && <div className="hd-sub-note">Loading…</div>}
-                  {portals && portals.length === 0 && <div className="hd-sub-note">No client workspaces you can open yet.</div>}
-                  {(portals || []).map(p => (
+                  {portals && portals.length === 0 && desks && desks.length === 0 && <div className="hd-sub-note">No client workspaces you can open yet.</div>}
+                  {[...(portals || []), ...(desks || [])].map(p => (
                     <div key={p.client_id} className="hd-portal-row">
                       {/* 12/10 (Brittney): the name itself does nothing; use ⤢ or ↗ */}
                       <span className="hd-mi hd-mi-sub hd-portal" style={{ cursor: 'default' }}>
@@ -207,7 +215,7 @@ export default function ProfileMenu() {
                         <span className="hd-portal-name">{p.name}</span>
                       </span>
                       <button type="button" className="hd-popbtn" onClick={() => openPortalPop(p)} title={`Open ${p.name} in a pop-up`} aria-label={`Open ${p.name} in a pop-up`}>⤢</button>
-                      <a className="hd-popbtn" href={`/opsis-qa?client=${p.client_id}`} target="_blank" rel="noopener noreferrer" onClick={() => close()} title={`Open ${p.name} in a new tab`} aria-label={`Open ${p.name} in a new tab`} style={{ textDecoration: 'none' }}>↗</a>
+                      <a className="hd-popbtn" href={p.url || `/opsis-qa?client=${p.client_id}`} target="_blank" rel="noopener noreferrer" onClick={() => close()} title={`Open ${p.name} in a new tab`} aria-label={`Open ${p.name} in a new tab`} style={{ textDecoration: 'none' }}>↗</a>
                     </div>
                   ))}
                 </div>

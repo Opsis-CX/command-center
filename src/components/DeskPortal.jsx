@@ -3,7 +3,7 @@
 // Same app and data as Command Center; this host shows ONLY that desk: their logo and colors on the sign-in page,
 // a left menu, and nothing from Opsis CX's Command Center. Opsis CX staff who sign in here see the same desk.
 // Which desk: exec_desks.subdomain (Settings → Branding and web address). Access is still the desk's (exec_my_desks / RLS).
-// Previews (*.vercel.app, localhost): add ?desk_portal=<subdomain> to try it.
+// Also at app.opsiscx.com/desk/<subdomain> (Workspace menu). Previews (*.vercel.app, localhost): ?desk_portal=<subdomain>.
 // ============================================================
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -14,6 +14,9 @@ import ExecDesk from '../modules/ExecDesk'
 const RESERVED = ['app', 'www', 'garageco', 'api', 'mail', 'staging']
 export function deskSubdomain() {
   try {
+    // app.opsiscx.com/desk/<sub>: the same full-screen desk, for Opsis CX staff (Workspace menu) and before DNS is set up
+    const pm = window.location.pathname.match(/^\/desk\/([a-z0-9-]+)/i)
+    if (pm) return pm[1].toLowerCase()
     const host = window.location.hostname.toLowerCase()
     const m = host.match(/^([a-z0-9-]+)\.opsiscx\.com$/)
     if (m && !RESERVED.includes(m[1])) return m[1]

@@ -73,7 +73,7 @@ export default function PortalMenu() {
 // The portal in a big pop-up: the same /opsis-qa page, framed over Command Center.
 export function PortalPopup({ portal, onClose }) {
   const [loading, setLoading] = useState(true)
-  const url = `/opsis-qa?client=${portal.client_id}`
+  const url = portal.url || `/opsis-qa?client=${portal.client_id}`   // Executive Desks pass their own url (/desk/<sub>)
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', k)
