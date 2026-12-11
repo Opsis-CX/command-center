@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import Login from './Login'
 import ExecDesk from '../modules/ExecDesk'
+import { loadFont, fontStack } from '../lib/branding'
 
 const RESERVED = ['app', 'www', 'garageco', 'api', 'mail', 'staging']
 export function deskSubdomain() {
@@ -39,6 +40,8 @@ export default function DeskPortal({ sub, session }) {
   }, [sub])
   useEffect(() => {
     if (brand) document.title = brand.title || 'Executive Desk'
+    // the desk's font (Settings → Branding) on its own web address, sign-in page included
+    if (brand?.font) { loadFont(brand.font); document.body.style.fontFamily = fontStack(brand.font) }
     // Their tab icon (square mark) — falls back to the logo. Also the home-screen icon on phones.
     const icon = brand?.icon_url || brand?.logo_url
     if (icon) {

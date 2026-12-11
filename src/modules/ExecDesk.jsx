@@ -24,7 +24,7 @@ import { useAuth } from '../lib/auth'
 
 import { DAY, money, num, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, H, Tile, Empty, Tag, Row, fn, isLive, cleanRows } from './execDeskKit'
 import { InboxV2, CalendarV2, TodayV2, EventsV2, TravelV2, ThemeSwitch, applyDeskPalette, PRESETS, useDeskLightDefault, useDeskFonts } from './ExecDeskViews'
-import { useIsDark, ICON_FILTERS } from '../lib/branding'
+import { useIsDark, ICON_FILTERS, FONTS, fontStack, loadFont } from '../lib/branding'
 import NavIcon from '../components/NavIcon'
 
 export default function ExecDesk({ portal = null }) {
@@ -51,6 +51,9 @@ export default function ExecDesk({ portal = null }) {
   }, [deskId])
   useEffect(() => { loadUnread(); const t = setInterval(loadUnread, 60000); return () => clearInterval(t) }, [loadUnread])
 
+  // Desk font (Becky 12/10): one font for the whole desk, picked in Settings → Branding
+  const deskFont = d?.desk?.theme?.font || ''
+  useEffect(() => { if (deskFont) loadFont(deskFont) }, [deskFont])
   useEffect(() => { supabase.rpc('exec_my_desks').then(({ data, error }) => { if (error) setErr(error.message); else setDesks(data || []) }) }, [])
   useEffect(() => {
     const g = params.get('google')
@@ -159,7 +162,7 @@ export default function ExecDesk({ portal = null }) {
     </aside>
   )
   return (
-    <div className={portal ? '' : 'page'} style={{ ...brandVars, ...(portal ? { display: 'flex', minHeight: '100vh', background: 'var(--canvas, var(--bg))' } : {}) }}>
+    <div className={portal ? '' : 'page'} style={{ ...brandVars, ...(deskFont ? { fontFamily: fontStack(deskFont) } : {}), ...(portal ? { display: 'flex', minHeight: '100vh', background: 'var(--canvas, var(--bg))' } : {}) }}>
       <style>{`@media (max-width: 820px){ .exec-shell{ flex-direction:column } .exec-side{ display:none !important } .exec-mtop{ display:flex !important } .exec-side.open{ display:flex !important; width:100% !important; height:auto !important; position:static !important; border-right:0 !important } }`}</style>
       <div className="exec-shell" style={{ display: 'flex', gap: 18, flex: 1, minWidth: 0 }}>
         <div className={'exec-side' + (menuOpen ? ' open' : '')} style={{ display: 'flex' }}>{sidebar}</div>
@@ -829,6 +832,14 @@ function Branding({ d, reload, setErr, isAdmin }) {
           <L t="Brand colors (dark, accent)" i="Dark = the Needs-you band and headings. Accent = highlights. A pale accent (like Legacy's stone) is used for highlights only, so buttons stay readable."><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="color" value={f.brand_primary} onChange={e => setF({ ...f, brand_primary: e.target.value })} /><input type="color" value={f.brand_secondary} onChange={e => setF({ ...f, brand_secondary: e.target.value })} /><span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{f.brand_primary} · {f.brand_secondary}</span></div></L>
           <L t="Or pick a color set" i="From Chelsea's design. Click one, then Save branding.">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{Object.entries(PRESETS).map(([k, x]) => <button key={k} type="button" className="btn btn-ghost" onClick={() => setF({ ...f, brand_primary: x.primary, brand_secondary: x.secondary })} style={{ display: 'flex', gap: 6, alignItems: 'center', outline: f.brand_primary.toLowerCase() === x.primary.toLowerCase() && f.brand_secondary.toLowerCase() === x.secondary.toLowerCase() ? '2px solid var(--accent)' : 'none' }}><span style={{ width: 14, height: 14, borderRadius: 3, background: x.primary }} /><span style={{ width: 14, height: 14, borderRadius: 3, background: x.secondary }} />{x.name}</button>)}</div>
+          </L>
+          <L t="Font" i="One font for the whole desk — menu, headings, cards, emails and forms. Saves right away.">
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <select className="field" value={desk.theme?.font || ''} onChange={async e => { const v = e.target.value; if (v) loadFont(v); const { error } = await supabase.from('exec_desks').update({ theme: { ...(desk.theme || {}), font: v || null } }).eq('id', desk.id); if (error) setErr(error.message); else reload() }}>
+                {FONTS.map(f => <option key={f || 'default'} value={f} style={{ fontFamily: fontStack(f) || undefined }}>{f || 'Same as Command Center (Poppins)'}</option>)}
+              </select>
+              <span style={{ fontSize: 14, fontFamily: fontStack(desk.theme?.font) || undefined }}>Good morning, Pastor Eric — Aa Bb Cc 123</span>
+            </div>
           </L>
           <L t="Menu icons" i="How the icons in the left menu look. Saves right away.">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
