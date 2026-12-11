@@ -155,7 +155,7 @@ function SearchPalette({ onClose }) {
         </div>
         <div className="gs-results" ref={listRef}>
           {groups.length === 0 && !loading && (
-            <div className="gs-hint">{q.trim().length < 2 ? 'Type at least 2 letters to search everything you have access to.' : `No results for “${q.trim()}”.`}</div>
+            <div className="gs-hint">{q.trim().length < 2 ? 'Type at least 2 letters to search everything you have access to.' : `No results for “${q.trim()}” that you have access to.`}</div>
           )}
           {groups.map(g => (
             <div key={g.title}>
