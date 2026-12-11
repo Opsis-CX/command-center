@@ -29,7 +29,7 @@
 //   (turri_request_decide posts the outcome back in the thread). She never changes anything herself.
 // - Approve = make the change (12/4): if the request is one of the settings in turri_setting_catalog, approving
 //   applies it right away (turri_request_decide). Anything else: the app calls action "dispatch", which opens a
-//   GitHub issue for Claude (claude-code-action) to build against main (live, Brittney 12/8); the repo workflow then calls action
+//   GitHub issue for Claude (claude-code-action) to build on staging; the repo workflow then calls action
 //   "github_pr" when the PR opens / merges, and Turri posts "ready to review" / "done" in the thread.
 // - Password resets in @Turri chat (issue #131, Becky 12/8): when an admin, or someone on
 //   turri_settings.password_reset_ids (Kerri, Sarah), asks, Turri emails the person a "set a new password"
@@ -462,7 +462,7 @@ HOW YOU HANDLE IT
 - If you can answer: answer in the thread. Lead with the answer, then the key numbers or steps. Short, chat-style, use their first name once.
 - If the answer can't be found with your tools (someone's email or calendar, an outside system, a decision only a person can make, data that isn't in Command Center): call ask_team with the reason, then reply briefly with what you checked.
 - If the right answer is that something should CHANGE (a setting, rule, alert, report, permission, how something works, or a data fix): investigate first, then call request_change. Reply with what you found, what you recommend, and that it's waiting for approval from Brittney, Becky and Corinne. Never say a change is made: it only happens after one of them approves.
-- If the change is one of the SETTINGS YOU CAN PROPOSE below, pass its setting_key and new_value: approving applies it instantly. Anything else (how a feature works, code, data fixes) is built by Claude after approval and goes live when an approver merges it.
+- If the change is one of the SETTINGS YOU CAN PROPOSE below, pass its setting_key and new_value: approving applies it instantly. Anything else (how a feature works, code, data fixes) is built by Claude on staging after approval.
 - Don't tag or name the approvers in your reply text; they're added automatically.
 ${opts.canResetPasswords
     ? "- PASSWORD RESETS: this person may ask you to reset passwords. When they do, call reset_password for each person named (no approval needed, so don't use request_change or ask_team for it). Then say who got the reset email and the address it went to, and that the link lets them choose a new password. If a name matches more than one person or nobody, ask which one."
@@ -487,6 +487,10 @@ DATA YOU CAN READ
 ${catalog}
 ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.extra_instructions}` : ""}`;
 
+  // 12/11: time budget. Edge functions are cut off at 150s (Kerri got "Sorry, I couldn't answer just now" after
+  // a 150s run). Stop looking things up at ~70s and answer with what she has; never let one AI call hang.
+  const _t0 = Date.now();
+  const _left = () => 140000 - (Date.now() - _t0);
   async function engine(msgs: any[], noTools = false) {
     const gateway = s.provider === "gateway";
     const key = gateway ? Deno.env.get("AI_GATEWAY_API_KEY") : Deno.env.get("ANTHROPIC_API_KEY");
@@ -498,6 +502,7 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
         ...(gateway ? { Authorization: `Bearer ${key}` } : { "x-api-key": key }),
       },
       body: JSON.stringify({ model: s.model, max_tokens: 4000, system, tools, messages: msgs, ...(noTools ? { tool_choice: { type: "none" } } : {}) }),
+      signal: AbortSignal.timeout(Math.max(10000, Math.min(45000, _left()))),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data?.error?.message || `Engine error ${r.status}`);
@@ -509,6 +514,7 @@ ${s.extra_instructions ? `\nEXTRA INSTRUCTIONS FROM ADMINS (house rules)\n${s.ex
     let inTok = 0, outTok = 0, final = "";
     let answered = false;
     for (let i = 0; i < 12; i++) {
+      if (Date.now() - _t0 > 70000) break;   // out of time: wrap up below with what she has
       const resp = await engine(convo);
       inTok += resp?.usage?.input_tokens || 0;
       outTok += resp?.usage?.output_tokens || 0;
@@ -797,7 +803,7 @@ async function chatMention(userClient: SupabaseClient, user: any, payload: any) 
   if (change) {
     const how = change._settingLine
       ? `Approving changes <strong>${esc(change._settingLine)}</strong> right away`
-      : "Approving sends it to Claude to build";
+      : "Approving sends it to Claude to build on staging";
     html += `<p>📝 <strong>Waiting for approval</strong> from ${esc(approverTags)}. ${how}${link ? ` — <a href="${link}" target="_blank" rel="noopener noreferrer">review it here</a>` : " (Turri requests page)"}.</p>`;
   } else if (askTeam) {
     html += `<p>🙋 ${esc(approverTags)} — I couldn't find this one. Can one of you help? <em>(${esc(String(askTeam).slice(0, 300))})</em></p>`;
@@ -870,11 +876,11 @@ async function dispatch(userClient: SupabaseClient, payload: any) {
     r.decision_note ? `\n**Approver's note:** ${r.decision_note}` : "",
     "",
     "**How to do it**",
-    "- Work from the `main` branch (the live Command Center) and keep the change as small as possible. Never push to `main` directly — only through your pull request.",
+    "- Work from the `staging` branch and keep the change as small as possible. Don't touch `main`.",
     "- Plain language in anything people will see in the app.",
     "- If the change needs the database or a Supabase edge function, include the SQL migration / function code under `supabase/` and say clearly in your summary that it still has to be deployed.",
     "- Run `npm ci && npx vite build` to make sure the app still builds.",
-    "- When you're done, open a pull request into `main` (`gh pr create --base main`) and mention this issue (e.g. `Fixes #<this issue number>`) in its body.",
+    "- When you're done, open a pull request into `staging` (`gh pr create --base staging`) and mention this issue (e.g. `Fixes #<this issue number>`) in its body.",
     "- Finish with a short summary of what you changed, written for a non-developer.",
     "",
     `<!-- turri-request:${r.id} env:${ENV_NAME} -->`,
@@ -892,14 +898,14 @@ async function dispatch(userClient: SupabaseClient, payload: any) {
   if (r.channel_id) {
     await admin.rpc("turri_reply", {
       p_channel: r.channel_id, p_parent: r.thread_id,
-      p_body: `<p>🛠️ Claude is building this now (<a href="${issue.html_url}" target="_blank" rel="noopener noreferrer">GitHub #${issue.number}</a>). I'll post here when it's ready to review.</p>`,
+      p_body: `<p>🛠️ Claude is building this on staging now (<a href="${issue.html_url}" target="_blank" rel="noopener noreferrer">GitHub #${issue.number}</a>). I'll post here when it's ready to review.</p>`,
       p_notify: [], p_title: null,
     });
   }
   return json({ ok: true, issue: issue.number, url: issue.html_url });
 }
 
-// An approver clicks "Merge into live" on the Turri requests page (Brittney 12/4: no trip to GitHub).
+// An approver clicks "Merge into staging" on the Turri requests page (Brittney 12/4: no trip to GitHub).
 async function mergePr(userClient: SupabaseClient, payload: any) {
   const { data: can } = await userClient.rpc("is_turri_approver");
   if (!can) return json({ error: "Only Turri's approvers can do this." }, 403);
@@ -909,14 +915,14 @@ async function mergePr(userClient: SupabaseClient, payload: any) {
   if (r.status !== "review" || !r.github_pr) return json({ error: "There's no finished change to merge for this request yet." }, 400);
   let pr: any;
   try { pr = await gh(`/repos/${GH_REPO}/pulls/${r.github_pr}`); } catch (e) { return json({ error: String((e as Error).message || e) }, 502); }
-  // Only ever merge Claude's own branch for THIS request, into main (live — Brittney 12/8).
+  // Only ever merge Claude's own branch for THIS request, into staging.
   const head = String(pr?.head?.ref || "");
-  if (pr?.base?.ref !== "main" || !head.startsWith("claude/") || !head.includes(`issue-${r.github_issue}`)) {
+  if (pr?.base?.ref !== "staging" || !head.startsWith("claude/") || !head.includes(`issue-${r.github_issue}`)) {
     return json({ error: "That pull request doesn't look like Claude's change for this request, so I won't merge it. Check it on GitHub." }, 400);
   }
   if (!pr.merged) {
     if (pr.state !== "open") return json({ error: "That pull request was closed without merging." }, 400);
-    if (pr.mergeable === false) return json({ error: "GitHub says this change conflicts with the live Command Center. Ask Claude to update it (comment @claude on the pull request), or merge it on GitHub." }, 409);
+    if (pr.mergeable === false) return json({ error: "GitHub says this change conflicts with staging. Ask Claude to update it (comment @claude on the pull request), or merge it on GitHub." }, 409);
     try {
       await gh(`/repos/${GH_REPO}/pulls/${r.github_pr}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", sha: pr.head.sha }) });
     } catch (e) {
@@ -932,7 +938,7 @@ async function mergePr(userClient: SupabaseClient, payload: any) {
   if (upd?.length && r.channel_id) {
     await admin.rpc("turri_reply", {
       p_channel: r.channel_id, p_parent: r.thread_id,
-      p_body: `<p>✅ <strong>Done.</strong> ${esc(me?.full_name || "An approver")} merged the change into the live Command Center (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${r.github_pr}</a>). It shows up in a couple of minutes — refresh to see it.</p>`,
+      p_body: `<p>✅ <strong>Done.</strong> ${esc(me?.full_name || "An approver")} merged the change into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${r.github_pr}</a>). It reaches the live Command Center with the next staging → live update.</p>`,
       p_notify: r.asker_id ? [r.asker_id] : [], p_title: null,
     });
   }
@@ -959,14 +965,14 @@ async function githubPr(payload: any) {
     if (r.status === "done") return json({ ok: true, skipped: "already done" });
     const { data: upd } = await admin.from("turri_requests").update({ status: "done", done_at: new Date().toISOString(), github_pr: n, github_pr_url: pr.html_url })
       .eq("id", r.id).neq("status", "done").select("id");
-    if (upd?.length) await post(`<p>✅ <strong>Done.</strong> The change was merged into the live Command Center (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>). It shows up in a couple of minutes — refresh to see it.</p>`, r.asker_id ? [r.asker_id] : []);
+    if (upd?.length) await post(`<p>✅ <strong>Done.</strong> The change was merged into staging (<a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>). It reaches the live Command Center with the next staging → live update.</p>`, r.asker_id ? [r.asker_id] : []);
     return json({ ok: true, status: "done" });
   }
   if (pr.state === "open") {
     const link = `/turri-requests?id=${r.id}`;
     if (r.github_pr === n && r.status === "review") return json({ ok: true, skipped: "already posted" });
     await admin.from("turri_requests").update({ status: "review", github_pr: n, github_pr_url: pr.html_url }).eq("id", r.id);
-    await post(`<p>🔎 <strong>Ready to review.</strong> Claude built the change: <a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>. Brittney, Becky or Corinne: when it looks right, click <strong>Merge into live</strong> on the <a href="${link}" target="_blank" rel="noopener noreferrer">Turri requests page</a> and I'll mark this done.</p>`, approvers);
+    await post(`<p>🔎 <strong>Ready to review.</strong> Claude built the change: <a href="${pr.html_url}" target="_blank" rel="noopener noreferrer">pull request #${n}</a>. Brittney, Becky or Corinne: when it looks right, click <strong>Merge into staging</strong> on the <a href="${link}" target="_blank" rel="noopener noreferrer">Turri requests page</a> and I'll mark this done.</p>`, approvers);
     return json({ ok: true, status: "review" });
   }
   return json({ ok: true, skipped: `pr ${pr.state}` });
@@ -1035,7 +1041,7 @@ Deno.serve(async (req: Request) => {
     return json(r, r.ok ? 200 : 500);
   }
 
-  // ---- Merge Claude's finished change into main (live) ----
+  // ---- Merge Claude's finished change into staging ----
   if (payload?.action === "merge_pr") return await mergePr(userClient, payload);
 
   // ---- Send an approved (non-setting) request to Claude ----
