@@ -260,22 +260,51 @@ export default function CsrPhone({ accent = '#14302A' }) {
       ) : onCall ? (
         callRow(<Dialer embedded />)
       ) : (
-        <div style={{ ...S.center, marginTop: 28, display: 'grid', gap: 16 }}>
-          {(d.queue_campaigns || 0) > 0 ? <Dialer embedded /> : (
-            <div style={{ ...S.card, textAlign: 'center', padding: '32px 24px' }}>
-              <div style={S.eyebrow}>Next call</div>
-              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 12 }}>{st === 'ready' ? (voice?.registered ? 'Waiting for your next call…' : 'Connecting your phone…') : "You're not Ready"}</div>
-              <div style={{ fontSize: 15, marginTop: 8, color: 'light-dark(#56605B, #b3c1c7)' }}>{st === 'ready' ? 'Calls connect here on their own.' : 'Click Ready at the top to start taking calls.'}</div>
+        <div style={{ marginTop: 20, display: 'grid', gap: 16 }}>
+          {(d.queue_campaigns || 0) > 0 ? <Dialer embedded /> : null}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' }}>
+            {(d.queue_campaigns || 0) > 0 ? null : (
+              <div style={{ ...S.card, flex: '2 1 520px', minHeight: 240, alignItems: 'center', justifyContent: 'center', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={S.eyebrow}>Next call</div>
+                <span aria-hidden="true" style={{ width: 64, height: 64, borderRadius: 999, display: 'grid', placeItems: 'center', background: st === 'ready' ? 'light-dark(#E3F4EC, #133920)' : 'light-dark(#f1f5f9, #1b2327)', boxShadow: st === 'ready' ? '0 0 0 10px rgba(31,157,99,.10), 0 0 0 22px rgba(31,157,99,.05)' : 'none' }}>
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={st === 'ready' ? '#1F9D63' : '#94a3b8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
+                </span>
+                <div style={{ fontSize: 24, fontWeight: 800 }}>{st === 'ready' ? (voice?.registered ? 'Waiting for your next call…' : 'Connecting your phone…') : "You're not Ready"}</div>
+                <div style={{ fontSize: 15, color: 'light-dark(#245866, #b3c1c7)' }}>{st === 'ready' ? 'Calls connect here on their own.' : 'Click Ready at the top to start taking calls.'}</div>
+              </div>
+            )}
+            <div style={{ ...S.card, flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={S.eyebrow}>Today</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+                {tiles.map(([l, v]) => (
+                  <div key={l} style={{ background: 'light-dark(#f4f7f8, #1b2327)', borderRadius: 10, padding: '12px 14px' }}>
+                    <div style={{ fontSize: 12.5, color: 'light-dark(#245866, #9fb4bb)' }}>{l}</div>
+                    <div style={{ fontSize: 26, fontWeight: 800 }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          {d.manual && !d.inbound_only && (
+            <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+              <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={S.eyebrow}>Make a call</div>
+                <label style={S.lbl}>Phone number
+                  <input style={{ ...S.input, fontSize: 20, fontWeight: 700, letterSpacing: '.02em' }} inputMode="tel" value={num} onChange={e => setNum(e.target.value)} placeholder="(555) 555-0100" />
+                </label>
+                <label style={S.lbl}>Customer name (optional)
+                  <input style={S.input} value={name} onChange={e => setName(e.target.value)} />
+                </label>
+                <button disabled={busy || String(num).replace(/\D/g, '').length < 10} onClick={dial} style={{ ...S.btn, minHeight: 48, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, fontSize: 15 }}>Call</button>
+              </div>
+              <div style={{ flex: '0 1 240px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map(k => (
+                  <button key={k} type="button" onClick={() => setNum(v => (v + k).slice(0, 20))} style={{ ...S.btn, minHeight: 52, fontSize: 20, fontWeight: 700, background: 'light-dark(#f4f7f8, #1b2327)', borderColor: 'transparent' }}>{k}</button>
+                ))}
+                <button type="button" onClick={() => setNum(v => v.slice(0, -1))} style={{ ...S.btn, gridColumn: '1 / -1', minHeight: 40 }}>⌫ Delete</button>
+              </div>
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-            {tiles.map(([l, v]) => (
-              <div key={l} style={{ ...S.card, textAlign: 'center', padding: 14 }}>
-                <div style={{ fontSize: 26, fontWeight: 800 }}>{v}</div>
-                <div style={{ fontSize: 13, color: 'light-dark(#56605B, #9fb4bb)' }}>{l}</div>
-              </div>
-            ))}
-          </div>
           {d.inbound_only && <div style={{ fontSize: 13, color: 'light-dark(#56605B, #9fb4bb)', textAlign: 'center' }}>Your manager has you on incoming calls only right now.</div>}
           <CardExport />
         </div>
@@ -299,25 +328,28 @@ function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent }) {
   const [reason, setReason] = useState('Break')
   const st = d.status?.state || 'offline'
   const brands = [...new Set((d.lines || []).map(l => String(l.name || '').split(/\s+[—·-]\s+/)[0]).filter(Boolean))]
-  const bar = { display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', background: accent, color: '#fff', borderRadius: 14, padding: '12px 16px' }
-  const ghost = { background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.35)', borderRadius: 10, padding: '0 14px', minHeight: 44, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
+  // 12/11 restyle (Becky): the films' look — page title, a status pill and plain buttons. Same controls as before.
   return (
-    <div style={bar}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 999, fontWeight: 800, fontSize: 15, background: st === 'ready' ? '#2F7D5B' : 'rgba(255,255,255,0.16)' }}>
-        <span style={{ width: 10, height: 10, borderRadius: 999, background: st === 'ready' ? '#B8F5D0' : look.color }} />
-        {look.label}{st === 'not_ready' && d.status?.reason ? ` · ${d.status.reason}` : ''}{loggedIn ? ` · ${since >= 3600 ? hhmm(since) : mmss(since)}` : ''}
-      </span>
-      <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.78)' }}>{d.me?.name || ''}{brands.length ? ` · ${brands.join(', ')}` : d.me?.brand ? ` · ${d.me.brand}` : ''}</span>
-      <span style={{ flex: 1 }} />
-      {loggedIn && (<>
-        {st !== 'ready' && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...ghost, background: '#2F7D5B', borderColor: '#2F7D5B', fontWeight: 800 }}>Ready</button>}
-        {st === 'ready' && (<>
-          <label style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }} htmlFor="csr-break">Reason</label>
-          <select id="csr-break" value={reason} onChange={e => setReason(e.target.value)} style={{ ...ghost, paddingRight: 8 }}>{REASONS.map(r => <option key={r} style={{ color: '#1C2421' }}>{r}</option>)}</select>
-          <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'not_ready', p_reason: reason })} style={ghost}>Take a break</button>
-        </>)}
-        <button disabled={busy} onClick={() => { if (window.confirm('Log out for the day? Calls will stop coming to you.')) act('csr_day_end') }} style={{ ...ghost, border: 'none', color: 'rgba(255,255,255,0.75)' }}>Log out</button>
-      </>)}
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
+        <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: '-.02em' }}>My phone</h1>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 13px', borderRadius: 999, fontWeight: 700, fontSize: 13, background: look.bg, color: look.color }}>
+          <span style={{ width: 8, height: 8, borderRadius: 999, background: look.color }} />
+          {look.label}{st === 'not_ready' && d.status?.reason ? ` · ${d.status.reason}` : ''}{loggedIn ? ` · ${since >= 3600 ? hhmm(since) : mmss(since)}` : ''}
+        </span>
+        <span style={{ fontSize: 14, color: 'light-dark(#245866, #9fb4bb)' }}>{d.me?.name || ''}{brands.length ? ` · ${brands.join(', ')}` : d.me?.brand ? ` · ${d.me.brand}` : ''}</span>
+      </div>
+      {loggedIn && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {st !== 'ready' && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...S.btn, minHeight: 44, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, padding: '0 20px' }}>Ready</button>}
+          {st === 'ready' && (<>
+            <label style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }} htmlFor="csr-break">Reason</label>
+            <select id="csr-break" value={reason} onChange={e => setReason(e.target.value)} style={{ ...S.btn, minHeight: 44, paddingRight: 8 }}>{REASONS.map(r => <option key={r}>{r}</option>)}</select>
+            <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'not_ready', p_reason: reason })} style={{ ...S.btn, minHeight: 44 }}>Take a break</button>
+          </>)}
+          <button disabled={busy} onClick={() => { if (window.confirm('Log out for the day? Calls will stop coming to you.')) act('csr_day_end') }} style={{ ...S.btn, minHeight: 44, border: '1px solid transparent', background: 'transparent', color: 'light-dark(#245866, #9fb4bb)' }}>Log out</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -442,18 +474,18 @@ function AiHistory({ h }) {
 
 const S = {
   center: { width: '100%', maxWidth: 760, marginLeft: 'auto', marginRight: 'auto' },
-  eyebrow: { fontSize: 13, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'light-dark(#56605B, #b3c1c7)' },
-  wrap: { maxWidth: 1180, margin: '0 auto', padding: '16px 16px 8px' },
-  card: { background: 'light-dark(#fff, #161d21)', border: '1px solid light-dark(#e2e8f0, #2a3439)', borderRadius: 14, padding: 16 },
+  eyebrow: { fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'light-dark(#245866, #9fb4bb)' },
+  wrap: { maxWidth: 1180, margin: '0 auto', padding: '24px 24px 8px' },
+  card: { background: 'light-dark(#fff, #161d21)', border: '1px solid light-dark(#dfe6e9, #2a3439)', borderRadius: 14, padding: 18, boxShadow: '0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05)' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, marginTop: 12 },
-  h: { fontWeight: 800, fontSize: 15, marginBottom: 10 },
+  h: { fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'light-dark(#245866, #9fb4bb)', marginBottom: 12 },
   mut: { fontSize: 12.5, color: 'light-dark(#64748b, #9fb4bb)', margin: 0 },
   lbl: { display: 'block', fontSize: 12.5, fontWeight: 600, color: 'light-dark(#334155, #b3c1c7)', marginBottom: 8 },
   input: { display: 'block', width: '100%', marginTop: 4, padding: '9px 11px', border: '1px solid light-dark(#cbd5e1, #3a464c)', borderRadius: 9, fontSize: 15, fontFamily: 'inherit', boxSizing: 'border-box' },
   pad: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '6px 0 10px' },
   key: { padding: '10px 0', fontSize: 18, fontWeight: 700, borderRadius: 10, border: '1px solid light-dark(#e2e8f0, #2a3439)', background: 'light-dark(#f8fafc, #161d21)', cursor: 'pointer' },
-  big: { padding: '12px 22px', fontSize: 16, fontWeight: 800, color: '#fff', border: 'none', borderRadius: 11, cursor: 'pointer' },
-  btn: { padding: '8px 14px', fontSize: 13.5, fontWeight: 700, border: '1px solid light-dark(#cbd5e1, #3a464c)', borderRadius: 9, background: 'light-dark(#fff, #161d21)', cursor: 'pointer' },
+  big: { padding: '0 24px', minHeight: 48, fontSize: 16, fontWeight: 800, color: '#fff', border: 'none', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit' },
+  btn: { padding: '0 14px', minHeight: 40, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 13.5, fontWeight: 600, color: 'inherit', border: '1px solid light-dark(#dfe6e9, #3a464c)', borderRadius: 10, background: 'light-dark(#fff, #161d21)', cursor: 'pointer', fontFamily: 'inherit' },
   pill: { display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 999, fontWeight: 800, fontSize: 14 },
   dot: { width: 9, height: 9, borderRadius: 999, display: 'inline-block' },
   stats: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 },
