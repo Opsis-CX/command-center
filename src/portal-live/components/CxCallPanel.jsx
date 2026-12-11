@@ -191,7 +191,7 @@ export default function CxCallPanel({ inline = false } = {}) {
   }
 
   return (
-    <aside style={inline ? { ...S.panel, position: 'static', top: 'auto', right: 'auto', bottom: 'auto', zIndex: 'auto', width: '100%', maxWidth: 'none', boxShadow: 'none', overflowY: 'visible' } : S.panel} aria-label="Live call">
+    <aside style={inline ? { ...S.panel, position: 'static', top: 'auto', right: 'auto', bottom: 'auto', zIndex: 'auto', width: '100%', maxWidth: 'none', boxShadow: '0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05)', overflowY: 'visible' } : S.panel} aria-label="Live call">
       <div style={S.head}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, opacity: 0.8, textTransform: 'uppercase', letterSpacing: 0.6 }}>{liveNow ? (i.status === 'held' ? 'On hold' : 'Live call') : 'Call ended'} · {i.direction === 'in' ? 'Inbound' : 'Outbound'}</div>
@@ -631,31 +631,31 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
 }
 
 const S = {
-  panel: { position: 'fixed', top: 72, right: 16, bottom: 16, zIndex: 999, width: 380, maxWidth: 'calc(100vw - 32px)', overflowY: 'auto', background: 'light-dark(#fff, #161d21)', color: 'light-dark(#0f172a, #e8eef0)', borderRadius: 16, border: '1px solid rgba(20,48,42,0.15)', boxShadow: '0 16px 48px rgba(0,0,0,0.22)', fontFamily: 'inherit' },
+  panel: { position: 'fixed', top: 72, right: 16, bottom: 16, zIndex: 999, width: 380, maxWidth: 'calc(100vw - 32px)', overflowY: 'auto', background: 'light-dark(#fff, #161d21)', color: 'light-dark(#0f172a, #e8eef0)', borderRadius: 14, border: '1px solid light-dark(#dfe6e9, #2a3439)', boxShadow: '0 16px 48px rgba(0,0,0,0.22)', fontFamily: 'inherit' },
   head: { display: 'flex', justifyContent: 'space-between', gap: 10, padding: '12px 14px', background: G, color: '#fff', borderRadius: '16px 16px 0 0' },
   min: { background: 'transparent', border: 'none', color: '#fff', fontSize: 20, cursor: 'pointer', padding: '0 4px', opacity: 0.85 },
   tab: { position: 'fixed', top: 72, right: 16, zIndex: 999, color: '#fff', border: 'none', borderRadius: 999, padding: '8px 14px', fontWeight: 700, fontSize: 13, cursor: 'pointer', boxShadow: '0 6px 20px rgba(0,0,0,0.25)' },
-  badges: { display: 'flex', flexWrap: 'wrap', gap: 6, padding: '8px 14px 0' },
-  badge: { fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'light-dark(#E6F0EA, #222c31)', color: GT },
+  badges: { display: 'flex', flexWrap: 'wrap', gap: 6, padding: '12px 16px 0' },
+  badge: { fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'light-dark(#E6F0EA, #222c31)', color: GT },
   badgeBtn: { fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'light-dark(#fff, #161d21)', color: GT, border: `1px dashed ${GT}`, cursor: 'pointer' },
-  controls: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, padding: '8px 14px' },
-  ctl: { padding: '7px 2px', fontSize: 12, whiteSpace: 'nowrap', fontWeight: 700, borderRadius: 10, border: '1px solid rgba(100,116,139,0.35)', background: 'light-dark(#fff, #161d21)', color: 'light-dark(#0f172a, #e8eef0)', cursor: 'pointer' },
-  pending: { margin: '0 14px 8px', padding: 10, borderRadius: 10, background: 'light-dark(#f8fafc, #161d21)', border: '1px solid light-dark(#e2e8f0, #2a3439)', fontSize: 13, display: 'grid', gap: 6 },
-  xfer: { margin: '0 14px 8px', padding: 10, borderRadius: 10, background: 'light-dark(#f8fafc, #161d21)', border: '1px solid light-dark(#e2e8f0, #2a3439)' },
+  controls: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, padding: '12px 16px' },
+  ctl: { padding: '0 4px', minHeight: 44, fontSize: 12.5, whiteSpace: 'nowrap', fontWeight: 600, borderRadius: 10, border: '1px solid light-dark(#dfe6e9, #3a464c)', background: 'light-dark(#fff, #161d21)', color: 'light-dark(#0d1518, #e8eef0)', cursor: 'pointer', fontFamily: 'inherit' },
+  pending: { margin: '0 16px 10px', padding: 12, borderRadius: 10, background: 'light-dark(#f4f7f8, #161d21)', border: '1px solid light-dark(#dfe6e9, #2a3439)', fontSize: 13, display: 'grid', gap: 6 },
+  xfer: { margin: '0 16px 10px', padding: 12, borderRadius: 10, background: 'light-dark(#f4f7f8, #161d21)', border: '1px solid light-dark(#dfe6e9, #2a3439)' },
   alert: { margin: '0 14px 8px', padding: '8px 10px', borderRadius: 10, background: 'light-dark(#fff7ed, #392813)', color: 'light-dark(#9a3412, #e56f48)', fontSize: 13, fontWeight: 600, border: '1px solid light-dark(#fed7aa, #64492b)' },
   note: { margin: '0 14px 8px', fontSize: 12.5 },
-  tabs: { display: 'flex', gap: 4, padding: '0 14px', borderBottom: '1px solid light-dark(#e2e8f0, #2a3439)' },
-  tabBtn: { padding: '8px 10px', fontSize: 12.5, fontWeight: 700, border: 'none', background: 'transparent', color: 'light-dark(#64748b, #9fb4bb)', cursor: 'pointer', borderBottom: '2px solid transparent' },
-  tabOn: { color: GT, borderBottom: `2px solid ${GT}` },
-  body: { padding: 14 },
-  cap: { fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.6, color: 'light-dark(#64748b, #9fb4bb)', marginBottom: 4 },
-  next: { padding: 10, borderRadius: 12, background: 'light-dark(#E6F0EA, #222c31)', color: GT, fontWeight: 700, fontSize: 14, lineHeight: 1.4 },
-  say: { padding: 10, borderRadius: 12, background: 'light-dark(#f8fafc, #161d21)', border: '1px solid light-dark(#e2e8f0, #2a3439)', fontSize: 13.5, lineHeight: 1.45 },
+  tabs: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr', gap: 2, margin: '4px 16px 0', padding: 3, borderRadius: 10, background: 'light-dark(#f4f7f8, #1b2327)' },
+  tabBtn: { padding: '8px 6px', fontSize: 13, fontWeight: 600, border: 'none', borderRadius: 8, background: 'transparent', color: 'light-dark(#245866, #9fb4bb)', cursor: 'pointer', fontFamily: 'inherit' },
+  tabOn: { color: GT, fontWeight: 700, background: 'light-dark(#fff, #161d21)', boxShadow: '0 1px 3px rgba(0,0,0,.08)' },
+  body: { padding: 16 },
+  cap: { fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.12em', color: 'light-dark(#245866, #9fb4bb)', marginBottom: 6 },
+  next: { padding: '12px 14px', borderRadius: 12, background: 'light-dark(#E6F0EA, #222c31)', color: GT, fontWeight: 700, fontSize: 14.5, lineHeight: 1.45 },
+  say: { padding: '12px 14px', borderRadius: 12, background: 'light-dark(#f4f7f8, #161d21)', border: '1px solid light-dark(#dfe6e9, #2a3439)', fontSize: 14, lineHeight: 1.5 },
   chip: { fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'light-dark(#f1f5f9, #1b2327)', color: 'light-dark(#334155, #b3c1c7)' },
   empty: { fontSize: 13, color: 'light-dark(#64748b, #9fb4bb)', padding: '6px 0' },
   bubble: { maxWidth: '85%', padding: '6px 10px', borderRadius: 12, fontSize: 13, lineHeight: 1.4 },
-  box: { padding: 8, borderRadius: 10, background: 'light-dark(#f8fafc, #161d21)', border: '1px solid light-dark(#e2e8f0, #2a3439)' },
-  small: { padding: '5px 10px', fontSize: 12, fontWeight: 700, borderRadius: 8, border: '1px solid rgba(100,116,139,0.35)', background: 'light-dark(#fff, #161d21)', cursor: 'pointer', color: 'light-dark(#0f172a, #e8eef0)' },
+  box: { padding: 10, borderRadius: 10, background: 'light-dark(#f4f7f8, #161d21)', border: '1px solid light-dark(#dfe6e9, #2a3439)' },
+  small: { padding: '0 12px', minHeight: 34, fontSize: 12.5, fontWeight: 600, borderRadius: 8, border: '1px solid light-dark(#dfe6e9, #3a464c)', background: 'light-dark(#fff, #161d21)', cursor: 'pointer', color: 'light-dark(#0d1518, #e8eef0)', fontFamily: 'inherit' },
   input: { width: '100%', boxSizing: 'border-box', padding: '7px 9px', fontSize: 13, borderRadius: 8, border: '1px solid light-dark(#cbd5e1, #3a464c)' },
   row: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '7px 8px', fontSize: 13, border: 'none', borderBottom: '1px solid light-dark(#eef2f7, #2a3439)', background: 'transparent', cursor: 'pointer', textAlign: 'left', color: 'light-dark(#0f172a, #e8eef0)' },
 }
