@@ -94,6 +94,20 @@ export default function CxCallPanel({ inline = false } = {}) {
     const t = setInterval(load, ended ? 6000 : 2000)
     return () => clearInterval(t)
   }, [iid, load, ended])
+  // 12/11 (Becky, Kellee test call): rebuttals are also saved with the call, so they pop from the 2s poll when the
+  // live push channel doesn't get through
+  const seenReb = useRef(0)
+  useEffect(() => {
+    const r = [...(live?.assist || [])].reverse().find(a => a.kind === 'rebuttal')
+    if (!r || r.id <= seenReb.current) return
+    seenReb.current = r.id
+    if (r.at && Date.now() - new Date(r.at).getTime() > 60000) return
+    setRebuttal(x => {
+      if (x && x.q === r.payload?.q) return x
+      window.dispatchEvent(new CustomEvent('cx-rebuttal', { detail: r.payload }))
+      return { ...r.payload, at: Date.now() }
+    })
+  }, [live])
   useEffect(() => { if (!rebuttal) return; const t = setTimeout(() => setRebuttal(r => (r && r.at === rebuttal.at ? null : r)), 60000); return () => clearTimeout(t) }, [rebuttal])
   // live push channel
   useEffect(() => {
@@ -111,7 +125,7 @@ export default function CxCallPanel({ inline = false } = {}) {
         .on('broadcast', { event: 'assist_partial' }, ({ payload }) => setStreaming(payload))
         .on('broadcast', { event: 'assist' }, ({ payload }) => { setPushed(payload); setStreaming(null) })
         .on('broadcast', { event: 'at_risk' }, ({ payload }) => setRisk(payload))
-        .on('broadcast', { event: 'rebuttal' }, ({ payload }) => { setRebuttal({ ...payload, at: Date.now() }); window.dispatchEvent(new CustomEvent('cx-rebuttal', { detail: payload })) })
+        .on('broadcast', { event: 'rebuttal' }, ({ payload }) => { setRebuttal(x => { if (x && x.q === payload?.q) return x; window.dispatchEvent(new CustomEvent('cx-rebuttal', { detail: payload })); return { ...payload, at: Date.now() } }) })
         .on('broadcast', { event: 'alert' }, () => load())
         .on('broadcast', { event: 'wrap' }, () => load())
         .on('broadcast', { event: 'details' }, ({ payload }) => setDetails(d => ({ ...(d || {}), ...payload })))
