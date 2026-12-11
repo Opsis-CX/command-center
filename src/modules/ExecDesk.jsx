@@ -305,7 +305,7 @@ function Today({ d, tz, setTab, canManage, reload, execView }) {
           <H info="The newest open Urgent, Decision and Needs-action emails. Open the Inbox for everything." right={<button className="btn btn-ghost" onClick={() => setTab('inbox')}>Inbox →</button>}>Inbox needs</H>
           {x.open.filter(e => ['urgent', 'decision', 'needs_action'].includes(e.triage)).slice(0, 6).map(e => (
             <Row key={e.id} onClick={() => setTab('inbox')}>
-              <Tag color={TRIAGE[e.triage].color}>{TRIAGE[e.triage].label}</Tag>
+              <span style={{ flex: '0 0 112px', width: 112 }}><Tag color={TRIAGE[e.triage].color}>{TRIAGE[e.triage].label}</Tag></span>
               <div style={{ minWidth: 0, flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.subject}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{e.from_name} · {e.inbox} · {ago(e.received_at)}</div></div>
             </Row>
           ))}

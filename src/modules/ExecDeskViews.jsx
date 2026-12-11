@@ -298,7 +298,7 @@ function TodayHome({ d, tz, setTab, canManage, reload, execView }) {
           {canManage && <div className="card">
             <H info="Open emails in every connected inbox that someone needs to act on — already answered, read-and-handled and past items are left out." right={<button className="btn btn-ghost" onClick={() => setTab('inbox')}>Inbox →</button>}>For the team · {team} email{team === 1 ? '' : 's'} to handle</H>
             {d.emails.filter(e => needsAttention(d, e)).slice(0, 5).map(e => <Row key={e.id} onClick={() => setTab('inbox', { mail: e.id })}>
-              <Tag color={TRIAGE[e.triage]?.color || '#94a3b8'}>{TRIAGE[e.triage]?.label}</Tag>
+              <span style={{ flex: '0 0 112px', width: 112 }}><Tag color={TRIAGE[e.triage]?.color || '#94a3b8'}>{TRIAGE[e.triage]?.label}</Tag></span>
               <div style={{ minWidth: 0, flex: 1 }}><div style={{ fontWeight: e.is_read ? 500 : 700, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.subject}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{e.from_name} · {e.inbox} · {ago(e.received_at)}</div></div>
             </Row>)}
             {!team && <Empty>Inbox is clear. 🎉</Empty>}
