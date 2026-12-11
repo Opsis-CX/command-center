@@ -346,6 +346,9 @@ export function formatRole(raw) {
 // Pages this person can open (filled in by the sidebar on every render).
 let _navIndex = []
 export const getNavIndex = () => _navIndex
+// 12/11 (Brittney): pages this person can NOT open, so search can say "No access" instead of "No results".
+let _blockedIndex = []
+export const getBlockedIndex = () => _blockedIndex
 
 // Page → permission keys when the new roles system is on (moved to module scope 11/27 so Admin settings can use it).
 export const NEW_PAGE_PERMS = {
@@ -485,6 +488,14 @@ export default function Sidebar({ open, onNavigate }) {
   _navIndex = NAV.flatMap(grp => (grp.items || []).flatMap(item => item.type === 'link'
     ? [item, ...(item.subs || [])].filter(x => permOk(x.perm, x.to)).map(x => ({ label: x.label, to: x.to, ic: x.ic, group: grp.group || '' }))
     : (item.children || []).filter(c => permOk(c.perm, c.to)).map(c => ({ label: c.label, to: c.to, ic: c.ic || item.ic, group: item.label }))))
+  {
+    const okLabels = new Set(_navIndex.map(x => x.label.toLowerCase()))
+    const seen = new Set()
+    _blockedIndex = NAV.flatMap(grp => (grp.items || []).flatMap(item => item.type === 'link'
+      ? [item, ...(item.subs || [])].filter(x => !permOk(x.perm, x.to)).map(x => ({ label: x.label, to: x.to }))
+      : (item.children || []).filter(c => !permOk(c.perm, c.to)).map(c => ({ label: c.label, to: c.to }))))
+      .filter(x => x.label && !okLabels.has(x.label.toLowerCase()) && !seen.has(x.label.toLowerCase()) && seen.add(x.label.toLowerCase()))
+  }
   // Render one nav item (link or collapsible section).
   const renderItem = (item) => {
     // --- single top-level link ---

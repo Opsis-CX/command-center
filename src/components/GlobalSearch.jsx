@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { getNavIndex } from './Sidebar'
+import { getNavIndex, getBlockedIndex } from './Sidebar'
 import { useAuth } from '../lib/auth'
 import { canAny } from '../lib/permissions'
 
@@ -101,7 +101,10 @@ function SearchPalette({ onClose }) {
       .filter(p => !t || p.label.toLowerCase().includes(t.toLowerCase()) || (p.group || '').toLowerCase().includes(t.toLowerCase()))
       .slice(0, t ? 6 : 8)
       .map(p => ({ ic: p.ic || '📄', title: p.label, sub: p.group ? `Page · ${p.group}` : 'Page', to: p.to }))
-    if (t.length < 2) { setGroups(pages.length ? [{ title: t ? 'Pages' : 'Jump to a page', items: pages }] : []); setLoading(false); return }
+    // 12/11 (Brittney): a page they can't open shows as "No access" (opens the No access page) instead of "No results".
+    const blocked = t ? getBlockedIndex().filter(p => p.label.toLowerCase().includes(t.toLowerCase())).slice(0, 4)
+      .map(p => ({ ic: '🔒', title: p.label, sub: "No access · you don't have access to this page. Contact an admin if that's wrong.", to: p.to })) : []
+    if (t.length < 2) { const g0 = []; if (pages.length) g0.push({ title: t ? 'Pages' : 'Jump to a page', items: pages }); if (blocked.length) g0.push({ title: 'No access', items: blocked }); setGroups(g0); setLoading(false); return }
     const id = ++reqId.current
     setLoading(true)
     const like = `%${t.replace(/[%_]/g, m => '\\' + m)}%`
@@ -119,6 +122,7 @@ function SearchPalette({ onClose }) {
     if (id !== reqId.current) return   // a newer search started — drop this one
     const out = []
     if (pages.length) out.push({ title: 'Pages', items: pages })
+    if (blocked.length) out.push({ title: 'No access', items: blocked })
     if (people.length) out.push({ title: 'People', items: people.map(p => ({ ic: '👤', title: p.full_name, sub: p.job_title || 'Profile', to: `/profile/${p.id}` })) })
     if (tasks.length) out.push({ title: 'Tasks', items: tasks.map(x => ({ ic: x.status === 'done' ? '✅' : '☑️', title: x.name, sub: `Task${x.due_date ? ' · due ' + when(x.due_date + 'T12:00:00') : ''}${x.status === 'done' ? ' · done' : ''}`, to: `/projects?task=${x.id}` })) })
     if (projects.length) out.push({ title: 'Projects', items: projects.map(x => ({ ic: '📁', title: x.name, sub: 'Project', to: '/projects' })) })
