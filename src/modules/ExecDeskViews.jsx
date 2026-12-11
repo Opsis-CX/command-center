@@ -79,10 +79,13 @@ function layerKeyFor(e, layers) {
 // every dated thing on the desk as one list: {id, title, start, end, allDay, layer, color, zoom, loc, src, raw}
 export function useCalItems(d, extraLayers = true) {
   return useMemo(() => {
-    const layers = d.layers || []
+    // the same shared calendar seen through two connected accounts ("EP - Personal" on his and the assistant's) is one layer
+    const byName = new Map(); const alias = new Map()
+    for (const l of d.layers || []) { const k = l.kind + ':' + l.name.trim().toLowerCase(); if (byName.has(k)) alias.set(l.id, byName.get(k).id); else byName.set(k, l) }
+    const layers = [...byName.values()]
     const pseudo = new Map()
     const items = d.cal.map(e => {
-      const k = layerKeyFor(e, layers)
+      const k0 = layerKeyFor(e, d.layers || []); const k = alias.get(k0) || k0
       if (!layers.some(l => l.id === k) && !pseudo.has(k)) pseudo.set(k, { id: k, name: e.calendar_name || 'Calendar', color: '#64748b', kind: 'google' })
       const L = layers.find(l => l.id === k) || pseudo.get(k)
       return { id: e.id, title: e.title, start: e.start_at, end: e.end_at || e.start_at, allDay: e.all_day, layer: k, color: L?.color || '#64748b', zoom: e.zoom_url, loc: e.location, src: e.source === 'desk' ? 'desk' : 'google', raw: e, calName: L?.name || e.calendar_name }

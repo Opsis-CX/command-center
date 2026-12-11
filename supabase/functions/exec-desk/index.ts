@@ -179,7 +179,7 @@ async function triage(desk: any, items: any[], role = "exec") {
 For each email return JSON: id, triage (urgent | needs_action | fyi | low), reason (max 10 words), kind (travel | receipt | meeting_request | speaking | book | confidential | other),
 expires (YYYY-MM-DD after which this email is no longer useful — e.g. the day after a meeting/event/Zoom it is about, or a deadline; null if it stays useful),
 receipt (if kind=receipt: {vendor, amount (number), date YYYY-MM-DD, category}) else null,
-travel (ONLY for a real booking confirmation from an airline, hotel, car rental, rideshare, train, TripIt or travel agency — with a confirmation number or itinerary: {type: flight|hotel|car|ride|other, vendor, confirmation, start ISO, end ISO or null, from, to, place}) else null. Project-tool notifications (Basecamp, Asana, Slack, calendar invites, church staff email) are NEVER travel.
+travel (ONLY for a real booking confirmation or itinerary from an airline, hotel, car rental, rideshare, train, TripIt or travel agency: {type: flight|hotel|car|ride|other, vendor, confirmation, start ISO, end ISO or null, from, to, place, trip_name (e.g. "Brazil"), international (true/false)}) else null. Project-tool notifications (Basecamp, Asana, Slack, calendar invites, church staff email) are NEVER travel.
 Be strict and sparing:
 - urgent = must be seen by ${desk.exec_name} TODAY and only they can act (a time-sensitive personal ask from a VIP, a same-day change, an emergency). Expect 0–2 per day. Newsletters, notifications, FYIs, invites, staff updates, things already answered and anything over 3 days old are NEVER urgent.
 - needs_action = a real person is waiting on a reply or task.
@@ -190,6 +190,53 @@ Extra rules: ${rules.notes || "none"}. Receipt words: ${(desk.receipt_words || [
 Reply with a JSON array only.`;
   const user = JSON.stringify(items.map((m) => ({ id: m.id, from: m.from, subject: m.subject, date: m.date, snippet: m.snippet, unread: m.unread })));
   try { return jsonFrom(await claude(sys, user, 4000)); } catch { return items.map((m) => ({ id: m.id, triage: "fyi", reason: "Not sorted (AI unavailable)", kind: "other" })); }
+}
+
+// ── Travel: file a booking under its trip, creating the trip when there isn't one yet (Chelsea 12/10: Brazil wasn't showing) ──
+async function saveTravel(desk: any, m: any, tr: any, emailId: string | null) {
+  if (!tr || NOT_TRAVEL.test(m.fromEmail)) return;
+  if (!(tr.confirmation || /tripit|airline|air|hotel|marriott|hilton|hyatt|ihg|delta|united|american|jetblue|southwest|latam|copa|azul|hertz|avis|enterprise|national|uber|lyft|amtrak|expedia|booking|travel/i.test(m.fromEmail + " " + (tr.vendor || "")))) return;
+  const kind = ["flight", "hotel", "car", "ride"].includes(tr.type) ? tr.type : "other";
+  let trip_id: string | null = null;
+  if (tr.start) {
+    const d = String(tr.start).slice(0, 10), e = String(tr.end || tr.start).slice(0, 10);
+    const lo = new Date(new Date(d).getTime() - 2 * 864e5).toISOString().slice(0, 10), hi = new Date(new Date(d).getTime() + 2 * 864e5).toISOString().slice(0, 10);
+    const { data: trips } = await admin.from("exec_trips").select("id, start_date, end_date").eq("desk_id", desk.id).lte("start_date", hi).gte("end_date", lo).limit(1);
+    if (trips?.[0]) {
+      trip_id = trips[0].id;
+      const patch: Record<string, string> = {};
+      if (d < trips[0].start_date) patch.start_date = d;
+      if (e > trips[0].end_date) patch.end_date = e;
+      if (Object.keys(patch).length) await admin.from("exec_trips").update(patch).eq("id", trip_id);
+    } else if (new Date(e).getTime() > Date.now() - 864e5) {
+      const place = tr.trip_name || tr.to || tr.place || "Trip";
+      const { data: nt } = await admin.from("exec_trips").insert({ desk_id: desk.id, title: "Trip to " + place, destination: place, start_date: d, end_date: e < d ? d : e,
+        kind: tr.international ? "international" : "domestic", notes: "Created from a confirmation email" }).select("id").single();
+      trip_id = nt?.id || null;
+    }
+  }
+  await admin.from("exec_trip_items").upsert({ desk_id: desk.id, trip_id, kind, vendor: tr.vendor || m.fromName, confirmation: tr.confirmation || null,
+    start_at: tr.start || null, end_at: tr.end || null, details: { from: tr.from, to: tr.to, place: tr.place }, source_email_id: emailId, gmail_id: m.id },
+    { onConflict: "desk_id,gmail_id,kind" });
+}
+async function travelBackfill(desk: any, conn: any, tok: string) {
+  const q = 'newer_than:120d (from:tripit.com OR from:(delta.com OR united.com OR aa.com OR jetblue.com OR southwest.com OR latam.com OR copaair.com OR voeazul.com.br OR marriott.com OR hilton.com OR hyatt.com OR ihg.com OR expedia.com OR booking.com OR hertz.com OR avis.com OR enterprise.com OR amtrak.com) OR subject:(itinerary OR "flight confirmation" OR "trip confirmation" OR "reservation confirmed" OR "booking confirmation" OR "your trip"))';
+  const ids = (await glistIds(tok, q, 60)).map((m) => m.id);
+  if (!ids.length) return;
+  const { data: have } = await admin.from("exec_trip_items").select("gmail_id").eq("desk_id", desk.id).in("gmail_id", ids);
+  const known = new Set((have || []).map((r: any) => r.gmail_id));
+  const fresh: any[] = [];
+  for (const id of ids.filter((i) => !known.has(i)).slice(0, 25)) {
+    try {
+      const m = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
+      const f = parseFrom(hdr(m, "From")); const b = bodyOf(m.payload);
+      fresh.push({ id, from: `${f.name} <${f.email}>`, fromName: f.name, fromEmail: f.email, subject: hdr(m, "Subject"),
+        snippet: (b.text || htmlToText(b.html) || m.snippet || "").replace(/\s+/g, " ").slice(0, 1500), date: new Date(Number(m.internalDate)).toISOString() });
+    } catch { /* skip */ }
+  }
+  const tri = await triage(desk, fresh, "exec");
+  const byId = new Map(tri.map((t: any) => [t.id, t]));
+  for (const m of fresh) { const t: any = byId.get(m.id); if (t?.travel) await saveTravel(desk, m, t.travel, null); }
 }
 
 async function syncGoogle(desk: any, conn: any) {
@@ -231,19 +278,13 @@ async function syncGoogle(desk: any, conn: any) {
         txn_date: t.receipt.date || m.date.slice(0, 10), category: t.receipt.category || null, gmail_id: m.id, connection_id: conn.id,
         attachment_name: att?.name || null, attachment_id: att?.id || null, status: "to_upload" }, { onConflict: "desk_id,gmail_id" });
     }
-    const tr = t.travel;
-    if (t.kind === "travel" && tr && !NOT_TRAVEL.test(m.fromEmail) && (tr.confirmation || /tripit|airline|air|hotel|marriott|hilton|hyatt|delta|united|american|jetblue|southwest|hertz|avis|enterprise|uber|lyft|amtrak|expedia|booking/i.test(m.fromEmail + " " + (tr.vendor || "")))) {
-      const kind = ["flight", "hotel", "car", "ride"].includes(tr.type) ? tr.type : "other";
-      let trip_id: string | null = null;
-      if (tr.start) {
-        const d = tr.start.slice(0, 10);
-        const { data: trips } = await admin.from("exec_trips").select("id").eq("desk_id", desk.id).lte("start_date", d).gte("end_date", d).limit(1);
-        trip_id = trips?.[0]?.id || null;
-      }
-      await admin.from("exec_trip_items").upsert({ desk_id: desk.id, trip_id, kind, vendor: tr.vendor || m.fromName, confirmation: tr.confirmation || null,
-        start_at: tr.start || null, end_at: tr.end || null, details: { from: tr.from, to: tr.to, place: tr.place }, source_email_id: em?.id, gmail_id: m.id },
-        { onConflict: "desk_id,gmail_id,kind" });
-    }
+    if (t.kind === "travel") await saveTravel(desk, m, t.travel, em?.id || null);
+  }
+  // once a week per inbox: look back 4 months for TripIt / airline / hotel confirmations so trips like Brazil show up
+  if (role === "exec" && (!conn.config?.travel_backfill_at || Date.now() - new Date(conn.config.travel_backfill_at).getTime() > 7 * 864e5)) {
+    try { await travelBackfill(desk, conn, tok); } catch { /* best effort */ }
+    const { data: cur } = await admin.from("exec_connections").select("config").eq("id", conn.id).single();
+    await admin.from("exec_connections").update({ config: { ...(cur?.config || {}), travel_backfill_at: new Date().toISOString() } }).eq("id", conn.id);
   }
   // Follow Gmail: archived / deleted / read / answered there → the same here
   const since30 = new Date(Date.now() - 30 * 864e5).toISOString();
