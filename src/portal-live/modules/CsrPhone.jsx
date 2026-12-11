@@ -325,6 +325,7 @@ function callRow(main) {
 const CSS = <style>{'.csr-cxcol:empty{display:none} body.csr-phone.cx-docked .cs-root{padding-right:0 !important} body.csr-phone .sp-fab{display:none !important}'}</style>
 
 function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent }) {
+  const onCallNow = look.label === STATE_LOOK.on_call.label  // 12/11: no Ready button in the middle of a call
   const [reason, setReason] = useState('Break')
   const st = d.status?.state || 'offline'
   const brands = [...new Set((d.lines || []).map(l => String(l.name || '').split(/\s+[—·-]\s+/)[0]).filter(Boolean))]
@@ -341,7 +342,7 @@ function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent }) {
       </div>
       {loggedIn && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          {st !== 'ready' && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...S.btn, minHeight: 44, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, padding: '0 20px' }}>Ready</button>}
+          {st !== 'ready' && !onCallNow && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...S.btn, minHeight: 44, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, padding: '0 20px' }}>Ready</button>}
           {st === 'ready' && (<>
             <label style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }} htmlFor="csr-break">Reason</label>
             <select id="csr-break" value={reason} onChange={e => setReason(e.target.value)} style={{ ...S.btn, minHeight: 44, paddingRight: 8 }}>{REASONS.map(r => <option key={r}>{r}</option>)}</select>
