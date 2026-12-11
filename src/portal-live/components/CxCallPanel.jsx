@@ -119,6 +119,9 @@ export default function CxCallPanel({ inline = false } = {}) {
   // 11/28: caller ID fills the Phone row (already confirmed), then load what's been captured so far
   // (runs again once the call record has the caller's number, and logs a failure instead of hiding it)
   const callerNum = live?.interaction?.customer_phone || null
+  // 12/11 (Becky: info capture not filling in): also re-read the caller details every 3s during the call, so they
+  // show even when the live push channel doesn't get through (same backup the transcript already has).
+  useEffect(() => { if (!iid || ended) return; const t = setInterval(() => { supabase.rpc('cx_details_seed', { p_interaction: iid }).then(({ data }) => { if (data) setDetails(d => ({ ...(d || {}), ...data })) }) }, 3000); return () => clearInterval(t) }, [iid, ended])
   useEffect(() => { if (!iid) return; supabase.rpc('cx_details_seed', { p_interaction: iid }).then(({ data, error }) => { if (error) console.warn('caller details seed', error.message); if (data) setDetails(d => ({ ...(d || {}), ...data, fields: { ...(data.fields || {}), ...((d && d.fields) || {}), ...(data.fields?.phone ? { phone: data.fields.phone } : {}) } })) }) }, [iid, callerNum])
   useEffect(() => { if (!iid) return; supabase.rpc('csr_cx_customer', { p_interaction: iid }).then(({ data }) => setCust(data || null)) }, [iid])
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t) }, [])
