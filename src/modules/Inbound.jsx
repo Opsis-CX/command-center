@@ -256,11 +256,7 @@ function Settings() {
 
       <div style={S.card}>
         <label style={S.check}><input type="checkbox" checked={!!line.ai_enabled} onChange={e => set({ ai_enabled: e.target.checked })} /> AI assistant answers when nobody can (off = voicemail)</label>
-        <label style={S.lbl}>Voice (used for the greeting, menu and AI assistant)
-          <select style={S.input} value={line.ai_voice || 'Polly.Joanna-Neural'} onChange={e => set({ ai_voice: e.target.value })}>
-            {VOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
+        <VoicePicker value={line.ai_voice || 'Polly.Joanna-Neural'} onChange={v => set({ ai_voice: v })} hearText={line.greeting || 'Thank you for calling Opsis CX.'} />
         <label style={S.lbl}>What the AI should know / how it should behave
           <textarea style={{ ...S.input, minHeight: 160, fontFamily: 'inherit' }} value={line.ai_instructions || ''} onChange={e => set({ ai_instructions: e.target.value })} />
         </label>
@@ -271,6 +267,74 @@ function Settings() {
         <button onClick={save} disabled={saving} style={{ ...S.btn, background: '#0891b2', color: '#fff', borderColor: '#0891b2' }}>{saving ? 'Saving…' : 'Save'}</button>
         {msg && <span style={{ fontSize: 13 }}>{msg}</span>}
       </div>
+    </div>
+  )
+}
+
+// ---------------- Voice picker (2026-12-11, Becky: same voice options as the GarageCo Portal) ----------------
+// Free Amazon Polly voices + every voice in the Opsis ElevenLabs account (same list as the portal's AI CSR
+// picker, via the ai-voices function). voice-inbound plays ElevenLabs voices as saved audio and falls back
+// to Polly Joanna if ElevenLabs is down, so a call never breaks.
+const FN = name => `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${name}`
+const isEl = v => /^[A-Za-z0-9]{16,32}$/.test(String(v || ''))
+async function fnPost(name, body) {
+  const { data: { session } } = await supabase.auth.getSession()
+  return fetch(FN(name), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify(body) })
+}
+const elLabel = v => {
+  const bits = [v.accent, v.age].filter(Boolean).map(x => String(x).replace(/_/g, ' '))
+  return String(v.name).replace(/\s+-\s+/, ' — ') + (bits.length ? ` (${bits.join(', ')})` : '')
+}
+let audioNow = null
+function playUrl(u) { try { audioNow?.pause() } catch { /* */ } audioNow = new Audio(u); return audioNow.play() }
+
+function VoicePicker({ value, onChange, hearText }) {
+  const [list, setList] = useState(null)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState('')
+  useEffect(() => {
+    fnPost('ai-voices', { op: 'list' }).then(r => r.json().then(j => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => { if (!ok || j.error) throw new Error(j.error || 'Couldn’t load the ElevenLabs voices.'); setList(j.voices || []) })
+      .catch(e => { setErr(e.message); setList([]) })
+  }, [])
+  const el = list || []
+  const cur = el.find(v => v.id === value)
+  const grp = (lab, f) => { const xs = el.filter(f); return xs.length ? <optgroup label={lab}>{xs.map(v => <option key={v.id} value={v.id}>{elLabel(v)}</option>)}</optgroup> : null }
+  const sample = () => { setErr(''); if (cur?.preview) playUrl(cur.preview).catch(() => setErr('Couldn’t play the sample.')) }
+  const hear = async () => {
+    setErr(''); setBusy('hear')
+    try {
+      const r = await fnPost('ai-csr-say', { brand: 'Opsis CX', text: hearText, voice: value })
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Couldn’t make the audio.')
+      await playUrl(URL.createObjectURL(await r.blob()))
+    } catch (e) { setErr(e.message) }
+    setBusy('')
+  }
+  const elOn = isEl(value)
+  return (
+    <div style={S.lbl}>
+      Voice (used for the greeting, menu and AI assistant)
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+        <select style={{ ...S.input, marginTop: 0, flex: '1 1 300px', width: 'auto' }} value={value} onChange={e => onChange(e.target.value)}>
+          {elOn && !cur && <option value={value}>{list ? 'Current ElevenLabs voice' : 'Loading voices…'}</option>}
+          <optgroup label="Free voices (Amazon Polly)">
+            {VOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </optgroup>
+          {grp('ElevenLabs · Female voices', v => v.gender === 'female')}
+          {grp('ElevenLabs · Male voices', v => v.gender === 'male')}
+          {grp('ElevenLabs · Other voices', v => v.gender !== 'female' && v.gender !== 'male')}
+        </select>
+        <button type="button" style={S.btn} disabled={!elOn || !cur?.preview} onClick={sample}
+          title={elOn ? 'Plays ElevenLabs’ own clip of this voice' : 'Samples are for ElevenLabs voices. Polly voices: place a test call.'}>▶ Sample</button>
+        <button type="button" style={S.btn} disabled={!elOn || busy === 'hear'} onClick={hear}
+          title={elOn ? 'Plays your greeting in this voice' : 'Hear it is for ElevenLabs voices. Polly voices: place a test call.'}>{busy === 'hear' ? 'Making it…' : '▶ Hear it'}</button>
+      </div>
+      <div style={{ fontSize: 12, fontWeight: 400, opacity: 0.7, marginTop: 6 }}>
+        {list === null ? 'Loading the ElevenLabs voices…' : elOn
+          ? 'ElevenLabs voice: costs ElevenLabs credits for each new line spoken. The greeting and menu are saved after the first call, so only the AI assistant’s replies cost each time. If ElevenLabs is down, the line falls back to Joanna.'
+          : 'Polly voices are free. ElevenLabs voices are the same ones as the GarageCo Portal’s AI CSR.'}
+      </div>
+      {err && <div style={{ ...S.error, marginTop: 6, marginBottom: 0, fontWeight: 400 }}>{err}</div>}
     </div>
   )
 }
