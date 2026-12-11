@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { opsPerm } from '../lib/permissions'
 import { useScorecardWorkspace, fmtMetric, fmtGoal, metGoal, metaOf, valKey, RatingChip } from '../lib/scorecard'
+import Scorecard from './Scorecard'
 
 const keyOf = (p) => p ?? 'default'
 const th = { padding: '0 10px 8px', textAlign: 'left', fontSize: 10.5, letterSpacing: '.07em', textTransform: 'uppercase', color: 'var(--ink-soft)', verticalAlign: 'bottom', fontWeight: 700 }
@@ -87,7 +88,7 @@ function Breakdown({ person, data, onClose, onCallQuality, onCalls }) {
 }
 
 export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, onCalls, openName }) {
-  const { ws, wsName } = useScorecardWorkspace()
+  const { ws, wsName, isOpsis } = useScorecardWorkspace()
   const navigate = useNavigate()
   const [days, setDays] = useState(null)
   const [scope, setScope] = useState('all')          // 'all' = everything combined, else a project key
@@ -130,6 +131,9 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
 
   const catBy = Object.fromEntries((data?.metrics || []).map(m => [m.key, m]))
   const isAll = scope === 'all'
+  // 12/11 (Brittney): for Opsis CX, "All agents" is Agent Metrics: the ranked scorecard from 12/5 (sc_scorecard), with its
+  // rules on Scorecard setup → Agent Metrics. Picking a client / project below opens that project's own scorecard.
+  const ranked = isOpsis && isAll
   const cfg = isAll ? data?.config : one?.config
   const cols = (cfg?.metrics || []).filter(m => catBy[m.key])
   const peopleAll = isAll ? (data?.people || []) : (one?.data?.people || [])
@@ -149,28 +153,30 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
           <input type="search" aria-label="Find an agent" placeholder="Find by name…" value={q} onChange={e => setQ(e.target.value)}
             style={{ border: 0, outline: 0, font: 'inherit', fontSize: 14, flex: 1, minWidth: 0, background: 'transparent', color: 'var(--ink)' }} />
         </label>
-        <label style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>Show
+        {!ranked && <label style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>Show
           <select className="input" style={sel} value={days ?? data?.days ?? 30} onChange={e => setDays(Number(e.target.value))}>
             {[...new Set([7, 14, 30, 60, 90, data?.days || 30])].sort((a, b) => a - b).map(n => <option key={n} value={n}>Last {n} days</option>)}
           </select>
-        </label>
+        </label>}
         {scopes.length > 1 && opsPerm('scorecard.agents_filter') && (
           <label style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>Client / project
             <select className="input" style={sel} value={scope} onChange={e => setScope(e.target.value)}>
-              <option value="all">All combined</option>
+              <option value="all">{isOpsis ? 'All agents (ranked)' : 'All combined'}</option>
               {scopes.map(s => <option key={keyOf(s.project_id)} value={keyOf(s.project_id)}>{s.name}</option>)}
             </select>
           </label>
         )}
         <span style={{ flex: 1 }} />
         {onCallQuality && <button className="btn btn-ghost" onClick={() => onCallQuality()}>Call quality list</button>}
-        {canSetup && <button className="btn btn-ghost" onClick={() => navigate('/scorecard/setup' + (isAll ? '?p=overall' : pickedScope?.project_id ? '?p=' + pickedScope.project_id : ''))}>Set up scorecards</button>}
+        {canSetup && <button className="btn btn-ghost" onClick={() => navigate('/scorecard/setup' + (ranked ? '?p=ranked' : isAll ? '?p=overall' : pickedScope?.project_id ? '?p=' + pickedScope.project_id : ''))}>Set up scorecards</button>}
       </div>
 
-      {err && <div className="card" style={{ color: '#8A2A1B' }}>{err}</div>}
-      {!err && (!data || (!isAll && !one)) && <div className="card"><p className="page-sub" style={{ margin: 0 }}>Loading scorecards…</p></div>}
+      {ranked && <Scorecard embedded />}
 
-      {!err && cfg && (isAll ? data : one) && (
+      {!ranked && err && <div className="card" style={{ color: '#8A2A1B' }}>{err}</div>}
+      {!ranked && !err && (!data || (!isAll && !one)) && <div className="card"><p className="page-sub" style={{ margin: 0 }}>Loading scorecards…</p></div>}
+
+      {!ranked && !err && cfg && (isAll ? data : one) && (
         <div className="card" style={{ padding: '18px 20px' }}>
           <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>{isAll ? 'Overall · all clients & projects' : (cfg.name || pickedScope?.name)}</h2>
           <p className="page-sub" style={{ margin: '2px 0 10px', fontSize: 12.5 }}>
@@ -217,7 +223,7 @@ export default function ScorecardTeam({ canSetup, onCallQuality, onOpenPerson, o
         </div>
       )}
 
-      {open && data && fullPerson(open) && (
+      {!ranked && open && data && fullPerson(open) && (
         <Breakdown person={fullPerson(open)} data={data} onClose={() => setOpen(null)}
           onCallQuality={(name) => { setOpen(null); onOpenPerson && onOpenPerson(name) }}
           onCalls={(name) => { setOpen(null); onCalls && onCalls(name) }} />

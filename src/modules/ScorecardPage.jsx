@@ -44,8 +44,8 @@ export default function ScorecardPage({ fixedTab } = {}) {
     <div className="page">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
-          <h1 className="page-title">{tab === 'agents' ? 'Agents' : 'My scorecard'}</h1>
-          <p className="page-sub" style={{ margin: 0 }}>{tab === 'agents' ? "Everyone's scorecards: QA score, booking rate and more for each person." : 'Your own numbers and where you rank.'}</p>
+          <h1 className="page-title">{tab === 'agents' ? 'Agent Metrics' : 'My scorecard'}</h1>
+          <p className="page-sub" style={{ margin: 0 }}>{tab === 'agents' ? "Every agent's rank, tier and numbers. Pick a client or project to see its own scorecard." : 'Your own numbers and where you rank.'}</p>
         </div>
       </div>
 

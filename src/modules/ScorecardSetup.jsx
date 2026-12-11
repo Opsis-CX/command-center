@@ -12,9 +12,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { opsPerm } from '../lib/permissions'
 import { useScorecardWorkspace, fmtMetric, metaOf, valKey, unitWord, RatingChip } from '../lib/scorecard'
+import AgentMetricsSetup from './AgentMetricsSetup'
 
 const keyOf = (p) => p ?? 'default'
 const OVERALL = 'overall'   // the Agents page's overall view (all clients & projects combined), 12/2
+const RANKED = 'ranked'     // Opsis CX's Agent Metrics: the ranked scorecard (sc_scorecard rules), 12/11
 const inp = { padding: '7px 9px', border: '1px solid var(--line)', borderRadius: 8, fontFamily: 'inherit', fontSize: 13.5, background: 'var(--surface)', color: 'var(--ink)' }
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: 18, marginBottom: 14 }
 const h2 = { fontSize: 16, fontWeight: 800, margin: '0 0 4px' }
@@ -73,7 +75,9 @@ export default function ScorecardSetup() {
     const [s, c, o] = await Promise.all([supabase.rpc('scorecard_scopes', { p_ws: ws }), supabase.rpc('scorecard_metrics', { p_ws: ws }), supabase.rpc('scorecard_overall_get', { p_ws: ws })])
     if (s.error) { setMsg({ kind: 'err', text: s.error.message }); setScopes([]); return }
     const cat = (c.data || []).filter(m => isOpsis || m.source !== 'team')
-    const list = [...(o.data && (s.data || []).length > 1 ? [{ project_id: OVERALL, name: 'Overall · all combined', overall: true, config: o.data }] : []), ...(s.data || [])]
+    // 12/11: Opsis CX's Agent Metrics (the ranked scorecard from 12/5) comes first; its rules have their own editor.
+    const list = [...(isOpsis ? [{ project_id: RANKED, name: 'Agent Metrics · all agents', ranked: true, config: { saved: true, name: 'Agent Metrics · all agents' } }] : []),
+      ...(o.data && (s.data || []).length > 1 ? [{ project_id: OVERALL, name: 'Overall · all combined', overall: true, config: o.data }] : []), ...(s.data || [])]
     setCatalog(cat); setScopes(list)
     const want = keep ?? pick
     const sc = list.find(x => keyOf(x.project_id) === want) || list.find(x => !x.overall) || list[0]
@@ -89,7 +93,8 @@ export default function ScorecardSetup() {
   }
   const scope = (scopes || []).find(x => keyOf(x.project_id) === pick)
   const isOverall = !!scope?.overall
-  const projectId = isOverall ? null : (scope?.project_id ?? null)
+  const isRanked = !!scope?.ranked
+  const projectId = isOverall || isRanked ? null : (scope?.project_id ?? null)
   const dirty = draft && saved !== JSON.stringify(fromDraft(draft))
   const counted = useMemo(() => (draft?.metrics || []).filter(m => m.on && Number(m.weight) > 0 && m.goal !== '' && m.goal != null), [draft])
   const totalW = counted.reduce((a, m) => a + Number(m.weight), 0)
@@ -146,7 +151,8 @@ export default function ScorecardSetup() {
 
       {msg && <div className="card" style={{ padding: '10px 14px', marginBottom: 14, color: msg.kind === 'err' ? '#8A2A1B' : '#14623F', fontWeight: 600 }}>{msg.text}</div>}
 
-      {draft && scope && <>
+      {isRanked && <AgentMetricsSetup />}
+      {draft && scope && !isRanked && <>
         {isOverall && (
           <p className="page-sub" style={{ fontSize: 12.5, marginTop: 0 }}>
             The first thing people see on Agents: everyone's numbers across every client and project combined. Each person's overall score comes from their project scores, weighted by how many graded calls they had on each, so there are no weights here. Pick the columns and goals, the minimum calls and the rating levels.

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { can } from '../lib/permissions'
+import { can, hasPerm, opsPerm, usingNewPermissions } from '../lib/permissions'
 import { TIERED_RELEASE } from '../lib/releasePolicy'
 
 // Google Calendar appointment schedule for 1:1 coaching sessions.
@@ -20,12 +20,14 @@ const COACHING_BOOKING_URL = 'https://calendar.google.com/calendar/u/0/appointme
 // permission matrix (view_all_scorecards = asc/certification/quality/marketing/admin).
 // Everyone else — agents included — may only ever see their own card. This is also
 // enforced server-side by the sc_scorecard view (can_view_all_scorecards()).
-const canViewAll = (r) => can(r, 'service_performance_scorecard.view_all_scorecards')
+// 12/11: with Access & Permissions on, these follow the Scorecard boxes (Agents tab / Notes & anecdotal feedback).
+const canViewAll = (r) => (usingNewPermissions() ? hasPerm('scorecard.tab_agents') : can(r, 'service_performance_scorecard.view_all_scorecards'))
 const isAdmin = (r) => String(r || 'agent').trim().toLowerCase() === 'admin'
 // Notes & Anecdotal Feedback is limited to ASC and admins (plus the agent
 // viewing their own card). Certification/marketing managers can open the rest
 // of a scorecard but must not see this section.
-const canCoachNotes = (r) => ['asc', 'admin'].includes(String(r || '').trim().toLowerCase())
+const canCoachNotes = (r) => (usingNewPermissions() ? opsPerm('scorecard.agents_notes') : ['asc', 'admin'].includes(String(r || '').trim().toLowerCase()))
+const canOpenCard = () => (usingNewPermissions() ? opsPerm('scorecard.agents_breakdown') : true)
 
 const pct = (v, dp = 1) => (v == null ? '—' : (v * 100).toFixed(dp) + '%')
 const num = (v, dp = 2) => (v == null ? '—' : Number(v).toFixed(dp))
@@ -48,7 +50,36 @@ const TIER_STYLE = {
   'Not Working': { bg: 'light-dark(#eceff1, #1b2327)', fg: 'light-dark(#607d8b, #9fb4bb)' },
 }
 
-export default function Scorecard() {
+// The rules at the top of the page (12/11, Brittney): how each part is weighted, how tiers work, who gets ranked.
+// Read live from the saved settings (Scorecard setup → Agent Metrics), so the page always matches the scoring.
+export function ScorecardRules({ compact }) {
+  const [r, setR] = useState(null)
+  useEffect(() => { supabase.rpc('sc_rules_get').then(({ data }) => setR(data || null)) }, [])
+  if (!r) return null
+  const w = r.weights || {}, t = r.tiers || {}, k = r.ranking || {}
+  const parts = [['Conversion', w.conversion], ['Quality', w.quality], ['Adherence', w.adherence], ['ACW%', w.acw]].filter(([, v]) => Number(v) > 0)
+  const range = (a, b) => (a === b ? `#${a}` : `#${a}–${b}`)
+  return (
+    <div className="card" style={{ padding: '14px 16px', margin: '0 0 14px' }}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <b style={{ fontSize: 13.5 }}>How rank is worked out</b>
+        {parts.map(([label, v]) => (
+          <span key={label} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6, border: '1px solid var(--line)', borderRadius: 999, padding: '4px 12px', background: 'var(--bg-soft, var(--canvas))' }}>
+            <span style={{ fontSize: 13 }}>{label}</span><b style={{ fontSize: 15 }}>{Number(v)}%</b>
+          </span>
+        ))}
+      </div>
+      {!compact && (
+        <p className="page-sub" style={{ margin: '10px 0 0', fontSize: 12.5 }}>
+          Each part is scored by where the agent falls among their ranked teammates (best on the team = full marks), then weighted as shown. Tiers go by rank: {range(1, t.top)} Top Performer, {range((t.top || 0) + 1, t.high)} High Performer, {range((t.high || 0) + 1, t.developing)} Developing, everyone else Improvement Opportunity.
+          {' '}To be ranked, an agent needs at least {k.min_hours_30d} hours serviced in the last 30 days and both conversion and quality data from the last 14 days; otherwise they show as Unrated with their numbers still visible. Conversion and Quality are adjusted for sample size, so a couple of lucky calls can&rsquo;t outrank a long track record. ACW% is measured against login time (lower is better). NR% is shown for context and is not scored.
+        </p>
+      )}
+    </div>
+  )
+}
+
+export default function Scorecard({ embedded } = {}) {
   const { appRole, user } = useAuth()
   const viewAll = canViewAll(appRole)
   const [rows, setRows] = useState([])
@@ -85,8 +116,9 @@ export default function Scorecard() {
   }, [viewAll, user])
   useEffect(() => { load() }, [load])
 
-  if (loading) return <div><h1 className="page-title">Service Performance Scorecard</h1><p className="page-sub">Loading…</p></div>
-  if (err) return <div><h1 className="page-title">Service Performance Scorecard</h1><div className="card" style={{ borderColor: 'var(--failed)', marginTop: 16 }}><b style={{ color: 'var(--failed)' }}>Couldn't load.</b><p className="page-sub" style={{ marginTop: 6 }}>{err}</p></div></div>
+  const title = embedded ? null : <h1 className="page-title">Service Performance Scorecard</h1>
+  if (loading) return <div>{title}<p className="page-sub">Loading…</p></div>
+  if (err) return <div>{title}<div className="card" style={{ borderColor: 'var(--failed)', marginTop: 16 }}><b style={{ color: 'var(--failed)' }}>Couldn't load.</b><p className="page-sub" style={{ marginTop: 6 }}>{err}</p></div></div>
 
   if (selected) {
     const row = rows.find(r => r.agent_name === selected)
@@ -134,8 +166,8 @@ export default function Scorecard() {
   // Manager team view
   return (
     <div>
-      <h1 className="page-title">Service Performance Scorecard</h1>
-      <p className="page-sub">Team performance. Tiers are assigned by rank — #1 is Top Performer. Rank comes from a weighted score of Conversion 25% · Quality 40% · Adherence 20% · ACW% 15%. Conversion and Quality are adjusted for sample size, so a couple of lucky calls can&rsquo;t outrank a long track record. Agents need at least 4 hours serviced in the last 30 days to be ranked; below that they show as Unrated with their numbers still visible. ACW% is measured against login time — higher is worse. NR% is shown for context and is not scored.</p>
+      {!embedded && <h1 className="page-title">Service Performance Scorecard</h1>}
+      <ScorecardRules />
 
       <PastScheduleLookup />
 
@@ -194,7 +226,7 @@ export default function Scorecard() {
               {shownRows.map(r => {
                 const ts = TIER_STYLE[r.performance_tier] || null
                 return (
-                  <tr key={r.agent_name} onClick={() => setSelected(r.agent_name)}
+                  <tr key={r.agent_name} onClick={() => { if (canOpenCard()) setSelected(r.agent_name) }}
                     style={{ borderTop: '1px solid var(--line-soft)', cursor: 'pointer' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--canvas)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
