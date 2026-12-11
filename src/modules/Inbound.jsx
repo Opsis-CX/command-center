@@ -324,15 +324,15 @@ function VoicePicker({ value, onChange, hearText }) {
           {grp('ElevenLabs · Male voices', v => v.gender === 'male')}
           {grp('ElevenLabs · Other voices', v => v.gender !== 'female' && v.gender !== 'male')}
         </select>
-        <button type="button" style={S.btn} disabled={!elOn || !cur?.preview} onClick={sample}
-          title={elOn ? 'Plays ElevenLabs’ own clip of this voice' : 'Samples are for ElevenLabs voices. Polly voices: place a test call.'}>▶ Sample</button>
-        <button type="button" style={S.btn} disabled={!elOn || busy === 'hear'} onClick={hear}
-          title={elOn ? 'Plays your greeting in this voice' : 'Hear it is for ElevenLabs voices. Polly voices: place a test call.'}>{busy === 'hear' ? 'Making it…' : '▶ Hear it'}</button>
+        {elOn && <>
+          <button type="button" style={S.btn} disabled={!cur?.preview} onClick={sample} title="ElevenLabs’ own short demo clip of this voice">▶ Voice sample</button>
+          <button type="button" style={S.btn} disabled={busy === 'hear'} onClick={hear} title="Your greeting, spoken in this voice">{busy === 'hear' ? 'Making it…' : '▶ Hear my greeting'}</button>
+        </>}
       </div>
       <div style={{ fontSize: 12, fontWeight: 400, opacity: 0.7, marginTop: 6 }}>
         {list === null ? 'Loading the ElevenLabs voices…' : elOn
           ? 'ElevenLabs voice: costs ElevenLabs credits for each new line spoken. The greeting and menu are saved after the first call, so only the AI assistant’s replies cost each time. If ElevenLabs is down, the line falls back to Joanna.'
-          : 'Polly voices are free. ElevenLabs voices are the same ones as the GarageCo Portal’s AI CSR.'}
+          : 'Polly voices are free but can only be heard on a call. Pick an ElevenLabs voice (same ones as the GarageCo Portal’s AI CSR) to play a voice sample or hear your greeting here.'}
       </div>
       {err && <div style={{ ...S.error, marginTop: 6, marginBottom: 0, fontWeight: 400 }}>{err}</div>}
     </div>
