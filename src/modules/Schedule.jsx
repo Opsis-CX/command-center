@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import ScheduleTeam, { ST_CSS, colorVars, useScheduleSettings } from './ScheduleTeam'
-import { useScheduleRules, capOn, capHours, lockOn, lockHours, graceOn, graceMin, commitmentText, lockLabel, releaseText, canSelfPick, fillNotify } from '../lib/scheduleRules'
+import { useScheduleRules, capOn, capHours, lockOn, lockHours, graceOn, graceMin, commitmentText, lockLabel, releaseText, canSelfPick, fillNotify, RULES } from '../lib/scheduleRules'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { can, canAny, hasPerm, usingNewPermissions, canOld } from '../lib/permissions'
@@ -886,6 +886,7 @@ function ClaimView(props) {
   return (
     <div>
       {!teamMode && !isAdmin && releaseStatus?.releaseDate && <ReleaseBanner status={releaseStatus} />}
+      {(isAdmin || releaseStatus?.showAll) && <ReleaseInfo blocks={blocks} />}
 
       {switcher || (canTeamView && (
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
@@ -941,6 +942,33 @@ function HoursCap({ hours }) {
       <div style={{ width: 120, height: 6, background: 'var(--line)', borderRadius: 3, overflow: 'hidden' }}>
         <div style={{ height: '100%', width: pct + '%', background: over ? 'var(--failed)' : 'var(--accent)', borderRadius: 3 }} />
       </div>
+    </div>
+  )
+}
+
+// 12/11 (SCHED-04): people who see every interval (managers, admins) never got the agents' release banner, so they
+// couldn't tell when intervals open. Show them the next release and each wave's time, from Schedule rules.
+function ReleaseInfo({ blocks }) {
+  if (!RULES.release_enabled) return null
+  const now = Date.now()
+  const next = (blocks || []).map(b => b.release_at ? new Date(b.release_at).getTime() : 0).filter(t => t > now).sort((a, b) => a - b)[0]
+  const clock = (mins) => { const [h, m] = String(RULES.release_time || '11:00').split(':').map(Number); const t = h * 60 + m + (mins || 0); const hh = Math.floor(t / 60) % 24, mm = t % 60; return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}` }
+  const waves = RULES.waves_enabled ? (RULES.waves || []) : []
+  return (
+    <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: '12px 16px', marginBottom: 16, fontSize: 13 }}>
+      <div style={{ fontWeight: 700, marginBottom: 2 }}>When agents can pick up intervals</div>
+      <div className="page-sub" style={{ margin: 0, fontSize: 13 }}>
+        You see every interval. Agents see new intervals {releaseText()}.{next ? ` Next release: ${formatReleaseTime(new Date(next))}.` : ''}
+      </div>
+      {waves.length > 0 && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          {waves.map((w, i) => (
+            <span key={i} style={{ border: '1px solid var(--line)', borderRadius: 999, padding: '3px 10px', fontSize: 12.5, background: 'var(--bg-soft, var(--canvas))' }}>
+              {w.name || `Wave ${i + 1}`} <b>{clock(Number(w.delay) || 0)}</b>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
