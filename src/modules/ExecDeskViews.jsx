@@ -48,16 +48,9 @@ export function ThemeSwitch() {
 export function useDeskLightDefault(enabled) {
   useEffect(() => { if (enabled && getTheme() === 'system') setTheme('light') }, [enabled])
 }
-let fontsAdded = false
-export function useDeskFonts() {
-  useEffect(() => {
-    if (fontsAdded) return; fontsAdded = true
-    const l = document.createElement('link'); l.rel = 'stylesheet'
-    l.href = 'https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Inter:wght@400;500;600;700&display=swap'
-    document.head.appendChild(l)
-  }, [])
-}
-export const SERIF = "'Libre Baskerville', Georgia, serif"
+// One font across the whole platform (Becky 12/10): the desk uses the app's own font — nothing extra is loaded.
+export function useDeskFonts() {}
+export const SERIF = 'inherit'
 
 const zoomBtn = (url, small) => url ? <a href={url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="btn btn-primary" style={{ padding: small ? '1px 7px' : '4px 10px', fontSize: small ? 11 : 12.5, lineHeight: 1.4, whiteSpace: 'nowrap' }}>{/zoom/i.test(url) ? 'Join Zoom' : /meet\.google/i.test(url) ? 'Join Meet' : 'Join call'}</a> : null
 const firstName = desk => desk.exec_name.replace(/^(Pastor|Dr\.?|Rev\.?|Mr\.?|Mrs\.?|Ms\.?)\s+/i, '').split(' ')[0]
@@ -158,7 +151,7 @@ function Greeting({ d, tz, line }) {
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16 }}>
       <div>
         <div style={{ fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ink-soft)', fontWeight: 600 }}>{fmt(new Date(), tz, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-        <div style={{ fontFamily: SERIF, fontSize: 30, fontWeight: 700, marginTop: 4, color: 'var(--ink)' }}>{greet}</div>
+        <div style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 600, marginTop: 4, color: 'var(--ink)' }}>{greet}</div>
         {line && <div style={{ fontSize: 14, color: 'var(--ink-soft)', marginTop: 6 }}>{line}</div>}
       </div>
       {d.verse && <div style={{ maxWidth: 420, borderLeft: '3px solid var(--desk-second)', paddingLeft: 12 }}>
@@ -183,7 +176,7 @@ function NeedsYou({ d, reload, setTab, canManage, compact }) {
   return (
     <div style={{ background: 'var(--desk-dark)', color: '#fff', borderRadius: 16, padding: compact ? '14px 16px' : '18px 22px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ fontFamily: SERIF, fontSize: 18, fontWeight: 700 }}>Needs you{n ? <span style={{ color: 'var(--desk-ondark)' }}> · {n}</span> : ''}</div>
+        <div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600 }}>Needs you{n ? <span style={{ color: 'var(--desk-ondark)' }}> · {n}</span> : ''}</div>
         {canManage && <button className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.3)' }} onClick={() => setTab('inbox')}>Inbox →</button>}
       </div>
       {!n && <div style={{ fontSize: 14, opacity: .85, marginTop: 8 }}>Nothing needs you right now. The team has it. 🙌</div>}
@@ -295,11 +288,11 @@ function TodayHome({ d, tz, setTab, canManage, reload, execView }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(280px, 1fr)', gap: 16, marginTop: 16 }} className="exec-2col">
         <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}><div style={{ fontFamily: SERIF, fontSize: 18, fontWeight: 700 }}>Your projects<Info text="Projects shared with him. The bar is to-dos done out of all to-dos; Next is the next open to-do." /></div><button className="btn btn-ghost" onClick={() => setTab('tasks')}>All projects →</button></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}><div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600 }}>Your projects<Info text="Projects shared with him. The bar is to-dos done out of all to-dos; Next is the next open to-do." /></div><button className="btn btn-ghost" onClick={() => setTab('tasks')}>All projects →</button></div>
             <ProjectTiles d={d} setTab={setTab} projects={projects} />
           </div>
           <div className="card">
-            <div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 700, marginBottom: 6 }}>Done for you this week<Info text="Shared to-dos the team finished, decisions answered, and emails answered in the last 7 days." /></div>
+            <div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600, marginBottom: 6 }}>Done for you this week<Info text="Shared to-dos the team finished, decisions answered, and emails answered in the last 7 days." /></div>
             <DoneThisWeek d={d} />
           </div>
           {canManage && <div className="card">
@@ -312,7 +305,7 @@ function TodayHome({ d, tz, setTab, canManage, reload, execView }) {
           </div>}
         </div>
         <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 700 }}>Coming up</div><ComingUp d={d} tz={tz} setTab={setTab} /></div>
+          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Coming up</div><ComingUp d={d} tz={tz} setTab={setTab} /></div>
           <TripsMini d={d} tz={tz} setTab={setTab} />
         </div>
       </div>
@@ -326,7 +319,7 @@ function TripsMini({ d, tz, setTab }) {
   const trips = d.trips.filter(t => t.end_date && t.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 3)
   return (
     <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 700 }}>Trips</div><button className="btn btn-ghost" onClick={() => setTab('travel')}>Travel →</button></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Trips</div><button className="btn btn-ghost" onClick={() => setTab('travel')}>Travel →</button></div>
       {trips.map(t => { const p = pendingOf(t, d.items); return <Row key={t.id} onClick={() => setTab('travel', { trip: t.id })}><span style={{ fontSize: 18 }}>✈️</span><div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13.5 }}>{t.destination || t.title}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{tripRange(t)}</div></div><Tag color={p.length ? '#d97706' : '#059669'}>{p.length ? `${p.length} pending` : 'All set'}</Tag></Row> })}
       {!trips.length && <Empty>No trips coming up.</Empty>}
     </div>
@@ -346,7 +339,7 @@ function TodayAgenda({ d, tz, setTab, canManage, reload }) {
         </div>
         <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
           <NeedsYou d={d} reload={reload} setTab={setTab} canManage={canManage} compact />
-          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 700 }}>Next few days</div><ComingUp d={d} tz={tz} days={4} setTab={setTab} /></div>
+          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Next few days</div><ComingUp d={d} tz={tz} days={4} setTab={setTab} /></div>
         </div>
       </div>
       <style>{'@media (max-width: 900px){ .exec-2col{ grid-template-columns: 1fr !important } }'}</style>
@@ -561,7 +554,7 @@ function AddDeskEvent({ d, tz, f, setF, layers, reload, setErr }) {
   const preaching = /preach|sermon/i.test(L?.name || '')
   return (
     <Modal onClose={() => setF(null)}>
-      <div style={{ fontFamily: SERIF, fontSize: 18, fontWeight: 700, marginBottom: 10 }}>Add to a desk calendar</div>
+      <div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600, marginBottom: 10 }}>Add to a desk calendar</div>
       <div style={{ display: 'grid', gap: 8 }}>
         <select className="field" value={f.layer_id} onChange={e => setF({ ...f, layer_id: e.target.value })}>{layers.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
         <input className="field" autoFocus placeholder={preaching ? 'Sermon title or series (e.g. Easter Sunday — “He is Risen”)' : /vacation|off/i.test(L?.name || '') ? 'e.g. Family vacation, Out of office' : 'Title'} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
@@ -725,7 +718,7 @@ function Reader({ e, d, tz, canManage, act, busy, close, reload, setErr, setNote
   }
   async function setTriage(t) { await supabase.from('exec_emails').update({ triage: t }).eq('id', e.id); reload() }
   const gmailUrl = e.thread_id ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(conn?.account_label || '')}#all/${e.thread_id}` : null
-  const html = body?.html && showHtml ? `<base target="_blank"><style>body{font-family:Inter,Arial,sans-serif;font-size:14px;color:#1f2937;margin:12px;word-break:break-word} img{max-width:100%;height:auto}</style>${body.html}` : null
+  const html = body?.html && showHtml ? `<base target="_blank"><style>body{font-family:Poppins,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;color:#1f2937;margin:12px;word-break:break-word} img{max-width:100%;height:auto}</style>${body.html}` : null
   const B = ({ children, ...p }) => <button type="button" className="btn btn-ghost" disabled={!!busy || !!working} {...p}>{children}</button>
   return (
     <div className="card" style={{ alignSelf: 'start', position: 'sticky', top: 12, display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 'calc(100vh - 40px)', overflowY: 'auto' }}>

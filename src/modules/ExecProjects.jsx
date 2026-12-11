@@ -38,13 +38,13 @@ const Avatar = ({ name, size = 28, color = '#0089A6' }) => <span title={name} st
 const Card = ({ title, info, count, onOpen, children, accent }) => (
   <div role="button" tabIndex={0} className="card exec-tile" onClick={onOpen} onKeyDown={e => e.key === 'Enter' && onOpen()} style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: `3px solid ${accent || 'var(--accent)'}`, minHeight: 160, cursor: 'pointer' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15.5, color: 'var(--ink)' }}>{title}{count != null ? <span style={{ color: 'var(--ink-soft)', fontWeight: 600, fontFamily: 'inherit' }}> · {count}</span> : null}</span>
+      <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15.5, color: 'var(--ink)' }}>{title}{count != null ? <span style={{ color: 'var(--ink-soft)', fontWeight: 600 }}> · {count}</span> : null}</span>
       {info && <Info text={info} />}
     </div>
     <div style={{ flex: 1 }}>{children}</div>
   </div>
 )
-const SERIF = "'Libre Baskerville', Georgia, serif"
+const SERIF = 'inherit'   // one font across the platform (Becky 12/10)
 
 // ================= Projects home =================
 export default function ExecProjects({ d, tz, canManage, execView, allTasks }) {
