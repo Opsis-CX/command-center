@@ -15,6 +15,11 @@ const ago = iso => { const m = (Date.now() - new Date(iso)) / 60000; return m < 
 const initials = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('')
 export const Avatar = ({ name, size = 28, color = '#0089A6' }) => <span title={name} style={{ width: size, height: size, borderRadius: size, background: color + '26', color, fontWeight: 800, fontSize: size * 0.38, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: `0 0 ${size}px` }}>{initials(name)}</span>
 
+function Hint({ text }) {
+  const [on, setOn] = useState(false)
+  return <span style={{ position: 'relative', marginLeft: 5, textTransform: 'none', fontWeight: 600 }} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)}>ⓘ{on && <span style={{ position: 'absolute', top: 'calc(100% + 6px)', left: -8, zIndex: 60, width: 220, padding: '8px 10px', borderRadius: 8, background: 'var(--ink)', color: 'var(--surface, #fff)', fontSize: 12, fontWeight: 400, lineHeight: 1.4 }}>{text}</span>}</span>
+}
+
 // cache desk people per desk for the session
 const peopleCache = new Map()
 export function useDeskPeople(deskId) {
@@ -47,7 +52,7 @@ export function MessageBody({ text, people, me }) {
   })}</>
 }
 
-export function MentionInput({ value, onChange, onSend, people, placeholder, rows = 2 }) {
+export function MentionInput({ value, onChange, onSend, people, placeholder, rows = 2, enterSends = true, below = false }) {
   const ref = useRef(null)
   const [q, setQ] = useState(null)       // text after @ while picking
   const [pick, setPick] = useState(0)
@@ -68,7 +73,7 @@ export function MentionInput({ value, onChange, onSend, people, placeholder, row
   }
   return (
     <div style={{ position: 'relative', flex: 1 }}>
-      {matches.length > 0 && <div className="card" style={{ position: 'absolute', bottom: 'calc(100% + 4px)', left: 0, zIndex: 40, padding: 4, minWidth: 240, boxShadow: '0 8px 24px rgba(0,0,0,.15)' }}>
+      {matches.length > 0 && <div className="card" style={{ position: 'absolute', ...(below ? { top: 'calc(100% + 4px)' } : { bottom: 'calc(100% + 4px)' }), left: 0, zIndex: 40, padding: 4, minWidth: 240, boxShadow: '0 8px 24px rgba(0,0,0,.15)' }}>
         {matches.map((p, i) => <div key={p.id} onMouseDown={e => { e.preventDefault(); choose(p) }} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: i === pick ? 'var(--accent-bg, #e0f2fe)' : 'transparent', fontSize: 13.5 }}>
           <Avatar name={p.full_name} size={22} /><span>{p.full_name}</span><span style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--ink-faint)' }}>{p.role === 'opsis' ? 'Opsis CX' : p.role}</span>
         </div>)}
@@ -82,14 +87,14 @@ export function MentionInput({ value, onChange, onSend, people, placeholder, row
             if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); choose(matches[pick]); return }
             if (e.key === 'Escape') { setQ(null); return }
           }
-          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend() }
+          if (enterSends && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend() }
         }} />
     </div>
   )
 }
 
 // ================= Desk chat =================
-export default function DeskChat({ d, canManage, onRead }) {
+export default function DeskChat({ d, canManage, onRead, execView }) {
   const desk = d.desk.id
   const [params, setParams] = useSearchParams()
   const people = useDeskPeople(desk)
@@ -101,23 +106,30 @@ export default function DeskChat({ d, canManage, onRead }) {
   const [err, setErr] = useState('')
   const [adding, setAdding] = useState(null)   // 'channel' | 'dm'
   const [newName, setNewName] = useState('')
+  const [projects, setProjects] = useState([])
+  const [dmPick, setDmPick] = useState([])
   const listRef = useRef(null)
   const ch = params.get('ch') || chans?.[0]?.id || ''
   const setCh = id => { const p = new URLSearchParams(params); p.set('ch', id); setParams(p, { replace: true }) }
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data?.user?.id || null)) }, [])
   const loadChans = useCallback(async () => {
-    const [c, u] = await Promise.all([
+    const [c, u, pr] = await Promise.all([
       supabase.from('exec_chat_channels').select('*').eq('desk_id', desk).order('kind').order('name'),
       supabase.rpc('exec_chat_unread', { p_desk: desk }),
+      supabase.rpc('exec_projects', { p_desk: desk }),
     ])
     if (c.error) { setErr(c.error.message); return }
+    setProjects((pr.data || []).filter(x => x.status !== 'done' && (!execView || x.visible_to_exec)))
     setChans(c.data || []); setUnread(Object.fromEntries((u.data || []).map(x => [x.channel_id, x])))
-  }, [desk])
+  }, [desk, execView])
+  const isProj = ch.startsWith('p:')
   const loadMsgs = useCallback(async () => {
     if (!ch) return
-    const { data, error } = await supabase.from('exec_chat_messages').select('*').eq('channel_id', ch).order('created_at', { ascending: false }).limit(200)
+    const q = ch.startsWith('p:') ? supabase.from('exec_project_chat').select('*').eq('project_id', ch.slice(2)) : supabase.from('exec_chat_messages').select('*').eq('channel_id', ch)
+    const { data, error } = await q.order('created_at', { ascending: false }).limit(200)
     if (error) { setErr(error.message); return }
     setMsgs((data || []).reverse())
+    if (ch.startsWith('p:')) return
     await supabase.from('exec_chat_reads').upsert({ channel_id: ch, last_read_at: new Date().toISOString() })
     setUnread(u => ({ ...u, [ch]: { ...(u[ch] || {}), unread: 0, mentions: 0 } }))
     onRead && onRead()
@@ -129,16 +141,20 @@ export default function DeskChat({ d, canManage, onRead }) {
     const sub = supabase.channel('exec-chat-' + desk)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'exec_chat_messages', filter: 'desk_id=eq.' + desk }, payload => {
         if (payload.new.channel_id === ch) loadMsgs(); else loadChans()
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'exec_project_chat', filter: 'desk_id=eq.' + desk }, payload => {
+        if ('p:' + payload.new.project_id === ch) loadMsgs()
       }).subscribe()
     return () => { supabase.removeChannel(sub) }
   }, [desk, ch, loadMsgs, loadChans])
 
   const nameOf = id => people.find(p => p.id === id)?.full_name || 'Someone'
-  const chanLabel = c => c.kind === 'dm' ? (c.member_ids || []).filter(x => x !== me).map(nameOf).join(', ') || 'Just you' : '# ' + c.name
+  const chanLabel = c => c.kind === 'project' ? '🗂️ ' + c.name : c.kind === 'dm' ? (c.member_ids || []).filter(x => x !== me).map(nameOf).join(', ') || 'Just you' : '# ' + c.name
   async function send() {
     const body = text.trim(); if (!body || !ch) return
     setText('')
-    const { error } = await supabase.from('exec_chat_messages').insert({ channel_id: ch, desk_id: desk, body, mentions: findMentions(body, people) })
+    const row = { desk_id: desk, body, mentions: findMentions(body, people) }
+    const { error } = isProj ? await supabase.from('exec_project_chat').insert({ ...row, project_id: ch.slice(2) }) : await supabase.from('exec_chat_messages').insert({ ...row, channel_id: ch })
     if (error) { setErr(error.message); setText(body) } else loadMsgs()
   }
   async function addChannel() {
@@ -146,16 +162,19 @@ export default function DeskChat({ d, canManage, onRead }) {
     const { data, error } = await supabase.from('exec_chat_channels').insert({ desk_id: desk, kind: 'channel', name: newName.trim() }).select('id').single()
     if (error) setErr(error.message); else { setAdding(null); setNewName(''); await loadChans(); setCh(data.id) }
   }
-  async function startDm(pid) {
-    const existing = (chans || []).find(c => c.kind === 'dm' && (c.member_ids || []).length === 2 && c.member_ids.includes(pid) && c.member_ids.includes(me))
-    if (existing) { setAdding(null); setCh(existing.id); return }
-    const { data, error } = await supabase.from('exec_chat_channels').insert({ desk_id: desk, kind: 'dm', member_ids: [me, pid] }).select('id').single()
-    if (error) setErr(error.message); else { setAdding(null); await loadChans(); setCh(data.id) }
+  // Direct or group message (Becky 12/10): pick one person or several.
+  async function startDm(pids) {
+    const ids = [...new Set([me, ...pids])].sort()
+    const existing = (chans || []).find(c => c.kind === 'dm' && [...(c.member_ids || [])].sort().join(',') === ids.join(','))
+    if (existing) { setAdding(null); setDmPick([]); setCh(existing.id); return }
+    const { data, error } = await supabase.from('exec_chat_channels').insert({ desk_id: desk, kind: 'dm', member_ids: ids }).select('id').single()
+    if (error) setErr(error.message); else { setAdding(null); setDmPick([]); await loadChans(); setCh(data.id) }
   }
-  async function delMsg(m) { if (!window.confirm('Delete this message?')) return; await supabase.from('exec_chat_messages').delete().eq('id', m.id); loadMsgs() }
+  async function delMsg(m) { if (!window.confirm('Delete this message?')) return; await supabase.from(isProj ? 'exec_project_chat' : 'exec_chat_messages').delete().eq('id', m.id); loadMsgs() }
 
   if (!chans) return <div style={{ color: 'var(--ink-soft)' }}>Loading chat…</div>
-  const cur = chans.find(c => c.id === ch)
+  const projChans = projects.map(x => ({ id: 'p:' + x.id, kind: 'project', name: x.name, description: (x.about || x.description || '') + (x.visible_to_exec ? '' : ' · team only'), color: x.color, chat_7d: x.chat_7d }))
+  const cur = chans.find(c => c.id === ch) || projChans.find(c => c.id === ch)
   const channels = chans.filter(c => c.kind === 'channel'), dms = chans.filter(c => c.kind === 'dm')
   const Item = ({ c }) => {
     const u = unread[c.id] || {}
@@ -171,10 +190,17 @@ export default function DeskChat({ d, canManage, onRead }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', color: 'var(--ink-soft)', padding: '2px 6px' }}>Channels{canManage && <button className="btn btn-ghost" style={{ padding: '0 6px' }} onClick={() => setAdding(adding === 'channel' ? null : 'channel')}>+</button>}</div>
         {adding === 'channel' && <div style={{ display: 'flex', gap: 4, margin: '4px 0' }}><input className="field" style={{ flex: 1, minWidth: 0 }} placeholder="e.g. Elders, Staff" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addChannel()} /><button className="btn btn-primary" onClick={addChannel}>Add</button></div>}
         {channels.map(c => <Item key={c.id} c={c} />)}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', color: 'var(--ink-soft)', padding: '10px 6px 2px' }}>Direct messages<button className="btn btn-ghost" style={{ padding: '0 6px' }} onClick={() => setAdding(adding === 'dm' ? null : 'dm')}>+</button></div>
-        {adding === 'dm' && <select className="field" style={{ width: '100%', margin: '4px 0' }} value="" onChange={e => e.target.value && startDm(e.target.value)}><option value="">Message someone…</option>{people.filter(p => p.id !== me).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select>}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', color: 'var(--ink-soft)', padding: '10px 6px 2px' }}>Direct and group<button className="btn btn-ghost" style={{ padding: '0 6px' }} onClick={() => setAdding(adding === 'dm' ? null : 'dm')}>+</button></div>
+        {adding === 'dm' && <div style={{ margin: '4px 0', padding: 6, border: '1px solid var(--line)', borderRadius: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 4 }}>Pick one person, or several for a group</div>
+          <div style={{ maxHeight: 180, overflowY: 'auto' }}>{people.filter(p => p.id !== me).map(p => <label key={p.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, padding: '3px 2px' }}><input type="checkbox" checked={dmPick.includes(p.id)} onChange={e => setDmPick(v => e.target.checked ? [...v, p.id] : v.filter(x => x !== p.id))} />{p.full_name}</label>)}</div>
+          <button className="btn btn-primary" style={{ width: '100%', marginTop: 6 }} disabled={!dmPick.length} onClick={() => startDm(dmPick)}>{dmPick.length > 1 ? `Start group (${dmPick.length + 1})` : 'Start'}</button>
+        </div>}
         {dms.map(c => <Item key={c.id} c={c} />)}
         {!dms.length && <div style={{ fontSize: 12, color: 'var(--ink-faint)', padding: '4px 8px' }}>None yet</div>}
+        <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', color: 'var(--ink-soft)', padding: '10px 6px 2px' }}>Projects<Hint text="Every open project has its own chat — the same one you see inside the project. Mentions notify people." /></div>
+        {projChans.map(c => <button key={c.id} type="button" onClick={() => setCh(c.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', textAlign: 'left', background: c.id === ch ? 'var(--accent-bg, #e0f2fe)' : 'none', border: 0, borderRadius: 8, padding: '7px 9px', cursor: 'pointer', fontSize: 13.5, color: 'var(--ink)' }}><span style={{ width: 8, height: 8, borderRadius: 8, background: c.color || '#0089A6', flex: '0 0 8px' }} /><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>{c.chat_7d > 0 && <span style={{ fontSize: 11, color: 'var(--ink-faint)' }}>{c.chat_7d}</span>}</button>)}
+        {!projChans.length && <div style={{ fontSize: 12, color: 'var(--ink-faint)', padding: '4px 8px' }}>No open projects</div>}
       </div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column', height: 620 }}>
         <div style={{ borderBottom: '1px solid var(--line)', paddingBottom: 8, marginBottom: 8 }}>

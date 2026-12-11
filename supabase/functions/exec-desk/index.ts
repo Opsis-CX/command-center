@@ -11,6 +11,11 @@
 //   POST { op:'draft', email_id }                         -> AI reply draft (saved on the email; nothing is sent)
 //   POST { op:'gmail_draft', email_id, body }             -> puts the reply in Gmail Drafts (never sends)
 //   POST { op:'receipt_file', receipt_id }                -> { name, mime, base64 } receipt attachment from Gmail
+//   POST { op:'email_body', email_id }                    -> { body, to, cc, attachments } full message (also marks it read in Gmail)
+//   POST { op:'email_action', email_id, action, label_id?, body?, reply_all? } -> archive | trash | read | unread | label | done | reopen | reply
+//   POST { op:'labels', connection_id }                    -> Gmail labels to file into
+//   POST { op:'calendars', connection_id }                 -> Google calendars on that account (pick which show)
+//   POST { op:'retriage', desk_id }                        -> re-run triage on open emails with the current rules
 //   POST { op:'cron' }  (x-cron-secret)                   -> sync every desk that has a connection
 // Secrets: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (env, shared with google-oauth-callback), anthropic_api_key + exec_cron_secret (integration_secrets).
 
@@ -23,7 +28,7 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const GOOGLE_REDIRECT = `${SUPABASE_URL}/functions/v1/google-oauth-callback`;
 const GOOGLE_SCOPES = [
-  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.modify",
   "https://www.googleapis.com/auth/gmail.compose",
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/userinfo.email",
@@ -87,6 +92,51 @@ async function gget(tok: string, url: string) {
   if (!r.ok) throw new Error(j?.error?.message || `Google ${r.status}`);
   return j;
 }
+async function gsend(tok: string, url: string, body: unknown = {}, method = "POST") {
+  const r = await fetch(url, { method, headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body: method === "DELETE" ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const msg = j?.error?.message || `Google ${r.status}`;
+    if (r.status === 403 && /insufficient|scope|permission/i.test(msg)) throw new Error("RECONNECT: This inbox was connected before archive/reply was added. Reconnect it once in Settings → Connections to allow it.");
+    throw new Error(msg);
+  }
+  return j;
+}
+async function glistIds(tok: string, q: string, max = 200): Promise<{ id: string; threadId: string }[]> {
+  const out: any[] = []; let page = "";
+  while (out.length < max) {
+    const j = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=" + encodeURIComponent(q) + (page ? "&pageToken=" + page : ""));
+    out.push(...(j.messages || []));
+    if (!j.nextPageToken) break; page = j.nextPageToken;
+  }
+  return out;
+}
+const b64d = (s: string) => { const bin = atob(String(s || "").replace(/-/g, "+").replace(/_/g, "/")); return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); };
+const b64e = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function htmlToText(h: string) {
+  return h.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d)>/gi, "\n")
+    .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
+function bodyOf(part: any): { text: string; html: string } {
+  let text = "", html = "";
+  const walk = (p: any) => {
+    if (!p) return;
+    if (p.mimeType === "text/plain" && p.body?.data && !text) text = b64d(p.body.data);
+    else if (p.mimeType === "text/html" && p.body?.data && !html) html = b64d(p.body.data);
+    for (const c of p.parts || []) walk(c);
+  };
+  walk(part);
+  return { text, html };
+}
+function attachmentsOf(part: any, out: any[] = []) {
+  if (!part) return out;
+  if (part.filename && part.body?.attachmentId) out.push({ name: part.filename, id: part.body.attachmentId, mime: part.mimeType, size: part.body.size });
+  for (const p of part.parts || []) attachmentsOf(p, out);
+  return out;
+}
+const ZOOM_RE = /https:\/\/[\w.-]*(zoom\.us|zoomgov\.com)\/[^\s"<>)]+|https:\/\/meet\.google\.com\/[a-z-]+|https:\/\/teams\.microsoft\.com\/l\/meetup-join\/[^\s"<>]+/i;
+const NOT_TRAVEL = /basecamp|legacychurchct\.org|calendar-notification|google\.com$|planningcenter|slack|asana|zoom\.us|mailchimp|hubspot/i;
 const hdr = (m: any, n: string) => (m.payload?.headers || []).find((h: any) => h.name.toLowerCase() === n.toLowerCase())?.value || "";
 function parseFrom(v: string) {
   const m = v.match(/^\s*"?([^"<]*)"?\s*<([^>]+)>/);
@@ -119,49 +169,61 @@ function jsonFrom(t: string): any {
   return JSON.parse(t.slice(start, end + 1));
 }
 
-async function triage(desk: any, items: any[]) {
+async function triage(desk: any, items: any[], role = "exec") {
   if (!items.length) return [];
   const rules = desk.triage_rules || {};
-  const sys = `You triage the inbox of ${desk.exec_name} (${desk.title || ""}, ${desk.org_name || ""}) for their executive assistant.
-For each email return: id, triage (urgent | decision | needs_action | fyi | low), reason (max 12 words), kind (travel | receipt | meeting_request | speaking | book | other),
+  const today = new Date().toISOString().slice(0, 10);
+  const whose = role === "assistant" ? `the ASSISTANT's own inbox (not ${desk.exec_name}'s) — mail here is already being handled by the team, so use needs_action / fyi / low only, never urgent`
+    : role === "team" ? "a shared team inbox — use needs_action / fyi / low only, never urgent" : `${desk.exec_name}'s own inbox`;
+  const sys = `You sort email for ${desk.exec_name} (${desk.title || ""}, ${desk.org_name || ""}) and their executive assistant. Today is ${today}. This batch is from ${whose}.
+For each email return JSON: id, triage (urgent | needs_action | fyi | low), reason (max 10 words), kind (travel | receipt | meeting_request | speaking | book | confidential | other),
+expires (YYYY-MM-DD after which this email is no longer useful — e.g. the day after a meeting/event/Zoom it is about, or a deadline; null if it stays useful),
 receipt (if kind=receipt: {vendor, amount (number), date YYYY-MM-DD, category}) else null,
-travel (if kind=travel: {type: flight|hotel|car|ride|other, vendor, confirmation, start ISO, end ISO or null, from, to, place}) else null.
-urgent = needs ${desk.exec_name} today; decision = waiting on their yes/no; needs_action = the assistant should do something; fyi = read only; low = promos/newsletters/receipts.
-VIP senders (never low): ${(rules.vip || []).join(", ") || "none"}. Urgent words: ${(rules.urgent_words || []).join(", ") || "none"}. Ignore/low: ${(rules.ignore || []).join(", ") || "none"}.
-Extra rules: ${rules.notes || "none"}. Travel senders: ${(desk.travel_senders || []).join(", ")}. Receipt words: ${(desk.receipt_words || []).join(", ")}.
+travel (ONLY for a real booking confirmation from an airline, hotel, car rental, rideshare, train, TripIt or travel agency — with a confirmation number or itinerary: {type: flight|hotel|car|ride|other, vendor, confirmation, start ISO, end ISO or null, from, to, place}) else null. Project-tool notifications (Basecamp, Asana, Slack, calendar invites, church staff email) are NEVER travel.
+Be strict and sparing:
+- urgent = must be seen by ${desk.exec_name} TODAY and only they can act (a time-sensitive personal ask from a VIP, a same-day change, an emergency). Expect 0–2 per day. Newsletters, notifications, FYIs, invites, staff updates, things already answered and anything over 3 days old are NEVER urgent.
+- needs_action = a real person is waiting on a reply or task.
+- fyi = worth knowing, no action. low = promos, newsletters, automated notices, receipts.
+- confidential (kind) = personnel, legal, pastoral-care or board matters — still triage it, but mark kind confidential.
+VIP senders: ${(rules.vip || []).join(", ") || "none"}. Urgent words: ${(rules.urgent_words || []).join(", ") || "none"}. Always low: ${(rules.ignore || []).join(", ") || "none"}.
+Extra rules: ${rules.notes || "none"}. Receipt words: ${(desk.receipt_words || []).join(", ")}.
 Reply with a JSON array only.`;
-  const user = JSON.stringify(items.map((m) => ({ id: m.id, from: m.from, subject: m.subject, date: m.date, snippet: m.snippet })));
-  try { return jsonFrom(await claude(sys, user, 4000)); } catch { return items.map((m) => ({ id: m.id, triage: "fyi", reason: "Not triaged (AI unavailable)", kind: "other" })); }
+  const user = JSON.stringify(items.map((m) => ({ id: m.id, from: m.from, subject: m.subject, date: m.date, snippet: m.snippet, unread: m.unread })));
+  try { return jsonFrom(await claude(sys, user, 4000)); } catch { return items.map((m) => ({ id: m.id, triage: "fyi", reason: "Not sorted (AI unavailable)", kind: "other" })); }
 }
 
 async function syncGoogle(desk: any, conn: any) {
   const tok = await googleToken(conn.id);
   const inbox = conn.config?.inbox_name || conn.account_label;
-  // Gmail — inbox, last 3 days
-  const list = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/messages?q=" + encodeURIComponent("in:inbox newer_than:3d") + "&maxResults=40");
-  const ids: string[] = (list.messages || []).map((m: any) => m.id);
-  const { data: have } = await admin.from("exec_emails").select("gmail_id").eq("desk_id", desk.id).in("gmail_id", ids.length ? ids : ["-"]);
+  const role = conn.config?.inbox_role || "exec";
+  const canModify = /gmail\.modify/.test(String((await secretOf(conn.id)).scope || ""));
+  if (conn.config?.can_modify !== canModify) await admin.from("exec_connections").update({ config: { ...(conn.config || {}), can_modify: canModify } }).eq("id", conn.id);
+  // ── Gmail: what is in the inbox now (30 days) is the truth; the desk follows it ──
+  const inboxIds = await glistIds(tok, "in:inbox newer_than:30d", 300);
+  const inboxSet = new Set(inboxIds.map((m) => m.id));
+  const unreadSet = new Set((await glistIds(tok, "in:inbox is:unread newer_than:30d", 300)).map((m) => m.id));
+  const recent = inboxIds.slice(0, 60).map((m) => m.id); // newest first
+  const { data: have } = await admin.from("exec_emails").select("gmail_id").eq("desk_id", desk.id).in("gmail_id", recent.length ? recent : ["-"]);
   const known = new Set((have || []).map((r: any) => r.gmail_id));
   const fresh: any[] = [];
-  for (const id of ids.filter((i) => !known.has(i)).slice(0, 25)) {
-    const m = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`);
+  for (const id of recent.filter((i) => !known.has(i)).slice(0, 25)) {
+    const m = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`);
     const f = parseFrom(hdr(m, "From"));
-    fresh.push({ id, thread: m.threadId, from: `${f.name} <${f.email}>`, fromName: f.name, fromEmail: f.email, subject: hdr(m, "Subject"),
-      snippet: (m.snippet || "").slice(0, 300), date: new Date(Number(m.internalDate)).toISOString() });
+    fresh.push({ id, thread: m.threadId, from: `${f.name} <${f.email}>`, fromName: f.name, fromEmail: f.email, to: hdr(m, "To"), subject: hdr(m, "Subject"),
+      snippet: (m.snippet || "").slice(0, 300), date: new Date(Number(m.internalDate)).toISOString(), unread: unreadSet.has(id), labels: m.labelIds || [] });
   }
-  const tri = await triage(desk, fresh);
+  const tri = await triage(desk, fresh, role);
   const byId = new Map(tri.map((t: any) => [t.id, t]));
   let added = 0;
   for (const m of fresh) {
     const t: any = byId.get(m.id) || { triage: "fyi", kind: "other" };
-    const ok = ["urgent", "decision", "needs_action", "fyi", "low"].includes(t.triage) ? t.triage : "fyi";
+    let ok = ["urgent", "needs_action", "fyi", "low"].includes(t.triage) ? t.triage : (t.triage === "decision" ? "needs_action" : "fyi");
+    if (role !== "exec" && ok === "urgent") ok = "needs_action";
     const { data: em } = await admin.from("exec_emails").upsert({ desk_id: desk.id, connection_id: conn.id, inbox, gmail_id: m.id, thread_id: m.thread,
-      from_name: m.fromName, from_email: m.fromEmail, subject: m.subject, snippet: m.snippet, received_at: m.date, triage: ok,
-      reason: t.reason || null, kind: t.kind || "other" }, { onConflict: "desk_id,gmail_id" }).select("id").maybeSingle();
+      from_name: m.fromName, from_email: m.fromEmail, to_emails: m.to, subject: m.subject, snippet: m.snippet, received_at: m.date, triage: ok,
+      reason: t.reason || null, kind: t.kind || "other", is_read: !m.unread, labels: m.labels, expires_at: t.expires ? t.expires + "T23:59:00Z" : null,
+      status: "open", updated_at: new Date().toISOString() }, { onConflict: "desk_id,gmail_id" }).select("id").maybeSingle();
     added++;
-    if (t.kind === "decision" || ok === "decision") {
-      await admin.from("exec_decisions").insert({ desk_id: desk.id, title: m.subject || "Decision needed", detail: `${m.fromName}: ${m.snippet}`.slice(0, 400), source: "email", ref_id: em?.id, created_by: null });
-    }
     if (t.kind === "receipt" && t.receipt) {
       let att: any = null;
       try { const full = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`); att = findAttachment(full.payload); } catch { /* none */ }
@@ -169,8 +231,9 @@ async function syncGoogle(desk: any, conn: any) {
         txn_date: t.receipt.date || m.date.slice(0, 10), category: t.receipt.category || null, gmail_id: m.id, connection_id: conn.id,
         attachment_name: att?.name || null, attachment_id: att?.id || null, status: "to_upload" }, { onConflict: "desk_id,gmail_id" });
     }
-    if (t.kind === "travel" && t.travel) {
-      const tr = t.travel; const kind = ["flight", "hotel", "car", "ride"].includes(tr.type) ? tr.type : "other";
+    const tr = t.travel;
+    if (t.kind === "travel" && tr && !NOT_TRAVEL.test(m.fromEmail) && (tr.confirmation || /tripit|airline|air|hotel|marriott|hilton|hyatt|delta|united|american|jetblue|southwest|hertz|avis|enterprise|uber|lyft|amtrak|expedia|booking/i.test(m.fromEmail + " " + (tr.vendor || "")))) {
+      const kind = ["flight", "hotel", "car", "ride"].includes(tr.type) ? tr.type : "other";
       let trip_id: string | null = null;
       if (tr.start) {
         const d = tr.start.slice(0, 10);
@@ -182,21 +245,74 @@ async function syncGoogle(desk: any, conn: any) {
         { onConflict: "desk_id,gmail_id,kind" });
     }
   }
-  // Calendar — yesterday → 3 weeks out, every calendar he picked (default: primary)
-  const cals: string[] = conn.config?.calendars?.length ? conn.config.calendars : ["primary"];
-  const tmin = new Date(Date.now() - 864e5).toISOString(), tmax = new Date(Date.now() + 21 * 864e5).toISOString();
-  let evCount = 0;
-  for (const cal of cals) {
-    const ev = await gget(tok, `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${tmin}&timeMax=${tmax}`);
-    const rows = (ev.items || []).filter((e: any) => e.status !== "cancelled").map((e: any) => ({
-      desk_id: desk.id, connection_id: conn.id, google_id: `${conn.id}:${e.id}`, calendar_name: cal === "primary" ? inbox : (ev.summary || cal),
-      title: e.summary || "(busy)", start_at: e.start?.dateTime || (e.start?.date ? e.start.date + "T12:00:00Z" : null),
-      end_at: e.end?.dateTime || (e.end?.date ? e.end.date + "T12:00:00Z" : null), all_day: !!e.start?.date, location: e.location || null,
-      link: e.hangoutLink || e.htmlLink || null }));
-    if (rows.length) await admin.from("exec_cal_events").upsert(rows, { onConflict: "desk_id,google_id" });
-    evCount += rows.length;
+  // Follow Gmail: archived / deleted / read / answered there → the same here
+  const since30 = new Date(Date.now() - 30 * 864e5).toISOString();
+  const { data: open } = await admin.from("exec_emails").select("id, gmail_id, thread_id, received_at, is_read, answered")
+    .eq("desk_id", desk.id).eq("connection_id", conn.id).eq("status", "open").eq("is_demo", false);
+  let cleared = 0;
+  for (const e of open || []) {
+    if (!inboxSet.has(e.gmail_id) || e.received_at < since30) {
+      await admin.from("exec_emails").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", e.id); cleared++; continue;
+    }
+    const read = !unreadSet.has(e.gmail_id);
+    if (read !== e.is_read) await admin.from("exec_emails").update({ is_read: read, updated_at: new Date().toISOString() }).eq("id", e.id);
   }
-  return `${added} new emails, ${evCount} calendar events`;
+  // answered: a message we SENT in the same thread after it arrived
+  const sentThreads = new Set((await glistIds(tok, "in:sent newer_than:30d", 200)).map((m) => m.threadId));
+  for (const e of (open || []).filter((x) => !x.answered && inboxSet.has(x.gmail_id) && sentThreads.has(x.thread_id)).slice(0, 30)) {
+    try {
+      const th = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/threads/${e.thread_id}?format=minimal`);
+      const got = new Date(e.received_at).getTime();
+      if ((th.messages || []).some((x: any) => (x.labelIds || []).includes("SENT") && Number(x.internalDate) > got))
+        await admin.from("exec_emails").update({ answered: true, updated_at: new Date().toISOString() }).eq("id", e.id);
+    } catch { /* skip */ }
+  }
+  // ── Calendar: every calendar picked in Settings (default: all calendars shown in his Google Calendar) ──
+  let cals: { id: string; name: string; tripit: boolean }[] = [];
+  try {
+    const cl = await gget(tok, "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=100");
+    const all = (cl.items || []).map((c: any) => ({ id: c.id, name: c.primary ? inbox : (c.summaryOverride || c.summary), primary: !!c.primary, selected: !!c.selected,
+      color: c.backgroundColor, tripit: /tripit/i.test((c.summary || "") + c.id) }));
+    const chosen: string[] | null = conn.config?.calendars_chosen ? (conn.config.calendars || []) : null;
+    const use = all.filter((c: any) => chosen ? (chosen.includes(c.id) || (c.primary && chosen.includes("primary")))
+      : (c.primary || c.tripit || (c.selected && !/holiday|birthday|contacts|#weather|#weeknum/i.test(c.id))));
+    cals = use.map((c: any) => ({ id: c.id, name: c.name, tripit: c.tripit }));
+    for (const c of use) await admin.from("exec_cal_layers").upsert({ desk_id: desk.id, kind: "google", ref: `${conn.id}|${c.id}`, name: c.primary ? `${inbox}` : c.name,
+      color: c.color || "#2F5DA8", sort: 10 }, { onConflict: "desk_id,kind,ref", ignoreDuplicates: true });
+  } catch { cals = [{ id: "primary", name: inbox, tripit: false }]; }
+  const tmin = new Date(Date.now() - 35 * 864e5).toISOString(), tmax = new Date(Date.now() + 120 * 864e5).toISOString();
+  let evCount = 0;
+  const keep = new Set<string>();
+  for (const cal of cals) {
+    let page = ""; let n = 0;
+    do {
+      const ev = await gget(tok, `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${tmin}&timeMax=${tmax}` + (page ? "&pageToken=" + page : ""));
+      const rows = (ev.items || []).filter((e: any) => e.status !== "cancelled").map((e: any) => {
+        const conf = (e.conferenceData?.entryPoints || []).find((p: any) => p.entryPointType === "video")?.uri;
+        const zoom = conf || ((e.location || "") + " " + (e.description || "")).match(ZOOM_RE)?.[0] || null;
+        const gid = `${conn.id}:${cal.id === "primary" ? "" : cal.id + ":"}${e.id}`;
+        keep.add(gid);
+        return { desk_id: desk.id, connection_id: conn.id, google_id: gid, calendar_name: cal.name, calendar_id: cal.id, source: cal.tripit ? "tripit" : "google",
+          title: e.summary || "(busy)", start_at: e.start?.dateTime || (e.start?.date ? e.start.date + "T12:00:00Z" : null),
+          end_at: e.end?.dateTime || (e.end?.date ? e.end.date + "T12:00:00Z" : null), all_day: !!e.start?.date, location: e.location || null,
+          link: e.htmlLink || null, zoom_url: zoom, notes: (e.description || "").replace(/<[^>]+>/g, " ").slice(0, 1500) || null };
+      });
+      if (rows.length) await admin.from("exec_cal_events").upsert(rows, { onConflict: "desk_id,google_id" });
+      // TripIt: each all-day trip block becomes a Trip
+      if (cal.tripit) for (const r of rows.filter((x: any) => x.all_day)) {
+        const sd = r.start_at.slice(0, 10), ed = new Date(new Date(r.end_at).getTime() - 864e5).toISOString().slice(0, 10);
+        const { data: ex } = await admin.from("exec_trips").select("id").eq("desk_id", desk.id).eq("title", r.title).eq("start_date", sd).limit(1);
+        if (!ex?.length) await admin.from("exec_trips").insert({ desk_id: desk.id, title: r.title, destination: r.location || r.title.replace(/^.*?\bto\b\s*/i, ""),
+          start_date: sd, end_date: ed < sd ? sd : ed, kind: /brazil|mexico|canada|uk|london|paris|africa|asia|europe|international/i.test(r.title + (r.location || "")) ? "international" : "domestic", notes: "From TripIt" });
+      }
+      evCount += rows.length; n++; page = ev.nextPageToken || "";
+    } while (page && n < 4);
+  }
+  // events deleted in Google go away here too
+  const { data: mine } = await admin.from("exec_cal_events").select("id, google_id").eq("desk_id", desk.id).eq("connection_id", conn.id).gte("start_at", tmin).lte("start_at", tmax);
+  const gone = (mine || []).filter((x: any) => !keep.has(x.google_id)).map((x: any) => x.id);
+  for (let i = 0; i < gone.length; i += 100) await admin.from("exec_cal_events").delete().in("id", gone.slice(i, i + 100));
+  return `${added} new emails, ${cleared} cleared, ${evCount} calendar events`;
 }
 
 // ── Planning Center (Personal Access Token: app id + secret) ──
@@ -208,12 +324,24 @@ async function pcoFetch(s: any, path: string) {
 }
 async function syncPco(desk: any, conn: any) {
   const s = await secretOf(conn.id);
-  const j = await pcoFetch(s, "/calendar/v2/event_instances?filter=future&order=starts_at&per_page=50&include=event");
-  const evs = new Map((j.included || []).filter((x: any) => x.type === "Event").map((x: any) => [x.id, x.attributes]));
+  const j = await pcoFetch(s, "/calendar/v2/event_instances?filter=future&order=starts_at&per_page=100&include=event");
+  const evs = new Map((j.included || []).filter((x: any) => x.type === "Event").map((x: any) => [x.id, x]));
+  let meId = conn.config?.pco_person_id || null;
+  if (!meId) { try { meId = (await pcoFetch(s, "/people/v2/me")).data?.id || null; if (meId) await admin.from("exec_connections").update({ config: { ...(conn.config || {}), pco_person_id: meId } }).eq("id", conn.id); } catch { /* skip */ } }
+  // Buckets Chelsea asked for: his events · Sunday services · church-wide · room bookings · group requests (registrations come from Ticket Tailor / manual)
+  const bucketOf = (ev: any) => {
+    const a = ev?.attributes || {}; const name = String(a.name || "");
+    if (a.approval_status === "P") return "requests";
+    if (meId && ev?.relationships?.owner?.data?.id === meId) return "his";
+    if (/sunday|service|worship|gathering|celebration/i.test(name) && a.visible_in_church_center !== false) return "sunday";
+    if (a.visible_in_church_center) return "church";
+    return "rooms";
+  };
   const rows = (j.data || []).map((i: any) => {
-    const e: any = evs.get(i.relationships?.event?.data?.id) || {};
+    const ev: any = evs.get(i.relationships?.event?.data?.id) || {};
+    const e: any = ev.attributes || {};
     return { desk_id: desk.id, source: "planning_center", external_id: i.id, title: e.name || "Event", starts_at: i.attributes.starts_at,
-      ends_at: i.attributes.ends_at, location: i.attributes.location || null, url: i.attributes.church_center_url || null, updated_at: new Date().toISOString() };
+      ends_at: i.attributes.ends_at, location: i.attributes.location || null, url: i.attributes.church_center_url || null, bucket: bucketOf(ev), updated_at: new Date().toISOString() };
   });
   if (rows.length) await admin.from("exec_events").upsert(rows, { onConflict: "desk_id,source,external_id" });
   // Rooms booked for the next few events (best effort; kept small to stay under PCO rate limits)
@@ -241,7 +369,7 @@ async function syncTt(desk: any, conn: any) {
   const rows = (j.data || []).filter((e: any) => !e.end?.iso || new Date(e.end.iso).getTime() > now).map((e: any) => {
     const cap = (e.ticket_types || []).reduce((a: number, t: any) => a + (Number(t.quantity_total ?? t.quantity) || 0), 0) || null;
     return { desk_id: desk.id, source: "ticket_tailor", external_id: e.id, title: e.name, starts_at: e.start?.iso || null, ends_at: e.end?.iso || null,
-      location: e.venue?.name || null, tickets_sold: Number(e.total_issued_tickets ?? 0), capacity: cap, url: e.url || null, updated_at: new Date().toISOString() };
+      location: e.venue?.name || null, bucket: "registrations", tickets_sold: Number(e.total_issued_tickets ?? 0), capacity: cap, url: e.url || null, updated_at: new Date().toISOString() };
   });
   if (rows.length) await admin.from("exec_events").upsert(rows, { onConflict: "desk_id,source,external_id" });
   return `${rows.length} upcoming ticketed events`;
@@ -331,7 +459,7 @@ Deno.serve(async (req) => {
     if (body.email_id) { const { data } = await admin.from("exec_emails").select("*").eq("id", body.email_id).maybeSingle(); if (!data) return json({ error: "Email not found" }, 404); deskId = data.desk_id; body._email = data; }
     if (body.receipt_id) { const { data } = await admin.from("exec_receipts").select("*").eq("id", body.receipt_id).maybeSingle(); if (!data) return json({ error: "Receipt not found" }, 404); deskId = data.desk_id; body._receipt = data; }
     if (!deskId) return json({ error: "desk_id required" }, 400);
-    const manageOps = ["google_start", "save_key", "save_config", "disconnect", "sync", "gmail_draft", "test"];
+    const manageOps = ["google_start", "save_key", "save_config", "disconnect", "sync", "gmail_draft", "test", "retriage", "calendars"];
     if (!(await deskOk(me.db, deskId, manageOps.includes(body.op)))) return json({ error: "You don't have access to change this Executive Desk." }, 403);
 
     switch (body.op) {
@@ -404,6 +532,87 @@ Deno.serve(async (req) => {
         const tok = await googleToken(r.connection_id);
         const a = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${r.gmail_id}/attachments/${r.attachment_id}`);
         return json({ name: r.attachment_name || "receipt", base64: String(a.data || "").replace(/-/g, "+").replace(/_/g, "/") });
+      }
+      case "email_body": {
+        const e = body._email;
+        if (!e.connection_id || e.gmail_id?.startsWith("demo-")) return json({ body: e.snippet || "", to: "", cc: "", attachments: [] });
+        const tok = await googleToken(e.connection_id);
+        const m = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${e.gmail_id}?format=full`);
+        const b = bodyOf(m.payload);
+        const text = (b.text || htmlToText(b.html)).replace(/\r/g, "").slice(0, 60000);
+        let marked = false;
+        if ((m.labelIds || []).includes("UNREAD") && body.mark_read !== false) {
+          try { await gsend(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${e.gmail_id}/modify`, { removeLabelIds: ["UNREAD"] }); marked = true; } catch { /* needs reconnect; fine */ }
+        }
+        if (marked || !e.is_read) await admin.from("exec_emails").update({ is_read: marked || e.is_read, updated_at: new Date().toISOString() }).eq("id", e.id);
+        return json({ body: text, html: b.html ? b.html.slice(0, 200000) : null, to: hdr(m, "To"), cc: hdr(m, "Cc"), date: hdr(m, "Date"),
+          attachments: attachmentsOf(m.payload).map((a: any) => ({ name: a.name, size: a.size })), labels: m.labelIds || [] });
+      }
+      case "email_action": {
+        const e = body._email; const act = String(body.action || "");
+        const now = new Date().toISOString();
+        const real = e.connection_id && !e.gmail_id?.startsWith("demo-");
+        const local: Record<string, any> = { archive: { status: "archived" }, trash: { status: "trashed" }, read: { is_read: true }, unread: { is_read: false },
+          done: { status: "done" }, reopen: { status: "open" }, label: body.move ? { status: "filed" } : {}, reply: { answered: true, is_read: true } };
+        if (!(act in local)) return json({ error: "Unknown action" }, 400);
+        if (real && act !== "done" && act !== "reopen") {
+          const tok = await googleToken(e.connection_id);
+          const base = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${e.gmail_id}`;
+          if (act === "archive") await gsend(tok, `https://gmail.googleapis.com/gmail/v1/users/me/threads/${e.thread_id}/modify`, { removeLabelIds: ["INBOX"] });
+          if (act === "trash") await gsend(tok, `https://gmail.googleapis.com/gmail/v1/users/me/threads/${e.thread_id}/trash`);
+          if (act === "read") await gsend(tok, base + "/modify", { removeLabelIds: ["UNREAD"] });
+          if (act === "unread") await gsend(tok, base + "/modify", { addLabelIds: ["UNREAD"] });
+          if (act === "label") {
+            if (!body.label_id) return json({ error: "Pick a folder" }, 400);
+            await gsend(tok, `https://gmail.googleapis.com/gmail/v1/users/me/threads/${e.thread_id}/modify`, { addLabelIds: [body.label_id], removeLabelIds: body.move ? ["INBOX"] : [] });
+          }
+          if (act === "reply") {
+            const text = String(body.body || "").trim();
+            if (!text) return json({ error: "Write the reply first" }, 400);
+            const orig = await gget(tok, base + "?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References&metadataHeaders=Cc&metadataHeaders=To&metadataHeaders=Reply-To");
+            const mid = hdr(orig, "Message-ID"); const refs = hdr(orig, "References");
+            const prof = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/profile");
+            const meAddr = String(prof.emailAddress || "").toLowerCase();
+            const to = hdr(orig, "Reply-To") || e.from_email;
+            const others = body.reply_all ? [hdr(orig, "To"), hdr(orig, "Cc")].join(",").split(",").map((x) => x.trim()).filter((x) => x && !x.toLowerCase().includes(meAddr) && !x.toLowerCase().includes(String(e.from_email).toLowerCase())) : [];
+            const raw = [`To: ${to}`, others.length ? `Cc: ${others.join(", ")}` : "", `Subject: ${/^re:/i.test(e.subject || "") ? e.subject : "Re: " + (e.subject || "")}`,
+              mid ? `In-Reply-To: ${mid}` : "", mid ? `References: ${(refs ? refs + " " : "") + mid}` : "", "Content-Type: text/plain; charset=UTF-8", "", text].filter((l, i, arr) => l !== "" || i === arr.length - 2).join("\r\n");
+            await gsend(tok, "https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { raw: b64e(raw), threadId: e.thread_id });
+            if (body.archive_after) { await gsend(tok, `https://gmail.googleapis.com/gmail/v1/users/me/threads/${e.thread_id}/modify`, { removeLabelIds: ["INBOX", "UNREAD"] }); local.reply.status = "archived"; }
+          }
+        }
+        await admin.from("exec_emails").update({ ...local[act], updated_at: now, ...(act === "reply" ? { draft_reply: null } : {}) }).eq("id", e.id);
+        return json({ ok: true });
+      }
+      case "labels": {
+        const tok = await googleToken(conn.id);
+        const j = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/labels");
+        return json({ labels: (j.labels || []).filter((l: any) => l.type === "user").map((l: any) => ({ id: l.id, name: l.name })).sort((a: any, b: any) => a.name.localeCompare(b.name)) });
+      }
+      case "calendars": {
+        const tok = await googleToken(conn.id);
+        const cl = await gget(tok, "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=100");
+        return json({ calendars: (cl.items || []).map((c: any) => ({ id: c.id, name: c.summaryOverride || c.summary, primary: !!c.primary, selected: !!c.selected, color: c.backgroundColor })) });
+      }
+      case "retriage": {
+        const { data: desk } = await admin.from("exec_desks").select("*").eq("id", deskId).single();
+        const { data: conns } = await admin.from("exec_connections").select("id, config").eq("desk_id", deskId).eq("provider", "google");
+        let n = 0;
+        for (const c of conns || []) {
+          const { data: ems } = await admin.from("exec_emails").select("*").eq("desk_id", deskId).eq("connection_id", c.id).eq("status", "open").eq("is_demo", false).order("received_at", { ascending: false }).limit(60);
+          for (let i = 0; i < (ems || []).length; i += 30) {
+            const chunk = ems!.slice(i, i + 30);
+            const tri = await triage(desk, chunk.map((m: any) => ({ id: m.id, from: `${m.from_name} <${m.from_email}>`, subject: m.subject, date: m.received_at, snippet: m.snippet, unread: !m.is_read })), c.config?.inbox_role || "exec");
+            const ids = new Set(chunk.map((m: any) => m.id));
+            for (const t of tri.filter((x: any) => ids.has(x.id))) {
+              let ok = ["urgent", "needs_action", "fyi", "low"].includes(t.triage) ? t.triage : "fyi";
+              if ((c.config?.inbox_role || "exec") !== "exec" && ok === "urgent") ok = "needs_action";
+              await admin.from("exec_emails").update({ triage: ok, reason: t.reason || null, kind: t.kind || "other", expires_at: t.expires ? t.expires + "T23:59:00Z" : null }).eq("id", t.id);
+              n++;
+            }
+          }
+        }
+        return json({ ok: true, sorted: n });
       }
       default: return json({ error: "Unknown op" }, 400);
     }

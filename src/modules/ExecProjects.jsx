@@ -34,16 +34,17 @@ const Tag = ({ color, children }) => <span className="badge" style={{ background
 const Empty = ({ children }) => <div style={{ color: 'var(--ink-soft)', fontSize: 13, padding: '6px 0' }}>{children}</div>
 const Awaiting = ({ children }) => <div style={{ color: 'var(--danger, #dc2626)', fontWeight: 800, fontSize: 12.5, marginTop: 6 }}>Awaiting {children} to complete</div>
 const Avatar = ({ name, size = 28, color = '#0089A6' }) => <span title={name} style={{ width: size, height: size, borderRadius: size, background: color + '26', color, fontWeight: 800, fontSize: size * 0.38, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: `0 0 ${size}px` }}>{initials(name)}</span>
+// The whole tile opens its section (Becky 12/10) — no separate Open button.
 const Card = ({ title, info, count, onOpen, children, accent }) => (
-  <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: `3px solid ${accent || 'var(--accent)'}`, minHeight: 170 }}>
+  <div role="button" tabIndex={0} className="card exec-tile" onClick={onOpen} onKeyDown={e => e.key === 'Enter' && onOpen()} style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: `3px solid ${accent || 'var(--accent)'}`, minHeight: 160, cursor: 'pointer' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <button type="button" onClick={onOpen} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', fontWeight: 800, fontSize: 15, color: 'var(--ink)' }}>{title}{count != null ? <span style={{ color: 'var(--ink-soft)', fontWeight: 600 }}> · {count}</span> : null}</button>
+      <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15.5, color: 'var(--ink)' }}>{title}{count != null ? <span style={{ color: 'var(--ink-soft)', fontWeight: 600, fontFamily: 'inherit' }}> · {count}</span> : null}</span>
       {info && <Info text={info} />}
     </div>
     <div style={{ flex: 1 }}>{children}</div>
-    <button type="button" className="btn btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={onOpen}>Open →</button>
   </div>
 )
+const SERIF = "'Libre Baskerville', Georgia, serif"
 
 // ================= Projects home =================
 export default function ExecProjects({ d, tz, canManage, execView, allTasks }) {
@@ -107,7 +108,7 @@ export default function ExecProjects({ d, tz, canManage, execView, allTasks }) {
 function ProjCard({ p, tz, onOpen, share }) {
   return (
     <div role="button" tabIndex={0} className="card" onClick={onOpen} onKeyDown={e => e.key === 'Enter' && onOpen()} style={{ textAlign: 'left', cursor: 'pointer', borderTop: `4px solid ${p.color || '#0089A6'}`, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><div style={{ fontWeight: 800, fontSize: 16 }}>{p.icon ? p.icon + ' ' : ''}{p.name}</div><Tag color={STATUS[p.status]?.[1] || '#64748b'}>{STATUS[p.status]?.[0] || p.status}</Tag></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><div style={{ fontWeight: 700, fontSize: 16, fontFamily: SERIF }}>{p.icon ? p.icon + ' ' : ''}{p.name}</div><Tag color={STATUS[p.status]?.[1] || '#64748b'}>{STATUS[p.status]?.[0] || p.status}</Tag></div>
       {(p.about || p.description) && <div style={{ fontSize: 13, color: 'var(--ink-soft)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.about || p.description}</div>}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 'auto' }}>
         <span><b style={{ color: 'var(--ink)' }}>{p.open_tasks}</b> open to-dos{p.overdue_tasks ? <span style={{ color: 'var(--danger, #dc2626)' }}> ({p.overdue_tasks} late)</span> : ''}</span>
@@ -197,9 +198,13 @@ function ProjectHub({ p, d, tz, canManage, execView, back, reloadList }) {
       <button className="btn btn-ghost" onClick={back} style={{ marginBottom: 8 }}>← All projects</button>
       <div className="card" style={{ borderTop: `5px solid ${p.color || '#0089A6'}`, display: 'flex', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ minWidth: 260, flex: 1 }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h2 style={{ margin: 0, fontSize: 22 }}>{h.hub?.icon ? h.hub.icon + ' ' : ''}{p.name}</h2><Tag color={STATUS[status]?.[1] || '#64748b'}>{STATUS[status]?.[0]}</Tag>{!execView && (p.visible_to_exec ? <Tag color="#059669">👁 Shared with {d.desk.exec_name.split(' ').slice(0, 2).join(' ')}</Tag> : <Tag color="#64748b">🔒 Team only</Tag>)}</div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h2 style={{ margin: 0, fontSize: 24, fontFamily: SERIF }}>{h.hub?.icon ? h.hub.icon + ' ' : ''}{p.name}</h2><Tag color={STATUS[status]?.[1] || '#64748b'}>{STATUS[status]?.[0]}</Tag>{!execView && (p.visible_to_exec ? <Tag color="#059669">👁 Shared with {d.desk.exec_name.split(' ').slice(0, 2).join(' ')}</Tag> : <Tag color="#64748b">🔒 Team only</Tag>)}</div>
           <div style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 4 }}>{h.hub?.about || p.description || 'No description yet.'}</div>
           {(h.hub?.start_date || h.hub?.end_date) && <div style={{ fontSize: 12.5, marginTop: 4 }}>{dshort(h.hub.start_date)}{h.hub.end_date ? ' – ' + dshort(h.hub.end_date) : ''}</div>}
+          {h.tasks.length > 0 && (() => { const done = h.tasks.filter(t => t.status === 'done').length, wait = h.tasks.filter(t => t.status === 'blocked').length; return <div style={{ marginTop: 10, maxWidth: 520 }}>
+            <div style={{ height: 8, borderRadius: 8, background: 'var(--line)' }}><div style={{ width: Math.round(done / h.tasks.length * 100) + '%', height: 8, borderRadius: 8, background: p.color || 'var(--accent)' }} /></div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 4 }}>{done} of {h.tasks.length} to-dos done{wait ? ` · ${wait} waiting on others` : ''}</div>
+          </div> })()}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: -4 }}>
           {h.people.slice(0, 8).map(x => <span key={x.id} style={{ marginLeft: -6, border: '2px solid var(--card, #fff)', borderRadius: 40 }}><Avatar name={x.profile_id ? nm(x.profile_id) : x.name} color={p.color || '#0089A6'} /></span>)}
@@ -302,14 +307,18 @@ function Board({ p, d, h, nm, reload, setErr, canManage }) {
   const [f, setF] = useState(null)
   const [open, setOpen] = useState(null)
   const [reply, setReply] = useState('')
+  const people = useDeskPeople(d.desk.id)
+  const [me, setMe] = useState(null)
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data?.user?.id || null)) }, [])
+  // @mentions on the board (Becky 12/10): mentioned people get a notification that opens this message board
   async function post() {
     if (!f.title.trim()) return
-    const { error } = await supabase.from('exec_project_posts').insert({ project_id: p.id, desk_id: d.desk.id, title: f.title.trim(), body: f.body, category: f.category })
+    const { error } = await supabase.from('exec_project_posts').insert({ project_id: p.id, desk_id: d.desk.id, title: f.title.trim(), body: f.body, category: f.category, mentions: findMentions(f.title + ' ' + f.body, people) })
     if (error) setErr(error.message); else { setF(null); reload() }
   }
   async function comment(post) {
     if (!reply.trim()) return
-    const { error } = await supabase.from('exec_project_comments').insert({ post_id: post.id, desk_id: d.desk.id, body: reply.trim() })
+    const { error } = await supabase.from('exec_project_comments').insert({ post_id: post.id, desk_id: d.desk.id, body: reply.trim(), mentions: findMentions(reply, people) })
     if (error) setErr(error.message); else { setReply(''); reload() }
   }
   async function pin(x) { await supabase.from('exec_project_posts').update({ pinned: !x.pinned }).eq('id', x.id); reload() }
@@ -320,7 +329,7 @@ function Board({ p, d, h, nm, reload, setErr, canManage }) {
         <div className="card" style={{ display: 'grid', gap: 8, maxWidth: 760 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{Object.entries(CAT).map(([k, [l, c]]) => <button key={k} type="button" className="btn btn-ghost" onClick={() => setF({ ...f, category: k })} style={{ outline: f.category === k ? `2px solid ${c}` : 'none' }}>{l}</button>)}</div>
           <input className="field" placeholder="Title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
-          <textarea className="field" rows={6} placeholder="Write it out…" value={f.body} onChange={e => setF({ ...f, body: e.target.value })} />
+          <MentionInput rows={6} enterSends={false} below value={f.body} onChange={v => setF({ ...f, body: v })} onSend={() => {}} people={people} placeholder="Write it out… type @ to mention someone (they get a notification)" />
           <div style={{ display: 'flex', gap: 6 }}><button className="btn btn-primary" onClick={post}>Post</button><button className="btn btn-ghost" onClick={() => setF(null)}>Cancel</button></div>
         </div>}
       <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
@@ -333,15 +342,15 @@ function Board({ p, d, h, nm, reload, setErr, canManage }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{x.pinned && <span title="Pinned">📌</span>}<Tag color={CAT[x.category][1]}>{CAT[x.category][0]}</Tag><b style={{ fontSize: 15 }}>{x.title}</b></div>
                   <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{nm(x.author_id)} · {ago(x.created_at)}</div>
-                  {x.body && <div style={{ fontSize: 13.5, lineHeight: 1.55, marginTop: 8, whiteSpace: 'pre-wrap' }}>{x.body}</div>}
+                  {x.body && <div style={{ fontSize: 13.5, lineHeight: 1.55, marginTop: 8, whiteSpace: 'pre-wrap' }}><MessageBody text={x.body} people={people} me={me} /></div>}
                   <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                     <button className="btn btn-ghost" onClick={() => setOpen(open === x.id ? null : x.id)}>💬 {cs.length} comment{cs.length === 1 ? '' : 's'}</button>
                     {canManage && <button className="btn btn-ghost" onClick={() => pin(x)}>{x.pinned ? 'Unpin' : 'Pin'}</button>}
                     <button className="btn btn-ghost" onClick={() => del(x)}>Delete</button>
                   </div>
                   {open === x.id && <div style={{ marginTop: 8, paddingLeft: 12, borderLeft: '2px solid var(--line)' }}>
-                    {cs.map(c => <div key={c.id} style={{ fontSize: 13, padding: '6px 0' }}><b>{nm(c.author_id)}</b> <span style={{ color: 'var(--ink-faint)', fontSize: 11.5 }}>{ago(c.created_at)}</span><div style={{ whiteSpace: 'pre-wrap' }}>{c.body}</div></div>)}
-                    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}><input className="field" style={{ flex: 1 }} placeholder="Add a comment" value={reply} onChange={e => setReply(e.target.value)} onKeyDown={e => e.key === 'Enter' && comment(x)} /><button className="btn btn-primary" onClick={() => comment(x)}>Reply</button></div>
+                    {cs.map(c => <div key={c.id} style={{ fontSize: 13, padding: '6px 0' }}><b>{nm(c.author_id)}</b> <span style={{ color: 'var(--ink-faint)', fontSize: 11.5 }}>{ago(c.created_at)}</span><div style={{ whiteSpace: 'pre-wrap' }}><MessageBody text={c.body} people={people} me={me} /></div></div>)}
+                    <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'flex-end' }}><MentionInput rows={1} value={reply} onChange={setReply} onSend={() => comment(x)} people={people} placeholder="Add a comment (@ to mention, Enter to send)" /><button className="btn btn-primary" onClick={() => comment(x)}>Reply</button></div>
                   </div>}
                 </div>
               </div>

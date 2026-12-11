@@ -27,7 +27,7 @@ async function execDeskCallback(code: string, nonce: string, appUrl: string): Pr
   const { data: st } = await admin.from('exec_oauth_states').select('*').eq('nonce', nonce).maybeSingle()
   if (!st || Date.now() - new Date(st.created_at).getTime() > 30 * 60 * 1000) return back(st?.desk_id ?? null, false, 'Link expired — try Connect again')
   await admin.from('exec_oauth_states').delete().eq('nonce', nonce)
-  const ret = st.label && /^https:\/\/(app\.opsiscx\.com|[a-z0-9-]+\.vercel\.app)\//.test(st.label) ? st.label : null
+  const ret = st.label && /^https:\/\/([a-z0-9-]+\.opsiscx\.com|[a-z0-9-]+\.vercel\.app)\//.test(st.label) ? st.label : null
   const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ code, client_id: Deno.env.get('GOOGLE_CLIENT_ID')!, client_secret: Deno.env.get('GOOGLE_CLIENT_SECRET')!, redirect_uri: REDIRECT_URI, grant_type: 'authorization_code' }),
@@ -36,10 +36,12 @@ async function execDeskCallback(code: string, nonce: string, appUrl: string): Pr
   if (!tokenResp.ok) return back(st.desk_id, false, tokens.error || 'token exchange failed', ret)
   let email = ''
   try { const ui = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', { headers: { Authorization: `Bearer ${tokens.access_token}` } }); email = (await ui.json()).email || '' } catch { /* ignore */ }
+  // keep settings chosen earlier (inbox role, calendars) when an inbox is reconnected
+  const { data: prev } = await admin.from('exec_connections').select('config').eq('desk_id', st.desk_id).eq('provider', 'google').eq('account_label', email || 'Google account').maybeSingle()
   const { data: conn, error } = await admin.from('exec_connections').upsert({
     desk_id: st.desk_id, provider: 'google', account_label: email || 'Google account', status: 'connected',
     connected_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString(),
-    config: { inbox_name: email.split('@')[1] ? email : 'Inbox', calendars: ['primary'] },
+    config: { calendars: ['primary'], ...(prev?.config || {}), inbox_name: email.split('@')[1] ? email : 'Inbox' },
   }, { onConflict: 'desk_id,provider,account_label' }).select('id').single()
   if (error) return back(st.desk_id, false, error.message, ret)
   const { data: old } = await admin.from('exec_secrets').select('secret').eq('connection_id', conn.id).maybeSingle()

@@ -22,60 +22,9 @@ import ExecProjects from './ExecProjects'
 import DeskChat from './ExecChat'
 import { useAuth } from '../lib/auth'
 
-const DAY = 864e5
-const money = n => n == null ? '—' : '$' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-const num = n => n == null ? '—' : Number(n).toLocaleString()
-const ago = iso => { const m = (Date.now() - new Date(iso)) / 60000; return m < 60 ? Math.max(1, Math.round(m)) + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago' }
-const fmt = (iso, tz, o) => iso ? new Date(iso).toLocaleString('en-US', { timeZone: tz, ...o }) : ''
-const dkey = (d, tz) => new Date(d).toLocaleDateString('en-CA', { timeZone: tz })   // YYYY-MM-DD in the desk's time zone
-const TRIAGE = {
-  urgent: { label: 'Urgent', color: '#ef4444', info: 'Needs the executive today — deadlines, VIPs, anything matching the urgent words in Settings.' },
-  decision: { label: 'Decision needed', color: '#8b5cf6', info: 'Waiting on the executive\'s yes or no. These also appear under Decisions waiting on Today.' },
-  needs_action: { label: 'Needs action', color: '#f59e0b', info: 'Something the assistant should do: book, reply, schedule, file.' },
-  fyi: { label: 'FYI', color: '#0ea5e9', info: 'Worth reading, nothing to do — confirmations, updates.' },
-  low: { label: 'Low', color: '#94a3b8', info: 'Newsletters, promotions and receipts. Receipts are also copied to the Receipts tab.' },
-}
-const TRIP_ICON = { flight: '✈️', hotel: '🏨', car: '🚗', ride: '🚕', other: '📌' }
-
-// ⓘ definition — opens BELOW the label so it never covers it.
-function Info({ text }) {
-  const [on, setOn] = useState(false)
-  return (
-    <span style={{ position: 'relative', display: 'inline-block', marginLeft: 5 }} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onClick={e => { e.stopPropagation(); setOn(v => !v) }}>
-      <span style={{ cursor: 'help', fontSize: 11, color: 'var(--ink-faint)', fontWeight: 600 }}>ⓘ</span>
-      {on && <span style={{ position: 'absolute', top: 'calc(100% + 6px)', left: -8, zIndex: 60, width: 250, padding: '8px 10px', borderRadius: 8, background: 'var(--ink)', color: 'var(--surface, #fff)', fontSize: 12, fontWeight: 400, lineHeight: 1.4, textTransform: 'none', letterSpacing: 0, boxShadow: '0 6px 20px rgba(0,0,0,.18)' }}>{text}</span>}
-    </span>
-  )
-}
-const Awaiting = ({ children }) => <div style={{ color: 'var(--danger, #dc2626)', fontWeight: 800, fontSize: 12.5, marginTop: 6 }}>Awaiting {children} to complete</div>
-const H = ({ children, info, right }) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-    <div style={{ fontWeight: 700, fontSize: 14.5 }}>{children}{info && <Info text={info} />}</div>{right}
-  </div>
-)
-function Tile({ label, value, info, color, onClick, sub }) {
-  return (
-    <button type="button" onClick={onClick} className="card" style={{ textAlign: 'left', cursor: onClick ? 'pointer' : 'default', padding: '14px 16px', borderTop: `3px solid ${color || 'var(--accent)'}` }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-soft)' }}>{label}{info && <Info text={info} />}</div>
-      <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4, color: 'var(--ink)' }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 2 }}>{sub}</div>}
-    </button>
-  )
-}
-const Empty = ({ children }) => <div style={{ color: 'var(--ink-soft)', fontSize: 13, padding: '8px 0' }}>{children}</div>
-const Tag = ({ color, children }) => <span className="badge" style={{ background: color + '22', color, fontWeight: 700 }}>{children}</span>
-const Row = ({ children, onClick, style }) => <div onClick={onClick} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 0', borderBottom: '1px solid var(--line-soft, var(--line))', cursor: onClick ? 'pointer' : 'default', ...style }}>{children}</div>
-
-async function fn(body) {
-  const { data, error } = await supabase.functions.invoke('exec-desk', { body })
-  if (error) {
-    let msg = error.message
-    try { const j = await error.context?.json?.(); if (j?.error) msg = j.error } catch { /* keep */ }
-    throw new Error(msg)
-  }
-  if (data?.error) throw new Error(data.error)
-  return data
-}
+import { DAY, money, num, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, H, Tile, Empty, Tag, Row, fn, isLive } from './execDeskKit'
+import { InboxV2, CalendarV2, TodayV2, EventsV2, TravelV2, ThemeSwitch, applyDeskPalette, PRESETS, useDeskLightDefault, useDeskFonts } from './ExecDeskViews'
+import { useIsDark } from '../lib/branding'
 
 export default function ExecDesk({ portal = null }) {
   const { user } = useAuth()
@@ -90,7 +39,11 @@ export default function ExecDesk({ portal = null }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const deskId = portal?.deskId || params.get('desk') || desks?.[0]?.id || ''
   const tab = params.get('tab') || 'today'
-  const setTab = t => { const p = new URLSearchParams(params); p.set('tab', t); if (deskId) p.set('desk', deskId); p.delete('google'); p.delete('msg'); setParams(p, { replace: true }) }
+  // setTab('inbox', { mail: id }) / setTab('tasks', { proj: id }) / setTab('travel', { trip: id }) open straight to the item
+  const setTab = (t, extra) => { const p = new URLSearchParams(params); p.set('tab', t); if (deskId) p.set('desk', deskId); ['google', 'msg', 'mail', 'trip', 'proj', 'sec'].forEach(k => p.delete(k)); Object.entries(extra || {}).forEach(([k, v]) => v && p.set(k, v)); setParams(p, { replace: !extra }) }
+  const dark = useIsDark()
+  useDeskLightDefault(!!portal)
+  useDeskFonts()
   const loadUnread = useCallback(() => {
     if (!deskId) return
     supabase.rpc('exec_chat_unread', { p_desk: deskId }).then(({ data }) => setUnread((data || []).reduce((a, x) => a + (x.unread || 0), 0)))
@@ -110,14 +63,15 @@ export default function ExecDesk({ portal = null }) {
     if (desk.error) { setErr(desk.error.message); return }
     const c = desk.data.client_id
     const since = new Date(Date.now() - 2 * DAY).toISOString()
+    const calSince = new Date(Date.now() - 35 * DAY).toISOString()
     const q = (t) => supabase.from(t).select('*').eq('desk_id', deskId)
-    const [conns, emails, trips, items, receipts, cal, events, metrics, books, decisions, quotes, members, tasks, projects, meetings, verse] = await Promise.all([
+    const [conns, emails, trips, items, receipts, cal, events, metrics, books, decisions, quotes, members, tasks, projects, meetings, verse, layers] = await Promise.all([
       q('exec_connections').order('provider'),
       q('exec_emails').order('received_at', { ascending: false }).limit(300),
       q('exec_trips').order('start_date'),
       q('exec_trip_items').order('start_at'),
       q('exec_receipts').order('txn_date', { ascending: false }).limit(300),
-      q('exec_cal_events').gte('end_at', since).order('start_at').limit(500),
+      q('exec_cal_events').gte('end_at', calSince).order('start_at').limit(3000),
       q('exec_events').gte('starts_at', since).order('starts_at').limit(200),
       q('exec_metrics').order('week_start', { ascending: false }).limit(60),
       q('exec_books').order('month', { ascending: false }).limit(120),
@@ -128,10 +82,14 @@ export default function ExecDesk({ portal = null }) {
       c ? supabase.from('projects').select('id, name, color').eq('client_id', c).is('deleted_at', null).order('name') : { data: [] },
       c ? supabase.from('meetings').select('id, title, meeting_date, started_at, duration_min, summary, decisions, status').eq('client_id', c).order('started_at', { ascending: false, nullsFirst: false }).limit(25) : { data: [] },
       supabase.rpc('exec_quote_today', { p_desk: deskId }),
+      q('exec_cal_layers').order('sort').order('name'),
     ])
+    // the same meeting on two connected calendars shows once (Chelsea 12/10: haircut and Men's Breakfast twice)
+    const seen = new Set()
+    const calRows = (cal.data || []).filter(e => { const k = (e.title || '').trim().toLowerCase() + '|' + new Date(e.start_at).getTime() + '|' + (e.all_day ? 1 : 0); if (seen.has(k)) return false; seen.add(k); return true })
     setErr('')
     setD({ desk: desk.data, conns: conns.data || [], emails: emails.data || [], trips: trips.data || [], items: items.data || [], receipts: receipts.data || [],
-      cal: cal.data || [], events: events.data || [], metrics: metrics.data || [], books: books.data || [], decisions: decisions.data || [], quotes: quotes.data || [],
+      cal: calRows, layers: layers.data || [], events: events.data || [], metrics: metrics.data || [], books: books.data || [], decisions: decisions.data || [], quotes: quotes.data || [],
       members: members.data || [], tasks: (tasks.data || []).filter(t => t.status !== 'done'), doneTasks: (tasks.data || []).filter(t => t.status === 'done'), projects: projects.data || [], meetings: meetings.data || [], verse: (verse.data || [])[0] || null })
   }, [deskId])
   useEffect(() => { setD(null); load() }, [load])
@@ -170,10 +128,9 @@ export default function ExecDesk({ portal = null }) {
     ...(canManage ? [['settings', 'Settings', '⚙️']] : []),
   ]
   const P = { d, tz: d.desk.timezone, canManage, execView, isMgr, reload: load, setTab, setErr, setNote, uid: user?.id }
-  const brand = d.desk.brand_primary || '#0089A6'
-  const brand2 = d.desk.brand_secondary || brand
-  // Their brand (Becky 12/10): the desk's colors drive buttons, links and the active menu item.
-  const brandVars = { '--accent': brand, '--accent-bg': brand + '1f', '--grad-accent': `linear-gradient(135deg, ${brand}, ${brand2})`, '--accent-ink': '#ffffff' }
+  // Their brand (Becky 12/10): the desk's colors drive buttons, links, bands and the active menu item — readable in light and dark.
+  const brandVars = applyDeskPalette(d.desk, dark)
+  const brand = brandVars['--accent']
   const title = d.desk.portal_title || 'Executive Desk'
   const nav = (
     <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -183,7 +140,8 @@ export default function ExecDesk({ portal = null }) {
       </button>)}
     </nav>
   )
-  const logo = d.desk.logo_url ? <img src={d.desk.logo_url} alt={d.desk.org_name || 'Logo'} style={{ maxWidth: '100%', maxHeight: 64, objectFit: 'contain' }} /> : <div style={{ fontWeight: 800, fontSize: 17, color: brand }}>{d.desk.org_name || d.desk.exec_name}</div>
+  const logoSrc = dark ? (d.desk.logo_light_url || d.desk.logo_url) : d.desk.logo_url
+  const logo = logoSrc ? <img src={logoSrc} alt={d.desk.org_name || 'Logo'} style={{ maxWidth: '100%', maxHeight: 64, objectFit: 'contain' }} /> : <div style={{ fontWeight: 800, fontSize: 17, color: brand }}>{d.desk.org_name || d.desk.exec_name}</div>
   const sidebar = (
     <aside style={{ width: 220, flex: '0 0 220px', display: 'flex', flexDirection: 'column', gap: 14, padding: portal ? '18px 12px' : '4px 8px 4px 0', borderRight: '1px solid var(--line)', background: portal ? 'var(--surface, var(--card))' : 'transparent', position: portal ? 'sticky' : 'static', top: 0, height: portal ? '100vh' : 'auto', overflowY: 'auto' }} className="exec-side">
       <div style={{ padding: '0 6px' }}>{logo}<div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 6 }}>{title}</div></div>
@@ -214,6 +172,7 @@ export default function ExecDesk({ portal = null }) {
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {!portal && desks.length > 1 && <select className="field" value={deskId} onChange={e => setParams({ desk: e.target.value, tab })}>{desks.map(x => <option key={x.id} value={x.id}>{x.exec_name}</option>)}</select>}
               {isMgr && <button className={'btn ' + (preview ? 'btn-primary' : 'btn-ghost')} onClick={() => { setPreview(v => !v); if (tab === 'settings') setTab('today') }} title="See exactly what the executive sees">{preview ? '✕ Exit preview' : `👁 Preview ${d.desk.exec_name.split(' ').slice(0, 2).join(' ')}'s view`}</button>}
+              <ThemeSwitch />
               {canManage && <button className="btn btn-ghost" disabled={syncing} onClick={sync}>{syncing ? 'Refreshing…' : '↻ Refresh now'}</button>}
               {!portal && role === 'admin' && <NewDesk compact onDone={id => { supabase.rpc('exec_my_desks').then(({ data }) => { setDesks(data || []); setParams({ desk: id, tab: 'settings' }) }) }} />}
               {!portal && d.desk.subdomain && <a className="btn btn-ghost" href={`https://${d.desk.subdomain}.opsiscx.com`} target="_blank" rel="noreferrer">{d.desk.subdomain}.opsiscx.com ↗</a>}
@@ -223,13 +182,13 @@ export default function ExecDesk({ portal = null }) {
           {note && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>{note}</span><button className="btn btn-ghost" onClick={() => setNote('')}>✕</button></div>}
           {err && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, color: 'var(--danger, #dc2626)', display: 'flex', justifyContent: 'space-between' }}><span>{err}</span><button className="btn btn-ghost" onClick={() => setErr('')}>✕</button></div>}
           <div style={{ marginTop: 16 }}>
-            {tab === 'today' && <Today {...P} />}
-            {tab === 'inbox' && <Inbox {...P} />}
-            {tab === 'chat' && <DeskChat d={d} canManage={canManage} onRead={loadUnread} />}
-            {tab === 'calendar' && <CalendarTab {...P} />}
-            {tab === 'travel' && <Travel {...P} />}
+            {tab === 'today' && <TodayV2 {...P} classic={<Today {...P} />} />}
+            {tab === 'inbox' && <InboxV2 {...P} focus={params.get('mail')} />}
+            {tab === 'chat' && <DeskChat d={d} canManage={canManage} execView={execView} onRead={loadUnread} />}
+            {tab === 'calendar' && <CalendarV2 {...P} />}
+            {tab === 'travel' && <TravelV2 {...P} focus={params.get('trip')} />}
             {tab === 'tasks' && <ExecProjects d={d} tz={d.desk.timezone} canManage={canManage} execView={execView} allTasks={<Tasks {...P} />} />}
-            {tab === 'events' && <Events {...P} />}
+            {tab === 'events' && <EventsV2 {...P} />}
             {tab === 'meetings' && <Meetings {...P} />}
             {tab === 'receipts' && <Receipts {...P} />}
             {tab === 'reach' && <Reach {...P} />}
@@ -246,7 +205,7 @@ export default function ExecDesk({ portal = null }) {
 function useDerived(d, tz) {
   return useMemo(() => {
     const now = Date.now()
-    const open = d.emails.filter(e => e.status === 'open')
+    const open = d.emails.filter(e => isLive(e) && !e.answered)
     const cnt = k => open.filter(e => e.triage === k).length
     const today = dkey(now, tz)
     const todays = d.cal.filter(e => dkey(e.start_at, tz) === today)
@@ -452,195 +411,6 @@ function Decisions({ d, canManage, reload, wide }) {
   )
 }
 
-// ---------------- Inbox ----------------
-function Inbox({ d, tz, canManage, reload, setErr }) {
-  const [f, setF] = useState('attention')
-  const [inbox, setInbox] = useState('')
-  const [sel, setSel] = useState(null)
-  const inboxes = [...new Set(d.emails.map(e => e.inbox).filter(Boolean))]
-  const open = d.emails.filter(e => e.status === 'open' && (!inbox || e.inbox === inbox))
-  const list = f === 'done' ? d.emails.filter(e => e.status === 'done' && (!inbox || e.inbox === inbox)) : f === 'attention' ? open.filter(e => ['urgent', 'decision', 'needs_action'].includes(e.triage)) : f === 'all' ? open : open.filter(e => e.triage === f)
-  const order = ['urgent', 'decision', 'needs_action', 'fyi', 'low']
-  const sorted = [...list].sort((a, b) => order.indexOf(a.triage) - order.indexOf(b.triage) || new Date(b.received_at) - new Date(a.received_at))
-  const hasGoogle = d.conns.some(c => c.provider === 'google' && c.status !== 'not_connected')
-  return (
-    <div>
-      {!hasGoogle && <div className="card" style={{ marginBottom: 12 }}>Connect Gmail in <b>Settings → Connections</b> to triage the real inbox. What you see now is sample data.<Awaiting>the executive's Gmail sign-in</Awaiting></div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
-        {order.slice(0, 4).map(k => <Tile key={k} label={TRIAGE[k].label} value={open.filter(e => e.triage === k).length} color={TRIAGE[k].color} info={TRIAGE[k].info} onClick={() => setF(k)} />)}
-      </div>
-      <div style={{ display: 'flex', gap: 6, margin: '14px 0', flexWrap: 'wrap', alignItems: 'center' }}>
-        {[['attention', 'Needs attention'], ['all', 'All open'], ...order.map(k => [k, TRIAGE[k].label]), ['done', 'Done']].map(([k, l]) => <button key={k} className={'btn ' + (f === k ? 'btn-primary' : 'btn-ghost')} onClick={() => setF(k)}>{l}</button>)}
-        {inboxes.length > 1 && <select className="field" value={inbox} onChange={e => setInbox(e.target.value)} style={{ marginLeft: 'auto' }}><option value="">All inboxes</option>{inboxes.map(i => <option key={i}>{i}</option>)}</select>}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: sel ? 'minmax(280px, 1fr) minmax(320px, 1.2fr)' : '1fr', gap: 14 }}>
-        <div className="card" style={{ padding: '4px 14px' }}>
-          {sorted.map(e => (
-            <Row key={e.id} onClick={() => setSel(e.id)} style={{ background: sel === e.id ? 'var(--accent-bg, #e0f2fe)' : undefined, margin: '0 -14px', padding: '10px 14px' }}>
-              <Tag color={TRIAGE[e.triage].color}>{TRIAGE[e.triage].label}</Tag>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontWeight: 600, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.subject || '(no subject)'}</div>
-                <div style={{ fontSize: 12, color: 'var(--ink-soft)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.from_name} · {e.reason || e.snippet}</div>
-              </div>
-              <span style={{ fontSize: 11.5, color: 'var(--ink-soft)', whiteSpace: 'nowrap' }}>{e.inbox && inboxes.length > 1 ? e.inbox + ' · ' : ''}{ago(e.received_at)}</span>
-            </Row>
-          ))}
-          {!sorted.length && <Empty>Nothing here.</Empty>}
-        </div>
-        {sel && <EmailPanel key={sel} e={d.emails.find(x => x.id === sel)} tz={tz} canManage={canManage} reload={reload} setErr={setErr} close={() => setSel(null)} conns={d.conns} />}
-      </div>
-    </div>
-  )
-}
-function EmailPanel({ e, tz, canManage, reload, setErr, close, conns }) {
-  const [draft, setDraft] = useState(e?.draft_reply || '')
-  const [guide, setGuide] = useState('')
-  const [busy, setBusy] = useState('')
-  const [msg, setMsg] = useState('')
-  if (!e) return null
-  const acct = conns.find(c => c.id === e.connection_id)?.account_label
-  const gmailUrl = e.thread_id ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(acct || '')}#all/${e.thread_id}` : null
-  async function write() { setBusy('draft'); try { const r = await fn({ op: 'draft', email_id: e.id, guidance: guide }); setDraft(r.draft); } catch (x) { setErr(x.message) } setBusy('') }
-  async function toGmail() { setBusy('gmail'); try { await fn({ op: 'gmail_draft', email_id: e.id, body: draft }); setMsg('Saved to Gmail Drafts — review and send it from Gmail.'); reload() } catch (x) { setErr(x.message) } setBusy('') }
-  async function setStatus(s) { await supabase.from('exec_emails').update({ status: s }).eq('id', e.id); reload(); if (s === 'done') close() }
-  async function setTriage(t) { await supabase.from('exec_emails').update({ triage: t }).eq('id', e.id); reload() }
-  return (
-    <div className="card" style={{ alignSelf: 'start', position: 'sticky', top: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ fontWeight: 700, fontSize: 15 }}>{e.subject}</div>
-        <button className="btn btn-ghost" onClick={close}>✕</button>
-      </div>
-      <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', margin: '4px 0 10px' }}>{e.from_name} &lt;{e.from_email}&gt; · {fmt(e.received_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {e.inbox}</div>
-      <div style={{ fontSize: 13.5, lineHeight: 1.5, background: 'var(--bg-soft, #f8fafc)', padding: 10, borderRadius: 8 }}>{e.snippet}</div>
-      {e.reason && <div style={{ fontSize: 12.5, marginTop: 8 }}><b>Why it's {TRIAGE[e.triage].label}:</b> {e.reason}</div>}
-      <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-        <select className="field" value={e.triage} onChange={x => setTriage(x.target.value)}>{Object.entries(TRIAGE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
-        {e.status === 'open' ? <button className="btn btn-ghost" onClick={() => setStatus('done')}>✓ Done</button> : <button className="btn btn-ghost" onClick={() => setStatus('open')}>Reopen</button>}
-        {gmailUrl && !String(e.gmail_id).startsWith('demo-') && <a className="btn btn-ghost" href={gmailUrl} target="_blank" rel="noreferrer">Open in Gmail ↗</a>}
-      </div>
-      {canManage && <div style={{ marginTop: 14 }}>
-        <div style={{ fontWeight: 700, fontSize: 13.5 }}>Reply draft<Info text="AI writes a draft in the executive's voice. Nothing is ever sent from here: 'Save to Gmail Drafts' puts it in Gmail so a person reviews and sends it." /></div>
-        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}><input className="field" style={{ flex: 1 }} placeholder="Optional guidance (e.g. say yes, ask for dates)" value={guide} onChange={x => setGuide(x.target.value)} /><button className="btn btn-ghost" disabled={!!busy} onClick={write}>{busy === 'draft' ? 'Writing…' : '✨ Write draft'}</button></div>
-        <textarea className="field" rows={6} style={{ width: '100%', marginTop: 6 }} value={draft} onChange={x => setDraft(x.target.value)} placeholder="Draft reply…" />
-        <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
-          <button className="btn btn-primary" disabled={!draft || !!busy} onClick={toGmail}>{busy === 'gmail' ? 'Saving…' : 'Save to Gmail Drafts'}</button>
-          <button className="btn btn-ghost" onClick={() => navigator.clipboard?.writeText(draft)}>Copy</button>
-          {msg && <span style={{ fontSize: 12.5, color: 'var(--ok, #059669)' }}>{msg}</span>}
-        </div>
-      </div>}
-    </div>
-  )
-}
-
-// ---------------- Calendar ----------------
-function CalendarTab({ d, tz }) {
-  const todayKey = dkey(Date.now(), tz)
-  const days = Array.from({ length: 14 }, (_, i) => new Date(new Date(todayKey + 'T12:00:00Z').getTime() + i * DAY).toISOString().slice(0, 10))
-  const cals = [...new Set(d.cal.map(e => e.calendar_name).filter(Boolean))]
-  const palette = ['#0089A6', '#8b5cf6', '#f59e0b', '#10b981', '#ef4444', '#0ea5e9']
-  const color = n => palette[Math.max(0, cals.indexOf(n)) % palette.length]
-  const hasGoogle = d.conns.some(c => c.provider === 'google')
-  return (
-    <div>
-      {!hasGoogle && <div className="card" style={{ marginBottom: 12 }}>Sample calendar shown. Connect Google in Settings to pull every calendar.<Awaiting>the executive's Google Calendar sign-in</Awaiting></div>}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 10, fontSize: 12.5 }}>
-        {cals.map(c => <span key={c}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: color(c), marginRight: 5 }} />{c}</span>)}
-        <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: '#0ea5e955', marginRight: 5 }} />Domestic trip</span>
-        <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: '#8b5cf655', marginRight: 5 }} />International trip</span>
-        {d.desk.assistant_initials && <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: '#f59e0b55', marginRight: 5 }} />{`{${d.desk.assistant_initials}}`} = assistant's</span>}
-      </div>
-      <div className="card" style={{ padding: '4px 14px' }}>
-        {days.map(day => {
-          const trip = inTrip(d.trips, day)
-          const off = d.desk.day_off && dayName(day) === d.desk.day_off
-          const evs = d.cal.filter(e => dkey(e.start_at, tz) === day)
-          const flights = d.items.filter(i => i.kind === 'flight' && i.start_at && dkey(i.start_at, tz) === day)
-          return (
-            <div key={day} style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--line)', background: trip ? (trip.kind === 'international' ? '#8b5cf611' : '#0ea5e911') : undefined }}>
-              <div><div style={{ fontWeight: 700, fontSize: 13, color: day === todayKey ? 'var(--accent)' : undefined }}>{new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })}</div>
-                {trip && <div style={{ fontSize: 11.5, color: '#0369a1' }}>✈️ {trip.destination}</div>}{off && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>Day off</div>}</div>
-              <div>
-                {flights.map(f => <div key={f.id} style={{ fontSize: 13, marginBottom: 4 }}>✈️ <b>{fmt(f.start_at, tz, { hour: 'numeric', minute: '2-digit' })}</b> {f.vendor} {f.details?.flight || ''} {f.details?.from ? `${f.details.from} → ${f.details.to}` : ''} <Tag color="#0ea5e9">Flight</Tag></div>)}
-                {evs.map(e => {
-                  const mine = d.desk.assistant_initials && e.title?.startsWith(`{${d.desk.assistant_initials}}`)
-                  return <div key={e.id} style={{ fontSize: 13, marginBottom: 4, display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 2, background: mine ? '#f59e0b' : color(e.calendar_name), flex: '0 0 8px' }} />
-                    <b style={{ width: 120, flex: '0 0 120px' }}>{e.all_day ? 'All day' : `${fmt(e.start_at, tz, { hour: 'numeric', minute: '2-digit' })}–${fmt(e.end_at, tz, { hour: 'numeric', minute: '2-digit' })}`}</b>
-                    <span>{e.title}{e.location ? <span style={{ color: 'var(--ink-soft)' }}> · {e.location}</span> : ''}</span>
-                    {e.link && /^https:/.test(e.link) && <a href={e.link} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>open ↗</a>}
-                  </div>
-                })}
-                {!evs.length && !flights.length && <span style={{ fontSize: 12.5, color: 'var(--ink-faint)' }}>—</span>}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-// ---------------- Travel ----------------
-function Travel({ d, tz, canManage, reload }) {
-  const [adding, setAdding] = useState(false)
-  const [t, setT] = useState({ title: '', destination: '', start_date: '', end_date: '', kind: 'domestic', purpose: '' })
-  const todayKey = dkey(Date.now(), tz)
-  const upcoming = d.trips.filter(x => !x.end_date || x.end_date >= todayKey)
-  const past = d.trips.filter(x => x.end_date && x.end_date < todayKey).reverse().slice(0, 6)
-  const loose = d.items.filter(i => !i.trip_id)
-  async function add() { if (!t.title) return; await supabase.from('exec_trips').insert({ ...t, desk_id: d.desk.id, start_date: t.start_date || null, end_date: t.end_date || t.start_date || null }); setAdding(false); setT({ title: '', destination: '', start_date: '', end_date: '', kind: 'domestic', purpose: '' }); reload() }
-  async function attach(item, tripId) { await supabase.from('exec_trip_items').update({ trip_id: tripId || null }).eq('id', item.id); reload() }
-  return (
-    <div>
-      <div className="card" style={{ marginBottom: 12, fontSize: 13 }}>
-        Flights, hotels, rental cars and rides are read from confirmation emails (American, Marriott, Hertz, Uber and the other senders in Settings) and filed under the trip whose dates they fall in. This replaces TripIt.
-        {!d.conns.some(c => c.provider === 'google') && <Awaiting>the executive's Gmail sign-in</Awaiting>}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <div style={{ fontWeight: 700 }}>Upcoming trips</div>
-        {canManage && <button className="btn btn-primary" onClick={() => setAdding(v => !v)}>+ Add trip</button>}
-      </div>
-      {adding && <div className="card" style={{ marginBottom: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-        <input className="field" placeholder="Trip name (e.g. Leadership conference)" value={t.title} onChange={e => setT({ ...t, title: e.target.value })} />
-        <input className="field" placeholder="Destination" value={t.destination} onChange={e => setT({ ...t, destination: e.target.value })} />
-        <input className="field" type="date" value={t.start_date} onChange={e => setT({ ...t, start_date: e.target.value })} />
-        <input className="field" type="date" value={t.end_date} onChange={e => setT({ ...t, end_date: e.target.value })} />
-        <select className="field" value={t.kind} onChange={e => setT({ ...t, kind: e.target.value })}><option value="domestic">Domestic</option><option value="international">International</option></select>
-        <input className="field" placeholder="Purpose" value={t.purpose} onChange={e => setT({ ...t, purpose: e.target.value })} />
-        <button className="btn btn-primary" onClick={add}>Save trip</button>
-      </div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
-        {upcoming.map(x => <TripCard key={x.id} t={x} items={d.items.filter(i => i.trip_id === x.id)} tz={tz} />)}
-        {!upcoming.length && <Empty>No upcoming trips.</Empty>}
-      </div>
-      {loose.length > 0 && <div className="card" style={{ marginTop: 14 }}>
-        <H info="Bookings found in email whose dates didn't fall inside a trip. Pick a trip to file them.">Bookings not on a trip yet</H>
-        {loose.map(i => <Row key={i.id}><span>{TRIP_ICON[i.kind]}</span><span style={{ flex: 1, fontSize: 13 }}>{i.vendor} {i.confirmation ? '· #' + i.confirmation : ''} · {fmt(i.start_at, tz, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-          {canManage && <select className="field" value="" onChange={e => attach(i, e.target.value)}><option value="">File under…</option>{d.trips.map(t2 => <option key={t2.id} value={t2.id}>{t2.title}</option>)}</select>}</Row>)}
-      </div>}
-      {past.length > 0 && <div style={{ marginTop: 18 }}><div style={{ fontWeight: 700, marginBottom: 8 }}>Recent trips</div>{past.map(x => <div key={x.id} style={{ fontSize: 13, padding: '4px 0' }}>{x.title} · {x.destination} · {range(x)}</div>)}</div>}
-    </div>
-  )
-}
-function TripCard({ t, items, tz }) {
-  const groups = ['flight', 'hotel', 'car', 'ride', 'other'].map(k => [k, items.filter(i => i.kind === k)]).filter(([, v]) => v.length)
-  return (
-    <div className="card" style={{ borderTop: `3px solid ${t.kind === 'international' ? '#8b5cf6' : '#0ea5e9'}` }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><div style={{ fontWeight: 700 }}>{t.title}</div>{t.kind === 'international' ? <Tag color="#8b5cf6">International</Tag> : <Tag color="#0ea5e9">Domestic</Tag>}</div>
-      <div style={{ fontSize: 13, color: 'var(--ink-soft)' }}>{t.destination} · {range(t)}{t.purpose ? ' · ' + t.purpose : ''}</div>
-      {groups.map(([k, v]) => <div key={k} style={{ marginTop: 10 }}>
-        <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-soft)', letterSpacing: '.05em' }}>{TRIP_ICON[k]} {k === 'car' ? 'Rental car' : k === 'ride' ? 'Rides' : k === 'hotel' ? 'Hotel' : k === 'flight' ? 'Flights' : 'Other'}</div>
-        {v.map(i => <div key={i.id} style={{ fontSize: 13, marginTop: 3 }}>
-          <b>{i.vendor}</b>{i.details?.flight ? ' ' + i.details.flight : ''}{i.details?.from ? ` ${i.details.from} → ${i.details.to}` : ''}{i.confirmation ? <span style={{ color: 'var(--ink-soft)' }}> · #{i.confirmation}</span> : ''}
-          <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{fmt(i.start_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{i.end_at ? ' → ' + fmt(i.end_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}{i.details?.address || i.details?.pickup ? ' · ' + (i.details.address || i.details.pickup) : ''}</div>
-        </div>)}
-      </div>)}
-      {!groups.length && <Empty>No bookings found yet.</Empty>}
-      {t.brief_url && <a href={t.brief_url} target="_blank" rel="noreferrer" style={{ fontSize: 13, display: 'inline-block', marginTop: 8 }}>Speaker brief ↗</a>}
-    </div>
-  )
-}
-
 // ---------------- Tasks & projects ----------------
 function Tasks({ d, execView, canManage, reload, setErr }) {
   const [proj, setProj] = useState('')
@@ -684,49 +454,6 @@ function Tasks({ d, execView, canManage, reload, setErr }) {
         <div style={{ fontWeight: 700, fontSize: 13.5, padding: '8px 0' }}>Done this week<Info text="Finished in the last 7 days." /></div>
         {done.map(t => <Row key={t.id}><span style={{ color: '#059669' }}>✓</span><span style={{ flex: 1, fontSize: 13.5 }}>{t.name}</span><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{t.project_name}</span><span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{fmt(t.done_at, d.desk.timezone, { weekday: 'short' })}</span></Row>)}
       </div>}
-    </div>
-  )
-}
-
-// ---------------- Events ----------------
-function Events({ d, tz, canManage, reload }) {
-  const [src, setSrc] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [e, setE] = useState({ title: '', starts_at: '', location: '' })
-  const church = d.desk.is_church
-  const list = d.events.filter(x => !src || x.source === src)
-  const pco = d.conns.find(c => c.provider === 'planning_center')
-  const tt = d.conns.find(c => c.provider === 'ticket_tailor')
-  const week = d.events.filter(x => x.rooms?.length && new Date(x.starts_at) - Date.now() < 7 * DAY && new Date(x.starts_at) > Date.now() - DAY)
-  const ticketed = d.events.filter(x => x.source === 'ticket_tailor' && new Date(x.starts_at) > Date.now())
-  async function add() { if (!e.title || !e.starts_at) return; await supabase.from('exec_events').insert({ desk_id: d.desk.id, source: 'manual', title: e.title, starts_at: new Date(e.starts_at).toISOString(), location: e.location || null }); setAdding(false); setE({ title: '', starts_at: '', location: '' }); reload() }
-  const SRC = { planning_center: ['Planning Center', '#2563eb'], ticket_tailor: ['Ticket Tailor', '#10b981'], manual: ['Added here', '#94a3b8'] }
-  return (
-    <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 14 }}>
-        <Tile label="Upcoming events" value={d.events.filter(x => new Date(x.starts_at) > Date.now()).length} info="Events from now on, from every source." />
-        {church && <Tile label="Rooms booked this week" value={week.reduce((a, x) => a + x.rooms.length, 0)} color="#2563eb" info="Room bookings in Planning Center for events in the next 7 days." />}
-        <Tile label="Tickets sold (upcoming)" value={num(ticketed.reduce((a, x) => a + (x.tickets_sold || 0), 0))} color="#10b981" info="Tickets issued in Ticket Tailor for upcoming events (e.g. CEO dinners)." />
-        <Tile label="Ticket revenue (upcoming)" value={money(ticketed.reduce((a, x) => a + Number(x.revenue || 0), 0))} color="#10b981" info="Revenue for upcoming Ticket Tailor events, where it's available." />
-      </div>
-      {church && !pco && <div className="card" style={{ marginBottom: 10 }}>Church events, rooms and registrations come from Planning Center. Add the Planning Center key in Settings.<Awaiting>a Planning Center Personal Access Token</Awaiting></div>}
-      {!tt && <div className="card" style={{ marginBottom: 10 }}>Ticketed events (CEO dinners and similar) come from Ticket Tailor. Add the API key in Settings.<Awaiting>a Ticket Tailor API key</Awaiting></div>}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-        <button className={'btn ' + (!src ? 'btn-primary' : 'btn-ghost')} onClick={() => setSrc('')}>All</button>
-        {Object.entries(SRC).filter(([k]) => church || k !== 'planning_center').map(([k, [l]]) => <button key={k} className={'btn ' + (src === k ? 'btn-primary' : 'btn-ghost')} onClick={() => setSrc(k)}>{l}</button>)}
-        {canManage && <button className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setAdding(v => !v)}>+ Add event</button>}
-      </div>
-      {adding && <div className="card" style={{ marginBottom: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}><input className="field" placeholder="Event" value={e.title} onChange={x => setE({ ...e, title: x.target.value })} /><input className="field" type="datetime-local" value={e.starts_at} onChange={x => setE({ ...e, starts_at: x.target.value })} /><input className="field" placeholder="Location" value={e.location} onChange={x => setE({ ...e, location: x.target.value })} /><button className="btn btn-primary" onClick={add}>Save</button></div>}
-      <div className="card" style={{ padding: '4px 14px' }}>
-        {list.map(x => <Row key={x.id}>
-          <span style={{ width: 110, fontSize: 12.5 }}><b>{fmt(x.starts_at, tz, { weekday: 'short', month: 'short', day: 'numeric' })}</b><br /><span style={{ color: 'var(--ink-soft)' }}>{fmt(x.starts_at, tz, { hour: 'numeric', minute: '2-digit' })}</span></span>
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13.5 }}>{x.url ? <a href={x.url} target="_blank" rel="noreferrer">{x.title}</a> : x.title}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{[x.location, x.rooms?.length ? 'Rooms: ' + x.rooms.join(', ') : null].filter(Boolean).join(' · ')}</div></div>
-          {x.registrations != null && <span style={{ fontSize: 12.5 }}>{x.registrations}{x.capacity ? '/' + x.capacity : ''} registered</span>}
-          {x.tickets_sold != null && <span style={{ fontSize: 12.5 }}>{x.tickets_sold}{x.capacity ? '/' + x.capacity : ''} tickets{x.revenue ? ' · ' + money(x.revenue) : ''}</span>}
-          <Tag color={SRC[x.source][1]}>{SRC[x.source][0]}</Tag>
-        </Row>)}
-        {!list.length && <Empty>No events.</Empty>}
-      </div>
     </div>
   )
 }
@@ -1002,6 +729,7 @@ function ConnRow({ p, d, reload, setErr, setNote }) {
         <span style={{ color: 'var(--ink-soft)' }}>{c.last_sync_at ? 'synced ' + ago(c.last_sync_at) : c.connected_at ? 'connected ' + ago(c.connected_at) : ''}</span>
         {c.last_error && <span style={{ color: 'var(--danger, #dc2626)' }}>{c.last_error}</span>}
         {p.how !== 'social' && c.status !== 'awaiting' && <button className="btn btn-ghost" disabled={busy} onClick={() => test(c)}>Test</button>}
+        {p.how === 'oauth' && <GoogleOptions c={c} reload={reload} setErr={setErr} setNote={setNote} reconnect={google} />}
         <button className="btn btn-ghost" onClick={() => disconnect(c)}>Disconnect</button>
       </div>)}
       {p.awaiting && <div style={{ marginLeft: 30 }}><Awaiting>{p.awaiting}</Awaiting></div>}
@@ -1022,6 +750,33 @@ function ConnRow({ p, d, reload, setErr, setNote }) {
   )
 }
 
+// Per-inbox settings (Becky + Chelsea 12/10): whose inbox it is, which Google calendars show, and the one-time reconnect for reply/archive.
+function GoogleOptions({ c, reload, setErr, setNote, reconnect }) {
+  const [cals, setCals] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const role = c.config?.inbox_role || 'exec'
+  async function save(patch) { try { await fn({ op: 'save_config', connection_id: c.id, config: { ...(c.config || {}), ...patch } }); reload() } catch (e) { setErr(e.message) } }
+  async function loadCals() { setBusy(true); try { const r = await fn({ op: 'calendars', connection_id: c.id }); setCals(r.calendars) } catch (e) { setErr(e.message) } setBusy(false) }
+  const chosen = c.config?.calendars_chosen ? (c.config.calendars || []) : null
+  const isOn = x => chosen ? (chosen.includes(x.id) || (x.primary && chosen.includes('primary'))) : (x.primary || /tripit/i.test(x.name + x.id) || (x.selected && !/holiday|birthday|contacts|#weather|#weeknum/i.test(x.id)))
+  async function toggleCal(x) {
+    const now = cals.filter(isOn).map(y => y.id)
+    const next = now.includes(x.id) ? now.filter(y => y !== x.id) : [...now, x.id]
+    await save({ calendars: next, calendars_chosen: true }); setNote('Calendar choice saved — it shows after the next refresh.')
+  }
+  return <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+    <select className="field" style={{ fontSize: 12 }} value={role} title="Whose inbox is this? Only the executive's own inbox can mark things Urgent for him." onChange={e => save({ inbox_role: e.target.value })}>
+      <option value="exec">His inbox</option><option value="assistant">Assistant's inbox</option><option value="team">Shared team inbox</option>
+    </select>
+    <button className="btn btn-ghost" disabled={busy} onClick={() => cals ? setCals(null) : loadCals()}>{busy ? '…' : 'Calendars'}</button>
+    {c.config?.can_modify !== true && <button className="btn btn-primary" onClick={reconnect} title={`Sign in as ${c.account_label} and click Allow — adds reply, archive, delete and move`}>Reconnect to allow reply and archive</button>}
+    {cals && <div style={{ flexBasis: '100%', margin: '4px 0 4px 0', padding: 8, border: '1px solid var(--line)', borderRadius: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 4 }}>Which of {c.account_label}'s calendars show on the desk (TripIt and shared calendars included):</div>
+      {cals.map(x => <label key={x.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, padding: '2px 0' }}><input type="checkbox" checked={isOn(x)} onChange={() => toggleCal(x)} /><span style={{ width: 9, height: 9, borderRadius: 2, background: x.color || '#64748b' }} />{x.name}{x.primary ? ' (main)' : ''}</label>)}
+    </div>}
+  </span>
+}
+
 function Branding({ d, reload, setErr, isAdmin }) {
   const desk = d.desk
   const [f, setF] = useState({ portal_title: desk.portal_title || '', subdomain: desk.subdomain || '', brand_primary: desk.brand_primary || '#0089A6', brand_secondary: desk.brand_secondary || '#13D9E8' })
@@ -1030,7 +785,7 @@ function Branding({ d, reload, setErr, isAdmin }) {
   async function upload(file, col = 'logo_url') {
     if (!file) return
     setBusy(true)
-    const path = `${desk.id}/${col === 'icon_url' ? 'icon' : 'logo'}-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase()}`
+    const path = `${desk.id}/${col === 'icon_url' ? 'icon' : col === 'logo_light_url' ? 'logo-light' : 'logo'}-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase()}`
     const up = await supabase.storage.from('exec-brand').upload(path, file, { contentType: file.type || undefined, upsert: true })
     if (up.error) { setErr(up.error.message); setBusy(false); return }
     const { data } = supabase.storage.from('exec-brand').getPublicUrl(path)
@@ -1054,6 +809,11 @@ function Branding({ d, reload, setErr, isAdmin }) {
           <label className="btn btn-ghost" style={{ cursor: 'pointer', marginTop: 8, display: 'inline-block' }}>{busy ? 'Uploading…' : desk.logo_url ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files[0])} /></label>
           {desk.logo_url && <div><button className="btn btn-ghost" style={{ marginTop: 6 }} onClick={async () => { await supabase.from('exec_desks').update({ logo_url: null }).eq('id', desk.id); reload() }}>Remove</button></div>}
           <div style={{ borderTop: '1px solid var(--line)', marginTop: 12, paddingTop: 12 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)' }}>Logo for dark mode<Info text="A white or light version of the logo, used when someone switches to dark mode. Without one, the regular logo is used." /></div>
+            <div style={{ background: '#1f2937', borderRadius: 8, padding: 8, marginTop: 6 }}>{desk.logo_light_url ? <img src={desk.logo_light_url} alt="Logo for dark mode" style={{ maxWidth: '100%', maxHeight: 60, objectFit: 'contain' }} /> : <div style={{ fontSize: 12, color: '#cbd5e1' }}>None yet</div>}</div>
+            <label className="btn btn-ghost" style={{ cursor: 'pointer', marginTop: 6, display: 'inline-block' }}>{desk.logo_light_url ? 'Replace' : 'Upload'}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files[0], 'logo_light_url')} /></label>
+          </div>
+          <div style={{ borderTop: '1px solid var(--line)', marginTop: 12, paddingTop: 12 }}>
             <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)' }}>Browser tab icon<Info text="A square version of the logo (just the mark) for the browser tab and phone home screen. Without one, the full logo is used." /></div>
             {desk.icon_url ? <img src={desk.icon_url} alt="Tab icon" style={{ width: 48, height: 48, objectFit: 'contain', marginTop: 6 }} /> : <div style={{ fontSize: 12, color: 'var(--ink-faint)', marginTop: 6 }}>None — uses the logo</div>}
             <label className="btn btn-ghost" style={{ cursor: 'pointer', marginTop: 6, display: 'inline-block' }}>{desk.icon_url ? 'Replace icon' : 'Upload icon'}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files[0], 'icon_url')} /></label>
@@ -1061,7 +821,10 @@ function Branding({ d, reload, setErr, isAdmin }) {
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
           <L t="Name at the top of the menu"><input className="field" placeholder="e.g. Legacy Executive Desk" value={f.portal_title} onChange={e => setF({ ...f, portal_title: e.target.value })} /></L>
-          <L t="Brand colors (main, second)"><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="color" value={f.brand_primary} onChange={e => setF({ ...f, brand_primary: e.target.value })} /><input type="color" value={f.brand_secondary} onChange={e => setF({ ...f, brand_secondary: e.target.value })} /><span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{f.brand_primary} · {f.brand_secondary}</span></div></L>
+          <L t="Brand colors (dark, accent)" i="Dark = the Needs-you band and headings. Accent = highlights. A pale accent (like Legacy's stone) is used for highlights only, so buttons stay readable."><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="color" value={f.brand_primary} onChange={e => setF({ ...f, brand_primary: e.target.value })} /><input type="color" value={f.brand_secondary} onChange={e => setF({ ...f, brand_secondary: e.target.value })} /><span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{f.brand_primary} · {f.brand_secondary}</span></div></L>
+          <L t="Or pick a color set" i="From Chelsea's design. Click one, then Save branding.">
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{Object.entries(PRESETS).map(([k, x]) => <button key={k} type="button" className="btn btn-ghost" onClick={() => setF({ ...f, brand_primary: x.primary, brand_secondary: x.secondary })} style={{ display: 'flex', gap: 6, alignItems: 'center', outline: f.brand_primary.toLowerCase() === x.primary.toLowerCase() && f.brand_secondary.toLowerCase() === x.secondary.toLowerCase() ? '2px solid var(--accent)' : 'none' }}><span style={{ width: 14, height: 14, borderRadius: 3, background: x.primary }} /><span style={{ width: 14, height: 14, borderRadius: 3, background: x.secondary }} />{x.name}</button>)}</div>
+          </L>
           <L t="Web address" i="Their own sign-in page and full-screen desk, with only their logo and colors. Opsis CX admins set this. A new address also needs one DNS record (CNAME) before it opens.">
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 13.5 }}>https://</span><input className="field" style={{ width: 160 }} disabled={!isAdmin} value={f.subdomain} onChange={e => setF({ ...f, subdomain: e.target.value })} /><span style={{ fontSize: 13.5 }}>.opsiscx.com</span></div>
           </L>
