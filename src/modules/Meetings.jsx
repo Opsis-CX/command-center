@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { usingNewPermissions, hasPerm } from '../lib/permissions'
@@ -488,6 +488,98 @@ function ShareCard({ meeting }) {
 }
 
 // ---------- Meeting detail ----------
+// Live meeting (12/11, Becky): while the notetaker is in the meeting, show the transcript as it streams in and
+// Turri's suggestions (what to say next, questions, follow-ups heard so far). Edge function meeting-assist.
+function LiveMeeting({ meeting }) {
+  const live = meeting && meeting.status === 'new' && !meeting.ended_at && !meeting.summary
+  const [segs, setSegs] = useState(meeting?.transcript_segments || [])
+  const [tip, setTip] = useState(null)
+  const [thinking, setThinking] = useState(false)
+  const [err, setErr] = useState('')
+  const [q, setQ] = useState('')
+  const [ans, setAns] = useState(null)
+  const [asking, setAsking] = useState(false)
+  const lastN = useRef(0), lastAt = useRef(0), boxRef = useRef(null)
+  useEffect(() => { setSegs(meeting?.transcript_segments || []); setTip(null); lastN.current = 0; lastAt.current = 0 }, [meeting?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!live) return
+    let on = true
+    const pull = async () => {
+      const { data } = await supabase.from('meetings').select('transcript_segments, status, ended_at').eq('id', meeting.id).maybeSingle()
+      if (on && data) setSegs(data.transcript_segments || [])
+    }
+    pull(); const t = setInterval(pull, 4000)
+    return () => { on = false; clearInterval(t) }
+  }, [live, meeting?.id])
+  const assist = useCallback(async () => {
+    setThinking(true); setErr('')
+    const { data, error } = await supabase.functions.invoke('meeting-assist', { body: { meeting_id: meeting.id } })
+    setThinking(false)
+    if (error || data?.error) { setErr(data?.error || 'Turri could not read the meeting right now.'); return }
+    if (!data?.empty) setTip(data)
+  }, [meeting?.id])
+  useEffect(() => {
+    if (!live || !segs.length) return
+    const now = Date.now()
+    if (segs.length !== lastN.current && now - lastAt.current > 20000 && !thinking) { lastN.current = segs.length; lastAt.current = now; assist() }
+  }, [segs, live, thinking, assist])
+  useEffect(() => { const el = boxRef.current; if (el) el.scrollTop = el.scrollHeight }, [segs.length])
+  if (!live) return null
+  const ask = async () => {
+    if (!q.trim()) return
+    setAsking(true); setAns(null)
+    const { data, error } = await supabase.functions.invoke('meeting-assist', { body: { meeting_id: meeting.id, ask: q.trim() } })
+    setAsking(false)
+    setAns(error || data?.error ? (data?.error || 'Could not answer right now.') : data.answer)
+  }
+  const cap = { fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ink-soft)' }
+  const list = (arr) => (arr || []).filter(Boolean)
+  return (
+    <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, borderColor: 'light-dark(#9EDCEB, #1d5a6b)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 13, padding: '5px 12px', borderRadius: 999, background: 'light-dark(#fdecec, #391313)', color: '#B3261E' }}>
+          <span style={{ width: 8, height: 8, borderRadius: 999, background: '#B3261E' }} />Live now
+        </span>
+        <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>{segs.length ? `${segs.length} lines so far · updates on its own` : 'Waiting for the first words…'}</span>
+        <span style={{ flex: 1 }} />
+        <button className="btn" disabled={thinking || !segs.length} onClick={() => { lastAt.current = Date.now(); lastN.current = segs.length; assist() }}>{thinking ? 'Turri is listening…' : '🪼 Refresh suggestions'}</button>
+      </div>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'stretch' }}>
+        <div style={{ flex: '3 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={cap}>Live transcript</div>
+          <div ref={boxRef} style={{ maxHeight: 360, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 2px' }}>
+            {segs.slice(-40).map((x, i) => (
+              <div key={i} style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+                <b style={{ fontSize: 12, color: 'var(--accent)' }}>{x.speaker || 'Someone'}</b>
+                <div>{x.text}</div>
+              </div>
+            ))}
+            {!segs.length && <div style={{ fontSize: 13.5, color: 'var(--ink-soft)' }}>The notetaker is in the meeting. Lines show here as people talk.</div>}
+          </div>
+        </div>
+        <div style={{ flex: '2 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10, background: 'light-dark(#F5FCFE, #12262c)', border: '1px solid light-dark(#9EDCEB, #1d5a6b)', borderRadius: 12, padding: 14 }}>
+          <div style={cap}>🪼 Turri suggests</div>
+          {err && <div style={{ fontSize: 13, color: 'var(--failed, #b42318)' }}>{err}</div>}
+          {!tip && !err && <div style={{ fontSize: 13.5, color: 'var(--ink-soft)' }}>{thinking ? 'Reading the meeting…' : 'Suggestions show here once people start talking.'}</div>}
+          {tip && (<>
+            {tip.now && <div style={{ fontSize: 13, color: 'var(--ink-soft)' }}><b>Now:</b> {tip.now}</div>}
+            {tip.say && <div style={{ fontSize: 14.5, lineHeight: 1.45 }}><b>Say next:</b> “{tip.say}”</div>}
+            {list(tip.ask).length > 0 && <div><div style={{ ...cap, marginBottom: 4 }}>Ask</div><ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.5 }}>{list(tip.ask).map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+            {tip.watch && <div style={{ fontSize: 13, padding: '8px 10px', borderRadius: 8, background: 'light-dark(#fff7ed, #2a1d10)', color: 'light-dark(#9a3412, #f0905a)' }}><b>Watch:</b> {tip.watch}</div>}
+            {list(tip.follow_ups).length > 0 && <div><div style={{ ...cap, marginBottom: 4 }}>Follow-ups so far</div><ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.5 }}>{list(tip.follow_ups).map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+            {list(tip.points).length > 0 && <div><div style={{ ...cap, marginBottom: 4 }}>Key points</div><ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.5 }}>{list(tip.points).map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+          </>)}
+          <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
+            <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') ask() }} placeholder="Ask Turri about this meeting…" aria-label="Ask Turri about this meeting" style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', fontFamily: 'inherit', fontSize: 13.5 }} />
+            <button className="btn" disabled={asking || !q.trim()} onClick={ask}>{asking ? '…' : 'Ask'}</button>
+          </div>
+          {ans && <div style={{ fontSize: 13.5, lineHeight: 1.45 }}>{ans}</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted }) {
   const { meeting, items } = detail
   const { isAdmin: wasAdmin, user } = useAuth()
@@ -632,6 +724,7 @@ function MeetingDetail({ detail, busy, setBusy, onRefresh, onError, onDeleted })
       </div>
 
       <ShareCard meeting={meeting} />
+      <LiveMeeting meeting={meeting} />
 
       {meeting.summary && (
         <div className="card" style={{ padding: 16 }}>
