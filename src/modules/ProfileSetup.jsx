@@ -24,7 +24,8 @@ const SECTIONS = [
   ['tokens', 'Tokens', 'Token balance and recent activity'],
   ['anniversary', 'Work anniversary', 'Years with the company (in About)'],
   ['side_cards', 'Team spotlight and inspiration', 'The cards down the right side'],
-  ['side_help', 'Need help and Ask Turri', 'Help links and Turri on the right side'],
+  ['side_help', 'Need help', 'Help links on the right side'],
+  ['side_turri', 'Ask Turri', 'The Ask Turri box on the right side'],
 ]
 const FIELDS = [['email', 'Email'], ['phone', 'Phone'], ['pronouns', 'Pronouns'], ['languages', 'Languages'], ['job_title', 'Job title'],
   ['team', 'Team'], ['manager', 'Manager'], ['start_date', 'Start date'], ['timezone', 'Time zone']]

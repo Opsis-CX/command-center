@@ -147,7 +147,8 @@ export default function Profile({ profileId }) {
         </div>
         <aside className="pd-aside">
           {ps.section('side_cards') && <><TeamSpotlight /><Inspiration /></>}
-          {ps.section('side_help') && <><NeedHelp /><AskTurri /></>}
+          {ps.section('side_help') && <NeedHelp />}
+          {ps.section('side_turri') && <AskTurri />}
         </aside>
       </div>
 
