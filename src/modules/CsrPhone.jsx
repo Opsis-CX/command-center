@@ -285,6 +285,26 @@ export default function CsrPhone({ accent = '#14302A' }) {
               </div>
             </div>
           </div>
+          {d.manual && !d.inbound_only && (
+            <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+              <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={S.eyebrow}>Make a call</div>
+                <label style={S.lbl}>Phone number
+                  <input style={{ ...S.input, fontSize: 20, fontWeight: 700, letterSpacing: '.02em' }} inputMode="tel" value={num} onChange={e => setNum(e.target.value)} placeholder="(555) 555-0100" />
+                </label>
+                <label style={S.lbl}>Customer name (optional)
+                  <input style={S.input} value={name} onChange={e => setName(e.target.value)} />
+                </label>
+                <button disabled={busy || String(num).replace(/\D/g, '').length < 10} onClick={dial} style={{ ...S.btn, minHeight: 48, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, fontSize: 15 }}>Call</button>
+              </div>
+              <div style={{ flex: '0 1 240px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map(k => (
+                  <button key={k} type="button" onClick={() => setNum(v => (v + k).slice(0, 20))} style={{ ...S.btn, minHeight: 52, fontSize: 20, fontWeight: 700, background: 'light-dark(#f4f7f8, #1b2327)', borderColor: 'transparent' }}>{k}</button>
+                ))}
+                <button type="button" onClick={() => setNum(v => v.slice(0, -1))} style={{ ...S.btn, gridColumn: '1 / -1', minHeight: 40 }}>⌫ Delete</button>
+              </div>
+            </div>
+          )}
           {d.inbound_only && <div style={{ fontSize: 13, color: 'light-dark(#56605B, #9fb4bb)', textAlign: 'center' }}>Your manager has you on incoming calls only right now.</div>}
           <CardExport />
         </div>
