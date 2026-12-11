@@ -22,7 +22,7 @@ import ExecProjects from './ExecProjects'
 import DeskChat from './ExecChat'
 import { useAuth } from '../lib/auth'
 
-import { DAY, money, num, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, H, Tile, Empty, Tag, Row, fn, isLive } from './execDeskKit'
+import { DAY, money, num, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, H, Tile, Empty, Tag, Row, fn, isLive, cleanRows } from './execDeskKit'
 import { InboxV2, CalendarV2, TodayV2, EventsV2, TravelV2, ThemeSwitch, applyDeskPalette, PRESETS, useDeskLightDefault, useDeskFonts } from './ExecDeskViews'
 import { useIsDark } from '../lib/branding'
 
@@ -88,8 +88,8 @@ export default function ExecDesk({ portal = null }) {
     const seen = new Set()
     const calRows = (cal.data || []).filter(e => { const k = (e.title || '').trim().toLowerCase() + '|' + new Date(e.start_at).getTime() + '|' + (e.all_day ? 1 : 0); if (seen.has(k)) return false; seen.add(k); return true })
     setErr('')
-    setD({ desk: desk.data, conns: conns.data || [], emails: emails.data || [], trips: trips.data || [], items: items.data || [], receipts: receipts.data || [],
-      cal: calRows, layers: layers.data || [], events: events.data || [], metrics: metrics.data || [], books: books.data || [], decisions: decisions.data || [], quotes: quotes.data || [],
+    setD({ desk: desk.data, conns: conns.data || [], emails: cleanRows(emails.data, ['subject', 'snippet', 'from_name', 'reason', 'draft_reply']), trips: trips.data || [], items: items.data || [], receipts: receipts.data || [],
+      cal: cleanRows(calRows, ['title', 'location', 'notes']), layers: layers.data || [], events: cleanRows(events.data, ['title', 'location']), metrics: metrics.data || [], books: books.data || [], decisions: cleanRows(decisions.data, ['title', 'detail', 'suggestion']), quotes: quotes.data || [],
       members: members.data || [], tasks: (tasks.data || []).filter(t => t.status !== 'done'), doneTasks: (tasks.data || []).filter(t => t.status === 'done'), projects: projects.data || [], meetings: meetings.data || [], verse: (verse.data || [])[0] || null })
   }, [deskId])
   useEffect(() => { setD(null); load() }, [load])

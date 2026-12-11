@@ -75,3 +75,9 @@ export const isLive = e => e.status === 'open' && !(e.expires_at && new Date(e.e
 export const needsAttention = (d, e) => isLive(e) && !e.answered && ['urgent', 'needs_action', 'decision'].includes(e.triage)
 // urgent for HIM = his own inbox, unread, not answered, last 2 days
 export const isUrgentForHim = (d, e) => isLive(e) && e.triage === 'urgent' && !e.answered && !e.is_read && inboxRole(d, e) === 'exec' && Date.now() - new Date(e.received_at) < 2 * DAY
+
+// Gmail sends snippets HTML-escaped ("Don&#39;t") — show real characters everywhere (Becky 12/10)
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—', hellip: '…' }
+export const unescapeHtml = v => typeof v !== 'string' || !v.includes('&') ? v
+  : v.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, c) => c[0] === '#' ? String.fromCodePoint(c[1].toLowerCase() === 'x' ? parseInt(c.slice(2), 16) : Number(c.slice(1))) : (ENT[c.toLowerCase()] ?? m))
+export const cleanRows = (rows, keys) => (rows || []).map(r => { const o = { ...r }; for (const k of keys) o[k] = unescapeHtml(o[k]); return o })
