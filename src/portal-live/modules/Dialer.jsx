@@ -541,11 +541,11 @@ const NC = {
 }
 
 const S = {
-  card: { padding: 14, borderRadius: 14, border: '1px solid rgba(100,116,139,0.22)', background: 'var(--card, #fff)' },
-  cardTitle: { fontSize: 12.5, fontWeight: 800, letterSpacing: 0.4, textTransform: 'uppercase', color: 'light-dark(#0e7490, #1da4c9)', marginBottom: 8 },
-  select: { padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(100,116,139,0.35)', background: 'transparent', color: 'inherit', fontSize: 14, maxWidth: 360 },
-  btn: { padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(100,116,139,0.35)', background: 'transparent', color: 'inherit', fontWeight: 700, fontSize: 13, cursor: 'pointer' },
-  callBtn: { padding: '9px 14px', borderRadius: 8, border: 'none', background: '#16a34a', color: '#fff', fontWeight: 800, fontSize: 14, cursor: 'pointer' },
+  card: { padding: 18, borderRadius: 14, border: '1px solid light-dark(#dfe6e9, #2a3439)', background: 'var(--card, #fff)', boxShadow: '0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05)' },
+  cardTitle: { fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'light-dark(#245866, #9fb4bb)', marginBottom: 10 },
+  select: { padding: '0 10px', minHeight: 40, borderRadius: 10, border: '1px solid light-dark(#dfe6e9, #3a464c)', background: 'transparent', color: 'inherit', fontSize: 14, maxWidth: 360, fontFamily: 'inherit' },
+  btn: { padding: '0 14px', minHeight: 40, borderRadius: 10, border: '1px solid light-dark(#dfe6e9, #3a464c)', background: 'light-dark(#fff, transparent)', color: 'inherit', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' },
+  callBtn: { padding: '0 18px', minHeight: 44, borderRadius: 10, border: 'none', background: '#1F9D63', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' },
   small: { fontSize: 12.5, opacity: 0.7 },
   error: { marginBottom: 12, padding: '10px 12px', background: 'rgba(220,38,38,0.1)', border: '1px solid rgba(220,38,38,0.35)', color: '#b91c1c', borderRadius: 10, fontSize: 13.5 },
 }
