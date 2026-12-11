@@ -24,7 +24,8 @@ import { useAuth } from '../lib/auth'
 
 import { DAY, money, num, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, H, Tile, Empty, Tag, Row, fn, isLive, cleanRows } from './execDeskKit'
 import { InboxV2, CalendarV2, TodayV2, EventsV2, TravelV2, ThemeSwitch, applyDeskPalette, PRESETS, useDeskLightDefault, useDeskFonts } from './ExecDeskViews'
-import { useIsDark } from '../lib/branding'
+import { useIsDark, ICON_FILTERS } from '../lib/branding'
+import NavIcon from '../components/NavIcon'
 
 export default function ExecDesk({ portal = null }) {
   const { user } = useAuth()
@@ -132,22 +133,26 @@ export default function ExecDesk({ portal = null }) {
   const brandVars = applyDeskPalette(d.desk, dark)
   const brand = brandVars['--accent']
   const title = d.desk.portal_title || 'Executive Desk'
+  // Menu icons (Becky 12/10): Color · Black and white (line icons) · All black · All white — Settings → Branding
+  const iconStyle = d.desk.theme?.icon_style || 'color'
+  // All white icons need a dark menu to show on: the menu turns the desk's dark color
+  const darkMenu = iconStyle === 'white' && !dark
   const nav = (
     <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {TABS.map(([k, l, ic]) => <button key={k} type="button" onClick={() => { setTab(k); setMenuOpen(false) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', border: 0, borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontSize: 14, fontWeight: tab === k ? 700 : 500, background: tab === k ? brand + '1f' : 'transparent', color: tab === k ? brand : 'var(--ink)', boxShadow: tab === k ? `inset 3px 0 0 ${brand}` : 'none' }}>
-        <span style={{ width: 20, textAlign: 'center' }}>{ic}</span><span style={{ flex: 1 }}>{l}</span>
+      {TABS.map(([k, l, ic]) => <button key={k} type="button" onClick={() => { setTab(k); setMenuOpen(false) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', border: 0, borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontSize: 14, fontWeight: tab === k ? 700 : 500, background: tab === k ? (darkMenu ? 'rgba(255,255,255,.14)' : brand + '1f') : 'transparent', color: darkMenu ? '#fff' : tab === k ? brand : 'var(--ink)', boxShadow: tab === k ? `inset 3px 0 0 ${darkMenu ? 'var(--desk-ondark)' : brand}` : 'none' }}>
+        <span style={{ width: 20, display: 'inline-flex', justifyContent: 'center' }}>{iconStyle === 'bw' ? <NavIcon ic={ic} line size={17} /> : <span style={{ filter: ICON_FILTERS[iconStyle] || 'none' }}>{ic}</span>}</span><span style={{ flex: 1 }}>{l}</span>
         {k === 'chat' && unread > 0 && <span className="badge" style={{ background: brand, color: '#fff' }}>{unread}</span>}
       </button>)}
     </nav>
   )
-  const logoSrc = dark ? (d.desk.logo_light_url || d.desk.logo_url) : d.desk.logo_url
+  const logoSrc = dark || darkMenu ? (d.desk.logo_light_url || d.desk.logo_url) : d.desk.logo_url
   const logo = logoSrc ? <img src={logoSrc} alt={d.desk.org_name || 'Logo'} style={{ maxWidth: '100%', maxHeight: 64, objectFit: 'contain' }} /> : <div style={{ fontWeight: 800, fontSize: 17, color: brand }}>{d.desk.org_name || d.desk.exec_name}</div>
   const sidebar = (
-    <aside style={{ width: 220, flex: '0 0 220px', display: 'flex', flexDirection: 'column', gap: 14, padding: portal ? '18px 12px' : '4px 8px 4px 0', borderRight: '1px solid var(--line)', background: portal ? 'var(--surface, var(--card))' : 'transparent', position: portal ? 'sticky' : 'static', top: 0, height: portal ? '100vh' : 'auto', overflowY: 'auto' }} className="exec-side">
-      <div style={{ padding: '0 6px' }}>{logo}<div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 6 }}>{title}</div></div>
+    <aside style={{ width: 220, flex: '0 0 220px', display: 'flex', flexDirection: 'column', gap: 14, padding: portal || darkMenu ? '18px 12px' : '4px 8px 4px 0', borderRight: '1px solid var(--line)', background: darkMenu ? 'var(--desk-dark)' : portal ? 'var(--surface, var(--card))' : 'transparent', color: darkMenu ? '#fff' : undefined, borderRadius: darkMenu && !portal ? 12 : 0, position: portal ? 'sticky' : 'static', top: 0, height: portal ? '100vh' : 'auto', overflowY: 'auto' }} className="exec-side">
+      <div style={{ padding: '0 6px' }}>{logo}<div style={{ fontSize: 12, color: darkMenu ? 'rgba(255,255,255,.75)' : 'var(--ink-soft)', marginTop: 6 }}>{title}</div></div>
       {nav}
-      {portal && <div style={{ marginTop: 'auto', fontSize: 12.5, color: 'var(--ink-soft)', padding: '0 6px' }}>
-        <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{portal.userName}</div>
+      {portal && <div style={{ marginTop: 'auto', fontSize: 12.5, color: darkMenu ? 'rgba(255,255,255,.75)' : 'var(--ink-soft)', padding: '0 6px' }}>
+        <div style={{ fontWeight: 600, color: darkMenu ? '#fff' : 'var(--ink)' }}>{portal.userName}</div>
         <button className="btn btn-ghost" style={{ marginTop: 6, width: '100%' }} onClick={portal.onSignOut}>Sign out</button>
         <div style={{ fontSize: 11, marginTop: 10, color: 'var(--ink-faint)' }}>Powered by Opsis CX</div>
       </div>}
@@ -824,6 +829,18 @@ function Branding({ d, reload, setErr, isAdmin }) {
           <L t="Brand colors (dark, accent)" i="Dark = the Needs-you band and headings. Accent = highlights. A pale accent (like Legacy's stone) is used for highlights only, so buttons stay readable."><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="color" value={f.brand_primary} onChange={e => setF({ ...f, brand_primary: e.target.value })} /><input type="color" value={f.brand_secondary} onChange={e => setF({ ...f, brand_secondary: e.target.value })} /><span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{f.brand_primary} · {f.brand_secondary}</span></div></L>
           <L t="Or pick a color set" i="From Chelsea's design. Click one, then Save branding.">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{Object.entries(PRESETS).map(([k, x]) => <button key={k} type="button" className="btn btn-ghost" onClick={() => setF({ ...f, brand_primary: x.primary, brand_secondary: x.secondary })} style={{ display: 'flex', gap: 6, alignItems: 'center', outline: f.brand_primary.toLowerCase() === x.primary.toLowerCase() && f.brand_secondary.toLowerCase() === x.secondary.toLowerCase() ? '2px solid var(--accent)' : 'none' }}><span style={{ width: 14, height: 14, borderRadius: 3, background: x.primary }} /><span style={{ width: 14, height: 14, borderRadius: 3, background: x.secondary }} />{x.name}</button>)}</div>
+          </L>
+          <L t="Menu icons" i="How the icons in the left menu look. Saves right away.">
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {[['color', 'Color'], ['bw', 'Black and white'], ['black', 'All black'], ['white', 'All white']].map(([k, l]) => {
+                const on = (desk.theme?.icon_style || 'color') === k
+                return <button key={k} type="button" onClick={async () => { const { error } = await supabase.from('exec_desks').update({ theme: { ...(desk.theme || {}), icon_style: k } }).eq('id', desk.id); if (error) setErr(error.message); else reload() }}
+                  style={{ border: '2px solid ' + (on ? 'var(--accent)' : 'var(--line)'), background: k === 'white' ? '#1F2937' : on ? 'var(--accent-bg)' : 'var(--surface)', color: k === 'white' ? '#fff' : 'var(--ink)', borderRadius: 10, padding: '7px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'grid', justifyItems: 'center', gap: 4 }}>
+                  {k === 'bw' ? <span style={{ display: 'flex', gap: 6 }}>{['🏠', '📥', '📅'].map(ic => <NavIcon key={ic} ic={ic} line size={16} />)}</span>
+                    : <span style={{ filter: ICON_FILTERS[k], fontSize: 16, letterSpacing: 4 }}>🏠📥📅</span>}{l}
+                </button>
+              })}
+            </div>
           </L>
           <L t="Web address" i="Their own sign-in page and full-screen desk, with only their logo and colors. Opsis CX admins set this. A new address also needs one DNS record (CNAME) before it opens.">
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 13.5 }}>https://</span><input className="field" style={{ width: 160 }} disabled={!isAdmin} value={f.subdomain} onChange={e => setF({ ...f, subdomain: e.target.value })} /><span style={{ fontSize: 13.5 }}>.opsiscx.com</span></div>
