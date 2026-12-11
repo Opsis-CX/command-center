@@ -6067,6 +6067,31 @@ export function mountOpsisQA(ROOT, cfg) {
       if (S.autoplay === id) { S.autoplay = null; if (info && info.url) AU.play().catch(function () {}); }
     }).catch(function () { if (P.id !== id) return; P.loading = false; P.err = 'fail'; paintPlayer(); });
   }
+  // 12/11 (Becky): LightSpeed recordings are .ogg, which Teams won't play. Downloads of those are turned into a
+  // .wav in the browser (mono, 16 kHz, about 2 MB a minute). Anything else downloads as it is.
+  function wavOf(buf) {
+    var d = buf.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab), w = function (o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0, o = 44; i < n; i++, o += 2) { var x = Math.max(-1, Math.min(1, d[i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7FFF, true); }
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+  function dlAsWav(url, name) {
+    var AC = window.AudioContext || window.webkitAudioContext, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC || !OAC) return Promise.reject(new Error('no audio'));
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error('fetch'); return r.arrayBuffer(); }).then(function (ab) {
+      var ctx = new AC();
+      return new Promise(function (ok, no) { ctx.decodeAudioData(ab, ok, no); }).then(function (src) {
+        try { ctx.close(); } catch (e) { /* */ }
+        var rate = 16000, off = new OAC(1, Math.max(1, Math.ceil(src.duration * rate)), rate), s = off.createBufferSource();
+        s.buffer = src; s.connect(off.destination); s.start(0);
+        return off.startRendering();
+      });
+    }).then(function (out) {
+      var b = wavOf(out), u = URL.createObjectURL(b), a = document.createElement('a');
+      a.href = u; a.download = name; ROOT.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 2000);
+    });
+  }
   function dlHref(u) {
     if (!u || u.indexOf('/storage/v1/object/sign/') < 0) return u;
     var c = S.cur && S.cur.id === P.id ? S.cur : {}, ext = ((u.split('?')[0].match(/\.(mp3|wav|ogg|m4a|opus|webm)$/i) || [])[1] || 'mp3').toLowerCase();
@@ -7182,7 +7207,7 @@ export function mountOpsisQA(ROOT, cfg) {
     if (t.closest('[data-ccclear]')) { if (S.cur) { CC[S.cur.id] = { msgs: [] }; ccPaint(S.cur.id, true); } return; }
     if (t.closest('[data-ccgo]')) { var cx = $('ccx'); if (cx) { cx.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { if ($('ccq')) $('ccq').focus(); }, 300); } return; }
     var pdl = t.closest('[data-pdl]');
-    if (pdl) { var did = P.id; toast('Preparing download…'); api({ action: 'audio', id: did, t: Date.now() }).then(function (info) { if (!info || !info.url) { toast('No recording is available for this call.'); return; } var a = document.createElement('a'); a.href = dlHref(info.url); if (a.href.indexOf('download=') < 0) { a.target = '_blank'; a.rel = 'noopener'; } ROOT.appendChild(a); a.click(); a.remove(); }).catch(function () { toast('The download didn’t start. Try again.'); }); return; }
+    if (pdl) { var did = P.id; toast('Preparing download…'); api({ action: 'audio', id: did, t: Date.now() }).then(function (info) { if (!info || !info.url) { toast('No recording is available for this call.'); return; } var plain = function () { var a = document.createElement('a'); a.href = dlHref(info.url); if (a.href.indexOf('download=') < 0) { a.target = '_blank'; a.rel = 'noopener'; } ROOT.appendChild(a); a.click(); a.remove(); }; if (/\.(ogg|opus|webm)$/i.test(String(info.url).split('?')[0])) { var h = dlHref(info.url), m = h.match(/[?&]download=([^&]+)/), nm = m ? decodeURIComponent(m[1]).replace(/\.(ogg|opus|webm)$/i, '.wav') : 'call.wav'; toast('Making a .wav file…'); dlAsWav(info.url, nm).catch(plain); return; } plain(); }).catch(function () { toast('The download didn’t start. Try again.'); }); return; }
     if (t.closest('[data-backask]')) { stopAudio(); P.id = null; S.callId = null; S.fromAsk = false; S.ask.open = true; askPanel(); return; }
     if (t.closest('[data-pspeed]')) { var rs = [1, 1.25, 1.5, 2], ri = rs.indexOf(P.rate || 1); P.rate = rs[(ri + 1) % rs.length]; AU.playbackRate = P.rate; paintPlayer(); return; }
     if (t.closest('[data-pretry]')) { var rid = P.id; P.id = null; loadAudio(rid); paintPlayer(); return; }
