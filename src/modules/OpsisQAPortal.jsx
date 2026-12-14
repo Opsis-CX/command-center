@@ -279,6 +279,12 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       onClassic,
       // Brand Dashboard (2026-11-16): reads RPC qa_brand_dash with the signed-in user's own session, so the database
       // applies the login's access and brand lock. CSR logins don't get the page.
+      // Booking progress card + export (Becky 12/14): RPC qa_booking_progress, user's own session (brand limits apply on the server).
+      progress: csrSelf ? null : async ({ baseStart, baseEnd, start, end, brands }) => {
+        const { data, error } = await supabase.rpc('qa_booking_progress', { p_client: clientId || me.client, p_base_start: baseStart, p_base_end: baseEnd, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null })
+        if (error) { const e = new Error(error.message || 'Could not load booking progress.'); e.status = 400; throw e }
+        return data
+      },
       brandDash: csrSelf ? null : async ({ start, end, brands, locations }) => {
         const { data, error } = await supabase.rpc('qa_brand_dash', { p_client: clientId || me.client, p_start: start, p_end: end, p_brands: brands && brands.length ? brands : null, p_locations: locations && locations.length ? locations : null })
         if (error) { const e = new Error(error.message || 'Could not load the dashboard.'); e.status = 400; throw e }

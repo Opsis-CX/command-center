@@ -1159,12 +1159,13 @@ export function mountOpsisQA(ROOT, cfg) {
   function vOverviewDash(tok) {
     S.tileFrom = null;
     if (!LOCK && !MGR) { vExec(tok); return; }
+    setTimeout(function () { if (tok === T) progMount(tok, 'brandcard'); }, 0);
     var ovBrand = LOCK ? short(LOCK) : S.brands.length === 1 ? short(S.brands[0]) : S.brands.length ? S.brands.length + ' ' + W_BRANDS.toLowerCase() : 'All ' + W_BRANDS.toLowerCase();
     setMain('<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em">' + esc(ovBrand) + '</h1><span class="mut" style="font-size:13px">' + fdate(S.start) + ' – ' + fdate(S.end) + ' · vs the ' + daysBetween(S.start, S.end) + ' days before · click a tile for the details</span></div>' +
       '<div id="dphone">' + skel(110, 1) + '</div><div id="dbook">' + skel(110, 1) + '</div>' + '<div id="recapln"></div>' +
       '<div class="oq-card" id="fsteps" style="display:none">' + skel(18, 9) + '</div>' +
       '<div id="fmood" style="display:none"><div class="row" style="align-items:flex-start"><div class="oq-card" style="flex:2 1 420px;min-width:0" id="sentcard">' + skel(24, 6) + '</div><div class="oq-card" style="flex:3 1 420px;min-width:0" id="tempcard">' + skel(24, 4) + '</div></div></div>' +
-      '<div class="oq-card" id="brandcard">' + skel(30, 8) + '</div>' +
+      '<div class="oq-card" id="brandcard">' + skel(30, 8) + '</div>' + (progOn() ? '<div class="oq-card" id="bprog"></div>' : '') +
       '<div class="oq-card" id="dtrend">' + skel(180, 1) + '</div>');
     recapLine(tok);
     loadDash().then(function (d) { if (tok !== T) return; DASH.d = d || {}; drawDash(); }).catch(function (e) { if (tok === T && $('dphone')) $('dphone').innerHTML = errBox(e); });
@@ -1196,9 +1197,10 @@ export function mountOpsisQA(ROOT, cfg) {
       '<div id="xops" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">' + skel(110, 1).repeat(5) + '</div>' + '<div id="recapln"></div>' +
       '<div class="oq-card" id="fsteps" style="display:none">' + skel(18, 9) + '</div>' +
       '<div id="fmood" style="display:none"><div class="row" style="align-items:flex-start"><div class="oq-card" style="flex:2 1 420px;min-width:0" id="sentcard">' + skel(24, 6) + '</div><div class="oq-card" style="flex:3 1 420px;min-width:0" id="tempcard">' + skel(24, 4) + '</div></div></div>' +
-      '<div class="oq-card" id="xbrands">' + skel(30, 8) + '</div>' +
+      '<div class="oq-card" id="xbrands">' + skel(30, 8) + '</div>' + (progOn() ? '<div class="oq-card" id="bprog"></div>' : '') +
       '<div class="row" style="align-items:flex-start"><div class="ai" style="flex:1 1 320px;min-width:0" id="insightcard">' + skel(30, 4) + '</div><div class="oq-card" style="flex:2 1 560px;min-width:0" id="fweek">' + skel(180, 1) + '</div></div>');
     var X = { d: null, m: null, mp: null };
+    progMount(tok, 'xbrands');
     recapLine(tok);
     var paint = function () { if (tok !== T) return; var d = X.d, m = X.m; if (!d || !m) return;
       var c = d.cur || {}, p = d.prev || {}, x = d.cdr, xp = d.cdr_prev || {}, cd = d.card || {}, t = m.totals || {}, tp = (X.mp || {}).totals || {};
@@ -1248,6 +1250,151 @@ export function mountOpsisQA(ROOT, cfg) {
     Promise.all([loadReport(), loadPrevReport()]).then(function (r) { if (tok !== T) return; noteKnown(r[0]); LASTBR = [r[0], r[1]]; insightCard(r[0], r[1]); }).catch(function () { var e = $('insightcard'); if (e) e.remove(); });
     loadFocus(null, null).then(function (f) { if (tok !== T) return; if ($('fsteps')) stepCard(f, 'fsteps', null, null); if ($('fweek')) focusWeekly(f); }).catch(function () { var e = $('fweek'); if (e) e.remove(); });
     api(Object.assign({ action: 'qaextras' }, win())).then(function (x) { if (tok === T) { EXTRAS = x || {}; drawSent(); drawTemper(); } }).catch(function () {});
+  }
+
+  // ---------- Booking progress since QA started (Becky 12/14) ----------
+  // Executive summary card (admins), the RM overview and the GM's brand overview (their brands only, the server enforces it).
+  // Starting point stays fixed (GarageCo: Sep 21 – Oct 25, before coaching); "Now" follows the page dates.
+  // Export panel: pick both date ranges, brands, sections and PDF / Excel / CSV. Data: RPC qa_booking_progress via CFG.progress.
+  var PROG = { base: null, d: null, small: 150 };
+  var PROG_GC = ['c7c50cda-92a6-4665-baa3-3e207f853326', '5e57b7a0-0b1d-4d3a-9c11-7e57b7a0b001'];
+  function progBase() {
+    if (PROG.base) return PROG.base;
+    if (PROG_GC.indexOf(CFG.clientId) >= 0 || /garageco/i.test(CLIENT || '')) return ['2026-09-21', '2026-10-25'];
+    var e = addDays(S.start, -64); return [addDays(e, -34), e];
+  }
+  function progOn() { return !!CFG.progress && !CFG.csrSelf; }
+  function progMount(tok, afterId) {
+    if (!progOn()) return; var el = $('bprog');
+    if (!el) { el = document.createElement('div'); el.className = 'oq-card'; el.id = 'bprog';
+      var a = afterId && $(afterId), f = $('main') && $('main').querySelector('.foot');
+      if (a && a.parentNode) a.parentNode.insertBefore(el, a.nextSibling); else if (f) f.parentNode.insertBefore(el, f); else if ($('main')) $('main').appendChild(el); else return; }
+    el.innerHTML = skel(30, 8); progLoad(tok);
+  }
+  function progFetch(bs, be, s, e, brands) { return CFG.progress({ baseStart: bs, baseEnd: be, start: s, end: e, brands: brands && brands.length ? brands : null }); }
+  function progRate(b, d) { return d ? 100 * b / d : null; }
+  function progRows(d) {
+    return (d.brands || []).map(function (r) { var a = progRate(+r.b_book, +r.b_dec), n = progRate(+r.n_book, +r.n_dec);
+      return { b: r.brand, base: a, now: n, chg: a != null && n != null ? n - a : null, bd: +r.b_dec || 0, nd: +r.n_dec || 0, bb: +r.b_book || 0, nb: +r.n_book || 0, small: (+r.b_dec || 0) < PROG.small || (+r.n_dec || 0) < PROG.small }; })
+      .sort(function (x, y) { if (x.small !== y.small) return x.small ? 1 : -1; return (y.chg == null ? -99 : y.chg) - (x.chg == null ? -99 : x.chg); });
+  }
+  function progTot(rows) { var t = { bd: 0, bb: 0, nd: 0, nb: 0 }; rows.forEach(function (r) { t.bd += r.bd; t.bb += r.bb; t.nd += r.nd; t.nb += r.nb; }); t.base = progRate(t.bb, t.bd); t.now = progRate(t.nb, t.nd); t.chg = t.base != null && t.now != null ? t.now - t.base : null; return t; }
+  function progWeeks(d) { var m = {}; (d.weeks || []).forEach(function (w) { var k = String(w.wk).slice(0, 10), o = m[k] || (m[k] = { wk: k, dec: 0, book: 0 }); o.dec += +w.dec || 0; o.book += +w.book || 0; });
+    return Object.keys(m).sort().map(function (k) { var o = m[k]; o.rate = progRate(o.book, o.dec); return o; }).filter(function (o) { return o.dec >= 20; }); }
+  function progChg(v) { if (v == null) return '—'; if (Math.abs(v) < 0.05) return 'no change'; return (v > 0 ? '▲ ' : '▼ ') + Math.abs(v).toFixed(1); }
+  function progSvg(weeks, ms, w, h) {
+    if (weeks.length < 2) return '<p class="mut" style="font-size:13px">Not enough weeks to draw a trend yet.</p>';
+    var vals = weeks.map(function (o) { return o.rate; }), lo = Math.floor(Math.min.apply(null, vals) / 2) * 2 - 2, hi = Math.ceil(Math.max.apply(null, vals) / 2) * 2 + 2;
+    var L = 40, R = w - 12, Tp = 22, B = h - 24, x = function (i) { return L + (R - L) * i / (weeks.length - 1); }, y = function (v) { return B - (B - Tp) * (v - lo) / (hi - lo); };
+    var t0 = new Date(weeks[0].wk + 'T12:00:00Z').getTime(), t1 = new Date(weeks[weeks.length - 1].wk + 'T12:00:00Z').getTime() + 6 * 864e5;
+    var xt = function (ds) { var t = new Date(ds + 'T12:00:00Z').getTime(); return L + (R - L) * (t - t0) / Math.max(1, (t1 - 6 * 864e5) - t0); };
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:' + h + 'px;display:block" role="img" aria-label="Weekly booking rate">' +
+      '<line x1="' + L + '" y1="' + B + '" x2="' + R + '" y2="' + B + '" stroke="#E4E0D6"/><text x="2" y="' + (B + 4) + '" font-size="10" fill="#8A887E">' + lo + '%</text><text x="2" y="' + (Tp + 4) + '" font-size="10" fill="#8A887E">' + hi + '%</text>';
+    (ms || []).forEach(function (m) { var t = new Date(m.d + 'T12:00:00Z').getTime(); if (t < t0 || t > t1) return; var mx = Math.min(R, Math.max(L, xt(m.d))), c = m.rule ? '#C2562A' : '#2F7D5B';
+      s += '<line x1="' + mx + '" y1="' + (Tp - 6) + '" x2="' + mx + '" y2="' + B + '" stroke="' + c + '" stroke-opacity=".55" stroke-dasharray="3 3"/><text x="' + (mx + 3) + '" y="' + (Tp - 8) + '" font-size="10" fill="' + c + '">' + esc(m.t) + '</text>'; });
+    s += '<polyline fill="none" stroke="#14302A" stroke-width="2.2" points="' + weeks.map(function (o, i) { return x(i).toFixed(1) + ',' + y(o.rate).toFixed(1); }).join(' ') + '"/>';
+    weeks.forEach(function (o, i) { s += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(o.rate).toFixed(1) + '" r="3" fill="#14302A"><title>Week of ' + fdate(o.wk) + ': ' + o.rate.toFixed(1) + '% of ' + fmt(o.dec) + ' decided calls</title></circle>'; });
+    var step = Math.max(1, Math.ceil(weeks.length / 6));
+    weeks.forEach(function (o, i) { if (i % step === 0 || i === weeks.length - 1) s += '<text x="' + x(i).toFixed(1) + '" y="' + (h - 6) + '" font-size="10" fill="#8A887E" text-anchor="middle">' + fdate(o.wk).replace(/, \d{4}$/, '') + '</text>'; });
+    return s + '</svg>';
+  }
+  function progLoad(tok) {
+    var bs = progBase(), el = $('bprog'); if (!el) return;
+    progFetch(bs[0], bs[1], S.start, S.end, S.brands).then(function (d) { if (tok !== T || !$('bprog')) return; PROG.d = d || {}; progPaint(); })
+      .catch(function (e) { if (tok === T && $('bprog')) $('bprog').innerHTML = '<h2 class="ttl">Booking progress since QA started</h2><p class="sub" style="color:#A8441A">' + esc((e && e.message) || 'Couldn’t load this.') + '</p>'; });
+  }
+  function progPaint() {
+    var el = $('bprog'), d = PROG.d; if (!el || !d) return;
+    var bs = progBase(), rows = progRows(d), t = progTot(rows), wk = progWeeks(d), up = rows.filter(function (r) { return !r.small && r.chg != null && r.chg >= 0.05; }), big = rows.filter(function (r) { return !r.small && r.chg != null; }).sort(function (a, b) { return b.chg - a.chg; })[0];
+    var col = function (v) { return v == null ? '' : v >= 0.05 ? 'color:#1F5A41;font-weight:700' : v <= -0.05 ? 'color:#A8441A;font-weight:700' : ''; };
+    var h = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2 class="ttl">Booking progress since QA started' + itip('Booking rate = booked ÷ (booked + not booked) on sales calls, with transfers of the same customer merged into one conversation. The starting point stays fixed; “Now” follows the dates at the top of the page.') + '</h2>' +
+      '<p class="sub">Starting point: ' + fdate(bs[0]) + ' – ' + fdate(bs[1]) + ' · Now: ' + fdate(S.start) + ' – ' + fdate(S.end) + '</p></div><button class="sel btnd" data-progx="1">⤓ Export</button></div>';
+    if (!rows.length) { el.innerHTML = h + '<p class="mut" style="font-size:13px;margin-top:10px">No decided sales calls in these dates.</p>'; progWire(); return; }
+    h += '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:12px">' +
+      '<div class="oq-card" style="background:#14302A;border-color:#14302A;color:#fff;padding:14px 16px"><div class="cap" style="color:#9DBBAE">' + (rows.length === 1 ? esc(short(rows[0].b)) : 'All ' + W_BRANDS.toLowerCase()) + '</div><div class="num" style="font-size:26px;font-weight:600;margin-top:6px">' + dPct(t.base) + ' → ' + dPct(t.now) + '</div><div style="font-size:12.5px;color:#BFD1C8;margin-top:4px"><span style="font-weight:700;color:' + (t.chg != null && t.chg < 0 ? '#F0A57E' : '#9CC6B2') + '">' + progChg(t.chg) + (t.chg != null && Math.abs(t.chg) >= 0.05 ? ' pts' : '') + '</span> · ' + fmt(t.nd) + ' decided calls now</div></div>' +
+      (rows.length > 1 ? '<div class="oq-card" style="padding:14px 16px"><div class="cap">' + W_BRANDS + ' improving</div><div class="num" style="font-size:26px;font-weight:600;margin-top:6px">' + up.length + ' of ' + rows.filter(function (r) { return !r.small; }).length + '</div><div class="mut" style="font-size:12.5px;margin-top:4px">' + (big && big.chg > 0 ? 'Biggest gain: ' + esc(short(big.b)) + ' ▲ ' + big.chg.toFixed(1) + ' pts' : 'Small-sample ' + W_BRANDS.toLowerCase() + ' left out') + '</div></div>' : '') + '</div>';
+    if (rows.length > 1) h += '<div style="overflow-x:auto;margin-top:12px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Starting point</th><th>Now</th><th>Change (pts)</th><th>Decided calls now</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td><div style="display:flex;align-items:center;gap:10px">' + bbadge(r.b) + '<span style="font-weight:600">' + esc(short(r.b)) + '</span>' + (r.small ? '<span class="mut" style="font-size:11.5px">· small sample</span>' : '') + '</div></td><td class="num">' + dPct(r.base) + '</td><td class="num">' + dPct(r.now) + '</td><td class="num" style="' + col(r.chg) + '">' + progChg(r.chg) + '</td><td class="num">' + fmt(r.nd) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    h += '<p style="margin:16px 0 6px;font-size:13px;font-weight:600">Week by week' + (rows.length > 1 ? ', all ' + W_BRANDS.toLowerCase() + ' shown' : '') + '</p>' + progSvg(wk, d.milestones, 720, 180) +
+      '<p class="mut" style="font-size:11.5px;margin:6px 0 0">' + W_BRANDS + ' with fewer than ' + PROG.small + ' decided calls in either range are marked “small sample”. Weeks with fewer than 20 decided calls aren’t drawn.' + ((d.milestones || []).some(function (m) { return m.rule; }) ? ' Orange lines are scoring-rule changes: the Nov 27 rule (a promised callback isn’t a booking) makes later rates conservative.' : '') + '</p>';
+    el.innerHTML = h; progWire();
+  }
+  function progWire() { var b = $('bprog') && $('bprog').querySelector('[data-progx]'); if (b) b.onclick = progDlg; }
+  function progBrandList() { var l = ((PROG.d || {}).brands || []).map(function (r) { return r.brand; }); if (!LOCK) l = l.concat(KNOWN.brands || []); return l.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort(function (a, b) { return short(a).localeCompare(short(b)); }); }
+  function progDlg() {
+    var old = $('progm'); if (old) old.remove();
+    var bs = progBase(), bl = progBrandList(), pick = S.brands.length ? S.brands : bl;
+    var inp = function (id, v) { return '<input type="date" class="sel" id="' + id + '" value="' + esc(v) + '" style="min-height:36px;padding:4px 8px">'; };
+    var chk = function (k, l, on) { return '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:5px 0;cursor:pointer"><input type="checkbox" data-pinc="' + k + '"' + (on ? ' checked' : '') + '> ' + l + '</label>'; };
+    var L = document.createElement('div');
+    L.innerHTML = '<div class="overlay" id="progm" style="justify-content:center;align-items:center;z-index:70"><div class="oq-card" role="dialog" aria-modal="true" aria-label="Export booking progress" style="width:460px;max-width:calc(100% - 32px);max-height:calc(100vh - 40px);overflow:auto;padding:22px;display:flex;flex-direction:column;gap:12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="ttl">Export booking progress</h2><button class="sel" data-pclose="1" aria-label="Close" style="width:44px;justify-content:center">✕</button></div>' +
+      '<div><div class="cap" style="margin-bottom:5px">Starting point</div><div class="row" style="gap:8px;align-items:center">' + inp('pbs', bs[0]) + '<span class="mut">to</span>' + inp('pbe', bs[1]) + '</div></div>' +
+      '<div><div class="cap" style="margin-bottom:5px">Compare to</div><div class="row" style="gap:8px;align-items:center">' + inp('pcs', S.start) + '<span class="mut">to</span>' + inp('pce', S.end) + '</div></div>' +
+      (bl.length > 1 ? '<div><div class="cap" style="margin-bottom:5px">' + W_BRANDS + ' <button class="more" data-pall="1" style="margin-left:6px">All</button><button class="more" data-pnone="1">None</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px;max-height:160px;overflow:auto">' +
+        bl.map(function (b) { return '<label style="display:flex;gap:7px;align-items:center;font-size:13px;margin:3px 0;cursor:pointer"><input type="checkbox" data-pbr="' + esc(b) + '"' + (pick.indexOf(b) >= 0 ? ' checked' : '') + '> ' + esc(short(b)) + '</label>'; }).join('') + '</div></div>' : '') +
+      '<div><div class="cap" style="margin-bottom:3px">Include</div>' + chk('table', W_BRAND + ' table (starting point, now, change)', true) + chk('weeks', 'Week-by-week trend with program dates', true) + chk('notes', 'How it’s measured + notes', true) + chk('brandweeks', 'Each ' + W_BRAND.toLowerCase() + '’s weekly numbers', false) + '</div>' +
+      '<div><div class="cap" style="margin-bottom:5px">Format</div><div class="row" style="gap:8px">' + [['pdf', 'PDF report'], ['xlsx', 'Excel'], ['csv', 'CSV']].map(function (f, i) { return '<button class="sel' + (i ? '' : ' btnd') + '" data-pfmt="' + f[0] + '" aria-pressed="' + (i ? 'false' : 'true') + '" style="flex:1;justify-content:center">' + f[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="row" style="gap:8px;justify-content:flex-end"><button class="sel" data-pclose="1">Cancel</button><button class="sel btnd" data-pgo="1">Download</button></div></div></div>';
+    var M = L.firstChild; ROOT.appendChild(M); var fmtSel = 'pdf';
+    var close = function () { M.remove(); };
+    M.addEventListener('click', function (ev) { var t = ev.target;
+      if (t === M || t.closest('[data-pclose]')) { close(); return; }
+      if (t.closest('[data-pall]') || t.closest('[data-pnone]')) { var on = !!t.closest('[data-pall]'); [].forEach.call(M.querySelectorAll('[data-pbr]'), function (c) { c.checked = on; }); return; }
+      var f = t.closest('[data-pfmt]'); if (f) { fmtSel = f.getAttribute('data-pfmt'); [].forEach.call(M.querySelectorAll('[data-pfmt]'), function (b) { var on = b === f; b.classList.toggle('btnd', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); return; }
+      if (t.closest('[data-pgo]')) {
+        var v = function (id) { return ($(id) || {}).value || ''; }, o = { bs: v('pbs'), be: v('pbe'), s: v('pcs'), e: v('pce') };
+        if (!o.bs || !o.be || !o.s || !o.e) { toast('Pick all four dates'); return; }
+        if (o.be < o.bs || o.e < o.s) { toast('An end date is before its start date'); return; }
+        var bx = M.querySelectorAll('[data-pbr]'); o.brands = bx.length ? [].filter.call(bx, function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-pbr'); }) : null;
+        if (o.brands && !o.brands.length) { toast('Pick at least one ' + W_BRAND.toLowerCase()); return; }
+        if (o.brands && o.brands.length === bx.length && !LOCK) o.brands = null;
+        o.inc = {}; [].forEach.call(M.querySelectorAll('[data-pinc]'), function (c) { o.inc[c.getAttribute('data-pinc')] = c.checked; });
+        if (!o.inc.table && !o.inc.weeks && !o.inc.notes && !o.inc.brandweeks) { toast('Pick at least one thing to include'); return; }
+        var w = fmtSel === 'pdf' ? window.open('', '_blank') : null;
+        if (w) { try { w.document.write('<p style="font-family:Arial,sans-serif;padding:20px;color:#56605B">Building your report…</p>'); } catch (x) {} }
+        var go = t.closest('[data-pgo]'); go.disabled = true; go.textContent = 'Building…';
+        progFetch(o.bs, o.be, o.s, o.e, o.brands).then(function (d) { progExport(fmtSel, d || {}, o, w); close(); })
+          .catch(function (e) { go.disabled = false; go.textContent = 'Download'; if (w) try { w.close(); } catch (x) {} toast((e && e.message) || 'Couldn’t build the export.'); });
+      } });
+  }
+  function progExport(kind, d, o, w) {
+    var rows = progRows(d), t = progTot(rows), wk = progWeeks(d), ms = d.milestones || [];
+    var nm = (o.brands && o.brands.length === 1 ? short(o.brands[0]) : LOCK ? short(LOCK) : (CFG.clientName || CLIENT || 'All brands'));
+    var name = 'booking-progress-' + String(nm).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + o.s + '-to-' + o.e;
+    var bl = fdate(o.bs) + ' – ' + fdate(o.be), nl = fdate(o.s) + ' – ' + fdate(o.e);
+    var p1v = function (v) { return v == null ? '' : Math.round(v * 10) / 10; };
+    var sheets = [];
+    if (o.inc.table) sheets.push({ sheet: 'By brand', title: 'Booking rate by ' + W_BRAND.toLowerCase() + ' · starting point ' + bl + ' vs ' + nl,
+      cols: [W_BRAND, 'Starting point %', 'Now %', 'Change (pts)', 'Decided calls (start)', 'Booked (start)', 'Decided calls (now)', 'Booked (now)', 'Small sample'],
+      rows: rows.map(function (r) { return [r.b, p1v(r.base), p1v(r.now), p1v(r.chg), r.bd, r.bb, r.nd, r.nb, r.small ? 'yes' : '']; }).concat(rows.length > 1 ? [['All ' + W_BRANDS.toLowerCase(), p1v(t.base), p1v(t.now), p1v(t.chg), t.bd, t.bb, t.nd, t.nb, '']] : []) });
+    if (o.inc.weeks) sheets.push({ sheet: 'Weekly', title: 'Week by week, ' + (rows.length > 1 ? 'all ' + W_BRANDS.toLowerCase() + ' picked' : short(rows[0] ? rows[0].b : nm)),
+      cols: ['Week of', 'Decided calls', 'Booked', 'Booking rate %', 'Program dates that week'],
+      rows: wk.map(function (x) { var e7 = addDays(x.wk, 6); return [x.wk, x.dec, x.book, p1v(x.rate), ms.filter(function (m) { return m.d >= x.wk && m.d <= e7; }).map(function (m) { return m.t + ' (' + m.d + ')'; }).join('; ')]; }) });
+    if (o.inc.brandweeks) sheets.push({ sheet: 'Weekly by brand', title: 'Week by week, each ' + W_BRAND.toLowerCase(), cols: ['Week of', W_BRAND, 'Decided calls', 'Booked', 'Booking rate %'],
+      rows: (d.weeks || []).map(function (x) { return [String(x.wk).slice(0, 10), x.brand, +x.dec, +x.book, p1v(progRate(+x.book, +x.dec))]; }) });
+    var notes = ['Booking rate = booked ÷ (booked + not booked) on sales calls. Transfers of the same customer are merged into one conversation, so a call isn’t counted twice.',
+      'Only CSR calls are counted. Wrong numbers, vendor calls and other non-sales calls are left out.',
+      W_BRANDS + ' with fewer than ' + PROG.small + ' decided calls in either range are marked small sample: read them as directional only.',
+      'This is a before-and-after view, not a controlled test. Season, lead mix and staffing also move booking rates.'];
+    if (ms.length) notes.push('Program dates: ' + ms.map(function (m) { return m.t + ' ' + fdate(m.d); }).join(' · ') + '. The Nov 27 rule (a promised callback isn’t a booking) lowers rates after that date, so later gains are conservative.');
+    if (o.inc.notes) sheets.push({ sheet: 'Notes', title: 'How it’s measured', cols: ['Note'], rows: notes.map(function (n) { return [n]; }) });
+    if (kind === 'csv') { sheetsCsv(name, sheets); toast('CSV downloaded'); return; }
+    if (kind === 'xlsx') { sheetsXlsx(name, sheets).then(function () { toast('Excel downloaded'); }).catch(function (e) { toast(e.message); }); return; }
+    if (!w) { toast('Allow pop-ups to save the PDF'); return; }
+    var c = function (v) { return v == null ? '#5F6763' : v >= 0.05 ? '#1F5A41' : v <= -0.05 ? '#A8441A' : '#5F6763'; };
+    var logo = CFG.logo ? '<img src="' + esc(CFG.logo) + '" alt="" style="max-height:38px;max-width:160px;float:right;margin-top:-4px">' : '';
+    var body = '<div style="display:flex;gap:10px;margin:10px 0 4px"><div style="flex:1;background:#14302A;color:#fff;border-radius:10px;padding:12px 14px"><div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#9DBBAE">' + (rows.length === 1 ? esc(short(rows[0].b)) : 'All ' + esc(W_BRANDS.toLowerCase())) + '</div><div style="font-size:22px;font-weight:700;margin-top:4px">' + dPct(t.base) + ' → ' + dPct(t.now) + '</div><div style="font-size:11px;color:#BFD1C8;margin-top:2px">' + progChg(t.chg) + (t.chg != null && Math.abs(t.chg) >= 0.05 ? ' pts' : '') + ' · ' + fmt(t.nd) + ' decided calls now</div></div>' +
+      (rows.length > 1 ? '<div style="flex:1;border:1px solid #E4E0D6;border-radius:10px;padding:12px 14px"><div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6B6A63">' + esc(W_BRANDS) + ' improving</div><div style="font-size:22px;font-weight:700;margin-top:4px">' + rows.filter(function (r) { return !r.small && r.chg != null && r.chg >= 0.05; }).length + ' of ' + rows.filter(function (r) { return !r.small; }).length + '</div><div style="font-size:11px;color:#6B6A63;margin-top:2px">small samples left out of the count</div></div>' : '') + '</div>';
+    if (o.inc.table) body += '<h2>Booking rate by ' + esc(W_BRAND.toLowerCase()) + '</h2><table><thead><tr><th>' + esc(W_BRAND) + '</th><th>Starting point</th><th>Now</th><th>Change (pts)</th><th>Decided calls (start / now)</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + esc(short(r.b)) + (r.small ? ' <span style="color:#8A918D;font-size:10px">· small sample</span>' : '') + '</td><td>' + dPct(r.base) + '</td><td>' + dPct(r.now) + '</td><td style="color:' + c(r.chg) + ';font-weight:700">' + progChg(r.chg) + '</td><td>' + fmt(r.bd) + ' / ' + fmt(r.nd) + '</td></tr>'; }).join('') +
+      (rows.length > 1 ? '<tr style="font-weight:700"><td>All ' + esc(W_BRANDS.toLowerCase()) + '</td><td>' + dPct(t.base) + '</td><td>' + dPct(t.now) + '</td><td style="color:' + c(t.chg) + '">' + progChg(t.chg) + '</td><td>' + fmt(t.bd) + ' / ' + fmt(t.nd) + '</td></tr>' : '') + '</tbody></table>';
+    if (o.inc.weeks) body += '<h2>Week by week</h2>' + progSvg(wk, ms, 720, 190);
+    if (o.inc.brandweeks) { var by = {}; (d.weeks || []).forEach(function (x) { (by[x.brand] = by[x.brand] || []).push(x); });
+      body += '<h2>Each ' + esc(W_BRAND.toLowerCase()) + ', week by week</h2><table><thead><tr><th>' + esc(W_BRAND) + '</th><th>Week of</th><th>Decided</th><th>Booked</th><th>Rate</th></tr></thead><tbody>' +
+        Object.keys(by).sort().map(function (b) { return by[b].map(function (x, i) { return '<tr><td>' + (i ? '' : esc(short(b))) + '</td><td>' + fdate(String(x.wk).slice(0, 10)) + '</td><td>' + fmt(+x.dec) + '</td><td>' + fmt(+x.book) + '</td><td>' + dPct(progRate(+x.book, +x.dec)) + '</td></tr>'; }).join(''); }).join('') + '</tbody></table>'; }
+    if (o.inc.notes) body += '<h2>How it’s measured</h2><ul style="margin:0;padding-left:18px;line-height:1.5">' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+    pdfShell(w, (CFG.clientName || CLIENT || '') + ' · Booking progress', 'Starting point ' + bl + ' vs ' + nl + (o.brands ? ' · ' + o.brands.map(short).join(', ') : ''), logo + body);
   }
 
   var BKEY = 'oqBrands:' + CLIENT;
@@ -1558,6 +1705,7 @@ export function mountOpsisQA(ROOT, cfg) {
       // Becky 11/24: recent calls go at the bottom of the CSR page (and so at the bottom of its export).
       (kind === 'csr' ? '<div class="oq-card" id="fcalls">' + skel(50, 5) + '</div>' : ''));
     var brand = kind === 'brand' ? name : null, agent = kind === 'csr' ? name : null;
+    if (asOverview && kind === 'brand') progMount(tok, 'fmovers');
     if (kind === 'brand' && BCFG) {   // 12/7: Configuration › Brands → sections on a brand's page
       var hideSel = { why: '#why', tiles: '#fk,#dbook', weekly: '#fweek,#dtrend', steps: '#fsteps', movers: '#fmovers', reasons: '#fmix', efficiency: '#feff,#dphone,#dcsr', mood: '#fmood' }, css = '';
       Object.keys(hideSel).forEach(function (k) { if (!bOn('sections', k)) css += hideSel[k] + '{display:none !important}'; });

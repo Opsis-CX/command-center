@@ -1,0 +1,4 @@
+-- Booking progress card + export (Becky 12/14). Applied live as migration qa_booking_progress.
+-- qa_booking_progress(client, base_start, base_end, start, end, brands): per-brand decided/booked in the starting range and the "now" range,
+-- weekly decided/booked per brand across both, and GarageCo program dates. CSRs refused; GMs limited to their brand(s).
+-- see live definition: select pg_get_functiondef('qa_booking_progress'::regproc);
