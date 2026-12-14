@@ -7,6 +7,9 @@
 //  connect through ~1 minute of wrap-up, paused while the call recording is paused for payment, at 4 frames a second
 //  and ~250 kbps per screen (about 2 MB a minute), uploaded after the call: <call>.webm, <call>-2.webm…
 //  Separate recorders (no canvas mixing) keep working while the portal tab is in the background, e.g. in Acumatica.
+//  12/14: the CSR's browser tells the server every minute how many screens it shares vs how many it has
+//  (window.screen.isExtended = 2+ monitors), so the Supervisor page can flag anyone not sharing every screen.
+//  Mounted with no call (standby) on the CSR phone page, so CSRs can share before their first call.
 // ============================================================
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -14,7 +17,21 @@ import { supabase } from '../lib/supabase'
 let shared = []                 // shared screen streams, kept across calls for this page load (max 4)
 const listeners = new Set()
 const notify = () => listeners.forEach(f => f(shared.slice()))
+const mountListeners = new Set()
 const WRAP_MS = 60000
+let callMounts = 0              // mounts tied to a call; the standby banner hides while one is showing
+let reportOn = false, reportTimer = null
+
+function report() {
+  const have = typeof window !== 'undefined' && window.screen?.isExtended ? 2 : 1
+  supabase.rpc('screen_share_report', { p_shared: shared.length, p_screens: Math.max(have, shared.length) }).then(() => {}, () => {})
+}
+function startReporting() {
+  if (reportOn) return
+  reportOn = true; report()
+  reportTimer = setInterval(report, 60000)
+  listeners.add(report)
+}
 
 async function shareScreen() {
   const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 4, width: { max: 1600 }, height: { max: 1000 } }, audio: false })
@@ -30,14 +47,22 @@ export default function ScreenRecording({ iid, paused, ended }) {
   const [msg, setMsg] = useState('')
   const rec = useRef(null)                      // { iid, mrs: [{mr, chunks}], t0, pauses, pausedAt }
 
+  const [, bump] = useState(0)
   useEffect(() => { const f = s => setStreams(s); listeners.add(f); return () => listeners.delete(f) }, [])
+  useEffect(() => { const f = () => bump(x => x + 1); mountListeners.add(f); return () => mountListeners.delete(f) }, [])
+  useEffect(() => {
+    if (!iid) return
+    callMounts++; mountListeners.forEach(f => f())
+    return () => { callMounts--; mountListeners.forEach(f => f()) }
+  }, [iid])
   useEffect(() => {
     setCfg(null)
-    if (!iid) return
     let alive = true
-    supabase.rpc('screen_rec_config', { p_interaction: iid }).then(({ data }) => { if (alive) setCfg(data || { on: false }) })
+    const q = iid ? supabase.rpc('screen_rec_config', { p_interaction: iid }) : supabase.rpc('screen_rec_my_setting')
+    q.then(({ data }) => { if (alive) setCfg(data || { on: false }) }, () => {})
     return () => { alive = false }
   }, [iid])
+  useEffect(() => { if (cfg?.on) startReporting() }, [cfg])
 
   function newRecorder(stream) {
     const type = ['video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported?.(t)) || ''
@@ -104,6 +129,7 @@ export default function ScreenRecording({ iid, paused, ended }) {
 
   const share = () => shareScreen().catch(e => setMsg(/denied|cancel/i.test(e.message) ? 'Screen sharing was cancelled.' : e.message))
   if (!cfg?.on) return null
+  if (!iid && callMounts > 0) return null
   if (!streams.length) {
     return (
       <div style={S.box}>

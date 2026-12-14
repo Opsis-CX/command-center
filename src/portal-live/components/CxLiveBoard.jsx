@@ -46,6 +46,8 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
   const [showLinks, setShowLinks] = useState(false)
   const [impact, setImpact] = useState(null)   // 11/25 live assist proof: followed vs not
   const [sound, setSound] = useState(soundPref)
+  const [shareIssues, setShareIssues] = useState([])  // 12/14: CSRs not sharing every screen (only when screen recording is on)
+  const seenShare = useRef(null)
   const seen = useRef(null)
   const args = useCallback(x => (clientId ? { ...x, p_client: clientId } : x), [clientId])
 
@@ -64,6 +66,20 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
     setMon(cur => (cur && !(b.data || []).some(x => x.id === cur.id) ? null : cur))
   }, [args])
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t) }, [load])
+  useEffect(() => {
+    if (!controls) return
+    let alive = true
+    const go = () => supabase.rpc('screen_share_issues', args({})).then(({ data, error }) => {
+      if (!alive || error) return
+      const list = Array.isArray(data) ? data : []
+      setShareIssues(list)
+      const keys = list.map(x => `${x.id}|${x.issue}`)
+      if (seenShare.current && soundPref() && keys.some(k => !seenShare.current.has(k))) chime()
+      seenShare.current = new Set(keys)
+    }, () => {})
+    go(); const t = setInterval(go, 30000)
+    return () => { alive = false; clearInterval(t) }
+  }, [args, controls])
   useEffect(() => { supabase.rpc('cx_assist_impact', args({ p_days: 30 })).then(({ data }) => setImpact(data || null)) }, [args])
 
   async function join(id, mode, label) {
@@ -139,6 +155,19 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
         </div>
         {err && <div style={{ color: 'light-dark(#b91c1c, #e86464)', fontSize: 13, marginTop: 8 }}>{err}</div>}
       </div>
+
+      {controls && shareIssues.length > 0 && (
+        <div style={{ ...S.card, borderColor: 'light-dark(#fecaca, #642b2b)', background: 'light-dark(#fff5f5, #391313)' }}>
+          <div style={S.cap}>Screen sharing · {shareIssues.length} CSR{shareIssues.length > 1 ? 's' : ''} not fully recorded</div>
+          {shareIssues.map(x => (
+            <div key={x.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderBottom: '1px solid light-dark(#fde2e2, #642b2b)', fontSize: 13.5 }}>
+              <span>🖥️ <b>{x.name || 'CSR'}</b>{x.location ? <span style={S.mut}> · {x.location}</span> : null}</span>
+              <span style={{ fontWeight: 700, color: x.shared ? 'light-dark(#b45309, #e07524)' : 'light-dark(#b91c1c, #e86464)' }}>{x.issue}</span>
+            </div>
+          ))}
+          <div style={{ ...S.mut, marginTop: 6 }}>Their screen isn’t being recorded on calls. Ask them to click “Share screen” (and “Add my second screen”) on their phone page.</div>
+        </div>
+      )}
 
       {alerts.length > 0 && (
         <div style={{ ...S.card, borderColor: 'light-dark(#fed7aa, #64492b)', background: 'light-dark(#fffbf5, #392a13)' }}>

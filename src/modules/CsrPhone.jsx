@@ -20,6 +20,7 @@ import { useVoice } from '../lib/voice'
 import CallScreen from '../components/CallScreen'
 import Dialer from './Dialer'
 import CxCallPanel from '../components/CxCallPanel'
+import ScreenRecording from '../components/ScreenRecording'
 
 const REASONS = ['Break', 'Lunch', 'Meeting', 'Training', 'Coaching', 'Other']
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -241,6 +242,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
+      {loggedIn && <ScreenRecording />}
       {resume && (
         <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>
           <span style={{ flex: 1, minWidth: 220 }}><b>Your {resume.at ? tme(resume.at) : 'last'} call{resume.name ? ` with ${resume.name}` : ''} (…{resume.last4}) still needs a disposition.</b></span>
