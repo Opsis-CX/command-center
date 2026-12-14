@@ -226,8 +226,7 @@ export default function ProfileMenu() {
 
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/profile')}><UserIcon /> <span className="hd-mi-label">My Profile</span></button>
           {showDirectory && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/directory')}><UsersIcon /> <span className="hd-mi-label">Directory</span></button>}
-          {/* 12/9 Turri guide: replay the sidebar tour */}
-          <button type="button" role="menuitem" className="hd-mi" onClick={() => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('cc:guide-start', { detail: { tour: 'sidebar' } })), 150) }}><span aria-hidden="true" style={{ width: 18, display: 'inline-flex', justifyContent: 'center' }}>🪼</span> <span className="hd-mi-label">Show me around</span></button>
+          {/* 12/14 (Brittney): "Show me around" removed from this menu (the first-login tour still runs). */}
           {showClients && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/clients')}><BuildingIcon /> <span className="hd-mi-label">Clients</span></button>}
           {showUpdates && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/updates')}><MegaphoneIcon /> <span className="hd-mi-label">Updates</span></button>}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => setSub(x => x === 'tools' ? null : 'tools')} aria-expanded={sub === 'tools'}><ToolsIcon /> <span className="hd-mi-label">My Tools</span> <CaretIcon className={'hd-mi-caret' + (sub === 'tools' ? ' on' : '')} /></button>
@@ -277,7 +276,7 @@ export default function ProfileMenu() {
             )}
           </>)}
           {adminNav.length > 0 && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/admin')}><AdminIcon /> <span className="hd-mi-label">Admin settings</span></button>}
-          {canTurri && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/turri')} title="Turri, the Command Center assistant: her name, automated posts and what she can answer"><span aria-hidden="true" style={{ width: 20, textAlign: 'center', fontSize: 17, lineHeight: 1, flex: 'none' }}>🪼</span> <span className="hd-mi-label">Turri settings</span></button>}
+          {/* 12/14 (Brittney): Turri settings removed from this menu — it's in Admin settings › Configuration › Automations › Turri. */}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/help')}><HelpIcon /> <span className="hd-mi-label">Help &amp; Support</span></button>
           <div className="hd-sep" />
           <button type="button" role="menuitem" className="hd-mi" onClick={() => { close(); signOut() }}><LogoutIcon /> <span className="hd-mi-label">Log out</span></button>
