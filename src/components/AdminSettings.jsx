@@ -33,7 +33,6 @@ export const ADMIN_NAV = [
     { to: '/alerts', key: 'settings.alerts', label: 'Notifications', sub: 'Schedule', perm: '__admin', edit: ['alerts.nudges', 'alerts.open', 'alerts.audience'] },
     { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', sub: 'Schedule', perm: '__admin', edit: ['schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'] },
     { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', sub: 'Schedule', perm: '__admin' },
-    { to: '/scorecard/setup', key: 'scorecard.setup', label: 'Scorecards', perm: '__admin' },
     { to: '/business-reviews/setup', tab: '/w/reviews', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
     // 12/14 (Brittney): Telephony sub-dropdown, same pages as the sidebar's Telephony group.
     { to: '/my-phone/setup', tab: '/my-phone', key: 'myphone.setup', label: 'My phone', sub: 'Telephony', perm: '__admin', edit: ['myphone.setup_edit'] },
@@ -79,6 +78,7 @@ export const ADMIN_NAV = [
     { to: '/quality/setup', tab: '/quality', key: 'quality.setup', label: 'Quality audits', sub: 'Quality', perm: '__admin', edit: ['quality.setup_edit'] },
     { to: '/calibration/setup', tab: '/w/calib', key: 'calib.setup', label: 'Calibration', sub: 'Quality', perm: '__admin', edit: ['calib.setup_edit'] },
     { to: '/practice/setup', tab: '/w/practice', key: 'practice.setup', label: 'Practice calls', sub: 'Quality', perm: '__admin', edit: ['practice.setup_edit'] },
+    { to: '/scorecard/setup', key: 'scorecard.setup', label: 'Scorecards', sub: 'Quality', perm: '__admin' },
     { to: '/client-reports/setup', tab: '/w/reporting', key: 'clientrpt.setup', label: 'Client reports', perm: '__admin', edit: ['clientrpt.setup_edit'] },
     { to: '/tasks/setup', tab: '/w/tasks', key: 'cftasks.setup', label: 'Client follow-up tasks', perm: '__admin', edit: ['cftasks.setup_edit'] },
     // 12/14 (Brittney): Business sub-dropdown.
