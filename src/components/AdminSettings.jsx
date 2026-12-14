@@ -26,13 +26,14 @@ export const ADMIN_NAV = [
   ] },
   { group: 'Configuration', items: [
     { to: '/branding', key: 'settings.branding', label: 'Branding', perm: '__admin' },
-    { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin', edit: ['admin.dashboard_settings'] },
+    // 12/14 (Brittney): Dashboard sub-dropdown.
+    { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', sub: 'Dashboard', perm: '__admin', edit: ['admin.dashboard_settings'] },
+    { to: '/client-dashboard/setup', tab: '/w/overview', key: 'client_dash.setup', label: 'Client dashboard', sub: 'Dashboard', perm: '__admin' },
     // 12/14 (Brittney): a "Schedule" sub-dropdown holds the three schedule pages; Alerts is now called Notifications.
     { to: '/alerts', key: 'settings.alerts', label: 'Notifications', sub: 'Schedule', perm: '__admin', edit: ['alerts.nudges', 'alerts.open', 'alerts.audience'] },
     { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', sub: 'Schedule', perm: '__admin', edit: ['schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'] },
     { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', sub: 'Schedule', perm: '__admin' },
     { to: '/scorecard/setup', key: 'scorecard.setup', label: 'Scorecards', perm: '__admin' },
-    { to: '/client-dashboard/setup', tab: '/w/overview', key: 'client_dash.setup', label: 'Client dashboard', perm: '__admin' },
     { to: '/business-reviews/setup', tab: '/w/reviews', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
     // 12/14 (Brittney): Telephony sub-dropdown, same pages as the sidebar's Telephony group.
     { to: '/my-phone/setup', tab: '/my-phone', key: 'myphone.setup', label: 'My phone', sub: 'Telephony', perm: '__admin', edit: ['myphone.setup_edit'] },
