@@ -4,14 +4,24 @@
 //  GMs see their location read-only. Phone numbers are connected by Opsis.
 //  RPCs: pc_setup_get, pc_line_save, pc_campaign_save, pc_campaign_contacts.
 // ============================================================
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import CxEngineSetup, { StormSwitch } from '../components/CxEngineSetup'
 
 // Speed-to-lead "middle ground" cadence (Becky's doc, Sept 2026): 8 dials over 5 dialing days, 5 in the first two days.
-const WHEN = [['asap', 'Right away (within 15 seconds)'], ['after_hours', 'Hours after the last dial'], ['morning', 'Morning (8–11 am)'], ['late_morning', 'Late morning (10 am–12 pm)'],
+const WHEN = [['asap', 'Right away (within 15 seconds)'], ['after_minutes', 'Minutes after the last step'], ['after_hours', 'Hours after the last dial'], ['morning', 'Morning (8–11 am)'], ['late_morning', 'Late morning (10 am–12 pm)'],
   ['evening', 'Evening (5:30–7:30 pm)'], ['late_morning_or_evening', 'Late morning or evening'], ['any', 'Any open time']]
 const VMS = [['leave', 'Leave VM'], ['none', 'No VM'], ['final', 'Final VM, then retire']]
+// 12/14 (Rob #46): a plan can mix calls, texts and emails. Texts go out through SalesMsg and emails through HubSpot —
+// for now the CSR sends them (the step shows up on their phone screen with the wording); automatic later.
+const CHANNELS = [['call', '📞 Call'], ['text', '💬 Text'], ['email', '✉️ Email']]
+const STEPS_PLAN = [
+  { day: 1, when: 'asap', vm: 'leave', channel: 'call' },
+  { day: 1, when: 'after_minutes', mins: 2, vm: 'none', channel: 'text', text: 'Hi {{first_name}}, this is {{agent_first}} with {{brand}}. I just tried you about your {{reason}}. Is now a good time to call, or would you rather book online?' },
+  { day: 1, when: 'after_hours', hours: 2, vm: 'none', channel: 'call' },
+  { day: 2, when: 'morning', vm: 'none', channel: 'email', subject: 'Your {{brand}} request', text: 'Hi {{first_name}},\n\nWe tried to reach you about your {{reason}}. Reply to this email or call us to set up a time that works for you.\n\n{{agent_first}}, {{brand}}' },
+  { day: 3, when: 'late_morning_or_evening', vm: 'final', channel: 'call' },
+]
 const S2L_CADENCE = [
   { day: 1, when: 'asap', vm: 'leave' }, { day: 1, when: 'after_hours', hours: 3, vm: 'none' }, { day: 1, when: 'evening', vm: 'none' },
   { day: 2, when: 'morning', vm: 'leave' }, { day: 2, when: 'evening', vm: 'none' },
@@ -151,40 +161,55 @@ function Stat({ v, l, warn }) { return <div><div style={{ fontSize: 18, fontWeig
 function Cadence({ value, onChange, disabled }) {
   const rows = value || []
   const upd = (i, k, v) => onChange(rows.map((r, j) => j === i ? { ...r, [k]: v } : r))
-  const vmCount = rows.filter(r => r.vm !== 'none').length
+  const calls = rows.filter((r, i) => i === 0 || (r.channel || 'call') === 'call')
+  const vmCount = calls.filter(r => r.vm !== 'none').length
+  const texts = rows.filter((r, i) => i > 0 && r.channel === 'text').length, emails = rows.filter((r, i) => i > 0 && r.channel === 'email').length
   const days = rows.reduce((m, r) => Math.max(m, Number(r.day) || 1), 1)
   return (
     <div>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead><tr style={{ textAlign: 'left', color: 'light-dark(#5F6763, #b3c1c7)', fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-            <th style={{ padding: '6px 8px' }}>Dial</th><th style={{ padding: '6px 8px' }}>Day</th><th style={{ padding: '6px 8px' }}>Timing</th><th style={{ padding: '6px 8px' }}>Voicemail</th><th />
+            <th style={{ padding: '6px 8px' }}>Step</th><th style={{ padding: '6px 8px' }}>Type</th><th style={{ padding: '6px 8px' }}>Day</th><th style={{ padding: '6px 8px' }}>Timing</th><th style={{ padding: '6px 8px' }}>Voicemail</th><th />
           </tr></thead>
-          <tbody>{rows.map((r, i) => (
-            <tr key={i} style={{ borderTop: '1px solid light-dark(#EEEAE2, #2a3439)', background: Number(r.day) <= 2 ? '#F4F8F5' : 'transparent' }}>
+          <tbody>{rows.map((r, i) => { const ch = r.channel || 'call'; return (<Fragment key={i}>
+            <tr style={{ borderTop: '1px solid light-dark(#EEEAE2, #2a3439)', background: Number(r.day) <= 2 ? 'light-dark(#F4F8F5, #1b2528)' : 'transparent' }}>
               <td style={{ padding: '6px 8px', fontWeight: 800 }}>{i + 1}</td>
+              <td style={{ padding: '6px 8px' }}><select disabled={disabled || i === 0} value={i === 0 ? 'call' : ch} onChange={e => upd(i, 'channel', e.target.value)} style={S.inSm}>
+                {CHANNELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
               <td style={{ padding: '6px 8px' }}><select disabled={disabled} value={r.day || 1} onChange={e => upd(i, 'day', Number(e.target.value))} style={S.inSm}>
                 {Array.from({ length: 14 }, (_, k) => k + 1).map(n => <option key={n} value={n}>Day {n}</option>)}</select></td>
               <td style={{ padding: '6px 8px' }}>
                 <select disabled={disabled || i === 0} value={i === 0 ? 'asap' : (r.when || 'any')} onChange={e => upd(i, 'when', e.target.value)} style={S.inSm}>
                   {WHEN.filter(w => i === 0 || w[0] !== 'asap').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                {r.when === 'after_minutes' && i > 0 && <select disabled={disabled} value={r.mins || 5} onChange={e => upd(i, 'mins', Number(e.target.value))} style={{ ...S.inSm, marginLeft: 6 }}>
+                  {[1, 2, 5, 10, 15, 30, 45].map(n => <option key={n} value={n}>{n} min</option>)}</select>}
                 {r.when === 'after_hours' && i > 0 && <select disabled={disabled} value={r.hours || 3} onChange={e => upd(i, 'hours', Number(e.target.value))} style={{ ...S.inSm, marginLeft: 6 }}>
                   {[1, 2, 3, 4, 6, 8, 24].map(n => <option key={n} value={n}>{n} hr{n > 1 ? 's' : ''}</option>)}</select>}
               </td>
-              <td style={{ padding: '6px 8px' }}><select disabled={disabled} value={r.vm || 'none'} onChange={e => upd(i, 'vm', e.target.value)} style={S.inSm}>
-                {VMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
+              <td style={{ padding: '6px 8px' }}>{ch === 'call' ? <select disabled={disabled} value={r.vm || 'none'} onChange={e => upd(i, 'vm', e.target.value)} style={S.inSm}>
+                {VMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : <span style={S.mut}>{ch === 'text' ? 'CSR sends it in SalesMsg' : 'CSR sends it from HubSpot'}</span>}</td>
               <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{!disabled && <>
                 <button style={S.link} disabled={i === 0} onClick={() => { const n = [...rows]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; onChange(n) }}>↑</button>
                 <button style={S.link} disabled={i === rows.length - 1} onClick={() => { const n = [...rows]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; onChange(n) }}>↓</button>
                 {rows.length > 1 && <button style={S.link} onClick={() => onChange(rows.filter((_, j) => j !== i))}>Remove</button>}
               </>}</td>
-            </tr>))}</tbody>
+            </tr>
+            {ch !== 'call' && <tr style={{ background: Number(r.day) <= 2 ? 'light-dark(#F4F8F5, #1b2528)' : 'transparent' }}><td />
+              <td colSpan={5} style={{ padding: '0 8px 10px' }}>
+                {ch === 'email' && <input disabled={disabled} value={r.subject || ''} onChange={e => upd(i, 'subject', e.target.value)} placeholder="Email subject" style={{ ...S.inSm, width: '100%', boxSizing: 'border-box', marginBottom: 6 }} />}
+                <textarea disabled={disabled} rows={ch === 'email' ? 4 : 2} value={r.text || ''} onChange={e => upd(i, 'text', e.target.value)}
+                  placeholder={ch === 'text' ? 'Text message' : 'Email message'} style={{ ...S.inSm, width: '100%', boxSizing: 'border-box', resize: 'vertical' }} />
+                <span style={S.mut}>Fills in: {'{{first_name}}'} {'{{agent_first}}'} {'{{brand}}'} {'{{reason}}'}</span>
+              </td></tr>}
+          </Fragment>) })}</tbody>
         </table>
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-        {!disabled && rows.length < 20 && <button style={S.btn} onClick={() => onChange([...rows, { day: Math.min(14, (Number(rows[rows.length - 1]?.day) || 1) + 1), when: 'any', vm: 'none' }])}>+ Add a dial</button>}
+        {!disabled && rows.length < 20 && <button style={S.btn} onClick={() => onChange([...rows, { day: Math.min(14, (Number(rows[rows.length - 1]?.day) || 1) + 1), when: 'any', vm: 'none', channel: 'call' }])}>+ Add a step</button>}
         {!disabled && <button style={S.link} onClick={() => onChange(S2L_CADENCE.map(x => ({ ...x })))}>Reset to the speed-to-lead plan</button>}
-        <span style={S.mut}>{rows.length} dials over {days} dialing day{days > 1 ? 's' : ''} · {vmCount} voicemail{vmCount === 1 ? '' : 's'} · weekends count as dialing days · retired after the last dial</span>
+        {!disabled && <button style={S.link} onClick={() => onChange(STEPS_PLAN.map(x => ({ ...x })))}>Use the call · text · call · email plan</button>}
+        <span style={S.mut}>{calls.length} call{calls.length === 1 ? '' : 's'}{texts ? ` · ${texts} text${texts > 1 ? 's' : ''}` : ''}{emails ? ` · ${emails} email${emails > 1 ? 's' : ''}` : ''} over {days} day{days > 1 ? 's' : ''} · {vmCount} voicemail{vmCount === 1 ? '' : 's'} · weekends count as days · retired after the last step</span>
       </div>
     </div>
   )
@@ -385,11 +410,15 @@ function CampForm({ d, row, can, saving, msg, args, reload, onCancel, onSave }) 
   const sch = f.scheduling || {}
   const cad = Array.isArray(sch.cadence) && sch.cadence.length ? sch.cadence : S2L_CADENCE
   const setSch = (k, v) => set('scheduling', { ...sch, cadence: cad, [k]: v })
+  // AI first call is only offered for brands set up (and consent confirmed) on AI Speed to Lead.
+  const [aiReady, setAiReady] = useState(null)
+  useEffect(() => { let on = true; if (!f.brand) { setAiReady(false); return }
+    supabase.rpc('dialer_ai_ready', { p_brand: f.brand }).then(({ data }) => { if (on) setAiReady(!!data) }); return () => { on = false } }, [f.brand])
   function payload() {
     const m = f._mode
     return { id: f.id, name: f.name, brand: f.brand, location: f.location, status: f.status, kind: f.kind || 'other', timezone: f.timezone, hours: f.hours, max_attempts: f.max_attempts,
       retry_minutes: f.retry_minutes, record_calls: f.record_calls, script_id: f.script_id, agents: f.agents, dispositions: f.dispositions || d.dispositions,
-      scheduling_mode: f.scheduling_mode || 'smart', ...(f.scheduling_mode === 'cadence' ? { scheduling: { cadence: cad, skip_afternoon: sch.skip_afternoon !== false, vary_hour: sch.vary_hour !== false } } : {}),
+      scheduling_mode: f.scheduling_mode || 'smart', ...(f.scheduling_mode === 'cadence' ? { scheduling: { cadence: cad, skip_afternoon: sch.skip_afternoon !== false, vary_hour: sch.vary_hour !== false, ai_overflow: !!sch.ai_overflow && aiReady === true, ai_after_secs: Number(sch.ai_after_secs) || 60 } } : {}),
       is_manual: false, mode: m === 'auto' ? 'progressive' : m, delay: m === 'auto' ? 0 : (m === 'progressive' ? Math.max(1, Number(f.delay) || 3) : f.delay) }
   }
   async function upload() {
@@ -441,6 +470,14 @@ function CampForm({ d, row, can, saving, msg, args, reload, onCancel, onSave }) 
               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 10, fontSize: 13 }}>
                 <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" disabled={dis} checked={sch.skip_afternoon !== false} onChange={e => setSch('skip_afternoon', e.target.checked)} /> Skip weekday 2–5 pm for redials (Dial 1 always goes out)</label>
                 <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" disabled={dis} checked={sch.vary_hour !== false} onChange={e => setSch('vary_hour', e.target.checked)} /> Don't redial at the same hour twice in a row</label>
+              </div>
+              <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: 'light-dark(#F4F8F5, #1b2528)', fontSize: 13 }}>
+                <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', opacity: aiReady ? 1 : 0.6 }}>
+                  <input type="checkbox" disabled={dis || !aiReady} checked={!!sch.ai_overflow && !!aiReady} onChange={e => setSch('ai_overflow', e.target.checked)} />
+                  <b>AI makes the first call</b> if no CSR picks up a new lead within
+                  <select disabled={dis || !aiReady} value={sch.ai_after_secs || 60} onChange={e => setSch('ai_after_secs', Number(e.target.value))} style={S.inSm}>{[30, 60, 90, 120, 300].map(n => <option key={n} value={n}>{n < 120 ? `${n} seconds` : `${n / 60} minutes`}</option>)}</select>
+                </label>
+                <div style={{ ...S.mut, marginTop: 4 }}>{aiReady === false ? `Turn on AI Speed to Lead for ${f.brand || 'this brand'} (and confirm consent) to use this.` : 'Off = CSRs make every call. If the AI doesn\'t book, the lead goes back to your CSRs with the AI\'s notes. AI calls are billed per minute.'}</div>
               </div>
             </div>
           )}

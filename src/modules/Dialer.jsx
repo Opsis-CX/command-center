@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useVoice } from '../lib/voice'
-import CallScreen, { prettyPhone } from '../components/CallScreen'
+import CallScreen, { prettyPhone, mergeText } from '../components/CallScreen'
 import AgentStatus from '../components/AgentStatus'
 import { usePageCfg, pbox } from '../lib/pageCfg'
 
@@ -272,7 +272,7 @@ function OutboundWork({ me, embedded = false }) {
   const contactRef = useRef(null); const phaseRef = useRef('idle')
   useEffect(() => { contactRef.current = contact; phaseRef.current = phase }, [contact, phase])
   useEffect(() => () => {
-    if (contactRef.current && ['preview', 'countdown'].includes(phaseRef.current)) supabase.rpc('dialer_skip', { p_queue: contactRef.current.queue_id })
+    if (contactRef.current && ['preview', 'countdown', 'task'].includes(phaseRef.current)) supabase.rpc('dialer_skip', { p_queue: contactRef.current.queue_id })
   }, [])
 
   const fetchNext = useCallback(async () => {
@@ -291,6 +291,8 @@ function OutboundWork({ me, embedded = false }) {
       const c = row && campaigns.find(x => x.id === row.campaign_id)
       if (row && c) {
         setContact(row); setInfo(null); callStarted.current = false
+        // 12/14 (Rob #46): a text or email step in a multi-step plan — the CSR sends it, nothing is dialed.
+        if (row.channel === 'text' || row.channel === 'email') { setPhase('task'); return }
         // Progressive with a 0-second countdown = auto-dial: the call goes out the moment the
         // lead is handed over — no Call, Pause or Skip for the agent.
         setPhase('countdown'); setCountdown(Date.now() - lastSave.current < 30000 ? Math.max(10, isAutoDial(c) ? 0 : popSecs(c)) : (isAutoDial(c) ? 0 : popSecs(c)))  // 11/30 Becky: at least 10s between outbound calls
@@ -313,7 +315,7 @@ function OutboundWork({ me, embedded = false }) {
   // Not ready (or an inbound call came in) while previewing → hand the contact back / pause.
   useEffect(() => {
     if (!contact) return
-    if (!ready && ['preview', 'countdown'].includes(phase) && voice.agent.state !== 'on_call') {
+    if (!ready && ['preview', 'countdown', 'task'].includes(phase) && voice.agent.state !== 'on_call') {
       supabase.rpc('dialer_skip', { p_queue: contact.queue_id }); setContact(null); setPhase('idle')
     }
     if (voice.incoming && phase === 'countdown' && countdown < 3) setCountdown(3)
@@ -457,6 +459,9 @@ function OutboundWork({ me, embedded = false }) {
     { label: 'Attempt', value: String((contact.attempts || 0) + (['preview', 'countdown'].includes(phase) ? 1 : 0)) },
   ]
 
+  if (phase === 'task') return <StepTask contact={contact} ctx={mctx} campaign={campaign}
+    onDone={() => { lastSave.current = Date.now(); setContact(null); setPhase('idle') }} />
+
   if (embedded && ['preview', 'countdown'].includes(phase)) {
     const total = isAutoDial(campaign) ? 1 : popSecs(campaign)
     const pct = Math.max(0, Math.min(100, Math.round(100 * (1 - countdown / Math.max(1, total)))))
@@ -571,6 +576,54 @@ function BestWhy({ best, big }) {
       </div>
       {text && <div style={{ marginTop: 8, fontSize: 13.5, padding: '8px 12px', borderRadius: 10, background: 'light-dark(#FFF6E5, #362a12)', color: 'light-dark(#7a4b00, #f0c27a)', display: 'inline-block' }}>
         💬 <b>Best way: text them in SalesMsg</b>, then call again {String(best.best_time || 'tomorrow').toLowerCase()}.</div>}
+    </div>
+  )
+}
+
+// 12/14 (Rob #46): one text or email step of a multi-step campaign. Texts are sent in SalesMsg and emails from
+// HubSpot by the CSR for now; this screen gives them the wording and the number/email, then records what happened.
+function StepTask({ contact, ctx, campaign, onDone }) {
+  const text = contact.channel === 'text'
+  const [info, setInfo] = useState(null)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState('')
+  const body = mergeText(contact.step_text || '', ctx)
+  const subject = mergeText(contact.step_subject || '', ctx)
+  useEffect(() => { let on = true
+    supabase.rpc('call_contact_info', { p_kind: 'queue', p_ref: contact.queue_id }).then(({ data, error }) => { if (!on) return; if (error) setErr(error.message); else setInfo(data) })
+    return () => { on = false } }, [contact.queue_id])
+  const copy = (v, k) => { try { navigator.clipboard.writeText(v); setCopied(k); setTimeout(() => setCopied(''), 1500) } catch { /* ignore */ } }
+  async function done(result) {
+    setBusy(true); setErr('')
+    const { error } = await supabase.rpc('dialer_step_done', { p_queue: contact.queue_id, p_result: result })
+    setBusy(false)
+    if (error) { setErr(error.message); return }
+    onDone()
+  }
+  const noEmail = !text && info && !info.email
+  const box = { border: '1px solid rgba(100,116,139,0.3)', borderRadius: 10, padding: '10px 12px', whiteSpace: 'pre-wrap', fontSize: 14.5, lineHeight: 1.45 }
+  const btn = { padding: '9px 14px', borderRadius: 10, border: '1px solid rgba(100,116,139,0.35)', background: 'transparent', color: 'inherit', fontWeight: 700, cursor: 'pointer' }
+  return (
+    <div style={{ maxWidth: 640, margin: '0 auto', padding: 20, display: 'grid', gap: 12 }}>
+      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase', color: 'light-dark(#0e7490, #1da4c9)' }}>
+        Step {contact.dial_no} of {contact.dial_total} · {campaign?.name}</div>
+      <div style={{ fontSize: 22, fontWeight: 800 }}>{text ? '💬 Send a text' : '✉️ Send an email'} to {contact.contact_name || 'this customer'}</div>
+      <div style={{ fontSize: 14, opacity: 0.8 }}>{text ? 'Send this from SalesMsg, then click Sent.' : 'Send this from HubSpot, then click Sent.'}{campaign?.brand ? ` · ${campaign.brand}` : ''}</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 14 }}>
+        <b>{text ? 'Mobile:' : 'Email:'}</b>
+        {info ? <>{text ? prettyPhone(info.phone) : (info.email || 'No email on file')}
+          {(text ? info.phone : info.email) && <button style={{ ...btn, padding: '4px 10px' }} onClick={() => copy(text ? info.phone : info.email, 'to')}>{copied === 'to' ? 'Copied' : 'Copy'}</button>}</> : <span style={{ opacity: 0.6 }}>Loading…</span>}
+      </div>
+      {!text && subject && <div style={{ fontSize: 14 }}><b>Subject:</b> {subject} <button style={{ ...btn, padding: '4px 10px' }} onClick={() => copy(subject, 'subj')}>{copied === 'subj' ? 'Copied' : 'Copy'}</button></div>}
+      <div style={box}>{body || <span style={{ opacity: 0.6 }}>No wording set for this step. Write your own.</span>}</div>
+      {body && <div><button style={btn} onClick={() => copy(body, 'body')}>{copied === 'body' ? 'Copied' : 'Copy message'}</button></div>}
+      {err && <div style={{ color: '#b91c1c', fontSize: 13 }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button disabled={busy || noEmail} onClick={() => done('sent')} style={{ ...btn, background: '#15803d', borderColor: '#15803d', color: '#fff', flex: 1 }}>Sent</button>
+        <button disabled={busy} onClick={() => done('replied')} style={{ ...btn, flex: 1 }} title="They wrote back. The steps stop; keep the conversation going in SalesMsg or HubSpot.">They replied — stop steps</button>
+        <button disabled={busy} onClick={() => done('skipped')} style={{ ...btn, flex: 1 }} title={noEmail ? 'No email on file' : 'Move on to the next step without sending'}>Skip this step</button>
+      </div>
     </div>
   )
 }
