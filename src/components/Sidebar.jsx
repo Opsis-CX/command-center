@@ -577,7 +577,8 @@ export default function Sidebar({ open, onNavigate }) {
   return (
     <aside className={'sidebar' + (open ? ' open' : '')}>
       <div className="brand">
-        <img className="brand-logo" src={logoFor(branding, isDark)} alt={branding?.company_name || 'Opsis'} />
+        <img className="brand-logo" src={logoFor(branding, isDark)} alt={branding?.company_name || 'Opsis'}
+          style={isDark && branding?.logo_dark_url ? { background: 'transparent' } : undefined} />{/* 12/14 (ADM-06): the dark-mode logo has white lettering, so no white frame behind it */}
       </div>
       {/* Only THIS region scrolls when the nav outgrows the window — the page
           itself never gets a scrollbar, and the user chip stays pinned below. */}
