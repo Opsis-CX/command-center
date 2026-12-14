@@ -73,6 +73,19 @@ export default function LsaTracker({ me }) {
   const [modalLead, setModalLead] = useState(undefined) // undefined = closed, null = new, obj = edit
   const [tab, setTab] = useState('followup') // 'followup' | 'today' | 'yesterday' | 'all'
   const [search, setSearch] = useState('')
+  const [gOpen, setGOpen] = useState(false)       // Google connection panel (12/14, Rob #75)
+  const [g, setG] = useState(null)                // lsa-google status
+  const loadG = useCallback(async () => {
+    const { data } = await supabase.functions.invoke('lsa-google', { body: { action: 'status' } })
+    if (data && !data.error) setG(data)
+  }, [])
+  useEffect(() => { loadG() }, [loadG])
+  useEffect(() => {   // back from Google's sign-in page
+    const u = new URL(window.location.href); const st = u.searchParams.get('lsa_google')
+    if (!st) return
+    setGOpen(true); if (st === 'error') setErr('Google sign-in: ' + (u.searchParams.get('msg') || 'failed'))
+    u.searchParams.delete('lsa_google'); u.searchParams.delete('msg'); window.history.replaceState(null, '', u.toString()); loadG()
+  }, [loadG])
 
   const load = useCallback(async () => {
     setErr('')
@@ -148,6 +161,12 @@ export default function LsaTracker({ me }) {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, minHeight: 0, background: 'var(--surface)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: '1px solid var(--line)', flex: 'none', flexWrap: 'wrap' }}>
         <button className="btn btn-primary" onClick={() => setModalLead(null)}>＋ Log LSA lead</button>
+        <button className="btn btn-ghost" onClick={() => setGOpen(true)} title="Bring Google LSA messages in automatically"
+          style={{ padding: '5px 10px', fontSize: 13 }}>
+          {g?.signed_in_as && g?.developer_token && g?.accounts?.some(a => a.enabled)
+            ? <>🟢 Google · {g.accounts.filter(a => a.enabled).length} brand{g.accounts.filter(a => a.enabled).length === 1 ? '' : 's'}</>
+            : <>⚪ Connect Google LSA</>}
+        </button>
         <div style={{ display: 'flex', border: '1px solid var(--line)', borderRadius: 8, overflow: 'hidden' }}>
           <button onClick={() => setTab('followup')} style={tabBtn(tab === 'followup')}>Needs follow-up ({openRows.length})</button>
           <button onClick={() => setTab('today')} style={{ ...tabBtn(tab === 'today'), borderLeft: '1px solid var(--line)' }}>Today ({todays.length})</button>
@@ -192,7 +211,7 @@ export default function LsaTracker({ me }) {
           </div>
         )}
         {list.map(r => (
-          <LeadRow key={r.id} r={r}
+          <LeadRow key={r.id} r={r} replies={!!g?.replies}
             onOutcome={(v) => patch(r.id, v === 'LSA Booked' && !r.booked_date ? { outcome: v, booked_date: r.lead_date } : { outcome: v })}
             onEdit={() => setModalLead(r)}
             onVoid={(reason) => patch(r.id, { voided: true, void_reason: reason || null })}
@@ -200,6 +219,7 @@ export default function LsaTracker({ me }) {
         ))}
       </div>
 
+      {gOpen && <GoogleSetup g={g} brands={brands} onClose={() => setGOpen(false)} onChanged={(d) => { setG(d); load() }} />}
       {modalLead !== undefined && (
         <LeadModal brands={brands} lead={modalLead}
           onClose={() => setModalLead(undefined)}
@@ -209,14 +229,18 @@ export default function LsaTracker({ me }) {
   )
 }
 
-function LeadRow({ r, onOutcome, onEdit, onVoid }) {
+function LeadRow({ r, replies, onOutcome, onEdit, onVoid }) {
   const [confirming, setConfirming] = useState(false)
   const [reason, setReason] = useState('')
+  const [thread, setThread] = useState(false)
+  const google = r.source === 'google'
   return (
-    <div className="card" style={{ padding: '10px 12px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="card" style={{ padding: '10px 12px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', ...(google && r.unread ? { borderColor: 'var(--accent, #0d9488)' } : {}) }}>
       <div style={{ minWidth: 0, flex: '1 1 190px' }}>
         <div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {google && r.unread && <span title="New message from the customer" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: 'var(--accent, #0d9488)', marginRight: 6 }} />}
           {r.lead_name || '(no name)'} <span style={{ color: 'var(--ink-soft)', fontWeight: 400 }}>· {r.brand}</span>
+          {google && <span className="badge" style={{ marginLeft: 6, fontSize: 10.5 }} title="Came in automatically from Google">Google</span>}
         </div>
         <div style={{ fontSize: 12, color: 'var(--ink-soft)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{r.phone || '—'}</span>
@@ -233,6 +257,7 @@ function LeadRow({ r, onOutcome, onEdit, onVoid }) {
           </div>
         )}
       </div>
+      {google && <button className="btn btn-ghost" style={{ padding: '4px 10px' }} onClick={() => setThread(t => !t)}>{thread ? 'Hide messages' : `Messages${r.unread ? ' •' : ''}`}</button>}
       <select value={r.outcome} onChange={e => onOutcome(e.target.value)} style={ctl} title="Outcome">
         {OUTCOMES.map(o => <option key={o} value={o}>{o}</option>)}
       </select>
@@ -246,6 +271,156 @@ function LeadRow({ r, onOutcome, onEdit, onVoid }) {
             <button className="btn btn-primary" style={{ padding: '4px 8px', background: 'var(--failed, #dc2626)' }} onClick={() => { onVoid(reason); setConfirming(false); setReason('') }}>Void</button>
           </div>
         )}
+      {thread && <Thread lead={r} replies={replies} />}
+    </div>
+  )
+}
+
+// 12/14 (Rob #75): the Google LSA conversation for one lead, with a reply box (sends through Google when an
+// admin has turned replies on; otherwise CSRs reply in Google's LSA inbox).
+function Thread({ lead, replies }) {
+  const [msgs, setMsgs] = useState(null)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('lsa_google_messages').select('id, participant, text, at, attachments, sent_by').eq('lsa_lead_id', lead.id).order('at')
+    if (error) setErr(error.message); else setMsgs(data || [])
+  }, [lead.id])
+  useEffect(() => { load()
+    if (lead.unread) supabase.functions.invoke('lsa-google', { body: { action: 'mark_read', lead_id: lead.id } })
+  }, [load]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function send() {
+    setBusy(true); setErr('')
+    const { data, error } = await supabase.functions.invoke('lsa-google', { body: { action: 'reply', lead_id: lead.id, text } })
+    setBusy(false)
+    const m = data?.error || (error && (await error.context?.json?.().catch(() => null))?.error) || error?.message
+    if (m) { setErr(m); return }
+    setText(''); load()
+  }
+  return (
+    <div style={{ flexBasis: '100%', borderTop: '1px solid var(--line)', paddingTop: 8, display: 'grid', gap: 6 }}>
+      {msgs === null && <div className="page-sub" style={{ fontSize: 12 }}>Loading messages…</div>}
+      {msgs?.length === 0 && <div className="page-sub" style={{ fontSize: 12 }}>No messages pulled from Google yet.</div>}
+      {(msgs || []).map(m => {
+        const us = m.participant === 'ADVERTISER'
+        return (
+          <div key={m.id} style={{ alignSelf: us ? 'end' : 'start', justifySelf: us ? 'end' : 'start', maxWidth: '80%', background: us ? 'var(--accent, #0d9488)' : 'var(--line)', color: us ? '#fff' : 'inherit', borderRadius: 12, padding: '6px 10px', fontSize: 13, whiteSpace: 'pre-wrap' }}>
+            {m.text || (m.attachments?.length ? '📎 Attachment' : '(no text)')}
+            <div style={{ fontSize: 10.5, opacity: 0.75, marginTop: 2 }}>{us ? 'Us' : 'Customer'} · {shortDT(m.at)}</div>
+          </div>
+        )
+      })}
+      {replies
+        ? <div style={{ display: 'flex', gap: 6 }}>
+            <textarea rows={2} value={text} onChange={e => setText(e.target.value)} placeholder="Reply to the customer through Google…" style={{ ...ctl, flex: 1, resize: 'vertical' }} />
+            <button className="btn btn-primary" disabled={busy || !text.trim()} onClick={send}>{busy ? 'Sending…' : 'Send'}</button>
+          </div>
+        : <div className="page-sub" style={{ fontSize: 12 }}>Reply in Google's LSA inbox for now. Replies from here turn on once Google is connected and a test reply is confirmed.</div>}
+      {err && <div className="login-err" style={{ margin: 0 }}>{err}</div>}
+    </div>
+  )
+}
+
+// 12/14 (Rob #75): what's needed to bring Google LSA messages in, step by step. Admins set it up; others see status.
+function GoogleSetup({ g, brands, onClose, onChanged }) {
+  const [token, setToken] = useState('')
+  const [mgr, setMgr] = useState(g?.manager_id || '')
+  const [customers, setCustomers] = useState(null)
+  const [map, setMap] = useState(() => Object.fromEntries((g?.accounts || []).map(a => [a.brand, a.customer_id])))
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const [note, setNote] = useState('')
+  const admin = !!g?.is_admin
+  async function call(action, body = {}) {
+    setBusy(action); setErr(''); setNote('')
+    const { data, error } = await supabase.functions.invoke('lsa-google', { body: { action, ...body } })
+    setBusy('')
+    const m = data?.error || (error && (await error.context?.json?.().catch(() => null))?.error) || error?.message
+    if (m) { setErr(m); return null }
+    return data
+  }
+  const done = (ok) => <span style={{ fontWeight: 800, color: ok ? 'var(--accent, #0d9488)' : 'var(--ink-soft)', width: 22, flex: 'none' }}>{ok ? '✓' : '○'}</span>
+  const step = { display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', borderTop: '1px solid var(--line)' }
+  const small = { fontSize: 12, color: 'var(--ink-soft)', margin: '3px 0 0' }
+  const mapped = (g?.accounts || []).filter(a => a.enabled)
+  return (
+    <div className="modal-back open" onClick={e => { if (e.target.classList.contains('modal-back')) onClose() }}>
+      <div className="modal" style={{ maxWidth: 680, width: '94vw', maxHeight: '88vh', overflowY: 'auto' }}>
+        <h3 style={{ margin: '0 0 4px' }}>Google LSA messages</h3>
+        <p className="page-sub" style={{ margin: '0 0 8px', fontSize: 13 }}>Once connected, every LSA message lead shows up here on its own (no more logging by hand), with the customer's messages, every 2 minutes. Nothing is pulled until all four steps are done.</p>
+
+        <div style={step}>{done(g?.developer_token)}<div style={{ flex: 1 }}>
+          <b>1. Google Ads developer token</b>
+          <p style={small}>In the Google Ads <b>manager account</b>: Tools → Setup → <b>API Center</b> → apply for a developer token. Google has to approve it (Basic access); it can take a few days. Paste it here once approved.</p>
+          {admin && <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            <input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder={g?.developer_token ? 'Saved — paste a new one to replace' : 'Developer token'} style={{ ...ctl, flex: 1 }} />
+            <button className="btn btn-primary" disabled={!token.trim() || !!busy} onClick={async () => { const d = await call('save_settings', { developer_token: token }); if (d) { setToken(''); onChanged(d) } }}>Save</button>
+          </div>}
+        </div></div>
+
+        <div style={step}>{done(!!g?.manager_id)}<div style={{ flex: 1 }}>
+          <b>2. Manager account ID</b>
+          <p style={small}>The Google Ads manager (MCC) account that every brand's LSA account is linked under: whoever owns GarageCo's LSA accounts (GarageCo or their agency) sends a link request, or links the LSA accounts to a manager account we own. 10 digits, shown top-right in Google Ads.</p>
+          {admin && <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            <input value={mgr} onChange={e => setMgr(e.target.value)} placeholder="123-456-7890" style={{ ...ctl, flex: 1 }} />
+            <button className="btn btn-primary" disabled={!!busy} onClick={async () => { const d = await call('save_settings', { manager_id: mgr }); if (d) onChanged(d) }}>Save</button>
+          </div>}
+        </div></div>
+
+        <div style={step}>{done(!!g?.signed_in_as)}<div style={{ flex: 1 }}>
+          <b>3. Sign in with Google</b>
+          <p style={small}>Someone with access to that manager account signs in once and allows Google Ads access. {g?.signed_in_as ? <>Signed in as <b>{g.signed_in_as}</b>.</> : 'Not signed in yet.'}</p>
+          <p style={small}>Our Google Cloud OAuth client needs this redirect URI added once (APIs &amp; Services → Credentials): <code style={{ userSelect: 'all' }}>{g?.redirect_uri}</code>, and the Google Ads API enabled on that project.</p>
+          {admin && <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            <button className="btn btn-primary" disabled={!!busy || !g?.oauth_client} onClick={async () => { const d = await call('oauth_start', { return_to: window.location.href }); if (d?.url) window.location.href = d.url }}>{g?.signed_in_as ? 'Sign in again' : 'Sign in with Google'}</button>
+            {g?.signed_in_as && <button className="btn btn-ghost" disabled={!!busy} onClick={async () => { const d = await call('disconnect'); if (d) onChanged(d) }}>Disconnect</button>}
+          </div>}
+        </div></div>
+
+        <div style={step}>{done(mapped.length > 0)}<div style={{ flex: 1 }}>
+          <b>4. Match each brand to its LSA account</b>
+          <p style={small}>Pick the Google Ads account each brand's Local Services ads run in. Brands left blank aren't pulled.</p>
+          {admin && <button className="btn btn-ghost" style={{ marginTop: 6 }} disabled={!!busy || !g?.signed_in_as || !g?.developer_token || !g?.manager_id}
+            onClick={async () => { const d = await call('customers'); if (d) setCustomers(d.customers || []) }}>{busy === 'customers' ? 'Loading…' : 'Load accounts from Google'}</button>}
+          <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+            {brands.map(b => {
+              const a = (g?.accounts || []).find(x => x.brand === b)
+              return (
+                <div key={b} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+                  <span style={{ width: 150, fontWeight: 600 }}>{b}</span>
+                  {admin && customers
+                    ? <select value={map[b] || ''} style={{ ...ctl, flex: 1 }} onChange={async e => {
+                        const c = customers.find(x => x.id === e.target.value); setMap(m => ({ ...m, [b]: e.target.value }))
+                        const d = await call('save_account', { brand: b, customer_id: e.target.value, account_name: c?.name, time_zone: c?.time_zone }); if (d) onChanged(d)
+                      }}>
+                        <option value="">Not connected</option>
+                        {customers.map(c => <option key={c.id} value={c.id}>{c.name || c.id} ({c.id})</option>)}
+                      </select>
+                    : <span style={{ color: 'var(--ink-soft)' }}>{a ? `${a.account_name || a.customer_id}` : 'Not connected'}</span>}
+                  {a && <span style={{ fontSize: 11.5, color: a.last_error ? 'var(--failed, #dc2626)' : 'var(--ink-soft)' }}>
+                    {a.last_error ? `⚠ ${a.last_error}` : a.last_sync_at ? `synced ${shortDT(a.last_sync_at)}` : 'waiting for first sync'}</span>}
+                </div>
+              )
+            })}
+          </div>
+        </div></div>
+
+        <div style={step}>{done(!!g?.replies)}<div style={{ flex: 1 }}>
+          <b>Replies from Command Center</b>
+          <p style={small}>Off until we send one test reply to a real lead and confirm the customer gets it. Until then CSRs reply in Google's LSA inbox; the conversation still shows here.</p>
+          {admin && <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 13, marginTop: 6 }}>
+            <input type="checkbox" checked={!!g?.replies} disabled={!!busy || !mapped.length} onChange={async e => { const d = await call('save_settings', { replies: e.target.checked }); if (d) onChanged(d) }} /> Let CSRs reply from Command Center</label>}
+        </div></div>
+
+        {!admin && <p className="page-sub" style={{ fontSize: 12 }}>Only admins can change these settings.</p>}
+        {err && <div className="login-err" style={{ margin: '8px 0 0' }}>{err}</div>}
+        {note && <div className="page-sub" style={{ marginTop: 8 }}>{note}</div>}
+        <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+          {admin && mapped.length > 0 && <button className="btn btn-ghost" disabled={!!busy} onClick={async () => { const d = await call('sync'); if (d) { const n = (d.accounts || []).map(a => `${a.brand}: ${a.error ? a.error : `${a.added} new, ${a.msgs} messages`}`).join(' · '); const s = await call('status'); if (s) onChanged(s); setNote(n) } }}>{busy === 'sync' ? 'Checking…' : 'Check Google now'}</button>}
+          <button className="btn btn-primary" style={{ marginLeft: 'auto' }} onClick={onClose}>Done</button>
+        </div>
+      </div>
     </div>
   )
 }
