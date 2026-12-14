@@ -45,6 +45,7 @@ export const ADMIN_NAV = [
     { to: '/supervisor/setup', tab: '/w/supervisor', key: 'supervisor.setup', label: 'Supervisor', sub: 'Telephony', perm: '__admin', edit: ['supervisor.setup_basics', 'supervisor.setup_roles', 'supervisor.setup_sections', 'supervisor.setup_live', 'supervisor.setup_agents', 'supervisor.setup_lines', 'supervisor.setup_storm', 'supervisor.setup_reset'] },
     { to: '/phone-stats/setup', tab: '/w/phone', key: 'phone_stats.setup', label: 'Phone stats', sub: 'Telephony', perm: '__admin', edit: ['phone_stats.setup_edit'] },
     { to: '/callbacks/setup', tab: '/w/callbacks', key: 'callbacks.setup', label: 'Callbacks', sub: 'Telephony', perm: '__admin', edit: ['callbacks.setup_edit'] },
+    { to: '/w/phonesetup', key: 'settings.phone_setup', label: 'Phone setup', sub: 'Telephony', perm: '__portal', ws: true, edit: ['portal.phone_edit'] },
     { to: '/chat/setup', tab: '/chat', key: 'chat.setup', label: 'Chat', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
     { to: '/help/setup', tab: '/help', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
     // 12/14 (Brittney): Coaching & Training sub-dropdown, same pages as the sidebar's Coaching & Training group.
@@ -65,6 +66,11 @@ export const ADMIN_NAV = [
     { to: '/card-capture/setup', tab: '/w/cardcap', key: 'cardcap.setup', label: 'Card capture', sub: 'Call QA (AI)', perm: '__admin', edit: ['cardcap.setup_edit'] },
     { to: '/brands/setup', tab: '/w/brands', key: 'brands.setup', label: 'Brands', sub: 'Call QA (AI)', perm: '__admin', edit: ['brands.setup_edit'] },
     { to: '/lead-time/setup', tab: '/w/leadtime', key: 'lead_time.setup', label: 'Booking lead time', sub: 'Call QA (AI)', perm: '__admin', edit: ['lead_time.setup_edit'] },
+    // 12/14 (Brittney): the old Portal items, sorted into the new dropdowns (still saved per workspace).
+    { to: '/w/qasettings', key: 'settings.qa_settings', label: 'QA settings', sub: 'Call QA (AI)', perm: '__portal', ws: true, edit: ['portal.qa_settings_edit'] },
+    { to: '/w/callflow', key: 'settings.call_flow', label: 'Call flow', sub: 'Call QA (AI)', perm: '__portal', ws: true, edit: ['portal.callflow_edit'] },
+    { to: '/w/kb', key: 'settings.kb', label: 'Knowledge base (what the AI knows)', sub: 'Call QA (AI)', perm: '__portal', ws: true, edit: ['portal.kb_edit'] },
+    { to: '/w/brandset', key: 'settings.portal_settings', label: 'Portal settings', sub: 'Call QA (AI)', perm: '__portal', ws: true, edit: ['portal.settings_edit'] },
     // 12/14 (Brittney): Quality sub-dropdown.
     { to: '/quality/setup', tab: '/quality', key: 'quality.setup', label: 'Quality audits', sub: 'Quality', perm: '__admin', edit: ['quality.setup_edit'] },
     { to: '/calibration/setup', tab: '/w/calib', key: 'calib.setup', label: 'Calibration', sub: 'Quality', perm: '__admin', edit: ['calib.setup_edit'] },
@@ -105,14 +111,7 @@ export const ADMIN_NAV = [
     { to: '/roles', key: 'settings.roles', label: 'Access & Permissions', perm: '__admin' },
     { to: '/people', key: 'settings.people', label: 'People & tags', perm: 'people_and_tags.view_only', edit: ['people.create', 'people.edit', 'people.delete'] },
     { to: '/positions', key: 'settings.positions', label: 'Positions', perm: 'positions.view_only', edit: ['positions.edit'] },
-  ] },
-  { group: 'Portal', ws: true, items: [
-    { to: '/w/qasettings', key: 'settings.qa_settings', label: 'QA settings', perm: '__portal', ws: true, edit: ['portal.qa_settings_edit'] },
-    { to: '/w/kb', key: 'settings.kb', label: 'Knowledge base (what the AI knows)', perm: '__portal', ws: true, edit: ['portal.kb_edit'] },
-    { to: '/w/phonesetup', key: 'settings.phone_setup', label: 'Phone setup', perm: '__portal', ws: true, edit: ['portal.phone_edit'] },
-    { to: '/w/callflow', key: 'settings.call_flow', label: 'Call flow', perm: '__portal', ws: true, edit: ['portal.callflow_edit'] },
     { to: '/w/team', key: 'settings.team', label: 'Team & access', perm: '__portal', ws: true, edit: ['portal.team_edit'] },
-    { to: '/w/brandset', key: 'settings.portal_settings', label: 'Portal settings', perm: '__portal', ws: true, edit: ['portal.settings_edit'] },
   ] },
 ]
 const ADMIN_PATHS = new Set(ADMIN_NAV.flatMap(g => g.items.map(i => i.to)))
