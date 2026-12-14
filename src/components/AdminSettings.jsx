@@ -84,8 +84,9 @@ export const ADMIN_NAV = [
     { to: '/reporting/hourly/setup', tab: '/reporting/hourly', key: 'hourly.setup', label: 'Hourly (Reporting)', perm: '__admin', edit: ['hourly.setup_edit'] },
     { to: '/sales-setup', tab: '/sales', key: 'sales.setup', label: 'Sales (Business)', perm: '__admin', edit: ['sales.setup_edit'] },
     { to: '/social/setup', tab: '/social', key: 'social.setup', label: 'Social (Business)', perm: '__admin', edit: ['social.setup_edit'] },
-    { to: '/task-areas/setup', key: 'taskareas.setup', label: 'Task areas', perm: '__admin', edit: ['taskareas.setup_edit'] },
-    { to: '/task-hours/setup', key: 'taskcap.setup', label: 'Task hours cap', perm: '__admin', edit: ['taskcap.setup_edit', 'taskcap.approve'] },
+    // 12/14 (Brittney): Project Management sub-dropdown.
+    { to: '/task-areas/setup', key: 'taskareas.setup', label: 'Task areas', sub: 'Project Management', perm: '__admin', edit: ['taskareas.setup_edit'] },
+    { to: '/task-hours/setup', key: 'taskcap.setup', label: 'Task hours cap', sub: 'Project Management', perm: '__admin', edit: ['taskcap.setup_edit', 'taskcap.approve'] },
     { to: '/profiles/setup', key: 'profile.setup', label: 'Profiles', perm: '__admin', edit: ['profile.setup_sections', 'profile.setup_fields', 'profile.setup_gtky', 'profile.setup_checklist', 'profile.setup_directory', 'profile.setup_availability'] },
     { to: '/meetings/setup', tab: '/meetings', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
