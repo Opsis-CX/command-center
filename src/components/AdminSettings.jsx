@@ -80,8 +80,9 @@ export const ADMIN_NAV = [
     { to: '/practice/setup', tab: '/w/practice', key: 'practice.setup', label: 'Practice calls', sub: 'Quality', perm: '__admin', edit: ['practice.setup_edit'] },
     { to: '/client-reports/setup', tab: '/w/reporting', key: 'clientrpt.setup', label: 'Client reports', perm: '__admin', edit: ['clientrpt.setup_edit'] },
     { to: '/tasks/setup', tab: '/w/tasks', key: 'cftasks.setup', label: 'Client follow-up tasks', perm: '__admin', edit: ['cftasks.setup_edit'] },
-    { to: '/finance/setup', tab: '/finance', key: 'finance.setup', label: 'Finance (Business)', perm: '__admin', edit: ['finance.setup_edit'] },
-    { to: '/submit-purchase/setup', tab: '/submit-purchase', key: 'purchase.setup', label: 'Submit a purchase (Business)', perm: '__admin', edit: ['purchase.setup_edit'] },
+    // 12/14 (Brittney): Business sub-dropdown.
+    { to: '/finance/setup', tab: '/finance', key: 'finance.setup', label: 'Finance', sub: 'Business', perm: '__admin', edit: ['finance.setup_edit'] },
+    { to: '/submit-purchase/setup', tab: '/submit-purchase', key: 'purchase.setup', label: 'Submit a purchase', sub: 'Business', perm: '__admin', edit: ['purchase.setup_edit'] },
     { to: '/hiring/setup', tab: '/hiring', key: 'hiring.setup', label: 'Hiring (Business)', perm: '__admin', edit: ['hiring.setup_edit'] },
     { to: '/reporting/setup', tab: '/reporting', key: 'reporting.setup', label: 'Reporting hub (Reporting)', perm: '__admin', edit: ['reporting.setup_edit'] },
     { to: '/reporting/hourly/setup', tab: '/reporting/hourly', key: 'hourly.setup', label: 'Hourly (Reporting)', perm: '__admin', edit: ['hourly.setup_edit'] },
