@@ -60,7 +60,9 @@ export default function Phone() {
     <div>
       <div style={{ marginBottom: 14 }}>
         <h1 className="page-title">Phone</h1>
-        <p className="page-sub">Click 📞 to call someone from your browser. Use a headset — your browser will ask for microphone access the first time.</p>
+        <p className="page-sub">{canCall && voice?.canCallPeople
+          ? 'Click 📞 to call someone from your browser. Use a headset — your browser will ask for microphone access the first time.'
+          : 'Your team. Calling from this page isn’t turned on for your account — ask an admin if you need it.'}</p>
       </div>
       {error && <div style={S.error}>{error}</div>}
 
