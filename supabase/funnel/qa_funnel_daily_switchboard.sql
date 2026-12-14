@@ -1,3 +1,5 @@
+-- 12/14 (Becky, option B): reached = a scored QA conversation any time in the lead window, OR Five9 contacted, OR a
+-- LightSpeed call of 2+ minutes (Switchboard is_contacted_120s). So reached is never below Adam's 120 count.
 WITH L AS (
   SELECT opener_event_id id, brand_name b, customer_phone_number_clean ph, master_customer_id mc, window_start_at ws,
     date(window_start_at AT TIME ZONE 'America/New_York') d,
@@ -25,7 +27,7 @@ E AS (
     AND e.call_date_utc >= date_add('day', -2, date '{START}') AND length(c.phone_clean) = 10),
 QE AS (
   SELECT L.id, max(1) qa, max(E.nd) nd, max(E.svc) svc, max(E.nd * E.bk) nd_bk, max(E.svc * E.bk) svc_bk
-  FROM L JOIN E ON E.b = L.b AND E.ph = L.ph AND L.ph <> '' AND E.t >= L.ws AND E.t < L.we30 GROUP BY 1),
+  FROM L JOIN E ON E.b = L.b AND E.ph = L.ph AND L.ph <> '' AND E.t >= L.ws AND E.t < L.wend GROUP BY 1),
 AO AS (
   SELECT L.id,
     max(CASE WHEN o.opportunity_class_product_type = 'Install' THEN 1 ELSE 0 END) a_nd,
@@ -51,7 +53,7 @@ IV AS (
   GROUP BY 1),
 P AS (
   SELECT L.b, L.d, L.c120,
-    (coalesce(QE.qa, 0) = 1 OR L.f9c) q, coalesce(QE.qa, 0) = 0 AND L.f9c f9only,
+    (coalesce(QE.qa, 0) = 1 OR L.f9c OR L.c120) q, coalesce(QE.qa, 0) = 0 AND (L.f9c OR L.c120) f9only,
     CASE WHEN QE.nd = 1 THEN 'nd' WHEN QE.svc = 1 THEN 'svc' WHEN AO.a_nd = 1 THEN 'nd' WHEN AO30.id IS NOT NULL OR SO.id IS NOT NULL THEN 'svc' ELSE 'oth' END intent,
     coalesce(QE.nd_bk, 0) = 1 OR L.f9b OR coalesce(AO.a_nd, 0) = 1 set_nd,
     coalesce(QE.svc_bk, 0) = 1 OR L.f9b OR coalesce(AO.a_svc, 0) = 1 OR SO.id IS NOT NULL set_svc,
