@@ -76,7 +76,7 @@ export default function Inbound() {
       <div style={S.tabs}>
         {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ ...S.tab, ...(cur === k ? S.tabOn : {}) }}>{l}</button>)}
       </div>
-      {cur === 'calls' && <Calls />}
+      {cur === 'calls' && <Calls manager={!!me.manager} />}
       {cur === 'settings' && <Settings />}
       {cur === 'holidays' && <Holidays />}
       {cur === 'people' && <People />}
@@ -85,15 +85,68 @@ export default function Inbound() {
   )
 }
 
+// ---------------- CallRail (12/14, Rob #129) ----------------
+// CallRail keeps forwarding calls to our lines; its webhook tells us the tracking number + marketing source,
+// which we attach to the matching call. Setup = paste the URL below into CallRail once. No per-call cost.
+function CallRailCard() {
+  const [open, setOpen] = useState(false)
+  const [url, setUrl] = useState('')
+  const [rep, setRep] = useState(null)
+  const [days, setDays] = useState(7)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => { if (!open) return
+    supabase.rpc('callrail_hook_url').then(({ data }) => setUrl(data || ''))
+    const end = new Date(); const start = new Date(Date.now() - (days - 1) * 86400000)
+    const d = x => x.toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+    supabase.rpc('callrail_source_report', { p_start: d(start), p_end: d(end) }).then(({ data }) => setRep(data || []))
+  }, [open, days])
+  const tracked = (rep || []).filter(r => r.source !== '(no CallRail source)').reduce((a, r) => a + Number(r.calls), 0)
+  return (
+    <div style={{ ...S.card, marginBottom: 12 }}>
+      <div onClick={() => setOpen(o => !o)} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+        <b>CallRail sources</b><span style={{ fontSize: 12.5, opacity: 0.7 }}>{open ? 'Hide' : 'Calls by marketing source · setup'}</span>
+      </div>
+      {open && <div style={{ marginTop: 10, display: 'grid', gap: 10, fontSize: 13.5 }}>
+        <div>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>Connect once in CallRail</div>
+          <div style={{ opacity: 0.8 }}>In CallRail: <b>Settings → Integrations → Webhooks</b>. Paste this link into <b>Pre-Call Webhook</b> (and Post-Call if you like), then save. Do it for each CallRail company that forwards to our lines. From then on every forwarded call shows its source on the CSR's screen and here.</div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            <input readOnly value={url || 'Loading…'} style={{ flex: 1, padding: '6px 8px', borderRadius: 8, border: '1px solid rgba(100,116,139,0.35)', background: 'transparent', color: 'inherit', fontSize: 12.5 }} onFocus={e => e.target.select()} />
+            <button style={S.chip} disabled={!url} onClick={() => { try { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* */ } }}>{copied ? 'Copied' : 'Copy'}</button>
+          </div>
+          <div style={{ fontSize: 12, opacity: 0.65, marginTop: 4 }}>Keep this link private — it lets CallRail post to us.</div>
+        </div>
+        <div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700 }}>Calls by source</span>
+            {[1, 7, 30].map(n => <button key={n} onClick={() => setDays(n)} style={{ ...S.chip, ...(days === n ? S.chipOn : {}) }}>{n === 1 ? 'Today' : `Last ${n} days`}</button>)}
+          </div>
+          {!rep ? <div style={{ opacity: 0.7 }}>Loading…</div> : !tracked ? <div style={{ opacity: 0.7 }}>No CallRail-tracked calls yet{rep.length ? ` (${rep.reduce((a, r) => a + Number(r.calls), 0)} calls in this range had no CallRail record)` : ''}.</div> :
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead><tr>{['Source', 'Calls', 'Answered', 'Missed', 'Avg talk'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 11.5, opacity: 0.65, padding: '4px 6px' }}>{h}</th>)}</tr></thead>
+              <tbody>{rep.map(r => <tr key={r.source} style={{ borderTop: '1px solid rgba(100,116,139,0.15)' }}>
+                <td style={{ padding: '5px 6px' }}>{r.source}</td><td style={{ padding: '5px 6px' }}>{r.calls}</td><td style={{ padding: '5px 6px' }}>{r.answered}</td>
+                <td style={{ padding: '5px 6px' }}>{r.missed}</td><td style={{ padding: '5px 6px' }}>{dur(r.avg_talk)}</td></tr>)}</tbody>
+            </table>}
+        </div>
+      </div>}
+    </div>
+  )
+}
+
 // ---------------- Calls ----------------
-function Calls() {
+function Calls({ manager = false }) {
   const [rows, setRows] = useState(null)
+  const [src, setSrc] = useState({})     // 12/14 (Rob #129): CallRail source per call id
   const [err, setErr] = useState('')
   const [openId, setOpenId] = useState(null)
   const [filter, setFilter] = useState('all')
 
   const load = () => supabase.rpc('inbound_recent_calls_v2', { p_limit: 200 }).then(({ data, error }) => {
-    if (error) setErr(error.message); else setRows(data || [])
+    if (error) { setErr(error.message); return }
+    setRows(data || [])
+    const ids = (data || []).map(r => r.id)
+    if (ids.length) supabase.rpc('inbound_call_sources', { p_ids: ids }).then(({ data: s2 }) => setSrc(Object.fromEntries((s2 || []).map(x => [x.id, x]))))
   })
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [])
 
@@ -117,6 +170,7 @@ function Calls() {
         {stat(today.filter(r => (r.ai_transcript || []).length > 0).length, 'Handled by AI')}
         {stat(rows.filter(r => r.callback_status === 'pending').length, 'Callbacks waiting')}
       </div>
+      {manager && <CallRailCard />}
       <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
         {[['all', 'All'], ['callbacks', 'Needs callback'], ['ai', 'AI handled'], ['missed', 'Missed / hung up']].map(([k, l]) =>
           <button key={k} onClick={() => setFilter(k)} style={{ ...S.chip, ...(filter === k ? S.chipOn : {}) }}>{l}</button>)}
@@ -133,6 +187,7 @@ function Calls() {
                 <div style={{ fontWeight: 700 }}>
                   {r.caller_name}
                   {CALLER_TYPE[r.caller_type] && <span style={S.tag}>{CALLER_TYPE[r.caller_type]}</span>}
+                  {src[r.id] && <span style={{ ...S.tag, background: 'rgba(8,145,178,0.12)', color: '#0e7490' }} title={`CallRail tracking number ${src[r.id].tracking_number || ''}${src[r.id].lead_campaign ? ' · ' + src[r.id].lead_campaign : ''}`}>{src[r.id].lead_source}</span>}
                   {f.urgency === 'high' && <span style={{ ...S.tag, background: 'rgba(220,38,38,0.12)', color: '#b91c1c' }}>Urgent</span>}
                 </div>
                 <div style={{ fontSize: 12.5, opacity: 0.7, marginTop: 2 }}>

@@ -139,6 +139,7 @@ function InboundWork({ call, me }) {
 
   const context = [
     { label: 'Who they are', value: TYPE_LABEL[ctx?.caller_type] || 'New caller' },
+    ...(ctx?.lead_source ? [{ label: 'Lead source (CallRail)', value: [ctx.lead_source, ctx.lead_campaign, ctx.tracking_number ? prettyPhone(ctx.tracking_number) : ''].filter(Boolean).join(' · ') }] : []),
     { label: 'Menu option', value: ctx?.menu_choice || call.queueLabel },
     { label: 'Line', value: ctx?.line || call.lineName },
     { label: 'Agent', value: me.name },
