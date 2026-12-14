@@ -53,8 +53,9 @@ export const ADMIN_NAV = [
     { to: '/coach-view/setup', tab: '/w/coach', key: 'coachview.setup', label: 'Coach view', sub: 'Coaching & Training', perm: '__admin', edit: ['coachview.setup_edit'] },
     { to: '/learning/setup', tab: '/certifications', key: 'learning.setup', label: 'Courses & Certifications', sub: 'Coaching & Training', perm: '__admin', edit: ['learning.setup_edit'] },
     { to: '/knowledge/setup', tab: '/knowledge', key: 'kb.setup', label: 'Knowledge Base', sub: 'Coaching & Training', perm: '__admin', edit: ['kb.setup_features', 'kb.setup_new', 'kb.setup_trash_limits'] },
-    { to: '/ai-csr/setup', tab: '/w/receptionist', key: 'aicsr.setup', label: 'AI CSR', perm: '__admin', edit: ['aicsr.setup_edit'] },
-    { to: '/ai-speed-to-lead/setup', tab: '/ai-speed-to-lead', key: 's2l.setup', label: 'AI Speed to Lead', perm: '__admin', edit: ['s2l.setup_edit'] },
+    // 12/14 (Brittney): AI CSR sub-dropdown (AI CSR + AI Speed to Lead, the two AI agent tools).
+    { to: '/ai-csr/setup', tab: '/w/receptionist', key: 'aicsr.setup', label: 'AI CSR', sub: 'AI CSR', perm: '__admin', edit: ['aicsr.setup_edit'] },
+    { to: '/ai-speed-to-lead/setup', tab: '/ai-speed-to-lead', key: 's2l.setup', label: 'AI Speed to Lead', sub: 'AI CSR', perm: '__admin', edit: ['s2l.setup_edit'] },
     { to: '/call-qa/setup', tab: '/call-qa', key: 'callqa.setup', label: 'Call QA (AI)', perm: '__admin', edit: ['callqa.setup_edit'] },
     { to: '/practice/setup', tab: '/w/practice', key: 'practice.setup', label: 'Practice calls', perm: '__admin', edit: ['practice.setup_edit'] },
     { to: '/quality/setup', tab: '/quality', key: 'quality.setup', label: 'Quality audits', perm: '__admin', edit: ['quality.setup_edit'] },
