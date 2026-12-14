@@ -98,9 +98,10 @@ export const ADMIN_NAV = [
     { to: '/meetings/setup', tab: '/meetings', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
     // 12/8: Clients moved to the profile menu (its own item)
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
-    { to: '/account-automations/setup', key: 'accounts.setup', label: 'Inactive & banned (automations)', perm: '__admin', edit: ['accounts.setup_edit', 'accounts.setup_history'] },
-    { to: '/guide/setup', key: 'guide.setup', label: 'Turri guide (first-login tour)', perm: '__admin', edit: ['guide.setup_edit', 'guide.setup_progress'] },
-    { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', perm: '__admin', edit: ['settings.turri_edit', 'turri.scheduled_posts'] },
+    // 12/14 (Brittney): Automations sub-dropdown.
+    { to: '/guide/setup', key: 'guide.setup', label: 'Turri guide (first-login tour)', sub: 'Automations', perm: '__admin', edit: ['guide.setup_edit', 'guide.setup_progress'] },
+    { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', sub: 'Automations', perm: '__admin', edit: ['settings.turri_edit', 'turri.scheduled_posts'] },
+    { to: '/account-automations/setup', key: 'accounts.setup', label: 'Inactive & banned', sub: 'Automations', perm: '__admin', edit: ['accounts.setup_edit', 'accounts.setup_history'] },
   ] },
   { group: 'Backend', items: [
     // 12/9 (Brittney): Updates moved to its own item in the profile menu. The page checks who can post itself.
