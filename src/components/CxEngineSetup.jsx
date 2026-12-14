@@ -553,21 +553,24 @@ const S = {
 // Billing (12/14): per user per month, only users recorded that month. Opsis staff set the price; clients see it.
 function ScreenRecSetting({ args, can, flash, onErr }) {
   const [d, setD] = useState(null)
-  const [days, setDays] = useState(30)
+  const [days, setDays] = useState(60)
+  const [arch, setArch] = useState(0)          // 12/14: 0 = off, 365 / 730 = 1-year / 2-year archive add-on
+  const [ap, setAp] = useState('')
+  const [al, setAl] = useState('')
   const [use, setUse] = useState([])
   const [price, setPrice] = useState('')
   const [list, setList] = useState('')
   const load = useCallback(() => {
-    supabase.rpc('screen_rec_settings_get', args({})).then(({ data, error }) => { if (error) onErr(error.message); else { setD(data); setDays(data?.keep_days || 30); setPrice(String(data?.price_per_user ?? 15)); setList(String(data?.list_price ?? 15)) } })
+    supabase.rpc('screen_rec_settings_get', args({})).then(({ data, error }) => { if (error) onErr(error.message); else { setD(data); setDays(data?.keep_days || 60); setArch(data?.archive_days || 0); setPrice(String(data?.price_per_user ?? 15)); setList(String(data?.list_price ?? 15)); setAp(String(data?.archive_price ?? 5)); setAl(String(data?.archive_list ?? 5)) } })
     supabase.rpc('screen_rec_usage', args({ p_months: 3 })).then(({ data }) => setUse(data || []))
   }, [args, onErr])
   useEffect(() => { load() }, [load])
-  async function save(enabled, keep) {
-    const { data, error } = await supabase.rpc('screen_rec_settings_set', args({ p_enabled: enabled, p_keep_days: keep }))
-    if (error) { onErr(error.message); return } setD(data); flash('Saved.')
+  async function save(enabled, keep, archive = arch) {
+    const { data, error } = await supabase.rpc('screen_rec_settings_set', args({ p_enabled: enabled, p_keep_days: keep, p_archive_days: archive }))
+    if (error) { onErr(error.message); return } setD(data); flash('Saved.'); load()
   }
   async function savePrice() {
-    const { error } = await supabase.rpc('screen_rec_price_set', { p_client: d.client_id, p_price: Number(price), p_list: Number(list) })
+    const { error } = await supabase.rpc('screen_rec_price_set', { p_client: d.client_id, p_price: Number(price), p_list: Number(list), p_archive_price: Number(ap), p_archive_list: Number(al) })
     if (error) { onErr(error.message); return } flash('Price saved.'); load()
   }
   if (!d || d.no_client) return null
@@ -582,14 +585,23 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: can ? 'pointer' : 'default' }}>
           <input type="checkbox" disabled={!can} checked={!!d.enabled} onChange={e => save(e.target.checked, days)} /> Record CSR screens on calls
         </label>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Keep recordings for
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Keep for quick playback
           <select disabled={!can} value={days} onChange={e => { const v = Number(e.target.value); setDays(v); save(!!d.enabled, v) }} style={{ padding: '4px 8px', borderRadius: 8 }}>
-            {[7, 14, 30, 60, 90, 180, 365].map(n => <option key={n} value={n}>{n} days</option>)}
+            {[7, 14, 30, 60, 90].map(n => <option key={n} value={n}>{n} days</option>)}
+          </select>
+        </label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Then archive
+          <select disabled={!can} value={arch} onChange={e => { const v = Number(e.target.value); setArch(v); save(!!d.enabled, days, v) }} style={{ padding: '4px 8px', borderRadius: 8 }}>
+            <option value={0}>No — delete after {days} days</option>
+            <option value={365}>Keep 1 year in total</option>
+            <option value={730}>Keep 2 years in total</option>
           </select>
         </label>
       </div>
       <div style={{ marginTop: 12, fontSize: 13.5 }}>
         <b>Price:</b> {money(d.price_per_user)} per user per month{deal && <> <span style={{ textDecoration: 'line-through', color: 'light-dark(#64748b, #9fb4bb)' }}>{money(d.list_price)}</span> <span style={{ fontWeight: 700, color: 'light-dark(#14532D, #8fdcae)' }}>founders rate</span></>}
+        {d.archive_days > 0 && <> + {money(d.archive_price)} archive{Number(d.archive_price) < Number(d.archive_list) && <> <span style={{ textDecoration: 'line-through', color: 'light-dark(#64748b, #9fb4bb)' }}>{money(d.archive_list)}</span></>}</>}
+        <div style={S.mut}>Archived recordings still play in Call reviews; the first play can take a few seconds longer.{!d.archive_days && ` Archive add-on: ${money(d.archive_price)} per user per month.`}</div>
         <div style={S.mut}>You only pay for users who were recorded at least once that month.</div>
       </div>
       {use.length > 0 && (
@@ -605,8 +617,13 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
           <span style={S.mut}>Opsis CX staff only:</span>
           <label>Price $<input value={price} onChange={e => setPrice(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
           <label>List $<input value={list} onChange={e => setList(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
+          <label>Archive $<input value={ap} onChange={e => setAp(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
+          <label>Archive list $<input value={al} onChange={e => setAl(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
           <button onClick={savePrice} style={{ padding: '4px 10px', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>Save price</button>
         </div>
+      )}
+      {d.can_price && (
+        <div style={{ ...S.mut, marginTop: 6 }}>Archive storage (Amazon S3): {!d.archive_run ? 'no runs yet' : d.archive_run.ready ? `connected · last run ${new Date(d.archive_run.ran_at).toLocaleString()} · moved ${d.archive_run.moved}, deleted ${d.archive_run.deleted}` : 'not connected yet (AWS keys not added) — recordings stay in Supabase until it is'}{d.archive_run?.error ? ` · error: ${d.archive_run.error}` : ''}</div>
       )}
     </div>
   )
