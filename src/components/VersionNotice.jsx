@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 
 // ============================================================
 // "A NEW VERSION IS READY" NOTICE (2026-12-02, Brittney)
@@ -6,6 +7,9 @@ import React, { useEffect, useRef, useState } from 'react'
 // tab loaded, then re-reads the live index.html every few minutes (and whenever you come back to the tab).
 // If the live one is different, a small bar asks the person to refresh. It never reloads by itself, so
 // nobody loses a half-typed message. "Later" hides it for 15 minutes, then it asks again.
+// 12/14 (Brittney): no pop-up for everyday updates. A new version now loads quietly the next time the person
+// moves to another page (they're leaving the page anyway, so nothing typed is lost). The bar only shows for an
+// update we mark as important: bump the number in public/update-notice.txt in that same change.
 // ============================================================
 
 const CHECK_MS = 3 * 60 * 1000
@@ -26,8 +30,18 @@ export default function VersionNotice() {
   const [show, setShow] = useState(false)
   const snoozeUntil = useRef(0)
   const busy = useRef(false)
+  const pending = useRef(false)              // a new version is live; load it on the next page change
+  const notice0 = useRef(null)               // public/update-notice.txt when this tab loaded
+  const loc = useLocation()
+  const firstPath = useRef(loc.pathname)
+  useEffect(() => {                          // quiet update: the person moved to another page → load it fresh
+    if (pending.current && loc.pathname !== firstPath.current) window.location.reload()
+    firstPath.current = loc.pathname
+  }, [loc.pathname])
 
   useEffect(() => {
+    const readNotice = async () => { try { const r = await fetch('/update-notice.txt?v=' + Date.now(), { cache: 'no-store' }); return r.ok ? (await r.text()).trim().slice(0, 40) : null } catch { return null } }
+    readNotice().then(v => { if (notice0.current === null) notice0.current = v })
     if (!mine.current) return
     const check = async () => {
       if (busy.current || document.hidden) return
@@ -36,7 +50,11 @@ export default function VersionNotice() {
         const res = await fetch('/index.html?v=' + Date.now(), { cache: 'no-store' })
         if (!res.ok) return
         const live = entryFromHtml(await res.text())
-        if (live && live !== mine.current && Date.now() >= snoozeUntil.current) setShow(true)
+        if (live && live !== mine.current) {
+          pending.current = true
+          const n = await readNotice()          // important update → ask now; otherwise wait for the next page change
+          if (n && notice0.current !== null && n !== notice0.current && Date.now() >= snoozeUntil.current) setShow(true)
+        }
       } catch { /* offline / blip: try again next time */ } finally { busy.current = false }
     }
     const iv = setInterval(check, CHECK_MS)
