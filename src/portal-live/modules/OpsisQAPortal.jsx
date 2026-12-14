@@ -419,8 +419,11 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         return data
       },
       // Sales funnel (Rob 12/9): RPC qa_funnel_baseline_get (raw → qualified → set → invoiced by brand).
-      funnel: csrSelf ? null : async () => {
-        const { data, error } = await supabase.rpc('qa_funnel_baseline_get', { p_client: clientId || me.client })
+      // 12/14: by date range (qa_funnel_range, daily rows loaded from Switchboard); falls back to the old baseline when no dates
+      funnel: csrSelf ? null : async (o = {}) => {
+        const { data, error } = o.start
+          ? await supabase.rpc('qa_funnel_range', { p_client: clientId || me.client, p_start: o.start, p_end: o.end, p_brands: o.brands || null })
+          : await supabase.rpc('qa_funnel_baseline_get', { p_client: clientId || me.client })
         if (error) { const e = new Error(error.message || 'Could not load the sales funnel.'); e.status = 400; throw e }
         return data
       },

@@ -573,7 +573,9 @@ export function mountOpsisQA(ROOT, cfg) {
   function vFunnel(tok) {
     setMain(crumb([['AI & Online Booking', 'broccoli'], ['Sales funnel']]) + '<div id="funwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
     if (!CFG.funnel) { $('funwrap').innerHTML = '<div class="oq-card">This page isn’t available here.</div>'; return; }
-    (FUN.d ? Promise.resolve(FUN.d) : CFG.funnel()).then(function (r) { if (tok !== T) return; FUN.d = r || { rows: [] }; drawFunnel(); })
+    // 12/14 (Becky): follows the portal's date range (lead-open date) and brand picker; daily rows from qa_funnel_daily
+    var fb = (LOCK ? [LOCK] : S.brands).map(short), fk = S.start + '|' + S.end + '|' + fb.join(',');
+    (FUN.d && FUN.k === fk ? Promise.resolve(FUN.d) : CFG.funnel({ start: S.start, end: S.end, brands: fb.length ? fb : null })).then(function (r) { if (tok !== T) return; FUN.d = r || { rows: [] }; FUN.k = fk; drawFunnel(); })
       .catch(function (e) { if (tok === T && $('funwrap')) $('funwrap').innerHTML = errBox(e); });
   }
   function fnPct(a, b) { a = +a; b = +b; return a && b ? Math.round(1000 * a / b) / 10 : null; }
@@ -594,6 +596,9 @@ export function mountOpsisQA(ROOT, cfg) {
     var d = FUN.d, plan = d.plan || {}, rows0 = d.rows || [];
     var p0 = rows0[0], rows = p0 ? rows0.filter(function (r) { return r.period_start === p0.period_start && r.period_end === p0.period_end; }) : [];
     // Becky 12/9: only show numbers built lead by lead (method lead_v2); anything older is being corrected.
+    if (!rows.length && d.data_from) {
+      el.innerHTML = '<div class="oq-card"><h2 class="ttl">Sales Funnel</h2><p class="sub" style="margin-top:8px">No leads opened ' + fdate(S.start) + ' – ' + fdate(S.end) + '. The funnel has leads from ' + fdate(d.data_from) + ' through ' + fdate(d.data_to) + '.</p></div>'; return;
+    }
     if (!rows.length || rows.some(function (r) { return r.method !== 'lead_v2'; })) {
       el.innerHTML = '<div class="oq-card"><h2 class="ttl">Sales Funnel</h2><div class="banner" style="margin-top:12px"><b>Being corrected. Please don’t share these numbers yet.</b> The funnel is being rebuilt so every step comes from the same leads. It will be back here shortly.</div></div>'; return;
     }
@@ -615,8 +620,13 @@ export function mountOpsisQA(ROOT, cfg) {
     var vs = function (v, p) { if (v == null || p == null) return ''; var g = Math.round((v - p) * 10) / 10; return '<span style="color:' + (g >= 0 ? '#1F5A41' : '#A8441A') + '">' + (g >= 0 ? '+' : '') + g.toFixed(1) + ' pts vs plan ' + p + '%</span>'; };
     var fcols = function (rev) { return [{ k: 'brand', t: W_BRAND }, { k: 'raw', t: 'Raw leads (est.)', f: 'n', tip: 'Leads we reached are counted by what they actually wanted. Only the leads nobody reached are estimated, shared out in the same mix as the leads we did reach.' }, { k: 'q', t: 'Qualified', f: 'n', tip: 'Leads from Step 1 that we reached and who wanted this.' }, { k: 'q_raw', t: '% qualified of raw', f: 'p', tip: 'Qualified ÷ raw leads (est.): the share of raw leads that wanted this and were reached.' }, { k: 'set', t: 'Set', f: 'n' }, { k: 'set_q', t: '% set of qualified', f: 'p' }, { k: 'set_raw', t: 'Set ÷ raw (est.)', f: 'p' }, { k: 'inv', t: 'Invoiced', f: 'n', tip: 'Set leads with a ' + rev + ' invoice so far.' }, { k: 'inv_set', t: '% of set invoiced', f: 'p' }, { k: 'rev', t: rev.charAt(0).toUpperCase() + rev.slice(1) + ' revenue', f: 'm' }, { k: 'aov', t: 'AOV', f: 'm', tip: 'Revenue per invoiced lead.' }]; };
     var h = '<div class="oq-card"><h2 class="ttl">Sales Funnel: Raw → Qualified → Set → Invoiced</h2><p class="sub">Leads opened ' + fdate(p0.period_start) + ' – ' + fdate(p0.period_end) + ' · all ' + esc(W_BRANDS.toLowerCase()) + '. Every step is counted from the same leads, so each step is part of the one before it. Click any column to sort.</p>' +
-      // 12/14 (Becky): this is a one-time baseline built lead by lead in Switchboard, so the date range at the top doesn't apply
-      '<div class="banner" style="margin-top:10px"><b>This page is a fixed baseline:</b> leads opened ' + fdate(p0.period_start) + ' – ' + fdate(p0.period_end) + '. The date range at the top of the portal doesn’t change it.</div>' +
+      (function () { // 12/14: coverage + how fresh the numbers are
+        var notes = [], from = d.data_from, to = d.data_to, cut = addDays(todayET(), -30);
+        if (from && p0.period_start < from) notes.push('The funnel has leads from ' + fdate(from) + ' on, so earlier days aren’t counted.');
+        if (to && p0.period_end > to) notes.push('Leads are loaded through ' + fdate(to) + '.');
+        if (p0.period_end > cut) notes.push('Leads from the last 30 days are still being worked, so qualified, set and invoiced keep rising for them. Installs take weeks to invoice.');
+        return notes.length ? '<div class="banner" style="margin-top:10px">' + notes.map(esc).join(' ') + '</div>' : '';
+      })() +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:12px">' +
       dTile('Raw → qualified', fnP(a1.q_pct), vs(a1.q_pct, plan.lead_to_qualified), '', 'Qualified = we reached the lead within 30 days: the QA tool heard a real conversation with them, or Five9 reached them.') +
       dTile('Raw → contacted (120s rule)', fnP(a1.c120_pct), vs(a1.c120_pct, plan.lead_to_qualified), '', 'Today’s budget model: a LightSpeed call of 2+ minutes in the lead window (Switchboard).') +
