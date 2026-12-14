@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 // ============================================================
 // BOOKING LEAD TIME SETUP (Admin settings → Configuration → Booking lead time), Brittney 12/7.
 // The page is unchanged. Server: lead_time_settings / lead_time_settings_save(p_cfg) (box lead_time.setup_edit),
-// applied by qa_lead_time_report_cc — Command Center only. Turned off for Opsis CX (Tools on/off), so this page and
+// applied by qa_lead_time_report_cc — Command Center only. Turned off for Opsis CX (Tools & plans), so this page and
 // its boxes only show once a workspace turns the tab on (hiddenTabs).
 // ============================================================
 
@@ -82,7 +82,7 @@ export default function LeadTimeSetup() {
         </div>
       </div>
       <div style={{ background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 10, padding: '11px 15px', fontSize: 13.5, lineHeight: 1.5 }}>
-        Booking lead time stays exactly as it looks today, and everything here starts at today's numbers. Whether a workspace has the tab at all is set in Tools on/off. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.
+        Booking lead time stays exactly as it looks today, and everything here starts at today's numbers. Whether a workspace has the tab at all is set in Tools & plans. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.
       </div>
       {!canEdit && <div className="page-sub" style={{ fontSize: 12.5 }}>View only — you don’t have the “Change Booking lead time settings” box.</div>}
       {msg && <div role="status" style={{ fontSize: 13.5, color: msg.kind === 'err' ? '#B42318' : '#1F6B3A' }}>{msg.text}</div>}

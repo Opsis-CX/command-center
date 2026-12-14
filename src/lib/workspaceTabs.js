@@ -1,6 +1,6 @@
-// Tools on/off (Brittney 12/3, STAGING): which built-in tabs are turned off — or not in the plan — for the workspace
+// Tools & plans (Brittney 12/3, STAGING): which built-in tabs are turned off — or not in the plan — for the workspace
 // you're in (the client picked in Workspace, else Opsis CX). Hidden tabs leave the sidebar and their pages show a
-// "turned off" note. Data: workspace_tabs_get / workspace_tabs_set (Admin settings → Configuration → Tools on/off).
+// "turned off" note. Data: workspace_tabs_get / workspace_tabs_set (Admin settings → Tools & plans).
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useWorkspace, OPSIS_CX } from './workspace'

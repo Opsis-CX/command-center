@@ -174,7 +174,8 @@ export default function SidebarMenuEditor() {
                 <option value="">Make a sub tab of…</option>
                 {parentPages.filter(t => t.key !== it.id).map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
               </select>)}
-          {can.hide && <button type="button" className="sme-btn sme-wide" onClick={() => toggleHide(it.id)}>{isHidden ? 'Show' : 'Hide'}</button>}
+          {/* 12/14 (Brittney): no hiding here — turning a tab off is Tools & plans. Pages hidden before can still be shown. */}
+          {can.hide && isHidden && <button type="button" className="sme-btn sme-wide" onClick={() => toggleHide(it.id)}>Show</button>}
         </span>
       </div>
     )
@@ -192,7 +193,7 @@ export default function SidebarMenuEditor() {
       <h1 className="page-title">Sidebar menu</h1>
       <p className="page-sub" style={{ maxWidth: 760 }}>
         Arrange the menu on the left for everyone. Move pages up and down or into another group or dropdown, make new
-        groups and dropdowns, rename anything, or hide a page. Use “Make a sub tab of…” to tuck a page under another page,
+        groups and dropdowns, and rename anything. To turn a tab off, use Admin settings → Tools & plans. Use “Make a sub tab of…” to tuck a page under another page,
         and “Make its own tab” to bring a sub tab back out. People still only see the pages their role allows.
       </p>
       {saved.updated_at && <p className="page-sub" style={{ fontSize: 12.5 }}>Last changed {new Date(saved.updated_at).toLocaleString()}{saved.updated_by ? ` by ${saved.updated_by}` : ''}.</p>}

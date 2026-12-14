@@ -22,8 +22,11 @@ export const ADMIN_NAV = [
   { group: 'Sidebar menu', single: true, items: [
     { to: '/sidebar-menu', key: 'settings.sidebar', label: 'Sidebar menu', perm: '__admin' },
   ] },
+  // 12/14 (Brittney): Tools on/off renamed Tools & plans and made its own item (turning tabs off lives only here).
+  { group: 'Tools & plans', single: true, items: [
+    { to: '/tools', key: 'settings.tools', label: 'Tools & plans', perm: '__admin' },
+  ] },
   { group: 'Configuration', items: [
-    { to: '/tools', key: 'settings.tools', label: 'Tools on/off', perm: '__admin' },
     { to: '/branding', key: 'settings.branding', label: 'Branding', perm: '__admin' },
     { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin', edit: ['admin.dashboard_settings'] },
     { to: '/alerts', key: 'settings.alerts', label: 'Alerts', perm: '__admin', edit: ['alerts.nudges', 'alerts.open', 'alerts.audience'] },

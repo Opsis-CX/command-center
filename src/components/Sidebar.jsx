@@ -273,7 +273,7 @@ export const NAV_DEFAULT_LAYOUT = {
   })),
   hidden: [],
 }
-// off (12/3): tabs turned off for the workspace (Admin settings → Tools on/off) — hidden like layout-hidden pages.
+// off (12/3): tabs turned off for the workspace (Admin settings → Tools & plans) — hidden like layout-hidden pages.
 export function layoutToNav(layout, off) {
   const L = layout && Array.isArray(layout.groups) ? layout : NAV_DEFAULT_LAYOUT
   const hidden = new Set([...(L.hidden || []), ...(off || [])])

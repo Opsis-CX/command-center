@@ -1,5 +1,5 @@
 // ============================================================
-// Tabs that are off or hidden (Brittney 12/7): a tab turned off in Tools on/off (Opsis CX) or hidden in the
+// Tabs that are off or hidden (Brittney 12/7): a tab turned off in Tools & plans (Opsis CX) or hidden in the
 // Sidebar menu takes its boxes (perm_catalog.tab_path) and its Configuration page with it. Nothing checked is
 // lost — the boxes come back exactly as they were when the tab is visible again.
 // ============================================================

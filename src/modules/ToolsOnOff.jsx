@@ -1,6 +1,6 @@
 // ============================================================
 //  TOOLS ON/OFF (Brittney 12/3, STAGING)
-//  Admin settings → Configuration → Tools on/off. Show or hide the tabs we've built, for the workspace you're in
+//  Admin settings → Tools & plans. Show or hide the tabs we've built, for the workspace you're in
 //  (Opsis CX, or the client picked in Workspace). Nothing is deleted and no new tabs can be made here: a tab that's
 //  off leaves the sidebar for everyone in that workspace and its page shows a "turned off" note instead.
 //  Ready for plans: a tab that isn't in the workspace's plan shows locked ("Upgrade") and can't be turned on.
@@ -63,7 +63,7 @@ export default function ToolsOnOff() {
 
   return (
     <div className="page" style={{ maxWidth: 900 }}>
-      <h1 className="page-title">Tools on/off</h1>
+      <h1 className="page-title">Tools & plans</h1>
       <p className="page-sub">
         Show or hide the tools for <b>{name || 'Opsis CX'}</b>. A tool that's off disappears from the sidebar for everyone in this workspace and can't be opened, but nothing is deleted. Turn it back on any time. Change the workspace from your picture (top right) → Workspace.
       </p>
@@ -110,7 +110,7 @@ export function TabOff({ path }) {
       <div className="card" style={{ padding: 24 }}>
         <h1 className="page-title" style={{ fontSize: 22 }}>This tool is turned off</h1>
         <p className="page-sub" style={{ marginBottom: 0 }}>
-          It's hidden for this workspace. An administrator can turn it back on in Admin settings → Configuration → Tools on/off.
+          It's hidden for this workspace. An administrator can turn it back on in Admin settings → Tools & plans.
           <span style={{ display: 'block', fontSize: 12, marginTop: 6 }}>{path}</span>
         </p>
       </div>

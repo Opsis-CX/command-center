@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth'
 // BRANDS SETUP (Admin settings → Configuration → Brands, Call QA (AI)), Brittney 12/7.
 // The Brands page is unchanged. Server: brands_settings / brands_settings_save(p_cfg) (box brands.setup_edit).
 // Read by the Command Center embed (OpsisQAPortal → CFG.brandsCfg → opsisQaApp BCFG). GarageCo's portal is untouched.
-// Turned off for Opsis CX (Tools on/off), so this page and its boxes only show once a workspace turns Brands on.
+// Turned off for Opsis CX (Tools & plans), so this page and its boxes only show once a workspace turns Brands on.
 // ============================================================
 
 const box = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: 18, display: 'grid', gap: 12 }
@@ -79,7 +79,7 @@ export default function BrandsSetup() {
         </div>
       </div>
       <div style={{ background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 10, padding: '11px 15px', fontSize: 13.5, lineHeight: 1.5 }}>
-        Brands stays exactly as it looks today, and everything here starts at today's settings. Whether a workspace has the tab at all is set in Tools on/off. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.
+        Brands stays exactly as it looks today, and everything here starts at today's settings. Whether a workspace has the tab at all is set in Tools & plans. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.
       </div>
       {!canEdit && <div className="page-sub" style={{ fontSize: 12.5 }}>View only — you don’t have the “Change Brands settings” box.</div>}
       {msg && <div role="status" style={{ fontSize: 13.5, color: msg.kind === 'err' ? '#B42318' : '#1F6B3A' }}>{msg.text}</div>}

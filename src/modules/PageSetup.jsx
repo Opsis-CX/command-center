@@ -141,7 +141,7 @@ export default function PageSetup({ spec }) {
   )
 }
 
-const offNote = (name) => `${name} stays exactly as it looks today, and everything here starts at today's settings. Whether a workspace has the tab at all is set in Tools on/off. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.`
+const offNote = (name) => `${name} stays exactly as it looks today, and everything here starts at today's settings. Whether a workspace has the tab at all is set in Tools & plans. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.`
 
 export const PRICE_TALK_SPEC = {
   title: 'Price talk', crumb: 'Admin settings › Configuration › Call QA (AI)', note: offNote('Price talk'),
@@ -360,7 +360,7 @@ export const WEBCHAT_SPEC = {
 
 export const TASKS_SPEC = {
   title: 'Client follow-up tasks', crumb: 'Admin settings › Configuration',
-  note: 'Client follow-up tasks stays exactly as it looks today. Who gets each kind of task and how fast it’s due are still set on the page’s Settings. Turned off for Opsis CX in Tools on/off. GarageCo’s portal is untouched.',
+  note: 'Client follow-up tasks stays exactly as it looks today. Who gets each kind of task and how fast it’s due are still set on the page’s Settings. Turned off for Opsis CX in Tools & plans. GarageCo’s portal is untouched.',
   table: 'tasks_settings', save: 'tasks_settings_save', editBox: 'cftasks.setup_edit', historyBox: 'cftasks.setup_history',
   defaults: { views: { open: true, overdue: true, mine: true, done: true }, tiles: { open: true, overdue: true, unassigned: true, done_today: true } },
   groups: [
@@ -404,7 +404,7 @@ export const HIRING_SPEC = {
 
 export const CLIENTRPT_SPEC = {
   title: 'Client reports', crumb: 'Admin settings › Configuration',
-  note: 'Client reports stays exactly as it looks today. Turned off for Opsis CX in Tools on/off. GarageCo’s portal is untouched.',
+  note: 'Client reports stays exactly as it looks today. Turned off for Opsis CX in Tools & plans. GarageCo’s portal is untouched.',
   table: 'clientrpt_settings', save: 'clientrpt_settings_save', editBox: 'clientrpt.setup_edit', historyBox: 'clientrpt.setup_history',
   defaults: { reports: { exec: true, team: true, csr: true, hai: true, weekly: true }, formats: { pdf: true, xlsx: true, csv: true }, show: { export: true, transcripts: true } },
   groups: [

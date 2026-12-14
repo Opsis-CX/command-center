@@ -10,7 +10,7 @@
 //   Setup       → business details, services, qualification rules, intake form fields, booking hours, links
 // Data lives per workspace (client_id). Access = boxes intake.view / intake.manage (RLS: _intake_ok).
 // Selling: the tab is locked ("not in plan") for every client workspace except the demo one; turn it on in
-// Tools on/off when a client buys it. Email/SMS automations queue in intake_outbox until a sender is connected.
+// Tools & plans when a client buys it. Email/SMS automations queue in intake_outbox until a sender is connected.
 // ============================================================
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'

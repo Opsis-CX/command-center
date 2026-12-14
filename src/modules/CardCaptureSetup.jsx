@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth'
 // CARD CAPTURE SETUP (Admin settings → Configuration → Card capture, Call QA (AI)), Brittney 12/7.
 // The page is unchanged. Server: cardcap_settings / cardcap_settings_save(p_cfg) (box cardcap.setup_edit).
 // Read by the Command Center embed (OpsisQAPortal → CFG.cardCfg → opsisQaApp CCFG). GarageCo's portal is untouched.
-// Turned off for Opsis CX (Tools on/off), so this page and its boxes only show once a workspace turns it on.
+// Turned off for Opsis CX (Tools & plans), so this page and its boxes only show once a workspace turns it on.
 // ============================================================
 
 const DEF = { tiles: { booked: true, asked: true, captured: true, missed: true }, sections: { brands: true, csrs: true, list: true }, page: 50, word: 'Card capture' }
@@ -73,7 +73,7 @@ export default function CardCaptureSetup() {
         </div>
       </div>
       <div style={{ background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 10, padding: '11px 15px', fontSize: 13.5, lineHeight: 1.5 }}>
-        Card capture stays exactly as it looks today, and everything here starts at today's settings. Whether a workspace has the tab at all is set in Tools on/off. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.
+        Card capture stays exactly as it looks today, and everything here starts at today's settings. Whether a workspace has the tab at all is set in Tools & plans. These settings apply inside Command Center only. GarageCo's portal keeps today's page untouched.
       </div>
       {!canEdit && <div className="page-sub" style={{ fontSize: 12.5 }}>View only — you don’t have the “Change Card capture settings” box.</div>}
       {msg && <div role="status" style={{ fontSize: 13.5, color: msg.kind === 'err' ? '#B42318' : '#1F6B3A' }}>{msg.text}</div>}
