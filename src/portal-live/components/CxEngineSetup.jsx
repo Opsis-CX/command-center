@@ -572,6 +572,10 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
     const { error } = await supabase.rpc('screen_rec_price_set', { p_client: d.client_id, p_price: Number(price), p_list: Number(list), p_archive_price: Number(ap), p_archive_list: Number(al) })
     if (error) { onErr(error.message); return } flash('Price saved.'); load()
   }
+  async function flags(f) {
+    const { data, error } = await supabase.rpc('screen_rec_flags_set', args(f))
+    if (error) onErr(error.message); else { setD(data); flash?.('Saved') }
+  }
   if (!d || d.no_client) return null
   const money = n => `$${Number(n || 0).toFixed(2).replace(/\.00$/, '')}`
   const mon = m => new Date(`${m}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
@@ -597,6 +601,16 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
           </select>
         </label>
       </div>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, fontSize: 13.5, cursor: can ? 'pointer' : 'default' }}>
+        <input type="checkbox" disabled={!can || !d.enabled} checked={d.require_share !== false} onChange={e => flags({ p_require_share: e.target.checked })} />
+        CSRs must share every screen to go Ready <span style={S.mut}>(anyone who stops sharing is set to Not Ready, never mid-call)</span>
+      </label>
+      {d.can_price && (
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, fontSize: 13 }}>
+          <input type="checkbox" checked={!!d.on_statement} onChange={e => flags({ p_on_statement: e.target.checked })} />
+          <span><span style={S.mut}>Opsis CX staff only:</span> show screen recording on the client’s billing statement (turn on at go-live)</span>
+        </label>
+      )}
       <div style={{ marginTop: 12, fontSize: 13.5 }}>
         <b>Price:</b> {money(d.price_per_user)} per user per month{deal && <> <span style={{ textDecoration: 'line-through', color: 'light-dark(#64748b, #9fb4bb)' }}>{money(d.list_price)}</span> <span style={{ fontWeight: 700, color: 'light-dark(#14532D, #8fdcae)' }}>founders rate</span></>}
         {d.archive_days > 0 && <> + {money(d.archive_price)} archive{Number(d.archive_price) < Number(d.archive_list) && <> <span style={{ textDecoration: 'line-through', color: 'light-dark(#64748b, #9fb4bb)' }}>{money(d.archive_list)}</span></>}</>}
