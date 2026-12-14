@@ -177,7 +177,7 @@ function NeedsYou({ d, reload, setTab, canManage, compact }) {
     <div style={{ background: 'var(--desk-dark)', color: '#fff', borderRadius: 16, padding: compact ? '14px 16px' : '18px 22px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600 }}>Needs you{n ? <span style={{ color: 'var(--desk-ondark)' }}> · {n}</span> : ''}</div>
-        {canManage && <button className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.3)' }} onClick={() => setTab('inbox')}>Inbox →</button>}
+        {canManage && <button className="btn btn-ghost" style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,.4)' }} onClick={() => setTab('inbox')}>Inbox →</button>}
       </div>
       {!n && <div style={{ fontSize: 14, opacity: .85, marginTop: 8 }}>Nothing needs you right now. The team has it. 🙌</div>}
       {waiting.map(x => {
