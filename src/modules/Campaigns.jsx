@@ -142,6 +142,34 @@ function Stat({ n, l }) {
   return <div style={{ textAlign: 'center', minWidth: 56 }}><div style={{ fontWeight: 800, fontSize: 17 }}>{n ?? 0}</div><div style={{ fontSize: 11, opacity: 0.6 }}>{l}</div></div>
 }
 
+// Copy a campaign (Rob's requirement #40, 12/14): settings, script, dispositions, hours and optionally the agents
+// go into a new Draft campaign. Contacts, call history and the HubSpot intake link are never copied.
+function CloneButton({ campaign, onDone }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [agents, setAgents] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function go() {
+    setBusy(true); setErr('')
+    const { data, error } = await supabase.rpc('dialer_campaign_clone', { p_campaign: campaign.id, p_name: name.trim() || null, p_agents: agents })
+    setBusy(false)
+    if (error) { setErr(error.message); return }
+    setOpen(false); onDone(data)
+  }
+  if (!open) return <button style={S.btn} onClick={() => { setName(`${campaign.name} (copy)`); setOpen(true) }}>Copy campaign</button>
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+      <input value={name} onChange={e => setName(e.target.value)} placeholder="New campaign name" style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(100,116,139,0.35)', minWidth: 240, background: 'transparent', color: 'inherit' }} />
+      <label style={{ display: 'flex', gap: 5, alignItems: 'center' }}><input type="checkbox" checked={agents} onChange={e => setAgents(e.target.checked)} /> Copy agents</label>
+      <button className="btn btn-primary" disabled={busy} onClick={go}>{busy ? 'Copying…' : 'Create copy'}</button>
+      <button style={S.btn} onClick={() => setOpen(false)}>Cancel</button>
+      <span style={{ ...S.small, width: '100%' }}>Copies settings, script, dispositions and hours into a new Draft campaign. Contacts and call history stay with the original.</span>
+      {err && <span style={{ color: '#b91c1c' }}>{err}</span>}
+    </div>
+  )
+}
+
 function CampaignDetail({ campaign, clients, tab, setTab, onBack, onSaved }) {
   const isNew = !campaign
   const pcfg = usePageCfg('campaigns_settings', CAMPAIGNS_DEF)
@@ -153,7 +181,10 @@ function CampaignDetail({ campaign, clients, tab, setTab, onBack, onSaved }) {
   return (
     <div>
       <button onClick={onBack} style={{ ...S.btn, marginBottom: 12 }}>← All campaigns</button>
-      <h2 style={{ margin: '0 0 10px', fontSize: 20 }}>{isNew ? 'New campaign' : campaign.name}</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '0 0 10px' }}>
+        <h2 style={{ margin: 0, fontSize: 20 }}>{isNew ? 'New campaign' : campaign.name}</h2>
+        {!isNew && pbox('campaigns.create') && <CloneButton campaign={campaign} onDone={onSaved} />}
+      </div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
         {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ ...S.chip, ...(tab === k ? S.chipOn : {}) }}>{l}</button>)}
       </div>
