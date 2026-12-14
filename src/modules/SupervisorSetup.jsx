@@ -54,7 +54,7 @@ const num = (label, value, onChange, hint) => (
     <input style={input} value={value ?? ''} placeholder={hint} inputMode="numeric" onChange={e => onChange(e.target.value.replace(/[^\d]/g, ''))} /></label>)
 
 export default function SupervisorSetup() {
-  const { id, list, set, name } = useWorkspace()
+  const { id, list, set, name } = useWorkspace({ local: true })
   const ws = id || OPSIS_CX
   const wsName = id ? name : 'Opsis CX'
   const can = Object.fromEntries(['basics', 'roles', 'sections', 'live', 'agents', 'lines', 'storm', 'history', 'reset'].map(k => [k, opsPerm('supervisor.setup_' + k)]))
@@ -121,7 +121,7 @@ export default function SupervisorSetup() {
             <select style={{ ...input, height: 44 }} value={id || ''} onChange={e => { if (dirty && !window.confirm('You have changes that are not saved. Leave them?')) return; set(e.target.value) }}>
               <option value="">Opsis CX</option>{(list || []).map(w => <option key={w.client_id} value={w.client_id}>{w.name}</option>)}
             </select></label>
-          <a className="btn btn-ghost" href="/w/supervisor" target="_blank" rel="noreferrer" style={{ height: 44, display: 'inline-flex', alignItems: 'center' }}>Preview</a>
+          <a className="btn btn-ghost" href={id ? `/opsis-qa?client=${id}#v=supervisor` : "/w/supervisor"} target="_blank" rel="noreferrer" style={{ height: 44, display: 'inline-flex', alignItems: 'center' }}>Preview</a>
           {can.history && <button type="button" className="btn btn-ghost" style={{ height: 44 }} onClick={showHistory}>History</button>}
           <button type="button" className="btn btn-ghost" style={{ height: 44 }} disabled={!dirty || busy} onClick={() => { setDraft(supMerge(saved)); setParts(new Set()) }}>Discard</button>
           <button type="button" className="btn btn-primary" style={{ height: 44 }} disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>

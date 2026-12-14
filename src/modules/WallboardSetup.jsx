@@ -74,7 +74,7 @@ function Mover({ i, n, onMove, name }) {
 }
 
 export default function WallboardSetup() {
-  const { id, list, set, name } = useWorkspace()
+  const { id, list, set, name } = useWorkspace({ local: true })
   const ws = id || OPSIS_CX
   const wsName = id ? name : 'Opsis CX'
   const canSetup = !usingNewPermissions() || isAccessOwner() || hasPerm('wallboard.setup')
@@ -136,7 +136,7 @@ export default function WallboardSetup() {
               {(list || []).map(p => <option key={p.client_id} value={p.client_id}>{p.name}</option>)}
             </select>
           </label>
-          <a className="btn btn-ghost" href="/w/wallboard" target="_blank" rel="noreferrer" style={{ height: 44, display: 'inline-flex', alignItems: 'center' }}>Preview</a>
+          <a className="btn btn-ghost" href={id ? `/opsis-qa?client=${id}#v=wallboard` : "/w/wallboard"} target="_blank" rel="noreferrer" style={{ height: 44, display: 'inline-flex', alignItems: 'center' }}>Preview</a>
           <button type="button" className="btn btn-ghost" disabled={!dirty || busy} onClick={() => { setDraft(merge(saved)); setDirty(false); setParts(new Set()) }}>Discard</button>
           <button type="button" className="btn btn-primary" disabled={!dirty || busy} onClick={() => save(false)}>{busy ? 'Saving…' : 'Save'}</button>
         </div>

@@ -37,19 +37,22 @@ export function loadWorkspaces() {
   return _loading
 }
 // { id, list, current, set } — current is the my_portals row for the chosen workspace (or null).
-export function useWorkspace() {
+// local = true (12/14): a setup page's own client picker (Business reviews, Wallboard, Supervisor setup). It only changes
+// which client that page edits; Command Center itself stays on Opsis CX (the 12/10 rule above).
+export function useWorkspace(opts) {
+  const local = !!(opts && opts.local)
   const [id, setId] = useState(getWorkspace())
   const [list, setList] = useState(_list)
   useEffect(() => {
     let on = true
     loadWorkspaces().then(l => { if (on) setList(l) })
-    const h = (e) => setId(e.detail || '')
+    const h = (e) => { if (!local) setId(e.detail || '') }
     window.addEventListener(EVT, h)
     return () => { on = false; window.removeEventListener(EVT, h) }
-  }, [])
+  }, [local])
   const current = (list || []).find(p => p.client_id === id) || null
   const cid = current ? id : ''
   // clientId: whose portal tools to open — the picked client, or Opsis CX's own (when this person can open it)
   const opsisOk = _all.some(p => p.client_id === OPSIS_CX)
-  return { id: cid, list, current, set: setWorkspace, clientId: cid || (opsisOk ? OPSIS_CX : ''), name: current ? current.name : 'Opsis CX', opsisOk }
+  return { id: cid, list, current, set: local ? (v) => setId(v || '') : setWorkspace, clientId: cid || (opsisOk ? OPSIS_CX : ''), name: current ? current.name : 'Opsis CX', opsisOk }
 }
