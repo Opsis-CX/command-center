@@ -102,7 +102,7 @@ export default function AlertSettings() {
   return (
     <div style={{ maxWidth: 1100 }}>
       <style>{CSS}</style>
-      <h1 className="page-title">🔔 Alerts</h1>
+      <h1 className="page-title">🔔 Notifications</h1>
       <p className="page-sub">How check-in nudges and open-interval alerts work — what they say, how often, and whether Command Center sends them automatically. {canEdit ? '' : 'You don’t have any of the Alerts boxes, so you can only look.'}</p>
       {msg && <div style={{ padding: '9px 12px', borderRadius: 9, fontSize: 13, marginBottom: 12, background: msg.kind === 'ok' ? '#ECFDF5' : '#FEF2F2', color: msg.kind === 'ok' ? '#047857' : '#B91C1C' }}>{msg.text}</div>}
 

@@ -27,9 +27,10 @@ export const ADMIN_NAV = [
   { group: 'Configuration', items: [
     { to: '/branding', key: 'settings.branding', label: 'Branding', perm: '__admin' },
     { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin', edit: ['admin.dashboard_settings'] },
-    { to: '/alerts', key: 'settings.alerts', label: 'Alerts', perm: '__admin', edit: ['alerts.nudges', 'alerts.open', 'alerts.audience'] },
-    { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', perm: '__admin', edit: ['schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'] },
-    { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', perm: '__admin' },
+    // 12/14 (Brittney): a "Schedule" sub-dropdown holds the three schedule pages; Alerts is now called Notifications.
+    { to: '/alerts', key: 'settings.alerts', label: 'Notifications', sub: 'Schedule', perm: '__admin', edit: ['alerts.nudges', 'alerts.open', 'alerts.audience'] },
+    { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', sub: 'Schedule', perm: '__admin', edit: ['schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'] },
+    { to: '/schedule-rules', key: 'settings.schedule_rules', label: 'Schedule rules', sub: 'Schedule', perm: '__admin' },
     { to: '/scorecard/setup', key: 'scorecard.setup', label: 'Scorecards', perm: '__admin' },
     { to: '/client-dashboard/setup', tab: '/w/overview', key: 'client_dash.setup', label: 'Client dashboard', perm: '__admin' },
     { to: '/business-reviews/setup', tab: '/w/reviews', key: 'biz_review.setup', label: 'Business reviews', perm: '__admin' },
@@ -155,7 +156,8 @@ export function AdminFrame({ path, children }) {
   // Dropdowns (Brittney 12/1): the group holding the page you're on starts open; the rest stay closed until clicked.
   const [open, setOpen] = useState(() => new Set())
   const here = nav.find(g => g.items.some(i => i.to === path))?.group
-  useEffect(() => { if (here) setOpen(o => (o.has(here) ? o : new Set([...o, here]))) }, [here])
+  const hereSub = here && nav.find(g => g.group === here).items.find(i => i.to === path)?.sub
+  useEffect(() => { if (here) setOpen(o => { const n = new Set(o); n.add(here); if (hereSub) n.add(here + '/' + hereSub); return n }) }, [here, hereSub])
   if (!isAdminPath(path) || !nav.length) return children
   const flip = (g) => setOpen(o => { const n = new Set(o); if (n.has(g)) n.delete(g); else n.add(g); return n })
   return (
@@ -175,9 +177,26 @@ export function AdminFrame({ path, children }) {
                 <span>{g.group}{g.ws ? <span className="adm-ws"> · {name}</span> : null}</span>
                 <span className="adm-caret" aria-hidden="true">▸</span>
               </button>
-              {isOpen && g.items.map(i => (
-                <NavLink key={i.to} to={i.to} className={({ isActive }) => 'adm-item' + (isActive ? ' on' : '')}>{i.label}</NavLink>
-              ))}
+              {isOpen && g.items.map((i, ix) => {
+                const link = (cls) => <NavLink key={i.to} to={i.to} className={({ isActive }) => cls + (isActive ? ' on' : '')} style={i.sub ? { paddingLeft: 30 } : undefined}>{i.label}</NavLink>
+                if (!i.sub) return link('adm-item')
+                // sub-dropdown (12/14): its heading shows once, where its first page sits
+                const sk = g.group + '/' + i.sub, subOpen = open.has(sk)
+                const first = g.items.findIndex(x => x.sub === i.sub) === ix
+                return (
+                  <div key={i.to}>
+                    {first && (
+                      <button type="button" className="adm-subhead" onClick={() => flip(sk)} aria-expanded={subOpen}
+                        style={{ all: 'unset', boxSizing: 'border-box', width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer',
+                          padding: '7px 10px 7px 20px', borderRadius: 8, fontSize: 13.5, color: 'var(--ink)', fontWeight: subOpen ? 700 : 400 }}>
+                        <span>{i.sub}</span>
+                        <span aria-hidden="true" style={{ fontSize: 11, opacity: .7, marginRight: 10, transform: subOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
+                      </button>
+                    )}
+                    {subOpen && link('adm-item')}
+                  </div>
+                )
+              })}
               </>}
             </div>
           )
