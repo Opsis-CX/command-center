@@ -576,7 +576,7 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
   return (
     <div style={S.card}>
       <div style={S.h3}>Screen recording</div>
-      <div style={S.mut}>Records each CSR’s screen from the moment a call connects until about a minute into wrap-up, paused whenever the call recording is paused for payment. CSRs share their screen once per day when asked. Recordings play back in Call reviews. Off until you turn it on.</div>
+      <div style={S.mut}>Records each CSR’s screen from the moment a call connects until about a minute into wrap-up, paused whenever the call recording is paused for payment. CSRs share their screen once per day when asked; a CSR with two monitors shares both, and both are recorded. Recordings play back in Call reviews. Off until you turn it on.</div>
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 13.5 }}>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: can ? 'pointer' : 'default' }}>
           <input type="checkbox" disabled={!can} checked={!!d.enabled} onChange={e => save(e.target.checked, days)} /> Record CSR screens on calls

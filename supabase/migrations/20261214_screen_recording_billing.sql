@@ -77,3 +77,43 @@ grant execute on function public.screen_rec_price_set(uuid, numeric, numeric), p
 insert into public.cx_screen_rec_settings(client_id, enabled, list_price, price_per_user)
 values ('c7c50cda-92a6-4665-baa3-3e207f853326', false, 15, 5)
 on conflict (client_id) do update set list_price = 15, price_per_user = 5;
+
+-- Two (or more) screens (Becky 12/14): each shared screen is its own file: <interaction>.webm, <interaction>-2.webm…
+alter table public.cx_screen_recordings add column if not exists extra_paths text[] not null default '{}';
+
+create or replace function public.screen_rec_can_upload(p_name text)
+returns boolean language sql stable security definer set search_path to 'public' as $$
+  select exists (
+    select 1 from cx_interactions i join cx_screen_rec_settings s on s.client_id = i.client_id and s.enabled
+    where i.id::text = left(p_name, 36) and auth.uid() in (i.agent_id, i.first_agent_id)
+      and i.created_at > now() - interval '1 day')
+$$;
+
+create or replace function public.screen_rec_can_view(p_name text)
+returns boolean language sql stable security definer set search_path to 'public' as $$
+  select exists (select 1 from cx_screen_recordings r where (r.path = p_name or p_name = any(r.extra_paths))
+    and (public.is_staff() or public.qa_client_access(r.client_id)))
+$$;
+
+create or replace function public.screen_rec_saved(p_interaction uuid, p_secs int, p_bytes bigint, p_pauses jsonb, p_screens int default 1)
+returns void language plpgsql security definer set search_path to 'public' as $$
+declare i record; k int; extra text[];
+begin
+  select * into i from cx_interactions where id = p_interaction;
+  if i.id is null or auth.uid() not in (i.agent_id, i.first_agent_id) then raise exception 'Not your call' using errcode = '42501'; end if;
+  select keep_days into k from cx_screen_rec_settings where client_id = i.client_id;
+  extra := coalesce((select array_agg(i.id::text || '-' || g || '.webm' order by g) from generate_series(2, least(greatest(coalesce(p_screens, 1), 1), 4)) g), '{}');
+  insert into cx_screen_recordings(interaction_id, client_id, agent_id, path, extra_paths, secs, bytes, pauses, delete_after)
+  values (i.id, i.client_id, auth.uid(), i.id::text || '.webm', extra, p_secs, p_bytes, coalesce(p_pauses, '[]'::jsonb), now() + make_interval(days => coalesce(k, 30)))
+  on conflict (interaction_id) do update set secs = excluded.secs, bytes = excluded.bytes, pauses = excluded.pauses, extra_paths = excluded.extra_paths, created_at = now();
+end $$;
+drop function if exists public.screen_rec_saved(uuid, int, bigint, jsonb);
+revoke execute on function public.screen_rec_saved(uuid, int, bigint, jsonb, int) from public, anon;
+grant execute on function public.screen_rec_saved(uuid, int, bigint, jsonb, int) to authenticated;
+
+create or replace function public._screen_rec_row(p_interaction uuid)
+returns jsonb language sql stable security definer set search_path to 'public' as $$
+  select jsonb_build_object('path', r.path, 'paths', array_prepend(r.path, r.extra_paths), 'secs', r.secs, 'pauses', r.pauses, 'created_at', r.created_at, 'delete_after', r.delete_after)
+  from cx_screen_recordings r where r.interaction_id = p_interaction
+    and (public.is_staff() or public.qa_client_access(r.client_id))
+$$;

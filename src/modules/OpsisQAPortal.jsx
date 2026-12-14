@@ -527,8 +527,10 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       screenRec: csrSelf ? null : async (callId) => {
         const { data, error } = await supabase.rpc('screen_rec_for_call', { p_call: callId })
         if (error || !data?.path) return null
-        const { data: u } = await supabase.storage.from('screen-recordings').createSignedUrl(data.path, 3600)
-        return u?.signedUrl ? { ...data, url: u.signedUrl } : null
+        const paths = data.paths?.length ? data.paths : [data.path]
+        const { data: u } = await supabase.storage.from('screen-recordings').createSignedUrls(paths, 3600)
+        const urls = (u || []).map(x => x.signedUrl).filter(Boolean)
+        return urls.length ? { ...data, url: urls[0], urls } : null
       },
       acuLookup: csrSelf ? null : async (q) => {
         const { data, error } = await supabase.rpc('qa_acu_lookup', { p_client: clientId || me.client, p_q: q })

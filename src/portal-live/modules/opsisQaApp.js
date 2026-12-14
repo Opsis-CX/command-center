@@ -6252,8 +6252,18 @@ export function mountOpsisQA(ROOT, cfg) {
       var mm = function (x) { x = Math.round(x || 0); return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2); };
       var ps = (r.pauses || []).map(function (q) { return mm(q.from) + '–' + mm(q.to); });
       plr.insertAdjacentHTML('afterend', '<div class="oq-card" id="scrrec"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><b>Screen recording</b><span class="mut" style="font-size:11.5px">Kept until ' + esc(fdate(String(r.delete_after || '').slice(0, 10))) + '</span></div>' +
-        '<video controls preload="metadata" src="' + esc(r.url) + '" style="width:100%;margin-top:10px;border-radius:10px;background:#0A181D"></video>' +
+        (r.urls || [r.url]).map(function (u, n, all) { return (all.length > 1 ? '<div class="cap" style="margin-top:10px">Screen ' + (n + 1) + '</div>' : '') + '<video data-scr="' + n + '"' + (n === 0 ? ' controls' : ' muted') + ' preload="metadata" src="' + esc(u) + '" style="width:100%;margin-top:' + (all.length > 1 ? 4 : 10) + 'px;border-radius:10px;background:#0A181D"></video>'; }).join('') +
+        ((r.urls || []).length > 1 ? '<div class="mut" style="font-size:12px;margin-top:4px">Both screens play together from the first player.</div>' : '') +
         (ps.length ? '<div class="mut" style="font-size:12.5px;margin-top:6px">Paused for payment: ' + ps.join(', ') + '. Card details are never recorded.</div>' : '') + '</div>');
+      // two or more screens: the first player drives the others (play, pause, seek, speed)
+      var vids = [].slice.call(document.querySelectorAll('#scrrec video')), lead = vids[0];
+      if (lead && vids.length > 1) {
+        var each = function (f) { vids.slice(1).forEach(f); };
+        lead.addEventListener('play', function () { each(function (v) { v.currentTime = lead.currentTime; v.play().catch(function () {}); }); });
+        lead.addEventListener('pause', function () { each(function (v) { v.pause(); }); });
+        lead.addEventListener('seeked', function () { each(function (v) { v.currentTime = lead.currentTime; }); });
+        lead.addEventListener('ratechange', function () { each(function (v) { v.playbackRate = lead.playbackRate; }); });
+      }
     };
     if (SCR[c.id]) { put(); return; }
     SCR[c.id] = 'busy';
