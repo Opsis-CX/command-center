@@ -51,6 +51,7 @@ export default function CxEngineSetup({ args, people = [], can }) {
       </div>
 
       <EmergencySwitch args={args} can={can} flash={flash} onErr={setErr} />
+      <ScreenRecSetting args={args} can={can} flash={flash} onErr={setErr} />
 
       <div style={S.card}>
         <div style={S.h3}>Inbound lines</div>
@@ -545,4 +546,32 @@ const S = {
   x: { border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'light-dark(#64748b, #9fb4bb)' },
   th: { textAlign: 'left', fontSize: 11, textTransform: 'uppercase', color: 'light-dark(#64748b, #9fb4bb)', padding: '6px', borderBottom: '1px solid light-dark(#e2e8f0, #2a3439)' },
   td: { padding: '6px', borderBottom: '1px solid light-dark(#f1f5f9, #2a3439)' },
+}
+
+// Screen recording (Becky 12/14, Rob's requirements 86 + 94): off until an admin turns it on.
+function ScreenRecSetting({ args, can, flash, onErr }) {
+  const [d, setD] = useState(null)
+  const [days, setDays] = useState(30)
+  useEffect(() => { supabase.rpc('screen_rec_settings_get', args({})).then(({ data, error }) => { if (error) onErr(error.message); else { setD(data); setDays(data?.keep_days || 30) } }) }, [args, onErr])
+  async function save(enabled, keep) {
+    const { data, error } = await supabase.rpc('screen_rec_settings_set', args({ p_enabled: enabled, p_keep_days: keep }))
+    if (error) { onErr(error.message); return } setD(data); flash('Saved.')
+  }
+  if (!d || d.no_client) return null
+  return (
+    <div style={S.card}>
+      <div style={S.h3}>Screen recording</div>
+      <div style={S.mut}>Records each CSR’s screen from the moment a call connects until about a minute into wrap-up, paused whenever the call recording is paused for payment. CSRs share their screen once per day when asked. Recordings play back in Call reviews. Off until you turn it on.</div>
+      <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 13.5 }}>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: can ? 'pointer' : 'default' }}>
+          <input type="checkbox" disabled={!can} checked={!!d.enabled} onChange={e => save(e.target.checked, days)} /> Record CSR screens on calls
+        </label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Keep recordings for
+          <select disabled={!can} value={days} onChange={e => { const v = Number(e.target.value); setDays(v); save(!!d.enabled, v) }} style={{ padding: '4px 8px', borderRadius: 8 }}>
+            {[7, 14, 30, 60, 90, 180, 365].map(n => <option key={n} value={n}>{n} days</option>)}
+          </select>
+        </label>
+      </div>
+    </div>
+  )
 }

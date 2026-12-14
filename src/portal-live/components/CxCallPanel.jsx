@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useVoice } from '../lib/voice'
+import ScreenRecording from './ScreenRecording'
 import { cxControl, cxAssistNow, cxWrapNow, cxAsk } from '../lib/cx'
 
 const G = '#14302A'
@@ -225,6 +226,7 @@ export default function CxCallPanel({ inline = false } = {}) {
         </div>
       </div>
 
+      {iid && <ScreenRecording iid={iid} paused={!!i?.recording_paused} ended={!!ended} />}
       {liveNow && (
         <div style={S.badges}>
           {i.recording_paused ? <span style={{ ...S.badge, background: 'light-dark(#fef3c7, #393213)', color: 'light-dark(#92400e, #e1712d)' }}>⏸ Recording paused</span> : i.recording_sid ? <span style={S.badge}>● Recording</span> : null}

@@ -523,6 +523,13 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         return data
       },
       // Ask Turri: is it in Acumatica? (Becky/Rob 12/9): RPC qa_acu_lookup by phone or name.
+      // Screen recording (Becky 12/14): RPC screen_rec_for_call (caller must already see the call) + a 1-hour signed link.
+      screenRec: csrSelf ? null : async (callId) => {
+        const { data, error } = await supabase.rpc('screen_rec_for_call', { p_call: callId })
+        if (error || !data?.path) return null
+        const { data: u } = await supabase.storage.from('screen-recordings').createSignedUrl(data.path, 3600)
+        return u?.signedUrl ? { ...data, url: u.signedUrl } : null
+      },
       acuLookup: csrSelf ? null : async (q) => {
         const { data, error } = await supabase.rpc('qa_acu_lookup', { p_client: clientId || me.client, p_q: q })
         if (error) { const e = new Error(error.message || 'Turri couldn’t look that up.'); e.status = 400; throw e }

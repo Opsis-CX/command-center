@@ -6242,6 +6242,23 @@ export function mountOpsisQA(ROOT, cfg) {
   function evHtml(t) { return esc(t).replace(/\[(\d{1,2}):(\d{2})(?::(\d{2}))?\]/g, function (m0, a, b, c) { var x = c != null ? (+a) * 3600 + (+b) * 60 + (+c) : (+a) * 60 + (+b); return '<span class="lnk" data-seek="' + x + '" role="button" tabindex="0" title="Play from here" style="font-style:normal">' + m0 + '</span>'; }); }
   function ans(s) { return s.answer; }
   var ANS = { yes: 'Done', no: 'Missed', na: 'N/A' };
+  // Screen recording (Becky 12/14): the CSR's screen for calls on the portal phone, when the account records screens.
+  // Fetched once per call (cached), shown under the audio player. Nothing is asked when CFG.screenRec isn't given.
+  var SCR = {};
+  function scrRec(c) {
+    if (!CFG.screenRec || !c || !c.id) return;
+    var put = function () {
+      var r = SCR[c.id], plr = $('plr'); if (!plr || !r || r === 'busy' || r === 'none' || $('scrrec')) return;
+      var mm = function (x) { x = Math.round(x || 0); return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2); };
+      var ps = (r.pauses || []).map(function (q) { return mm(q.from) + '–' + mm(q.to); });
+      plr.insertAdjacentHTML('afterend', '<div class="oq-card" id="scrrec"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><b>Screen recording</b><span class="mut" style="font-size:11.5px">Kept until ' + esc(fdate(String(r.delete_after || '').slice(0, 10))) + '</span></div>' +
+        '<video controls preload="metadata" src="' + esc(r.url) + '" style="width:100%;margin-top:10px;border-radius:10px;background:#0A181D"></video>' +
+        (ps.length ? '<div class="mut" style="font-size:12.5px;margin-top:6px">Paused for payment: ' + ps.join(', ') + '. Card details are never recorded.</div>' : '') + '</div>');
+    };
+    if (SCR[c.id]) { put(); return; }
+    SCR[c.id] = 'busy';
+    CFG.screenRec(c.id).then(function (r) { SCR[c.id] = r && r.url ? r : 'none'; if (S.cur && S.cur.id === c.id) put(); }).catch(function () { SCR[c.id] = 'none'; });
+  }
   function drawCall() {
     var c = S.cur; if (!c || !$('cd')) return;
     var steps = c.steps || [], changed = !!c.adjusted && c.ai_score != null;
@@ -6286,7 +6303,7 @@ export function mountOpsisQA(ROOT, cfg) {
       (CAN_EDIT ? '<form id="cnform" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><label class="sr" for="cnbody">Add a note</label><textarea id="cnbody" class="oq-field" style="min-height:64px;resize:vertical" maxlength="4000" placeholder="Add a note for your team…"></textarea><div><button class="sel btnd" type="submit">Add note</button></div></form>' : '') + '</div>' +
       '<div class="row"><button class="sel" data-act="pdf">Print / save PDF</button><button class="sel" data-ccgo="1">Ask AI about this call</button>' + (CAN_EDIT && !CFG.csrSelf ? '<button class="sel" data-hubkudoscall="' + c.id + '">♥ Send kudos</button>' : '') + ((RMAP && RMAP[c.id]) ? redoCell(c) : PR.allowed && CAN_EDIT && !CFG.csrSelf && c.agent && c.score != null && c.score < 80 ? '<button class="sel" data-act="redocall" data-id="' + c.id + '" title="Rebuild this call as a practice call: the AI plays this same customer so the CSR can take it again">↻ Redo this call</button>' : '') + '</div>';
     var keep = $('cnbody') ? $('cnbody').value : ''; var keepq = $('ccq') ? $('ccq').value : '';
-    $('cd').innerHTML = h; bindTr();
+    $('cd').innerHTML = h; bindTr(); scrRec(c);
     if (keep && $('cnbody')) $('cnbody').value = keep;
     if (keepq && $('ccq')) $('ccq').value = keepq;
     ccPaint(c.id, true);
