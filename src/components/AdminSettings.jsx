@@ -18,8 +18,11 @@ import { useHiddenTabs } from '../lib/hiddenTabs'
 // ws: true = saved per workspace (Opsis CX or the client picked in Workspace) — the portal's "Your setup" tools,
 // which Opsis uses for itself too (Brittney 11/27).
 export const ADMIN_NAV = [
-  { group: 'Configuration', items: [
+  // 12/14 (Brittney): Sidebar menu is its own item, not under Configuration. single = a plain link, no dropdown.
+  { group: 'Sidebar menu', single: true, items: [
     { to: '/sidebar-menu', key: 'settings.sidebar', label: 'Sidebar menu', perm: '__admin' },
+  ] },
+  { group: 'Configuration', items: [
     { to: '/tools', key: 'settings.tools', label: 'Tools on/off', perm: '__admin' },
     { to: '/branding', key: 'settings.branding', label: 'Branding', perm: '__admin' },
     { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', perm: '__admin', edit: ['admin.dashboard_settings'] },
@@ -162,6 +165,11 @@ export function AdminFrame({ path, children }) {
           const isOpen = open.has(g.group)
           return (
             <div key={g.group} className="adm-group">
+              {g.single ? (
+                <NavLink to={g.items[0].to} className={({ isActive }) => 'adm-head' + (isActive ? ' on' : '')} style={{ textDecoration: 'none' }}>
+                  <span>{g.group}</span>
+                </NavLink>
+              ) : <>
               <button type="button" className={'adm-head' + (isOpen ? ' on' : '')} onClick={() => flip(g.group)} aria-expanded={isOpen}>
                 <span>{g.group}{g.ws ? <span className="adm-ws"> · {name}</span> : null}</span>
                 <span className="adm-caret" aria-hidden="true">▸</span>
@@ -169,6 +177,7 @@ export function AdminFrame({ path, children }) {
               {isOpen && g.items.map(i => (
                 <NavLink key={i.to} to={i.to} className={({ isActive }) => 'adm-item' + (isActive ? ' on' : '')}>{i.label}</NavLink>
               ))}
+              </>}
             </div>
           )
         })}
