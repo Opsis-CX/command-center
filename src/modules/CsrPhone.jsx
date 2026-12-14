@@ -19,7 +19,7 @@ import { supabase } from '../lib/supabase'
 import { useVoice } from '../lib/voice'
 import CallScreen from '../components/CallScreen'
 import Dialer from './Dialer'
-import CxCallPanel from '../components/CxCallPanel'
+import CxCallPanel, { PHONE_PAGE } from '../components/CxCallPanel'
 import ScreenRecording from '../components/ScreenRecording'
 
 const REASONS = ['Break', 'Lunch', 'Meeting', 'Training', 'Coaching', 'Other']
@@ -88,6 +88,8 @@ export default function CsrPhone({ accent = '#14302A' }) {
   // 12/9 (Becky, phone v2): the call is this page. body.csr-phone hides the floating phone button/popup
   // (Softphone) and the live call panel renders inline below instead of as a fixed column.
   useEffect(() => { document.body.classList.add('csr-phone'); return () => document.body.classList.remove('csr-phone') }, [])
+  // 12/14: on this page the live call panel sits in the page's own right column, so the floating copy stays hidden
+  useEffect(() => { PHONE_PAGE.on = true; return () => { PHONE_PAGE.on = false } }, [])
   const [booked, setBooked] = useState(0)
 
   const load = useCallback(async () => {

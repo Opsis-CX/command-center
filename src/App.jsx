@@ -82,7 +82,6 @@ import OpsisQAPortal from './portal-live/modules/OpsisQAPortal'
 // One-platform shell (Becky's merged mockup, 11/24): new Overview + client portal pages inside Command Center at /w/<page>
 import Overview from './modules/Overview'
 import WorkspacePage from './modules/WorkspacePage'
-import AgentPhone from './modules/AgentPhone'
 import WorkforcePage from './modules/WorkforcePage'
 import CcClients from './modules/CcClients'
 import SidebarMenuEditor from './modules/SidebarMenuEditor'
@@ -639,7 +638,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/" element={canSeeDashboard ? (oneMenu ? <Overview /> : <Dashboard />) : <Profile />} />
               {/* Schedule cleanup (12/1): with the one-platform menu these pages are tabs on Schedule. */}
               <Route path="/dashboard" element={oneMenu ? <Navigate to="/schedule?tab=staffing" replace /> : canSeeDashboard ? <Dashboard /> : <NoAccess />} />
-              <Route path="/my-phone" element={(usingNewPermissions() ? hasPerm('myphone.view') && (hasPerm('phone.anytime') || callAs.inQueue || callAs.onCampaign || !callAs.loaded) : true) ? <AgentPhone /> : <NoAccess />} />
+              {/* 12/14 (Becky): My phone mirrors the GarageCo portal's phone exactly (CsrPhone); the old AgentPhone page is kept in the repo for now */}
+              <Route path="/my-phone" element={(usingNewPermissions() ? hasPerm('myphone.view') && (hasPerm('phone.anytime') || callAs.inQueue || callAs.onCampaign || !callAs.loaded) : true) ? <CsrPhone accent="#021116" /> : <NoAccess />} />
               <Route path="/overview" element={canSeeDashboard ? <Overview /> : <NoAccess />} />
               <Route path="/w/:view" element={(usingNewPermissions() || isPortalStaff(isAdmin, appRole)) ? <WorkspacePage /> : <NoAccess />} />
               <Route path="/calendar" element={<Calendar />} />
