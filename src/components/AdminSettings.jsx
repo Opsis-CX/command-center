@@ -29,6 +29,7 @@ export const ADMIN_NAV = [
     // 12/14 (Brittney): Dashboard sub-dropdown.
     { to: '/dashboard-settings', key: 'settings.dashboard', label: 'Dashboard', sub: 'Dashboard', perm: '__admin', edit: ['admin.dashboard_settings'] },
     { to: '/client-dashboard/setup', tab: '/w/overview', key: 'client_dash.setup', label: 'Client dashboard', sub: 'Dashboard', perm: '__admin' },
+    { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', sub: 'Dashboard', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
     // 12/14 (Brittney): a "Schedule" sub-dropdown holds the three schedule pages; Alerts is now called Notifications.
     { to: '/alerts', key: 'settings.alerts', label: 'Notifications', sub: 'Schedule', perm: '__admin', edit: ['alerts.nudges', 'alerts.open', 'alerts.audience'] },
     { to: '/schedule-settings', key: 'settings.schedule_settings', label: 'Schedule settings', sub: 'Schedule', perm: '__admin', edit: ['schedule.settings_edit', 'schedule.views_manage', 'schedule.views_access'] },
@@ -90,14 +91,14 @@ export const ADMIN_NAV = [
     // 12/14 (Brittney): Reporting sub-dropdown.
     { to: '/reporting/setup', tab: '/reporting', key: 'reporting.setup', label: 'Reporting hub', sub: 'Reporting', perm: '__admin', edit: ['reporting.setup_edit'] },
     { to: '/reporting/hourly/setup', tab: '/reporting/hourly', key: 'hourly.setup', label: 'Hourly', sub: 'Reporting', perm: '__admin', edit: ['hourly.setup_edit'] },
-    { to: '/social/setup', tab: '/social', key: 'social.setup', label: 'Social (Business)', perm: '__admin', edit: ['social.setup_edit'] },
+    // 12/14 (Brittney): Marketing sub-dropdown.
+    { to: '/social/setup', tab: '/social', key: 'social.setup', label: 'Social', sub: 'Marketing', perm: '__admin', edit: ['social.setup_edit'] },
     // 12/14 (Brittney): Project Management sub-dropdown.
     { to: '/task-areas/setup', key: 'taskareas.setup', label: 'Task areas', sub: 'Project Management', perm: '__admin', edit: ['taskareas.setup_edit'] },
     { to: '/task-hours/setup', key: 'taskcap.setup', label: 'Task hours cap', sub: 'Project Management', perm: '__admin', edit: ['taskcap.setup_edit', 'taskcap.approve'] },
     { to: '/profiles/setup', key: 'profile.setup', label: 'Profiles', perm: '__admin', edit: ['profile.setup_sections', 'profile.setup_fields', 'profile.setup_gtky', 'profile.setup_checklist', 'profile.setup_directory', 'profile.setup_availability'] },
     { to: '/meetings/setup', tab: '/meetings', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
     // 12/8: Clients moved to the profile menu (its own item)
-    { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
     // 12/14 (Brittney): Automations sub-dropdown.
     { to: '/guide/setup', key: 'guide.setup', label: 'Turri guide (first-login tour)', sub: 'Automations', perm: '__admin', edit: ['guide.setup_edit', 'guide.setup_progress'] },
     { to: '/turri', key: 'settings.turri', label: 'Turri (assistant + service account)', sub: 'Automations', perm: '__admin', edit: ['settings.turri_edit', 'turri.scheduled_posts'] },
