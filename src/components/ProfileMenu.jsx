@@ -9,7 +9,8 @@ import { useWorkspace } from '../lib/workspace'
 import { formatRole } from './Sidebar'
 import ChangePassword from './ChangePassword'
 import { useAdminNav } from './AdminSettings'
-import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
+import { canAny, hasPerm, usingNewPermissions, isAccessOwner } from '../lib/permissions'
+import { AssistantCard } from '../modules/OwnerSettings'
 import { getTheme, setTheme, nextTheme, themeLabel } from '../lib/theme'
 import { useLocation } from 'react-router-dom'
 import { UsersIcon } from './HeaderIcons'
@@ -54,6 +55,16 @@ export default function ProfileMenu() {
   // Workspace (11/27, Brittney): replaces "Portals". Pick a company to switch Command Center over to it,
   // or ⤢ to open that client's portal in a pop-up. No new tabs.
   const ws = useWorkspace()
+  // Owner settings (12/14): owners see their Opsis Assistant in this menu; loaded when the menu opens.
+  const owner = isAccessOwner()
+  const acctWs = ws.id
+  const [acct, setAcct] = useState(null)
+  useEffect(() => {
+    if (!open || !owner || !acctWs) return
+    let on = true
+    supabase.rpc('owner_account_get', { p_client: acctWs }).then(({ data }) => { if (on) setAcct(data || {}) })
+    return () => { on = false }
+  }, [open, owner, acctWs])
   const holidayPick = useHolidayPicker()
   const adminNav = useAdminNav()   // Admin settings (11/27): shown when there's at least one setup page this person can open
   // Turri settings (12/3, Brittney): her own item, since she's for all of Command Center. Same access as the /turri settings page.
@@ -278,6 +289,15 @@ export default function ProfileMenu() {
           {adminNav.length > 0 && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/admin')}><AdminIcon /> <span className="hd-mi-label">Admin settings</span></button>}
           {/* 12/14 (Brittney): Turri settings removed from this menu — it's in Admin settings › Configuration › Automations › Turri. */}
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/help')}><HelpIcon /> <span className="hd-mi-label">Help &amp; Support</span></button>
+          {/* 12/14 (Brittney): Owner settings, its own section — owners only. Shows their Opsis Assistant too. */}
+          {owner && (<>
+            <div className="hd-sep" />
+            <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/owner-settings')}><span aria-hidden="true" style={{ width: 18, display: 'inline-block', textAlign: 'center' }}>👑</span> <span className="hd-mi-label">Owner settings</span></button>
+            <div style={{ padding: '6px 14px 8px', fontSize: 12.5 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--ink-soft)', marginBottom: 6 }}>Your Opsis Assistant</div>
+              {acct === null ? <span style={{ color: 'var(--ink-soft)' }}>Loading…</span> : <AssistantCard a={acct?.assistant} compact />}
+            </div>
+          </>)}
           <div className="hd-sep" />
           <button type="button" role="menuitem" className="hd-mi" onClick={() => { close(); signOut() }}><LogoutIcon /> <span className="hd-mi-label">Log out</span></button>
         </div>
