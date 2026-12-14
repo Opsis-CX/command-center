@@ -46,7 +46,10 @@ export const ADMIN_NAV = [
     { to: '/phone-stats/setup', tab: '/w/phone', key: 'phone_stats.setup', label: 'Phone stats', sub: 'Telephony', perm: '__admin', edit: ['phone_stats.setup_edit'] },
     { to: '/callbacks/setup', tab: '/w/callbacks', key: 'callbacks.setup', label: 'Callbacks', sub: 'Telephony', perm: '__admin', edit: ['callbacks.setup_edit'] },
     { to: '/w/phonesetup', key: 'settings.phone_setup', label: 'Phone setup', sub: 'Telephony', perm: '__portal', ws: true, edit: ['portal.phone_edit'] },
-    { to: '/chat/setup', tab: '/chat', key: 'chat.setup', label: 'Chat', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
+    // 12/14 (Brittney): Chat & Channels sub-dropdown.
+    { to: '/chat/setup', tab: '/chat', key: 'chat.setup', label: 'Chat', sub: 'Chat & Channels', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
+    { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', sub: 'Chat & Channels', perm: '__admin', edit: ['chat.support_manage'] },
+    { to: '/chat-words', key: 'settings.chat_words', label: 'Chat word rules', sub: 'Chat & Channels', perm: '__admin', edit: ['chat.words_manage'] }, // words that don't post in channels (Becky 12/9)
     { to: '/help/setup', tab: '/help', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
     // 12/14 (Brittney): Coaching & Training sub-dropdown, same pages as the sidebar's Coaching & Training group.
     { to: '/coaching/setup', tab: '/coaching', key: 'coaching.setup', label: 'Coaching', sub: 'Coaching & Training', perm: '__admin', edit: ['coaching.setup_edit'] },
@@ -89,8 +92,6 @@ export const ADMIN_NAV = [
     { to: '/task-hours/setup', key: 'taskcap.setup', label: 'Task hours cap', sub: 'Project Management', perm: '__admin', edit: ['taskcap.setup_edit', 'taskcap.approve'] },
     { to: '/profiles/setup', key: 'profile.setup', label: 'Profiles', perm: '__admin', edit: ['profile.setup_sections', 'profile.setup_fields', 'profile.setup_gtky', 'profile.setup_checklist', 'profile.setup_directory', 'profile.setup_availability'] },
     { to: '/meetings/setup', tab: '/meetings', key: 'meetings.setup', label: 'Meetings', perm: '__admin', edit: ['meetings.setup_notetaker', 'meetings.setup_accounts', 'meetings.setup_adding', 'meetings.setup_ai', 'meetings.setup_sharing'] },
-    { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', perm: '__admin', edit: ['chat.support_manage'] },
-    { to: '/chat-words', key: 'settings.chat_words', label: 'Chat word rules', perm: '__admin', edit: ['chat.words_manage'] }, // words that don't post in channels (Becky 12/9)
     // 12/8: Clients moved to the profile menu (its own item)
     { to: '/cc-clients', key: 'settings.cc_clients', label: 'Contact center clients', perm: 'clients.view_only', edit: ['settings.cc_clients_edit'] },
     { to: '/account-automations/setup', key: 'accounts.setup', label: 'Inactive & banned (automations)', perm: '__admin', edit: ['accounts.setup_edit', 'accounts.setup_history'] },
