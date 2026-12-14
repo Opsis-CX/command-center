@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useIsDark } from '../lib/branding'
 
 // Branded login per subdomain (2026-09-27). garageco.opsiscx.com shows GarageCo's logo;
 // every other host (app.opsiscx.com, previews) keeps the Opsis Command Center logo.
@@ -26,7 +27,10 @@ export default function Login({ brandOverride = null }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
-  const brand = brandOverride || loginBrand()
+  const isDark = useIsDark()
+  const brand0 = brandOverride || loginBrand()
+  // 12/14 (ADM-06): the Opsis logo's "Command Center" lettering is near-black, so on the dark login card use the white-lettering copy.
+  const brand = brand0.src === '/opsis-command-center.png' && isDark ? { ...brand0, src: '/opsis-command-center-dark.png' } : brand0
 
   async function submit(e) {
     e.preventDefault()
