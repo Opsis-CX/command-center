@@ -460,6 +460,7 @@ function OutboundWork({ me, embedded = false }) {
         <div style={NC.why}>{campaign?.name || 'Call back'}{contact.attempts ? ` · try ${(contact.attempts || 0) + 1}` : ''}</div>
         <h1 style={{ margin: '12px 0 0', fontSize: 34, lineHeight: 1.15 }}>{contact.contact_name || 'Customer'}</h1>
         <div style={{ fontSize: 18, marginTop: 6, color: 'light-dark(#56605B, #b3c1c7)' }}>{campaign?.brand || ''}{contact.location ? ` · ${contact.location}` : ''}{contact.customer_local_time ? ` · their time ${contact.customer_local_time}` : ''}</div>
+        {contact.best && <BestWhy best={contact.best} big />}
         {mctx.reason && <div style={{ fontSize: 16, marginTop: 14 }}>{mctx.reason}</div>}
         <div style={{ marginTop: 24, fontSize: 22, fontWeight: 800, color: 'light-dark(#14302A, #9fd6bd)' }}>{countdown > 0 ? `Dialing in ${countdown}…` : 'Dialing…'}</div>
         <div style={{ height: 6, background: 'light-dark(#EEEAE2, #2a3439)', borderRadius: 99, margin: '10px auto 0', maxWidth: 360 }}><div style={{ width: `${pct}%`, height: 6, background: '#2F7D5B', borderRadius: 99, transition: 'width 1s linear' }} /></div>
@@ -486,6 +487,7 @@ function OutboundWork({ me, embedded = false }) {
         <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: contact.voicemail === 'none' ? '#F3F4F6' : '#FEF3C7', color: contact.voicemail === 'none' ? '#374151' : '#92400E' }}>
           {contact.voicemail === 'leave' ? 'Leave a voicemail' : contact.voicemail === 'final' ? 'Leave the final voicemail' : 'No voicemail — hang up'}</span>
       </div>}
+      {contact.best && <BestWhy best={contact.best} />}
       {contact.last_disposition && <div style={{ ...S.small, marginTop: 2 }}>Last result: {(campaign?.dispositions || []).find(x => x.code === contact.last_disposition)?.label || contact.last_disposition}</div>}
       <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
         {['preview', 'countdown'].includes(phase) && (
@@ -548,4 +550,21 @@ const S = {
   callBtn: { padding: '0 18px', minHeight: 44, borderRadius: 10, border: 'none', background: '#1F9D63', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' },
   small: { fontSize: 12.5, opacity: 0.7 },
   error: { marginBottom: 12, padding: '10px 12px', background: 'rgba(220,38,38,0.1)', border: '1px solid rgba(220,38,38,0.35)', color: '#b91c1c', borderRadius: 10, fontSize: 13.5 },
+}
+
+// 12/14 (Rob's #22, next-best-contact): why this contact was picked + call or text. Score comes from csr_dialer_next
+// (contact.best); no AI model, just the campaign's own history. Text = do it in SalesMsg (no SMS from here).
+function BestWhy({ best, big }) {
+  if (!best) return null
+  const text = best.channel === 'text'
+  return (
+    <div style={{ marginTop: big ? 14 : 8, textAlign: big ? 'center' : 'left' }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: big ? 'center' : 'flex-start', alignItems: 'center' }}>
+        <span title="Priority: lead age, job value, tries so far and answer rates by hour" style={{ fontSize: 12, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: 'light-dark(#D7F2E3, #16352a)', color: 'light-dark(#14532D, #8fdcae)' }}>Priority {best.score}</span>
+        {(best.reasons || []).map(r => <span key={r} style={{ fontSize: 12, padding: '3px 9px', borderRadius: 999, background: 'light-dark(#E1F3FA, #0f2a33)', color: 'light-dark(#05465A, #9fd3e4)' }}>{r}</span>)}
+      </div>
+      {text && <div style={{ marginTop: 8, fontSize: 13.5, padding: '8px 12px', borderRadius: 10, background: 'light-dark(#FFF6E5, #362a12)', color: 'light-dark(#7a4b00, #f0c27a)', display: 'inline-block' }}>
+        💬 <b>Best way: text them in SalesMsg</b>, then call again {String(best.best_time || 'tomorrow').toLowerCase()}.</div>}
+    </div>
+  )
 }

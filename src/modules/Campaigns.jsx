@@ -223,6 +223,8 @@ function SettingsTab({ campaign, clients, onSaved }) {
       progressive_delay_sec: f.progressive_delay_sec === '' || f.progressive_delay_sec == null ? 3 : Math.max(0, Math.min(30, Number(f.progressive_delay_sec) || 0)), record_calls: !!f.record_calls, script: f.script || null,
       scheduling_mode: f.scheduling_mode || 'smart',
       scheduling: {
+        ...(f.scheduling || {}),
+        order: f.scheduling?.order === 'oldest' ? 'oldest' : 'smart',
         quick_retry_minutes: Number(f.scheduling?.quick_retry_minutes) || 10,
         second_gap_minutes: Number(f.scheduling?.second_gap_minutes) || 120,
         max_per_day_first: Number(f.scheduling?.max_per_day_first) || 3,
@@ -277,6 +279,11 @@ function SettingsTab({ campaign, clients, onSaved }) {
         <Field label="When to call back" hint="Smart: Command Center picks the next attempt from answer-rate history. Fixed: a set list of waits.">
           <select value={f.scheduling_mode} onChange={e => set('scheduling_mode', e.target.value)} style={S.input}>
             <option value="smart">Smart (recommended)</option><option value="fixed">Fixed waits</option>
+          </select>
+        </Field>
+        <Field label="Call order" hint="Smart: newest and highest-value leads first, using this campaign's answer rates by hour. Oldest first: the order they came in.">
+          <select value={f.scheduling?.order === 'oldest' ? 'oldest' : 'smart'} onChange={e => set('scheduling', { ...(f.scheduling || {}), order: e.target.value })} style={S.input}>
+            <option value="smart">Smart order (recommended)</option><option value="oldest">Oldest first</option>
           </select>
         </Field>
         {f.scheduling_mode === 'fixed' && (
@@ -450,6 +457,43 @@ function AgentsTab({ campaign }) {
 }
 
 // ---------------- QUEUE ----------------
+// 12/14 (Rob's #22): who the dialer will call next and why. Managers only (dialer_queue_ranked checks).
+function NextUp({ campaign }) {
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState('')
+  const [open, setOpen] = useState(true)
+  async function load() {
+    const { data, error } = await supabase.rpc('dialer_queue_ranked', { p_campaign: campaign.id, p_limit: 25 })
+    if (error) { setErr(error.message); setRows([]); return }
+    setErr(''); setRows(Array.isArray(data) ? data : [])
+  }
+  useEffect(() => { load() }, [campaign.id])
+  const oldest = campaign.scheduling?.order === 'oldest'
+  return (
+    <div style={{ border: '1px solid rgba(100,116,139,0.25)', borderRadius: 12, padding: 12, marginBottom: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div><b>Who gets called next</b> <span style={S.small}>{oldest ? 'Oldest first (Smart order is off in Settings)' : 'Smart order: priority score, best first'}</span></div>
+        <div style={{ display: 'flex', gap: 6 }}><button style={S.btn} onClick={load}>Refresh</button><button style={S.btn} onClick={() => setOpen(o => !o)}>{open ? 'Hide' : 'Show'}</button></div>
+      </div>
+      {open && (err ? <div style={{ ...S.error, marginTop: 10 }}>{err}</div>
+        : rows === null ? <div style={S.muted}>Loading…</div>
+        : rows.length === 0 ? <div style={S.muted}>Nobody is due to be called right now.</div>
+        : <div style={{ overflowX: 'auto', marginTop: 8 }}><table style={S.table}>
+            <thead><tr>{['#', 'Customer', 'Priority', 'Why', 'Best time', 'Best way'].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map(r => { const b = r.best || {}; return (
+              <tr key={r.n + (r.last4 || '') + r.name}>
+                <td style={S.td}>{r.n}</td>
+                <td style={S.td}><div style={{ fontWeight: 600 }}>{r.name || 'Unknown'}{r.last4 ? <span style={S.small}> ··{r.last4}</span> : null}</div>{r.reason && <div style={S.small}>{r.reason}</div>}</td>
+                <td style={S.td}><b>{b.score ?? '—'}</b></td>
+                <td style={S.td}>{(b.reasons || []).join(' · ') || '—'}</td>
+                <td style={S.td}>{b.best_time || (r.due ? fmt(r.due) : 'Now')}</td>
+                <td style={S.td}>{b.channel === 'text' ? 'Text in SalesMsg' : 'Call'}</td>
+              </tr>) })}</tbody>
+          </table></div>)}
+    </div>
+  )
+}
+
 function QueueTab({ campaign }) {
   const [rows, setRows] = useState(null)
   const [filter, setFilter] = useState('open')
@@ -491,6 +535,7 @@ function QueueTab({ campaign }) {
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
+      <NextUp campaign={campaign} />
       <div className="card" style={{ display: 'grid', gap: 10 }}>
         <div style={{ fontWeight: 700 }}>Add contacts</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
