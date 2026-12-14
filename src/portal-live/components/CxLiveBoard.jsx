@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useVoice } from '../lib/voice'
 import { cxControl, startMonitor } from '../lib/cx'
+import LiveCallPopout, { MoodChip } from './LiveCallPopout'
 
 const G = '#14302A'
 const GT = 'light-dark(#14302A, #9fd6bd)'  // brand green for text/lines: lighter in dark mode
@@ -40,6 +41,7 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
   const [alerts, setAlerts] = useState([])
   const [links, setLinks] = useState(null)
   const [mon, setMon] = useState(null)      // { id, mode, call }
+  const [openId, setOpenId] = useState(null) // live call shown in the pop-out (12/14, Supervisor only)
   const [err, setErr] = useState('')
   const [showLinks, setShowLinks] = useState(false)
   const [impact, setImpact] = useState(null)   // 11/25 live assist proof: followed vs not
@@ -177,19 +179,19 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
         <div style={S.card}>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead><tr>{['Caller', 'CSR', 'Status', 'Time', 'Mood', 'Last thing said', ''].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Caller', 'CSR', 'Status', 'Time', 'Mood', 'Last thing the customer said', ''].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
               <tbody>
                 {calls.map(c => {
                   const on = mon?.id === c.id
                   return (
                     <tr key={c.id} style={{ background: c.needs_help ? 'light-dark(#fff7ed, #392813)' : c.at_risk ? 'light-dark(#fef2f2, #391313)' : on ? 'light-dark(#f0fdf4, #13391f)' : 'transparent' }}>
-                      <td style={S.td}><b>{c.customer}</b><div style={S.mut}>{[c.direction === 'in' ? 'Inbound' : 'Outbound', c.location, c.queue].filter(Boolean).join(' · ')}</div></td>
+                      <td style={S.td}>{controls && c.status !== 'queued' ? <button onClick={() => setOpenId(c.id)} title="Open this call" style={S.link}>{c.customer}</button> : <b>{c.customer}</b>}<div style={S.mut}>{[c.direction === 'in' ? 'Inbound' : 'Outbound', c.location, c.queue].filter(Boolean).join(' · ')}</div></td>
                       <td style={S.td}>{c.agent || '—'}{c.needs_help && <div style={{ color: 'light-dark(#b45309, #e07524)', fontWeight: 700, fontSize: 12 }}>✋ asked for help</div>}
                         {c.at_risk && <div style={{ color: 'light-dark(#b91c1c, #e86464)', fontWeight: 700, fontSize: 12 }} title={c.at_risk.reason || ''}>⚠ {c.at_risk.label || 'At risk'}</div>}</td>
                       <td style={S.td}>{c.status === 'queued' ? 'Waiting' : c.on_hold ? 'On hold' : c.status === 'connected' ? 'Talking' : c.status}{c.recording_paused ? ' · ⏸ rec' : ''}</td>
                       <td style={S.td}>{mmss(c.wait_secs)}</td>
-                      <td style={S.td}>{c.sentiment == null ? '—' : c.sentiment >= 0.3 ? '🙂' : c.sentiment <= -0.3 ? '🙁' : '😐'}</td>
-                      <td style={{ ...S.td, maxWidth: 280, color: 'light-dark(#475569, #b3c1c7)' }}>{c.alert ? <span style={{ color: 'light-dark(#9a3412, #e56f48)' }}>⚠ {c.alert}</span> : c.last_line || '—'}</td>
+                      <td style={S.td}>{controls ? <MoodChip mood={c.mood} trend={c.trend} /> : c.sentiment == null ? '—' : c.sentiment >= 0.3 ? '🙂' : c.sentiment <= -0.3 ? '🙁' : '😐'}</td>
+                      <td style={{ ...S.td, maxWidth: 280, color: 'light-dark(#475569, #b3c1c7)' }}>{c.alert ? <span style={{ color: 'light-dark(#9a3412, #e56f48)' }}>⚠ {c.alert}</span> : (c.last_customer ? `Customer: ${c.last_customer}` : c.last_line) || '—'}</td>
                       <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
                         {controls && c.status !== 'queued' && (['listen', 'whisper', 'barge']).map(md => (
                           <button key={md} onClick={() => join(c.id, md, c.customer)} style={{ ...S.small, marginRight: 4, ...(on && mon.mode === md ? { background: G, color: '#fff', borderColor: G } : {}) }}>
@@ -206,6 +208,11 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
           </div>
           {controls && <div style={{ ...S.mut, marginTop: 6 }}>Listen: you hear the call, nobody hears you. Whisper: only the CSR hears you. Barge: everyone hears you. Stop leaves the call. Every join is logged.</div>}
         </div>
+      )}
+
+      {openId && calls.some(c => c.id === openId) && (
+        <LiveCallPopout call={calls.find(c => c.id === openId)} clientId={clientId} modes={['listen', 'whisper', 'barge']} canMonitor={controls}
+          monitoring={mon} onJoin={join} onLeave={leave} onClose={() => setOpenId(null)} />
       )}
 
       {controls && showLinks && (
@@ -245,5 +252,6 @@ const S = {
   btn: { padding: '6px 12px', fontSize: 12.5, fontWeight: 700, borderRadius: 8, border: '1px solid light-dark(#cbd5e1, #3a464c)', background: 'light-dark(#fff, #161d21)', cursor: 'pointer', color: 'light-dark(#0f172a, #e8eef0)' },
   small: { padding: '4px 9px', fontSize: 12, fontWeight: 700, borderRadius: 8, border: '1px solid light-dark(#cbd5e1, #3a464c)', background: 'light-dark(#fff, #161d21)', cursor: 'pointer', color: 'light-dark(#0f172a, #e8eef0)', display: 'inline-block' },
   th: { textAlign: 'left', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: 'light-dark(#64748b, #9fb4bb)', padding: '6px 8px', borderBottom: '1px solid light-dark(#e2e8f0, #2a3439)' },
+  link: { background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 800, color: 'light-dark(#006E86, #7dd3e6)', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' },
   td: { padding: '8px', borderBottom: '1px solid light-dark(#f1f5f9, #2a3439)', verticalAlign: 'top' },
 }
