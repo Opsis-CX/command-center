@@ -19,11 +19,9 @@ import { useHiddenTabs } from '../lib/hiddenTabs'
 // which Opsis uses for itself too (Brittney 11/27).
 export const ADMIN_NAV = [
   // 12/14 (Brittney): Sidebar menu is its own item, not under Configuration. single = a plain link, no dropdown.
-  { group: 'Sidebar menu', single: true, items: [
+  // 12/14 (Brittney): Tools on/off renamed Tools & plans; it sits under Sidebar menu for now (she'll revisit).
+  { group: 'Sidebar menu', items: [
     { to: '/sidebar-menu', key: 'settings.sidebar', label: 'Sidebar menu', perm: '__admin' },
-  ] },
-  // 12/14 (Brittney): Tools on/off renamed Tools & plans and made its own item (turning tabs off lives only here).
-  { group: 'Tools & plans', single: true, items: [
     { to: '/tools', key: 'settings.tools', label: 'Tools & plans', perm: '__admin' },
   ] },
   { group: 'Configuration', items: [
