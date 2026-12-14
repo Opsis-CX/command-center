@@ -14,13 +14,15 @@ import { taskClientChoices } from '../lib/clientChoices'
 // ============================================================
 
 export default function ProjectDashboard({ onOpenTask, onEditTask, onAddTask }) {
-  const { myVisibleTasks, projects, clients, profiles, taskAssignees, tasks, setTasks, timeEntries, logActivity, refresh } = useProjectsData()
+  const { myVisibleTasks, projects, clients, profiles, taskAssignees, tasks, setTasks, timeEntries, logActivity, refresh, areas = [] } = useProjectsData()
   const [mode, setMode] = useState('grouped')            // 'grouped' | 'table'
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState([])    // empty = all
   const [priority, setPriority] = useState('')
   const [assignee, setAssignee] = useState('')
   const [client, setClient] = useState('')
+  const [project, setProject] = useState('')   // 12/14 (TASK-04): filter by project and area too
+  const [area, setArea] = useState('')
   const [collapsed, setCollapsed] = useState({})
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false)
   const statusRef = useRef(null)
@@ -36,6 +38,16 @@ export default function ProjectDashboard({ onOpenTask, onEditTask, onAddTask }) 
   }, [statusDropdownOpen])
 
   const visible = myVisibleTasks()
+  // Project / area choices: only ones that have tasks this person can see (and, with a client picked, that client's).
+  const projectChoices = useMemo(() => {
+    const ids = new Set(); visible.forEach(t => { if (!client || t.client_id === client) { if (t.project_id) ids.add(t.project_id); if (t.client_project_id) ids.add(t.client_project_id) } })
+    if (project) ids.add(project)
+    return (projects || []).filter(p => ids.has(p.id)).sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+  }, [visible, projects, client, project])
+  const areaChoices = useMemo(() => {
+    const ids = new Set(visible.map(t => t.area_id).filter(Boolean)); if (area) ids.add(area)
+    return areas.filter(a => ids.has(a.id))
+  }, [visible, areas, area])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase()
@@ -44,13 +56,15 @@ export default function ProjectDashboard({ onOpenTask, onEditTask, onAddTask }) 
       if (statusFilter.length && !statusFilter.includes(t.status)) return false
       if (priority && t.priority !== priority) return false
       if (client && t.client_id !== client) return false
+      if (project && t.project_id !== project && t.client_project_id !== project) return false
+      if (area && t.area_id !== area) return false
       if (assignee) {
         const ids = taskAssignees.filter(a => a.task_id === t.id).map(a => a.profile_id)
         if (!ids.includes(assignee)) return false
       }
       return true
     })
-  }, [visible, search, statusFilter, priority, assignee, client, taskAssignees])
+  }, [visible, search, statusFilter, priority, assignee, client, project, area, taskAssignees])
 
   // stats
   const now = new Date(); now.setHours(0, 0, 0, 0)
@@ -135,6 +149,19 @@ export default function ProjectDashboard({ onOpenTask, onEditTask, onAddTask }) 
           <option value="">All clients</option>
           {taskClientChoices(clients, client, new Set((tasks || []).map(t => t.client_id))).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+        <select value={project} onChange={e => setProject(e.target.value)} style={selStyle} aria-label="Project">
+          <option value="">All projects</option>
+          {projectChoices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        {areaChoices.length > 0 && (
+          <select value={area} onChange={e => setArea(e.target.value)} style={selStyle} aria-label="Area">
+            <option value="">All areas</option>
+            {areaChoices.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        )}
+        {(search || statusFilter.length || priority || assignee || client || project || area) ? (
+          <button className="btn btn-ghost" onClick={() => { setSearch(''); setStatusFilter([]); setPriority(''); setAssignee(''); setClient(''); setProject(''); setArea('') }}>Clear filters</button>
+        ) : null}
         {onAddTask && (
           <button onClick={() => onAddTask()} className="btn btn-primary" style={{ marginLeft: 'auto' }}>+ Add task</button>
         )}
