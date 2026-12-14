@@ -3203,7 +3203,9 @@ export function mountOpsisQA(ROOT, cfg) {
       if (PR.pendingView) { var pv0 = PR.pendingView; PR.pendingView = null; prView(pv0); }
       return;
     }
-    w.innerHTML = intro + (prOn('show', 'scenarios') ? libHead + cards : '') + (prOn('show', 'history') ? htbl : '');
+    // 12/14 (QA-07): a workspace with no scenarios (Opsis CX inside Command Center) said nothing; point to the client that has them.
+    var noSc = !(d.scenarios || []).length ? '<div class="oq-card"><h2 class="ttl" style="margin:0">No practice scenarios here yet</h2><p class="sub" style="margin:4px 0 10px">Practice calls are set up for GarageCo. Open GarageCo’s practice calls to take one.</p><a class="sel btnd" style="display:inline-block;text-decoration:none" href="/opsis-qa?client=c7c50cda-92a6-4665-baa3-3e207f853326#v=practice" target="_blank" rel="noopener">Open GarageCo practice calls ↗</a></div>' : '';
+    w.innerHTML = intro + (prOn('show', 'scenarios') ? (noSc || (libHead + cards)) : '') + (prOn('show', 'history') ? htbl : '');
     var bs = $('prbrand'); if (bs) bs.addEventListener('change', function () { PR.brand = bs.value; try { localStorage.setItem('oqa_pr_brand', bs.value); } catch (x) { } drawPractice(); });
     if (PR.pendingView) { var pv = PR.pendingView; PR.pendingView = null; prView(pv); }
   }
