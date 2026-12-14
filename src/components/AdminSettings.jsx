@@ -84,11 +84,12 @@ export const ADMIN_NAV = [
     // 12/14 (Brittney): Business sub-dropdown.
     { to: '/finance/setup', tab: '/finance', key: 'finance.setup', label: 'Finance', sub: 'Business', perm: '__admin', edit: ['finance.setup_edit'] },
     { to: '/submit-purchase/setup', tab: '/submit-purchase', key: 'purchase.setup', label: 'Submit a purchase', sub: 'Business', perm: '__admin', edit: ['purchase.setup_edit'] },
-    { to: '/hiring/setup', tab: '/hiring', key: 'hiring.setup', label: 'Hiring (Business)', perm: '__admin', edit: ['hiring.setup_edit'] },
+    // 12/14 (Brittney): Pipelines sub-dropdown.
+    { to: '/sales-setup', tab: '/sales', key: 'sales.setup', label: 'Sales', sub: 'Pipelines', perm: '__admin', edit: ['sales.setup_edit'] },
+    { to: '/hiring/setup', tab: '/hiring', key: 'hiring.setup', label: 'Hiring', sub: 'Pipelines', perm: '__admin', edit: ['hiring.setup_edit'] },
     // 12/14 (Brittney): Reporting sub-dropdown.
     { to: '/reporting/setup', tab: '/reporting', key: 'reporting.setup', label: 'Reporting hub', sub: 'Reporting', perm: '__admin', edit: ['reporting.setup_edit'] },
     { to: '/reporting/hourly/setup', tab: '/reporting/hourly', key: 'hourly.setup', label: 'Hourly', sub: 'Reporting', perm: '__admin', edit: ['hourly.setup_edit'] },
-    { to: '/sales-setup', tab: '/sales', key: 'sales.setup', label: 'Sales (Business)', perm: '__admin', edit: ['sales.setup_edit'] },
     { to: '/social/setup', tab: '/social', key: 'social.setup', label: 'Social (Business)', perm: '__admin', edit: ['social.setup_edit'] },
     // 12/14 (Brittney): Project Management sub-dropdown.
     { to: '/task-areas/setup', key: 'taskareas.setup', label: 'Task areas', sub: 'Project Management', perm: '__admin', edit: ['taskareas.setup_edit'] },
