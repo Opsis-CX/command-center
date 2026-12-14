@@ -550,15 +550,30 @@ const S = {
 }
 
 // Screen recording (Becky 12/14, Rob's requirements 86 + 94): off until an admin turns it on.
+// Billing (12/14): per user per month, only users recorded that month. Opsis staff set the price; clients see it.
 function ScreenRecSetting({ args, can, flash, onErr }) {
   const [d, setD] = useState(null)
   const [days, setDays] = useState(30)
-  useEffect(() => { supabase.rpc('screen_rec_settings_get', args({})).then(({ data, error }) => { if (error) onErr(error.message); else { setD(data); setDays(data?.keep_days || 30) } }) }, [args, onErr])
+  const [use, setUse] = useState([])
+  const [price, setPrice] = useState('')
+  const [list, setList] = useState('')
+  const load = useCallback(() => {
+    supabase.rpc('screen_rec_settings_get', args({})).then(({ data, error }) => { if (error) onErr(error.message); else { setD(data); setDays(data?.keep_days || 30); setPrice(String(data?.price_per_user ?? 15)); setList(String(data?.list_price ?? 15)) } })
+    supabase.rpc('screen_rec_usage', args({ p_months: 3 })).then(({ data }) => setUse(data || []))
+  }, [args, onErr])
+  useEffect(() => { load() }, [load])
   async function save(enabled, keep) {
     const { data, error } = await supabase.rpc('screen_rec_settings_set', args({ p_enabled: enabled, p_keep_days: keep }))
     if (error) { onErr(error.message); return } setD(data); flash('Saved.')
   }
+  async function savePrice() {
+    const { error } = await supabase.rpc('screen_rec_price_set', { p_client: d.client_id, p_price: Number(price), p_list: Number(list) })
+    if (error) { onErr(error.message); return } flash('Price saved.'); load()
+  }
   if (!d || d.no_client) return null
+  const money = n => `$${Number(n || 0).toFixed(2).replace(/\.00$/, '')}`
+  const mon = m => new Date(`${m}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  const deal = Number(d.price_per_user) < Number(d.list_price)
   return (
     <div style={S.card}>
       <div style={S.h3}>Screen recording</div>
@@ -573,6 +588,26 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
           </select>
         </label>
       </div>
+      <div style={{ marginTop: 12, fontSize: 13.5 }}>
+        <b>Price:</b> {money(d.price_per_user)} per user per month{deal && <> <span style={{ textDecoration: 'line-through', color: 'light-dark(#64748b, #9fb4bb)' }}>{money(d.list_price)}</span> <span style={{ fontWeight: 700, color: 'light-dark(#14532D, #8fdcae)' }}>founders rate</span></>}
+        <div style={S.mut}>You only pay for users who were recorded at least once that month.</div>
+      </div>
+      {use.length > 0 && (
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginTop: 8 }}>
+          <thead><tr>{['Month', 'Users recorded', 'Recordings', 'Amount'].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+          <tbody>{use.map(u => (
+            <tr key={u.month}><td style={S.td}>{mon(u.month)}{u.partial ? ' (so far)' : ''}</td><td style={S.td}>{u.users}</td><td style={S.td}>{u.recordings}</td><td style={S.td}>{money(u.amount)}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+      {d.can_price && (
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 13 }}>
+          <span style={S.mut}>Opsis CX staff only:</span>
+          <label>Price $<input value={price} onChange={e => setPrice(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
+          <label>List $<input value={list} onChange={e => setList(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
+          <button onClick={savePrice} style={{ padding: '4px 10px', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>Save price</button>
+        </div>
+      )}
     </div>
   )
 }
