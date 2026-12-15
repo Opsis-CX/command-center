@@ -92,6 +92,7 @@ function InboundWork({ call, me }) {
   const [saving, setSaving] = useState(false)
   const [saveErr, setSaveErr] = useState('')
   const [talk, setTalk] = useState(0)
+  const [pauseAfter, setPauseAfter] = useState(false)   // 12/15 (Becky): go Not ready before the disposition is saved
 
   useEffect(() => {
     if (!call.id) return
@@ -160,7 +161,7 @@ function InboundWork({ call, me }) {
     ])
     setSaving(false)
     if (error) { setSaveErr(error.message); return }
-    voice.clearInbound()
+    if (pauseAfter) { await voice.setStatus('not_ready', 'Break'); voice.clearInbound() } else voice.clearInbound()
   }
 
   const live = voice.busy
@@ -225,7 +226,8 @@ function InboundWork({ call, me }) {
       dispositions={ctx?.dispositions || []}
       canSave={!live} saveHint="pick now, save after you hang up"
       onSave={save} saving={saving} error={saveErr}
-      saveLabel={voice.agent.state === 'not_ready' ? 'Save' : 'Save & go Ready'}
+      saveLabel={pauseAfter ? 'Save & go Not ready' : voice.agent.state === 'not_ready' ? 'Save' : 'Save & go Ready'}
+      pauseAfter={pauseAfter} onPauseAfter={setPauseAfter}
       showVoicemail={false}
     />
   )
@@ -545,6 +547,7 @@ function OutboundWork({ me, embedded = false }) {
       canSave={phase === 'dispo'} saveHint={phase === 'dispo' ? '' : 'pick now, save after the call'}
       onSave={save} saving={saving} error={saveErr}
       saveLabel={pauseAfter ? 'Save & go Not ready' : wasReady.current || ready ? 'Save & next' : 'Save'}
+      pauseAfter={pauseAfter} onPauseAfter={setPauseAfter}
       showVoicemail
     />
   )

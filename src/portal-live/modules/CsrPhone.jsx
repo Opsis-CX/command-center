@@ -89,6 +89,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
   // 12/15 (Becky): manual calls happen while Not ready, so inbound and dialer calls stop ringing. backTo = the
   // status to return to after the call is dispositioned (Ready only if they were Ready before).
   const backTo = useRef(null)
+  const [pauseAfter, setPauseAfter] = useState(false)   // 12/15: "Go Not ready after this call"
   // 12/9 (Becky, phone v2): the call is this page. body.csr-phone hides the floating phone button/popup
   // (Softphone) and the live call panel renders inline below instead of as a fixed column.
   useEffect(() => { document.body.classList.add('csr-phone'); return () => document.body.classList.remove('csr-phone') }, [])
@@ -182,7 +183,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     if (error) { setSaving(false); setSaveErr(error.message); return }
     if (fields && Object.keys(fields).length) supabase.rpc('dialer_save_fields', { p_queue: call.queue_id, p_fields: fields }).then(() => {})
     setSaving(false); voice.reset(); setCall(null); setPhase('idle'); setNum(''); setName('')
-    const b = backTo.current; backTo.current = null
+    const b = pauseAfter ? { state: 'not_ready', reason: 'Break' } : backTo.current; backTo.current = null; setPauseAfter(false)
     if (!b || b.state === 'ready') await act('csr_set_status', { p_state: 'ready' })
     else await act('csr_set_status', { p_state: 'not_ready', p_reason: b.reason || 'Outbound call' })
   }
@@ -249,7 +250,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
           <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', customer_name: call.name || '', brand: call.brand || '' }}
             context={[{ label: 'Calling', value: `${call.name || 'Customer'} · …${call.last4}` }, { label: 'Brand', value: call.brand }]}
             contact={null} contactNote="You typed this number." callBar={callBar}
-            dispositions={call.dispositions || []} canSave={phase === 'dispo'} onSave={saveDispo} saving={saving} error={saveErr}
+            dispositions={call.dispositions || []} canSave={phase === 'dispo'} onSave={saveDispo} saving={saving} error={saveErr} pauseAfter={pauseAfter} onPauseAfter={setPauseAfter}
             saveHint="pick now, save when the call ends" />
         </>)}
       </div>

@@ -99,6 +99,7 @@ export default function CallScreen({
   script, ctx = {}, context = [], contact, contactNote = 'Shows once you are on the call.',
   callBar, extra, dispositions = [], canSave = false, onSave, saving = false, error = '', saveLabel = 'Save disposition',
   showVoicemail = true, preview = false, saveHint = '',
+  pauseAfter = null, onPauseAfter = null,   // 12/15 (Becky): "Not ready after this call", picked before the disposition
 }) {
   const sc = script || {}
   const steps = sc.steps?.length ? sc.steps : [{ title: 'Call', blocks: [{ type: 'note', text: 'No script yet — add one on the Scripts page.' }] }]
@@ -384,6 +385,13 @@ export default function CallScreen({
                 <div style={{ fontSize: 12.5, color: 'light-dark(#b45309, #e07524)', marginTop: 6 }}>Still needed: {missingRequired.map(f => f.label).join(', ')}</div>
               )}
               {error && <div style={S.error}>{error}</div>}
+              {onPauseAfter && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 13.5, fontWeight: 700,
+                  border: '1px solid ' + (pauseAfter ? '#b45309' : 'light-dark(#e2e8f0, #2a3439)'), background: pauseAfter ? 'light-dark(#fef3c7, #393213)' : 'transparent', color: pauseAfter ? 'light-dark(#b45309, #e07524)' : 'inherit' }}>
+                  <input type="checkbox" checked={!!pauseAfter} onChange={e => onPauseAfter(e.target.checked)} />
+                  Go Not ready after this call
+                </label>
+              )}
               <button onClick={save} disabled={!canSave || !code || saving || (dispo?.is_contact && missingRequired.length > 0)}
                 style={{ ...S.saveBtn, opacity: (!canSave || !code || saving || (dispo?.is_contact && missingRequired.length > 0)) ? 0.5 : 1 }}>
                 {saving ? 'Saving…' : saveLabel}
