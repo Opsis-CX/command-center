@@ -1,0 +1,6 @@
+-- AI appointment confirmations (Becky 12/14) — applied live as migration appt_confirm.
+-- Tables appt_confirm_settings (per brand/location: mode off | list | calls, call window, skip job types, dispatcher email)
+-- and appt_confirm (one row per Acumatica appointment for the day). RPCs appt_confirm_list / appt_confirm_mark / appt_confirm_mode_set.
+-- Loaded each weekday afternoon by the scheduled task "Appointment confirmations daily load" from Switchboard
+-- (acumatica_fs_appointments_base + acumatica_customer_base; Cheney Salina = branch 6002). Cheney Door · Salina starts in List mode.
+-- See the live definitions with pg_get_functiondef.

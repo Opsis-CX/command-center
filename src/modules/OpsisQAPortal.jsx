@@ -31,6 +31,7 @@ import SupervisorDashboard from './SupervisorDashboard'
 import SupervisorWallboard from './SupervisorWallboard'
 // Phone setup (2026-11-10): clients build their own inbound lines + outbound campaigns
 import PhoneSetup from './PhoneSetup'
+import ApptConfirmations from '../components/ApptConfirmations'
 import CsrPhone from './CsrPhone'
 // Call trends, coaching clips, intraday staffing and the call flow builder (2026-11-15)
 import CxTrends from '../components/CxTrends'
@@ -573,6 +574,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'intraday' ? <WfmIntraday clientId={clientId} />
               : kind === 'callflow' ? <CallFlowBuilder clientId={clientId} />
               : kind === 'field' ? <FieldService clientId={clientId || me.client} />
+              : kind === 'confirm' ? <ApptConfirmations clientId={clientId || me.client} brands={pick.brands} />
               : kind === 'myphone' ? (
                 <MemoryRouter>
                   <VoiceProvider canCallPeople={false} canDialNumbers={false}><CsrPhone accent="#14302A" /><Softphone /></VoiceProvider>
