@@ -222,7 +222,10 @@ export default function CxCallPanel({ inline = false } = {}) {
   }
 
   return (
-    <aside style={inline ? { ...S.panel, position: 'static', top: 'auto', right: 'auto', bottom: 'auto', zIndex: 'auto', width: '100%', maxWidth: 'none', boxShadow: '0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05)', overflowY: 'visible' } : S.panel} aria-label="Live call">
+    // 12/15 (Becky: "this is terrible"): a <section>, not an <aside> — the portal styles every <aside> as its green
+    // sidebar (100vh tall, flex column), which cut the panel off and spilled its content onto the page.
+    // On the phone page it stays in view and scrolls on its own, with the Ask box pinned at the bottom.
+    <section style={inline ? { ...S.panel, position: 'sticky', top: 12, right: 'auto', bottom: 'auto', zIndex: 'auto', width: '100%', maxWidth: 'none', maxHeight: 'calc(100vh - 24px)', overflowY: 'auto', boxShadow: '0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05)' } : S.panel} aria-label="Live call">
       <div style={S.head}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, opacity: 0.8, textTransform: 'uppercase', letterSpacing: 0.6 }}>{liveNow ? (i.status === 'held' ? 'On hold' : 'Live call') : 'Call ended'} · {i.direction === 'in' ? 'Inbound' : 'Outbound'}</div>
@@ -421,7 +424,7 @@ export default function CxCallPanel({ inline = false } = {}) {
           )}
         </div>
       )}
-    </aside>
+    </section>
   )
 }
 
