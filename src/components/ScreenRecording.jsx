@@ -133,7 +133,7 @@ export default function ScreenRecording({ iid, paused, ended }) {
   if (!streams.length) {
     return (
       <div style={S.box}>
-        <span><b>Your company records your screen on calls.</b> Share each of your screens (pick “Entire screen”). If you use two monitors, share the first, then click “Add my second screen”. It only records while you’re on a call.</span>
+        <span><b>Your company records your screen on calls.</b> Click Share screen and pick “Entire screen”. One screen is all you need; if you use two monitors you can add the second after. It only records while you’re on a call.</span>
         <button style={S.btn} onClick={share}>Share screen</button>
         {msg && <span style={{ color: 'light-dark(#b91c1c, #e86464)' }}>{msg}</span>}
       </div>
@@ -144,7 +144,7 @@ export default function ScreenRecording({ iid, paused, ended }) {
   return (
     <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       <span style={{ ...S.pill, ...(state === 'error' ? { color: 'light-dark(#b91c1c, #e86464)' } : {}) }} title="Your screen is recorded on calls for quality and coaching. Card details are never recorded.">{label}</span>
-      {n < 4 && <button style={S.link} onClick={share}>{n === 1 ? 'Add my second screen' : 'Add another screen'}</button>}
+      {n < 4 && <button style={S.link} onClick={share}>{n === 1 ? 'Add a second screen (optional)' : 'Add another screen'}</button>}
     </span>
   )
 }
