@@ -187,7 +187,10 @@ export default function CxCallPanel({ inline = false } = {}) {
     return () => document.body.classList.remove('cx-docked')
   }, [showing]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!voice || !iid || !i || (PHONE_PAGE.on && !inline)) return null
+  // 12/15: the staff app and the GarageCo portal each load their own copy of this panel; the CSR phone page marks
+  // the page with body.csr-phone, so every floating copy hides there, not only the one from the same bundle
+  const phonePage = PHONE_PAGE.on || (typeof document !== 'undefined' && document.body.classList.contains('csr-phone'))
+  if (!voice || !iid || !i || (phonePage && !inline)) return null
   if (!liveNow && !ended) return null
 
   async function act(action, extra = {}, label = action) {
