@@ -380,7 +380,7 @@ function Setup({ clientId, initial, onChanged }) {
           <button style={C.btn} disabled={busy || !brand} onClick={() => run(() => rpc('fsm_admin_save_settings', { p_client: clientId, p_brand: brand, p_cadence: 1, p_windows: [{ label: '9am – 12pm', start: '09:00', end: '12:00' }, { label: '12pm – 6pm', start: '12:00', end: '18:00' }], p_travel: 30, p_sms_mode: 'preview', p_tz: null }), 'Dispatch Hub is on for ' + brand + ' ✓')}>Turn it on</button>
         </div>
       ) : (<>
-        <Rules key={'r' + brand} s={on} busy={busy} save={(v) => run(() => rpc('fsm_admin_save_settings', { p_client: clientId, p_brand: brand, ...v }), 'Booking rules saved ✓')} />
+        <Rules key={'r' + brand} s={on} busy={busy} save={(v, mode) => run(async () => { const r = await rpc('fsm_admin_save_settings', { p_client: clientId, p_brand: brand, ...v }); if (mode) await rpc('fsm_admin_set_mode', { p_client: clientId, p_brand: brand, p_mode: mode }); return r }, 'Booking rules saved ✓')} />
         <Jobs key={'j' + brand} rows={d.job_types} busy={busy}
           save={(j) => run(() => rpc('fsm_admin_save_job', { p_client: clientId, p_brand: brand, p_id: j.id || null, p_label: j.label, p_kind: j.kind, p_minutes: Number(j.minutes), p_sort: null }), 'Job type saved ✓')}
           del={(j) => run(() => rpc('fsm_admin_delete_job', { p_client: clientId, p_brand: brand, p_id: j.id }), 'Job type removed ✓')} />
@@ -399,6 +399,8 @@ function Rules({ s, busy, save }) {
   const [cad, setCad] = useState(s.cadence_days)
   const [trav, setTrav] = useState(s.travel_min)
   const [sms, setSms] = useState(s.sms_mode || 'preview')
+  // 12/15 (Becky): arrival windows, or specific start times inside your booking hours
+  const [mode, setMode] = useState(s.booking_mode || 'windows')
   const setWin = (i, k, v) => setW(w.map((x, n) => (n === i ? { ...x, [k]: v } : x)))
   return (
     <div style={C.card}>
@@ -408,10 +410,19 @@ function Rules({ s, busy, save }) {
         <Field l="Travel time between visits (minutes)"><input type="number" min={0} max={120} style={C.input} value={trav} onChange={(e) => setTrav(e.target.value)} /></Field>
         <Field l="Customer texts"><select style={C.input} value={sms} onChange={(e) => setSms(e.target.value)}><option value="off">Off</option><option value="preview">Preview only (not sent)</option><option value="live" disabled>Live (needs Salesmsg)</option></select></Field>
       </div>
-      <div style={{ ...C.label, marginTop: 12 }}>Booking windows (what the customer is offered)</div>
+      <div style={{ ...C.label, marginTop: 12 }}>What the customer is offered</div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+        {[['windows', 'Arrival windows'], ['times', 'Specific times']].map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setMode(k)} style={{ ...(mode === k ? C.btn : C.ghost) }}>{l}</button>
+        ))}
+      </div>
+      <div style={{ ...C.soft, marginTop: 6 }}>{mode === 'times'
+        ? 'Customers pick an exact start time (every 30 minutes) inside the hours below. The whole job has to fit before the end time. Add more rows for split hours, like a lunch break.'
+        : 'Customers pick one of these arrival windows, like 8am – 12pm.'}</div>
+      <div style={{ ...C.label, marginTop: 10 }}>{mode === 'times' ? 'Booking hours' : 'Booking windows'}</div>
       {w.map((x, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
-          <input style={{ ...C.input, width: 200 }} value={x.label} placeholder="Name, e.g. 9am – 12pm" onChange={(e) => setWin(i, 'label', e.target.value)} />
+          <input style={{ ...C.input, width: 200 }} value={x.label} placeholder={mode === 'times' ? 'Name, e.g. Morning' : 'Name, e.g. 9am – 12pm'} onChange={(e) => setWin(i, 'label', e.target.value)} />
           <input type="time" style={{ ...C.input, width: 130 }} value={x.start} onChange={(e) => setWin(i, 'start', e.target.value)} />
           <span style={C.soft}>to</span>
           <input type="time" style={{ ...C.input, width: 130 }} value={x.end} onChange={(e) => setWin(i, 'end', e.target.value)} />
@@ -419,9 +430,9 @@ function Rules({ s, busy, save }) {
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        <button style={C.ghost} onClick={() => setW([...w, { label: '', start: '13:00', end: '17:00' }])}>+ Add window</button>
+        <button style={C.ghost} onClick={() => setW([...w, { label: '', start: '13:00', end: '17:00' }])}>{mode === 'times' ? '+ Add hours' : '+ Add window'}</button>
         <div style={{ flex: 1 }} />
-        <button style={C.btn} disabled={busy} onClick={() => save({ p_cadence: Number(cad), p_windows: w, p_travel: Number(trav), p_sms_mode: sms, p_tz: null })}>Save booking rules</button>
+        <button style={C.btn} disabled={busy} onClick={() => save({ p_cadence: Number(cad), p_windows: w.map(x => ({ ...x, label: x.label || (mode === 'times' ? 'Booking hours' : '') })), p_travel: Number(trav), p_sms_mode: sms, p_tz: null }, mode)}>Save booking rules</button>
       </div>
     </div>
   )

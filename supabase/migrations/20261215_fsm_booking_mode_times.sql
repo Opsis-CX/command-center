@@ -1,0 +1,3 @@
+-- Applied live 12/15 as migration fsm_booking_mode_times: fsm_brand_settings.booking_mode ('windows'|'times'),
+-- fsm_admin_set_mode RPC, fsm_slots_core labels each start time in 'times' mode (backup qa_fn_backup fsm_slots_core_20261215),
+-- fsm_admin_get returns booking_mode (backup fsm_admin_get_20261215).
