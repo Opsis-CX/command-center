@@ -86,6 +86,9 @@ export default function CsrPhone({ accent = '#14302A' }) {
   const [saveErr, setSaveErr] = useState('')
   const [now, setNow] = useState(Date.now())
   const started = useRef(false)
+  // 12/15 (Becky): manual calls happen while Not ready, so inbound and dialer calls stop ringing. backTo = the
+  // status to return to after the call is dispositioned (Ready only if they were Ready before).
+  const backTo = useRef(null)
   // 12/9 (Becky, phone v2): the call is this page. body.csr-phone hides the floating phone button/popup
   // (Softphone) and the live call panel renders inline below instead of as a fixed column.
   useEffect(() => { document.body.classList.add('csr-phone'); return () => document.body.classList.remove('csr-phone') }, [])
@@ -134,8 +137,21 @@ export default function CsrPhone({ accent = '#14302A' }) {
   }
 
   // ---------- manual call ----------
+  async function holdForManual() {
+    const cur = d?.status?.state
+    const why = d?.status?.reason || ''
+    if (cur === 'ready') backTo.current = { state: 'ready' }
+    else if (why !== 'Outbound call' || !backTo.current) backTo.current = { state: 'not_ready', reason: why || 'Outbound call' }
+    if (cur === 'ready') return !!(await act('csr_set_status', { p_state: 'not_ready', p_reason: 'Outbound call' }))
+    return true
+  }
+  async function startManual() {
+    if (!(await holdForManual())) return
+    setTimeout(() => { const el = document.getElementById('csr-dial-num'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus() } }, 50)
+  }
   async function dial() {
     if (voice?.busy || voice?.incoming || voice?.inboundCall) { setErr('Finish the current call first.'); return }
+    if (!(await holdForManual())) return
     setBusy(true); setErr('')
     const { data, error } = await supabase.rpc('csr_manual_dial', { p_phone: num, p_name: name || null })
     setBusy(false)
@@ -164,7 +180,9 @@ export default function CsrPhone({ accent = '#14302A' }) {
     if (error) { setSaving(false); setSaveErr(error.message); return }
     if (fields && Object.keys(fields).length) await supabase.rpc('dialer_save_fields', { p_queue: call.queue_id, p_fields: fields })
     setSaving(false); voice.reset(); setCall(null); setPhase('idle'); setNum(''); setName('')
-    await act('csr_set_status', { p_state: 'ready' })
+    const b = backTo.current; backTo.current = null
+    if (!b || b.state === 'ready') await act('csr_set_status', { p_state: 'ready' })
+    else await act('csr_set_status', { p_state: 'not_ready', p_reason: b.reason || 'Outbound call' })
   }
 
   if (!d) return <div className="csr-wrap" style={S.wrap}><div style={S.card}>{err || 'Loading your phone…'}</div></div>
@@ -182,7 +200,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
   if (voice?.incoming && !voice?.inboundCall && phase === 'idle') {
     return (
       <div className="csr-wrap" style={S.wrap}>{CSS}
-        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
+        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />
         <div style={{ ...S.center, marginTop: 40 }}>
           <div style={{ ...S.card, textAlign: 'center', padding: '36px 24px' }}>
             <div style={S.eyebrow}>Incoming call</div>
@@ -201,7 +219,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     )
   }
   if (onInbound && phase === 'idle') {
-    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />{callRow(<Dialer embedded />)}</div>
+    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />{callRow(<Dialer embedded />)}</div>
   }
 
   // ---------- a manual call in progress / wrapping up ----------
@@ -224,7 +242,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     )
     return (
       <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}
-        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
+        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />
         {callRow(<>
           <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', customer_name: call.name || '', brand: call.brand || '' }}
             context={[{ label: 'Calling', value: `${call.name || 'Customer'} · …${call.last4}` }, { label: 'Brand', value: call.brand }]}
@@ -247,7 +265,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
   ]
   return (
     <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
-      <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
+      <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
       {/* 12/15 (Becky): people with an extension (GM, sales, techs, billing) — status, where calls ring, call a customer, voicemail */}
       <ExtensionCard accent={accent} />
@@ -300,8 +318,9 @@ export default function CsrPhone({ accent = '#14302A' }) {
             <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
               <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={S.eyebrow}>Make a call</div>
+                <div style={{ fontSize: 12.5, color: 'light-dark(#56605B, #9fb4bb)' }}>Works while you're Not ready. If you're Ready, calling puts you on Not ready · Outbound call so nothing else rings, and you go back to Ready after the disposition.</div>
                 <label style={S.lbl}>Phone number
-                  <input style={{ ...S.input, fontSize: 20, fontWeight: 700, letterSpacing: '.02em' }} inputMode="tel" value={num} onChange={e => setNum(e.target.value)} placeholder="(555) 555-0100" />
+                  <input id="csr-dial-num" style={{ ...S.input, fontSize: 20, fontWeight: 700, letterSpacing: '.02em' }} inputMode="tel" value={num} onChange={e => setNum(e.target.value)} placeholder="(555) 555-0100" />
                 </label>
                 <label style={S.lbl}>Customer name (optional)
                   <input style={S.input} value={name} onChange={e => setName(e.target.value)} />
@@ -335,7 +354,7 @@ function callRow(main) {
 }
 const CSS = <style>{'.csr-cxcol:empty{display:none} body.csr-phone.cx-docked .cs-root{padding-right:0 !important} body.csr-phone .sp-fab{display:none !important}'}</style>
 
-function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent }) {
+function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent, onMakeCall = null }) {
   const onCallNow = look.label === STATE_LOOK.on_call.label  // 12/11: no Ready button in the middle of a call
   const [reason, setReason] = useState('Break')
   const st = d.status?.state || 'offline'
@@ -353,6 +372,7 @@ function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent }) {
       </div>
       {loggedIn && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {onMakeCall && !onCallNow && <button disabled={busy} onClick={onMakeCall} title="Stops new calls ringing to you while you dial" style={{ ...S.btn, minHeight: 44, fontWeight: 700 }}>Make a call</button>}
           {st !== 'ready' && !onCallNow && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...S.btn, minHeight: 44, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, padding: '0 20px' }}>Ready</button>}
           {st === 'ready' && (<>
             <label style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }} htmlFor="csr-break">Reason</label>
