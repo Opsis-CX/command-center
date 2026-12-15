@@ -1,0 +1,3 @@
+-- 12/15 (applied live): CSR logins are fenced to csr_* RPCs by api_pre_request. Screen recording's RPCs weren't on the list,
+-- so CSRs never saw the "Share screen" box and couldn't go Ready once sharing was required. Added to the allowlist:
+-- screen_rec_my_setting, screen_rec_config, screen_share_report, screen_rec_saved. Backup: qa_fn_backup 'api_pre_request_20261215'.
