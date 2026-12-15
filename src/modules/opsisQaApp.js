@@ -276,12 +276,12 @@ export function mountOpsisQA(ROOT, cfg) {
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
     .concat(!OPSIS && CFG.supervisor && CFG.coachHistory ? [['coach', 'Coach view']] : [])
     .concat(OPSIS ? [] : [['hub', 'Coaching Hub']])
-    .concat(!OPSIS && CFG.tasks ? [['tasks', 'Tasks']] : [])
+    // Becky 12/15: Tasks, Supervisor, Screen recordings, Wallboard, Phone, Confirmations, Phone setup removed from the menu.
     .concat([['reporting', 'Reporting']])
     .concat(CFG.mountExt ? [['aistl', 'AI Speed to Lead']] : [])
-    .concat(CFG.mountExt && CFG.supervisor ? [['supervisor', 'Supervisor'], ['screenrec', 'Screen recordings'], ['wallboard', 'Wallboard'], ['myphone', 'Phone'], ['field', 'Dispatch Hub'], ['confirm', 'Confirmations']] : [])
+    .concat(CFG.mountExt && CFG.supervisor ? [['field', 'Dispatch Hub']] : [])
     .concat(CFG.mountExt ? [['wfm', 'Workforce']] : []).concat(CFG.mountExt && CFG.supervisor ? [['intraday', 'Intraday']] : [])],
-    ['YOUR SETUP', [['qasettings', 'QA settings'], ['kb', 'Knowledge base']].concat(CFG.callSources && (IS_ADMIN || CFG.staff) ? [['connect', 'Connect your calls']] : []).concat(CFG.mountExt && CFG.supervisor ? [['phonesetup', 'Phone setup'], ['callflow', 'Call flow']] : []).concat(IS_ADMIN ? [['team', 'Team & access'], ['brandset', 'Portal settings']] : [])]];
+    ['YOUR SETUP', [['qasettings', 'QA settings'], ['kb', 'Knowledge base']].concat(CFG.callSources && (IS_ADMIN || CFG.staff) ? [['connect', 'Connect your calls']] : []).concat(CFG.mountExt && CFG.supervisor ? [['callflow', 'Call flow']] : []).concat(IS_ADMIN ? [['team', 'Team & access'], ['brandset', 'Portal settings']] : [])]];
   // Help (2026-11-15): the portal user manual, searchable, for self-serve. GarageCo portal only (not CSR logins, not the Opsis CX portal).
   if (!CFG.csrSelf && !OPSIS) NAV.push(['HELP', [['help', 'User manual']]]);
   // Tile navigation (Becky 11/17): these pages also open from Overview / brand tiles.
@@ -300,10 +300,10 @@ export function mountOpsisQA(ROOT, cfg) {
   // To bring them back, add them to this list again: 'tasks', 'receptionist', 'aistl', 'supervisor', 'wallboard', 'myphone', 'field', 'wfm', 'intraday'
   // Becky 12/2 (later): GM / RM logins get Phone stats, Brands (only their own brand; the server scopes the data),
   // CSRs, Card capture, Revenue and Booking lead time back in the menu.
-  var MGR_NAV = ['overview', 'trends', 'phone', 'brands', 'csrs', 'callbacks', 'cardcap', 'money', 'leadtime', 'broccoli', 'coach', 'hub', 'coachclips', 'confirm', 'screenrec'];  // 12/14: + Confirmations (dispatchers/GMs)
+  var MGR_NAV = ['overview', 'trends', 'phone', 'brands', 'csrs', 'callbacks', 'cardcap', 'money', 'leadtime', 'broccoli', 'coach', 'hub', 'coachclips'];  // 12/14: + Confirmations (dispatchers/GMs)
   // reachable by drilling down from the dashboard, but not in the sidebar
   // Becky 11/24 (go-live RT-16): RMs get Phone setup for their brand (the server already scopes it); GMs don't.
-  if (MGR && CFG.portalRole === 'rm') MGR_NAV.push('phonesetup');
+  // Becky 12/15: Phone setup removed from the menu (was RM only).
   if (MGR && CFG.bizReview && bzNav()) MGR_NAV.splice(1, 0, 'reviews');   // only if Business reviews setup turns RMs / GMs on
   var MGR_OK = MGR_NAV.concat(['brand', 'csr', 'calls', 'hubqs', 'repeat', 'kpi']).concat(TILE_VIEWS);
   function mgrNav() { if (!MGR) return; NAV = [['', [].concat.apply([], NAV.map(function (sec) { return sec[1]; })).filter(function (n) { return MGR_NAV.indexOf(n[0]) >= 0; })]]; }
