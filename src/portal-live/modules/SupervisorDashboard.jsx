@@ -9,14 +9,17 @@
 import CxLiveBoard from '../components/CxLiveBoard'
 import SupervisorWallboard from './SupervisorWallboard'
 import { StormSwitch, SpamBlocks } from '../components/CxEngineSetup'
+import ScreenRecordings from '../components/ScreenRecordings'
 
-export default function SupervisorDashboard({ clientId = null, brands = null, locations = null }) {
+export default function SupervisorDashboard({ clientId = null, brands = null, locations = null, start = null, end = null }) {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <StormSwitch clientId={clientId} collapsible />
       <CxLiveBoard clientId={clientId} controls />
       <SupervisorWallboard clientId={clientId} brands={brands} locations={locations} section="supervisor" />
       <SpamBlocks clientId={clientId} />
+      {/* 12/15 (Becky): screen recordings for every recorded call, scored or not */}
+      <ScreenRecordings clientId={clientId} brands={brands} start={start} end={end} />
     </div>
   )
 }

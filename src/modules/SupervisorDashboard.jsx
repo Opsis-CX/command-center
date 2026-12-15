@@ -17,8 +17,9 @@ import { opsPerm } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
 import { OPSIS_CX } from '../lib/workspace'
 import { supMerge } from './SupervisorSetup'
+import ScreenRecordings from '../components/ScreenRecordings'
 
-export default function SupervisorDashboard({ clientId = null, brands = null, locations = null }) {
+export default function SupervisorDashboard({ clientId = null, brands = null, locations = null, start = null, end = null }) {
   const [saved, setSaved] = useState(undefined)
   const [me, setMe] = useState(null)
   useEffect(() => {
@@ -54,6 +55,7 @@ export default function SupervisorDashboard({ clientId = null, brands = null, lo
         {parts.storm}{parts.live}
         {(P('agents') || P('lines') || P('recent')) && <SupervisorWallboard clientId={clientId} brands={brands} locations={locations} section="supervisor" />}
         {parts.blocked}
+        {P('recent') && <ScreenRecordings clientId={clientId} brands={brands} start={start} end={end} />}
       </div>
     )
   }
@@ -69,6 +71,8 @@ export default function SupervisorDashboard({ clientId = null, brands = null, lo
         const el = key === 'lines_recent' ? <SupervisorWallboard clientId={clientId} brands={brands} locations={locations} section="supervisor" sup={{ ...sup, _only: 'activity', _hide: hide }} /> : parts[key]
         return <div key={key}>{s.label && <div style={{ fontWeight: 800, fontSize: 15, margin: '0 0 6px' }}>{s.label}</div>}{el}</div>
       })}
+      {/* 12/15 (Becky): screen recordings for every recorded call, scored or not */}
+      {P('recent') && <ScreenRecordings clientId={clientId} brands={brands} start={start} end={end} />}
     </div>
   )
 }

@@ -1,0 +1,2 @@
+-- Applied live 12/15 as migration screen_rec_list: RPC screen_rec_list(p_client, p_start, p_end, p_brands)
+-- (staff or qa_client_access; my_portal_brands() lock; CSR logins blocked by api_pre_request). See ScreenRecordings.jsx.
