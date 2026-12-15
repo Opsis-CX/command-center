@@ -200,19 +200,22 @@ function AvailabilityBar({ userId, isAdmin, canGoOn = true }) {
 function Inbox({ userId }) {
   const [rows, setRows] = useState([])
   const [filter, setFilter] = useState('active')
+  const [site, setSite] = useState('')            // 12/14: '' = all, 'opsis' = opsiscx.com, or a brand chat site key
   const [openId, setOpenId] = useState(null)
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
     let q = supabase.from('web_conversations')
-      .select('id, status, visitor_name, visitor_email, visitor_company, page, staff_unread, last_message_at, escalated_at, assignee_id, deal_id')
+      .select('id, status, visitor_name, visitor_email, visitor_company, visitor_phone, page, staff_unread, last_message_at, escalated_at, assignee_id, deal_id, site_key, brand, location, booked_appt_id')
       .order('last_message_at', { ascending: false }).limit(100)
+    if (site === 'opsis') q = q.is('site_key', null)
+    else if (site === 'brands') q = q.not('site_key', 'is', null)
     if (filter === 'active') q = q.in('status', ['waiting', 'live'])
     else if (filter !== 'all') q = q.eq('status', filter)
     const { data } = await q
     setRows(data || [])
     setLoading(false)
-  }, [filter])
+  }, [filter, site])
 
   useEffect(() => { load(); const t = setInterval(load, LIST_POLL_MS); return () => clearInterval(t) }, [load])
 
@@ -228,6 +231,11 @@ function Inbox({ userId }) {
           <option value="all">All</option>
           <option value="bot">With Turri</option>
           <option value="closed">Closed</option>
+        </select>
+        <select value={site} onChange={e => setSite(e.target.value)} style={selectStyle} aria-label="Which website">
+          <option value="">All websites</option>
+          <option value="opsis">Opsis CX</option>
+          <option value="brands">Client brands (GarageCo…)</option>
         </select>
         <span className="page-sub" style={{ fontSize: 12, marginLeft: 'auto' }}>
           {rows.length} conversation{rows.length !== 1 ? 's' : ''}
@@ -253,9 +261,12 @@ function Inbox({ userId }) {
                 <div style={{ minWidth: 200, flex: 1 }}>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>
                     {r.visitor_name || r.visitor_company || r.visitor_email || 'Anonymous visitor'}
+                    {/* 12/14: brand chats (brand-chat function) show which brand/location, and when the AI booked it */}
+                    {r.brand && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#E1ECFB', color: '#1D4E9A' }}>{[r.brand, r.location].filter(Boolean).join(' · ')}</span>}
+                    {r.booked_appt_id && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#E3F2E9', color: '#1F5A41' }}>Booked by AI · Dispatch Hub</span>}
                   </div>
                   <div className="page-sub" style={{ fontSize: 12, margin: 0 }}>
-                    {[r.visitor_company, r.visitor_email].filter(Boolean).join(' · ') || (r.page || '')}
+                    {[r.visitor_company, r.visitor_email, r.visitor_phone].filter(Boolean).join(' · ') || (r.page || '')}
                   </div>
                 </div>
                 {r.staff_unread > 0 && (
@@ -286,7 +297,7 @@ function Thread({ id, userId, onBack }) {
   const load = useCallback(async () => {
     const [{ data: c }, { data: m }] = await Promise.all([
       supabase.from('web_conversations')
-        .select('id, status, visitor_name, visitor_email, visitor_company, visitor_phone, page, assignee_id, deal_id, created_at, visitor_typing_until')
+        .select('id, status, visitor_name, visitor_email, visitor_company, visitor_phone, page, assignee_id, deal_id, created_at, visitor_typing_until, brand, location, booked_appt_id, visitor_address, ai_state')
         .eq('id', id).maybeSingle(),
       supabase.from('web_messages')
         .select('id, seq, role, body, created_at, deferred')
@@ -359,7 +370,9 @@ function Thread({ id, userId, onBack }) {
       </div>
 
       <div className="card" style={{ padding: 14, marginBottom: 12 }}>
-        <div style={{ fontWeight: 700 }}>{conv.visitor_name || 'Anonymous visitor'}</div>
+        <div style={{ fontWeight: 700 }}>{conv.visitor_name || 'Anonymous visitor'}{conv.brand && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#E1ECFB', color: '#1D4E9A' }}>{[conv.brand, conv.location].filter(Boolean).join(' · ')}</span>}</div>
+        {conv.brand && <div className="page-sub" style={{ fontSize: 12, margin: '4px 0 0' }}>Reply as {conv.brand}. The customer sees your first name, never Opsis.</div>}
+        {conv.booked_appt_id && <div style={{ fontSize: 12.5, margin: '6px 0 0', color: '#1F5A41', fontWeight: 600 }}>Booked by the AI on Dispatch Hub{conv.ai_state?.booked?.when ? ` · ${conv.ai_state.booked.when}` : ''}{conv.ai_state?.booked?.tech ? ` · ${conv.ai_state.booked.tech}` : ''}{conv.visitor_address ? ` · ${conv.visitor_address}` : ''}</div>}
         <div className="page-sub" style={{ fontSize: 12, margin: '4px 0 0' }}>
           {[conv.visitor_company, conv.visitor_email, conv.visitor_phone].filter(Boolean).join(' · ') || 'No contact details given'}
         </div>
