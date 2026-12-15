@@ -1,4 +1,7 @@
 // ============================================================
+// My phone page (AgentPhone, 11/25) shows the same live call full-page, so this floating panel hides while it's open.
+export const PHONE_PAGE = { on: false }
+
 //  CxCallPanel — the live call side panel for CX-engine calls (2026-11-13).
 //  Rendered once by <Softphone/>, so it follows the CSR across pages.
 //  Shows: caller + timer, call controls (hold, transfer warm/cold/conference/queue,
@@ -184,7 +187,7 @@ export default function CxCallPanel({ inline = false } = {}) {
     return () => document.body.classList.remove('cx-docked')
   }, [showing]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!voice || !iid || !i) return null
+  if (!voice || !iid || !i || (PHONE_PAGE.on && !inline)) return null
   if (!liveNow && !ended) return null
 
   async function act(action, extra = {}, label = action) {
