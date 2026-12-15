@@ -276,3 +276,7 @@ language sql stable security definer set search_path to 'public' as $$
 $$;
 -- (applied live: cx_ext_admin_list / cx_ext_import / cx_ext_remove start with p_client := _cx_ext_client(p_client))
 -- (applied live: csr_cx_live participants now include ring_set; backup csr_cx_live_20261215)
+
+-- (applied live 12/15, migration cx_ext_follows_day_login) Becky: "if you are working, log into your phone; if not, log out".
+-- csr_day_start sets your extension Available; csr_day_end sets it Off (backups csr_day_start_20261215 / csr_day_end_20261215).
+-- cron cx-ext-overnight-off (08:00 UTC = 3 AM ET) turns Off every extension linked to a login. New linked extensions start Off.

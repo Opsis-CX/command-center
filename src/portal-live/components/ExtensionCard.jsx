@@ -113,7 +113,7 @@ export default function ExtensionCard({ accent = '#14302A' }) {
 
       <div style={S.lbl}>My status</div>
       {seg([['available', 'Available'], ['busy', 'Busy'], ['off', 'Off']], me.status, k => save({ status: k }, 'status'), 'status')}
-      <div style={S.hint}>Busy turns on by itself while you’re on a call. Off sends callers to your voicemail.</div>
+      <div style={S.hint}>{me.has_login ? 'Log in for the day turns your extension on; Log out turns it off (it also goes Off overnight). ' : ''}Busy turns on by itself while you’re on a call. Off sends callers to your voicemail.</div>
 
       <div style={S.lbl}>Ring my calls on</div>
       {seg([['web', 'This computer'], ['cell', 'My cell'], ['both', 'Both']], me.ring_on, k => save({ ring_on: k }, 'ring'), 'ring')}
