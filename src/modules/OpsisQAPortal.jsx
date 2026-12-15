@@ -579,7 +579,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
                 <MemoryRouter>
                   <VoiceProvider canCallPeople={false} canDialNumbers={false}><CsrPhone accent="#14302A" /><Softphone /></VoiceProvider>
                 </MemoryRouter>)
-              : kind === 'wfm' ? <Workforce data={portalWfmData(scoped)} portal /> : <AiSpeedToLead data={portalS2lData(scoped)} portal />}
+              : kind === 'wfm' ? <Workforce data={portalWfmData(scoped)} portal pick={pick} /> : <AiSpeedToLead data={portalS2lData(scoped)} portal />}
           </div>
         )
         return () => setTimeout(() => root.unmount(), 0)

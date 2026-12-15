@@ -47,7 +47,11 @@ function Kpi({ n, l, tone }) {
   return <div style={S.kpi}><div style={{ ...S.kpiN, color: tone || 'var(--ink)' }}>{n}</div><div style={S.kpiL}>{l}</div></div>
 }
 
-export default function WfmActual({ loadActual, loadTarget }) {
+const aKey = b => String(b || '').split(' ')[0].toLowerCase().replace(/['’]s$/, 's')
+export default function WfmActual({ loadActual, loadTarget, picks = null, start: topStart = null, end: topEnd = null }) {
+  // Portal top bar (Becky 12/15): its dates and brands drive this tab when given.
+  const useTop = !!(topStart && topEnd)
+  const pickOn = !!(picks && picks.length)
   const [weeks, setWeeks] = useState(5)
   const [d, setD] = useState(null)
   const [aht, setAht] = useState(null)
@@ -61,6 +65,7 @@ export default function WfmActual({ loadActual, loadTarget }) {
     ;(async () => {
       setBusy(true); setErr('')
       try {
+        if (useTop) { const r = await loadActual({ start: topStart, end: topEnd }); if (!off) setD(r || { rows: [] }); return }
         // Ask for a wide window ending today; the server trims to days that have staffing loaded. Then take the last N weekdays.
         const end = iso(new Date())
         const first = await loadActual({ start: addDays(end, -45), end })
@@ -74,13 +79,13 @@ export default function WfmActual({ loadActual, loadTarget }) {
       finally { if (!off) setBusy(false) }
     })()
     return () => { off = true }
-  }, [weeks])
+  }, [weeks, topStart, topEnd])
 
   const useAht = aht || 210
-  const rows = useMemo(() => (d?.rows || []).map(r => {
+  const rows = useMemo(() => (d?.rows || []).filter(r => !pickOn || picks.some(x => aKey(x) === aKey(r.brand))).map(r => {
     const need = r.calls > 0.05 ? staffInterval({ calls: r.calls, aht: useAht, intervalSec: 3600, slPct: 0.9, slSec: 15, maxOcc: 0.8, shrink: 0, patience: 11, minAgents: 1, abandonMax: 0.03 }).N : 0
     return { ...r, need, gap: r.agents - need }
-  }), [d, useAht])
+  }), [d, useAht, pickOn ? picks.join('|') : ''])
 
   const brands = useMemo(() => [...new Set(rows.map(r => r.brand))].sort(), [rows])
   const shown = rows.filter(r => !brand || r.brand === brand)
@@ -104,7 +109,7 @@ export default function WfmActual({ loadActual, loadTarget }) {
 
   if (err) return <div className="card" style={{ padding: 16, color: 'var(--failed)' }}>{err}</div>
   if (!d) return <div className="card" style={{ padding: 16, color: 'var(--ink-soft)' }}>Loading staffing…</div>
-  if (!rows.length) return <div className="card" style={{ padding: 16, color: 'var(--ink-soft)' }}>No LightSpeed staffing has been loaded yet.</div>
+  if (!rows.length) return <div className="card" style={{ padding: 16, color: 'var(--ink-soft)' }}>{useTop ? `No LightSpeed staffing for ${pickOn ? 'the brands picked' : 'these dates'} between ${fdate(topStart)} and ${fdate(topEnd)}.${d?.latest ? ` Staffing is loaded through ${fdate(d.latest)}.` : ''}` : 'No LightSpeed staffing has been loaded yet.'}</div>
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -115,7 +120,7 @@ export default function WfmActual({ loadActual, loadTarget }) {
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        {RANGES.map(([n, l]) => <button key={n} style={S.chip(weeks === n)} onClick={() => setWeeks(n)} disabled={busy}>{l}</button>)}
+        {useTop ? <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Dates from the top bar</span> : RANGES.map(([n, l]) => <button key={n} style={S.chip(weeks === n)} onClick={() => setWeeks(n)} disabled={busy}>{l}</button>)}
         {brands.length > 1 && <select style={S.sel} value={brand} onChange={e => setBrand(e.target.value)} aria-label="Brand"><option value="">All brands</option>{brands.map(b => <option key={b} value={b}>{shortBrand(b)}</option>)}</select>}
         {busy && <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Loading…</span>}
       </div>

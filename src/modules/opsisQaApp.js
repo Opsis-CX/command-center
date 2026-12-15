@@ -4679,7 +4679,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function vExt(kind) {
     setMain(crumb([[({ wfm: 'Workforce', supervisor: 'Supervisor', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
     // the top bar's brand / location picks go along (Becky 11/20: Apple picked, wallboard still showed every brand)
-    if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice() });
+    if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice(), start: S.start, end: S.end });
   }
   function vScorecards() {
     setMain(crumb([['CSR scorecards']]) + '<div class="oq-card" style="padding:0;overflow:hidden"><div id="csrmount" style="min-height:300px"></div></div>');

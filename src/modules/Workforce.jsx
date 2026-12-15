@@ -165,7 +165,7 @@ function DayChart({ rows, target }) {
 // ============================================================
 // One-platform (11/25): Command Center's /workforce and the portal's Workforce + Intraday are one page. `intraday`
 // adds the Intraday tab (WfmIntraday) for that client (null = Opsis CX); `who` names the workspace in the heading.
-export default function Workforce({ data = supabaseData, portal = false, intraday = undefined, who = '' }) {
+export default function Workforce({ data = supabaseData, portal = false, pick = null, intraday = undefined, who = '' }) {
   const { session } = useAuth() || {}
   const [tab, setTab] = useState(() => (intraday !== undefined && new URLSearchParams(window.location.search).get('tab') === 'intraday') ? 'intraday' : 'target')
   const [brands, setBrands] = useState([])
@@ -204,9 +204,9 @@ export default function Workforce({ data = supabaseData, portal = false, intrada
       </div>
       {err && <div className="card" style={{ padding: 12, color: 'var(--failed)', background: 'var(--failed-bg)' }}>{err}</div>}
       {toast && <div style={{ position: 'fixed', right: 24, bottom: 24, background: 'var(--ink)', color: 'var(--surface)', padding: '10px 16px', borderRadius: 10, zIndex: 50 }}>{toast}</div>}
-      {tab === 'target' && <WfmTarget load={data.target} />}
-      {portal && tab === 'actual' && <WfmActual loadActual={data.actual} loadTarget={data.target} />}
-      {tab === 'inbound' && <InboundPlanner brands={brands} clients={clients} onSave={savePlan} preset={loadPlan?.kind === 'inbound' ? loadPlan : null} />}
+      {tab === 'target' && <WfmTarget load={data.target} picks={pick?.brands} />}
+      {portal && tab === 'actual' && <WfmActual loadActual={data.actual} loadTarget={data.target} picks={pick?.brands} start={pick?.start} end={pick?.end} />}
+      {tab === 'inbound' && <InboundPlanner brands={brands} picks={pick?.brands} clients={clients} onSave={savePlan} preset={loadPlan?.kind === 'inbound' ? loadPlan : null} />}
       {tab === 'outbound' && <OutboundPlanner brands={brands} onSave={savePlan} preset={loadPlan?.kind === 'outbound' ? loadPlan : null} />}
       {tab === 's2l' && <SpeedToLeadPlanner onSave={savePlan} preset={loadPlan?.kind === 'speed_to_lead' ? loadPlan : null} />}
       {tab === 'calc' && <Calculator />}
@@ -257,7 +257,7 @@ const hoursText = h => { if (!h) return ''; const f = s => slotLabel(s, true); c
 // 30s after-call work, 25% shrinkage, 80% occupancy cap, enterprise handle time, each brand's official hours.
 const IN_DEFAULTS = { mode: 'history', brands: [], weeks: 6, tz: 'America/New_York', growth: 0, slPct: 90, slSec: 15, wrap: 30, ahtOverride: '', ahtMode: 'enterprise', shrink: 25, maxOcc: 80, patience: 11, abandonMax: 3, hoursMode: 'brand', open: 16, close: 40, minAgents: 1, demoWeekly: 6000, demoAht: 240, days: [1, 2, 3, 4, 5, 6] }
 
-function InboundPlanner({ brands, clients, onSave, preset }) {
+function InboundPlanner({ brands, picks, clients, onSave, preset }) {
   const data = useContext(DataCtx)
   const [p, setP] = useState(IN_DEFAULTS)
   const set = (k, v) => setP(x => ({ ...x, [k]: v }))
@@ -282,8 +282,9 @@ function InboundPlanner({ brands, clients, onSave, preset }) {
   const openFor = d => brandHrs ? (brandHrs[d] || null) : (p.days.includes(d) ? [p.open, p.close] : null)
   const tgtBrands = (tgt?.brands || []).filter(b => p.brands.some(x => brandKey(x) === brandKey(b.brand)))
   const targetFte = tgtBrands.length ? tgtBrands.reduce((a, b) => a + (b.fte || 0), 0) : null
-  const inboundBrands = brands.filter(b => b.direction === 'inbound')
-  useEffect(() => { if (!p.brands.length && inboundBrands.length && p.mode === 'history') set('brands', [inboundBrands[0].brand]) }, [inboundBrands.length])
+  // Portal top bar brand pick (Becky 12/15): only those brands, all of them selected to start.
+  const inboundBrands = brands.filter(b => b.direction === 'inbound' && (!picks?.length || picks.some(x => brandKey(x) === brandKey(b.brand))))
+  useEffect(() => { if (!inboundBrands.length || p.mode !== 'history') return; if (picks?.length) set('brands', inboundBrands.map(b => b.brand)); else if (!p.brands.length) set('brands', [inboundBrands[0].brand]) }, [inboundBrands.length])
 
   useEffect(() => {
     if (p.mode !== 'history' || !p.brands.length) return

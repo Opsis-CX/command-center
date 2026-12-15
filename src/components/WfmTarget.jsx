@@ -132,7 +132,8 @@ function TodChart({ rows, label }) {
   )
 }
 
-export default function WfmTarget({ load }) {
+const tKey = b => String(b || '').split(' ')[0].toLowerCase().replace(/['’]s$/, 's')
+export default function WfmTarget({ load, picks = null }) {
   const [t, setT] = useState(null)
   const [err, setErr] = useState('')
   const [view, setView] = useState('brands')
@@ -151,9 +152,12 @@ export default function WfmTarget({ load }) {
   if (err) return <div className="card" style={{ padding: 16, color: 'var(--ink-soft)' }}>{err}</div>
   if (!t) return <div className="card" style={{ padding: 16, color: 'var(--ink-soft)' }}>Loading the staffing target…</div>
 
-  const locked = !!t.locked || !(t.regions || []).length
+  // Portal top bar brand pick (Becky 12/15): show only those brands; pooled-region views don't apply to a subset.
+  const pickOn = !!(picks && picks.length)
+  const isPicked = name => !pickOn || picks.some(x => tKey(x) === tKey(name))
+  const locked = !!t.locked || !(t.regions || []).length || pickOn
   const months = t.months || []
-  const brands = t.brands || []
+  const brands = (t.brands || []).filter(b => isPicked(b.brand))
   const regions = t.regions || []
   const brandSum = brands.reduce((a, b) => a + (b.fte || 0), 0)
   const regionSum = regions.reduce((a, r) => a + (svc ? r.fte_service : r.fte_ceiling), 0)
@@ -168,11 +172,11 @@ export default function WfmTarget({ load }) {
   })()
   const todRows = (() => {
     if (locked || view === 'brands') {
-      const k = brand || (locked ? brands[0]?.brand : '')
+      const k = brand || (locked && brands.length === 1 ? brands[0]?.brand : '')
       if (k) return { label: k, rows: t.tod?.brand?.[k] }
       // All brands: add the brand curves together by clock minute (each on its own local clock).
       const acc = {}
-      Object.values(t.tod?.brand || {}).forEach(rows => rows.forEach(([m, a, c]) => { acc[m] = acc[m] || [m, 0, 0]; acc[m][1] += a; acc[m][2] += c }))
+      Object.entries(t.tod?.brand || {}).filter(([b]) => isPicked(b)).map(([, r]) => r).forEach(rows => rows.forEach(([m, a, c]) => { acc[m] = acc[m] || [m, 0, 0]; acc[m][1] += a; acc[m][2] += c }))
       return { label: 'All brands, separate teams added together (each brand on its local clock)', rows: Object.values(acc).sort((a, b) => a[0] - b[0]) }
     }
     const src = svc ? t.tod?.region_svc : t.tod?.region
@@ -184,14 +188,16 @@ export default function WfmTarget({ load }) {
     return { label: view + ' pool', rows: src?.[view] }
   })()
 
-  const lrows = ladder.filter(r => r.row_level === ladderLvl).sort((a, b) => (a.region || '').localeCompare(b.region || '') || (a.brand_name || '').localeCompare(b.brand_name || '') || (a.location_name || '').localeCompare(b.location_name || ''))
+  const lrows = ladder.filter(r => r.row_level === ladderLvl && (!pickOn || isPicked(r.brand_name))).sort((a, b) => (a.region || '').localeCompare(b.region || '') || (a.brand_name || '').localeCompare(b.brand_name || '') || (a.location_name || '').localeCompare(b.location_name || ''))
   const total = ladder.find(r => r.row_level === 'total')
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="card" style={{ ...S.card, gap: 6 }}>
-        <h3 style={{ ...S.h3, fontSize: 18 }}>Perfect-world staffing{locked && brands[0] ? ` · ${brands[0].brand}` : ' · All brands'}</h3>
+        <h3 style={{ ...S.h3, fontSize: 18 }}>Perfect-world staffing{locked && brands.length ? ` · ${brands.map(b => b.brand).join(', ')}` : ' · All brands'}</h3>
         <p style={S.sub}>The staff a world-class contact center would need for the actual inbound CSR call volume during open hours: 90% of calls answered in 15 seconds and 3% abandon or less in every half-hour. This is a target, not a description of today's staffing. Outbound calls are not counted.</p>
+        {pickOn && <p style={{ ...S.sub, fontSize: 12 }}>Showing the brands picked at the top. This tab is a fixed model (May to October), so the dates at the top don't change it; Actual vs needed follows the dates.</p>}
+        {pickOn && !brands.length && <p style={{ ...S.sub, color: 'var(--failed)' }}>None of the brands picked at the top are in the staffing model.</p>}
         <p style={{ ...S.sub, fontSize: 12 }}>Model window {fdate(t.window?.[0])} – {fdate(t.window?.[1])}. Current-staffing comparison {fdate(t.ladder_window?.[0])} – {fdate(t.ladder_window?.[1])}. Source: Switchboard, Perfect-World WFM. Loaded {t.loaded_at ? new Date(t.loaded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}.</p>
       </div>
 
@@ -272,7 +278,7 @@ export default function WfmTarget({ load }) {
             </tbody>
           </table>
         </div>
-        <p style={{ ...S.sub, fontSize: 12 }}>The 6-month column averages the six monthly values. {locked ? `Over the whole window at once: ${f2(brands[0]?.fte)} FTE.` : `Over the whole window at once the totals are ${f1(t.totals?.brands_sum)} FTE for separate brand teams and ${f1(t.totals?.region_ceiling)} FTE pooled by region.`}</p>
+        <p style={{ ...S.sub, fontSize: 12 }}>The 6-month column averages the six monthly values. {locked ? `Over the whole window at once: ${f2(brandSum)} FTE.` : `Over the whole window at once the totals are ${f1(t.totals?.brands_sum)} FTE for separate brand teams and ${f1(t.totals?.region_ceiling)} FTE pooled by region.`}</p>
       </Card>
 
       {/* Agents by time of day */}
