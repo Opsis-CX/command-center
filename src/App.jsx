@@ -813,7 +813,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/finance" element={fin === null ? <p className="page-sub">Loading…</p> : fin.manager ? <Finance /> : <NoAccess />} />
               <Route path="/submit-purchase" element={fin === null ? <p className="page-sub">Loading…</p> : fin.submitter ? <SubmitPurchase /> : <NoAccess />} />
               <Route path="/eod" element={<EodPage />} />
-              <Route path="/weekly-sync" element={canAny(appRole, 'weekly_sync') ? <WeeklySync /> : <NoAccess />} />
+              <Route path="/weekly-sync" element={(usingNewPermissions() ? hasPerm('team.weekly_sync') : canAny(appRole, 'weekly_sync')) ? <WeeklySync /> : <NoAccess />} />{/* 12/15: same check as the profile menu (the "Use Weekly Sync" box) */}
               <Route path="/business-reviews" element={(usingNewPermissions() ? hasPerm('biz_review.view') : isAdmin) ? <BusinessReviews /> : <NoAccess />} />
               <Route path="/broccoli-imports" element={broccoliOk === null ? <p className="page-sub">Loading…</p> : broccoliOk ? <BroccoliImports /> : <NoAccess />} />
               <Route path="/acumatica-imports" element={<Navigate to="/broccoli-imports#acumatica-imports" replace />} />
