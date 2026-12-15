@@ -180,7 +180,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
       if (!error || !/Still finishing the call record/.test(error.message)) break
       await sleep(500)
     }
-    if (error) { setSaving(false); setSaveErr(error.message); return }
+    if (error) { setSaving(false); setSaveErr(error.message); return false }
     if (fields && Object.keys(fields).length) supabase.rpc('dialer_save_fields', { p_queue: call.queue_id, p_fields: fields }).then(() => {})
     setSaving(false); voice.reset(); setCall(null); setPhase('idle'); setNum(''); setName('')
     const b = pauseAfter ? { state: 'not_ready', reason: 'Break' } : backTo.current; backTo.current = null; setPauseAfter(false)

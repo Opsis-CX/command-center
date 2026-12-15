@@ -154,7 +154,7 @@ function InboundWork({ call, me }) {
       typed != null ? supabase.rpc('csr_set_caller_name', { p_call: call.id, p_name: typed }) : Promise.resolve({}),
     ])
     setSaving(false)
-    if (error) { setSaveErr(error.message); return }
+    if (error) { setSaveErr(error.message); return false }
     if (pauseAfter) { await voice.setStatus('not_ready', 'Break'); voice.clearInbound() } else voice.clearInbound()
   }
 
@@ -382,7 +382,7 @@ function OutboundWork({ me, embedded = false }) {
       if (!error || !/Still finishing the call record/.test(error.message)) break
       await sleep(500)
     }
-    if (error) { setSaving(false); setSaveErr(error.message); return }
+    if (error) { setSaving(false); setSaveErr(error.message); return false }
     const qid = contact.queue_id
     setSaving(false)
     voice.reset()

@@ -52,6 +52,28 @@ export default function CxCallPanel({ inline = false } = {}) {
   const [askA, setAskA] = useState(null)
   const [asking, setAsking] = useState(false)
 
+  // 12/15 (Becky: "Corinne can't disposition her call"): the call screen's Save is the one disposition. When it
+  // saves, the caller details here are confirmed and filed with that outcome, and this panel closes — no second box.
+  const latest = useRef({})
+  latest.current = { iid: ended || iid, details }
+  useEffect(() => {
+    const onSaved = async (e) => {
+      const { iid: id, details: d } = latest.current
+      if (!id) return
+      const f = d?.fields || {}
+      try {
+        await Promise.all([
+          ...DETAIL_ROWS.filter(([k]) => f[k]?.status === 'heard').map(([k]) => supabase.rpc('cx_details_set', { p_interaction: id, p_field: k, p_value: null, p_doors: null })),
+          ...((d?.doors || []).some(x => x.status === 'heard') ? [supabase.rpc('cx_details_set', { p_interaction: id, p_field: null, p_value: null, p_doors: (d.doors || []).map(x => ({ ...x, status: 'confirmed' })) })] : []),
+        ])
+        if (!d?.finalized_at) await supabase.rpc('cx_details_finalize', { p_interaction: id, p_outcome: String(e?.detail?.label || 'Saved on the call screen'), p_notes: e?.detail?.notes || null })
+      } catch { /* the disposition itself is already saved */ }
+      setIid(null); setEnded(null); setLive(null)
+    }
+    window.addEventListener('cx-dispo-saved', onSaved)
+    return () => window.removeEventListener('cx-dispo-saved', onSaved)
+  }, [])
+
   // 1) find my active CX call
   const active = !!(voice && (voice.busy || voice.inboundCall || voice.incoming))
   useEffect(() => {

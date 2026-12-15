@@ -179,7 +179,8 @@ export default function CallScreen({
 
   async function save() {
     if (!onSave) return
-    await onSave({ code, notes, fields, callbackAt: dispo?.outcome === 'callback' && callbackAt ? new Date(callbackAt).toISOString() : null })
+    const ok = await onSave({ code, notes, fields, callbackAt: dispo?.outcome === 'callback' && callbackAt ? new Date(callbackAt).toISOString() : null })
+    if (ok !== false) try { window.dispatchEvent(new CustomEvent('cx-dispo-saved', { detail: { code, label: dispo?.label || code, notes } })) } catch { /* */ }
   }
 
   const cur = steps[Math.min(step, steps.length - 1)]
