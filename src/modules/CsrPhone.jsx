@@ -21,6 +21,7 @@ import CallScreen from '../components/CallScreen'
 import Dialer from './Dialer'
 import CxCallPanel, { PHONE_PAGE } from '../components/CxCallPanel'
 import ScreenRecording from '../components/ScreenRecording'
+import ExtensionCard from '../components/ExtensionCard'
 
 const REASONS = ['Break', 'Lunch', 'Meeting', 'Training', 'Coaching', 'Other']
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -189,7 +190,13 @@ export default function CsrPhone({ accent = '#14302A' }) {
             <div style={S.eyebrow}>Incoming call</div>
             <h1 style={{ margin: '12px 0 0', fontSize: 34 }}>{voice.label || 'Caller'}</h1>
             {voice.sub && <div style={{ fontSize: 17, marginTop: 6, color: 'light-dark(#56605B, #b3c1c7)' }}>{voice.sub}</div>}
-            <div style={{ marginTop: 22, display: 'inline-flex', alignItems: 'center', gap: 10, background: 'light-dark(#E9F1ED, #16302a)', borderRadius: 12, padding: '12px 18px', fontWeight: 700 }}>Connecting you now. Greet them with the brand and your name.</div>
+            {voice.agent?.state === 'ready'
+              ? <div style={{ marginTop: 22, display: 'inline-flex', alignItems: 'center', gap: 10, background: 'light-dark(#E9F1ED, #16302a)', borderRadius: 12, padding: '12px 18px', fontWeight: 700 }}>Connecting you now. Greet them with the brand and your name.</div>
+              : <div style={{ marginTop: 22, display: 'flex', gap: 10, justifyContent: 'center' }}>
+                  {/* 12/15: a transfer to your extension rings here — you choose to take it */}
+                  <button onClick={() => voice.acceptIncoming?.()} style={{ ...S.big, background: '#16a34a' }}>Answer</button>
+                  <button onClick={() => voice.declineIncoming?.()} style={{ ...S.big, background: '#64748b' }}>Decline</button>
+                </div>}
           </div>
         </div>
       </div>
@@ -244,6 +251,8 @@ export default function CsrPhone({ accent = '#14302A' }) {
     <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
+      {/* 12/15 (Becky): people with an extension (GM, sales, techs, billing) — status, where calls ring, call a customer, voicemail */}
+      <ExtensionCard accent={accent} />
       {loggedIn && <ScreenRecording />}
       {resume && (
         <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>

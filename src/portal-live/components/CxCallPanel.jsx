@@ -145,7 +145,14 @@ export default function CxCallPanel({ inline = false } = {}) {
   const i = live?.interaction
   const parts = live?.participants || []
   const customer = parts.find(p => p.kind === 'customer' && !p.left_at)
-  const pending = parts.filter(p => ['transfer', 'external'].includes(p.kind) && !p.left_at)
+  // 12/15: a transfer to an extension or group rings several legs at once (ring_set) — show it as one line
+  const pending = Object.values(parts.filter(p => ['transfer', 'external'].includes(p.kind) && !p.left_at).reduce((m, p) => {
+    const k = p.ring_set || p.id, nm = String(p.label || '').replace(/ \(cell\)$/, ''), cur = m[k]
+    if (!cur) m[k] = { ...p, label: nm }
+    else if (p.status === 'connected') m[k] = { ...p, label: nm }
+    else if (!String(cur.label).includes(nm)) cur.label += ', ' + nm
+    return m
+  }, {}))
   const assist = useMemo(() => {
     const polled = [...(live?.assist || [])].reverse().find(a => a.kind === 'assist')
     if (pushed && (!polled || pushed.id >= polled.id)) return pushed.payload
@@ -597,17 +604,32 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
   const [type, setType] = useState('warm')
   const [num, setNum] = useState('')
   const [q, setQ] = useState('')
+  const [scope, setScope] = useState('here')
   const [busy, setBusy] = useState(false)
   useEffect(() => { supabase.rpc('csr_cx_directory', { p_interaction: iid }).then(({ data, error }) => { if (error) onErr(error.message); else setDir(data) }) }, [iid, onErr])
   async function go(target) {
     setBusy(true)
     try { await cxControl('transfer', iid, { type, target }); onDone() } catch (e) { onErr(e.message) } finally { setBusy(false) }
   }
+  // 12/15 (Becky): send the caller to a person's or group's voicemail when nobody can take it
+  async function vm(target) {
+    setBusy(true)
+    try { await cxControl('ext_voicemail', iid, target); onDone() } catch (e) { onErr(e.message) } finally { setBusy(false) }
+  }
   // 12/9 (Becky): one search box finds a department (queue), an outside number or a person
   const hit = t => !q || String(t || '').toLowerCase().includes(q.toLowerCase())
+  const here = dir?.here || {}
+  const inScope = x => q || scope === 'all' || (scope === 'brand' ? x.brand === here.brand : (x.brand === here.brand && (!here.location || x.location === here.location)))
   const people = (dir?.people || []).filter(p => hit(p.name) || hit(p.location))
+  const exts = (dir?.extensions || []).filter(x => (hit(x.name) || hit(x.role) || hit(x.ext) || hit(x.location)) && inScope(x))
+  const groups = (dir?.groups || []).filter(x => (hit(x.name) || hit(x.location)) && inScope(x))
   const queues = (dir?.queues || []).filter(x => hit(x.label) || hit(x.line))
   const numbers = (dir?.numbers || []).filter(x => hit(x.label))
+  const hasExt = (dir?.extensions || []).length > 0 || (dir?.groups || []).length > 0
+  const DOT = { available: '#2F7D5B', on_call: '#C2562A', busy: '#E0A82A', off: '#B9B5AA' }
+  const STL = { available: 'Available', on_call: 'On a call', busy: 'Busy', off: 'Off' }
+  const rowS = { ...S.row, cursor: 'default' }
+  const rings = x => x.rings === 'cell' ? ' · rings cell' : x.rings === 'both' ? ' · computer + cell' : ''
   return (
     <div style={S.xfer}>
       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
@@ -617,15 +639,45 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
       </div>
       {!dir ? <div style={S.empty}>Loading…</div> : (
         <>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search a department or person" aria-label="Search a department or person" style={S.input} />
-          <div style={{ maxHeight: 160, overflowY: 'auto', marginTop: 6 }}>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search a person, role, extension or department" aria-label="Search a person, role, extension or department" style={S.input} />
+          {hasExt && !q && (
+            <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+              {[['here', here.location || 'This location'], ['brand', 'All ' + (here.brand || 'brand')], ['all', 'All brands']].map(([k, l]) => (
+                <button key={k} onClick={() => setScope(k)} style={{ ...S.tabBtn, ...(scope === k ? S.tabOn : {}), flex: 1, fontSize: 11, padding: '5px 4px' }}>{l}</button>
+              ))}
+            </div>
+          )}
+          <div style={{ maxHeight: 260, overflowY: 'auto', marginTop: 6 }}>
+            {groups.length > 0 && <div style={{ ...S.cap, marginTop: 4 }}>Groups · rings whoever is available</div>}
+            {groups.map(g => (
+              <div key={g.id} style={rowS}>
+                <span><b>{g.name}</b> <span style={{ opacity: 0.6, fontSize: 11.5 }}>· {g.available} of {g.members} available</span></span>
+                {g.available > 0
+                  ? <button disabled={busy} onClick={() => go({ group_id: g.id })} style={S.small}>Transfer</button>
+                  : <button disabled={busy} onClick={() => vm({ group_id: g.id })} style={S.small}>Voicemail</button>}
+              </div>
+            ))}
+            {exts.length > 0 && <div style={{ ...S.cap, marginTop: 8 }}>People</div>}
+            {exts.map(x => (
+              <div key={x.id} style={rowS}>
+                <span style={{ minWidth: 0 }}>
+                  <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: DOT[x.state] || DOT.off, marginRight: 6 }} />
+                  <b>{x.name}</b> <span style={{ opacity: 0.6, fontSize: 11.5 }}>{[x.role, x.ext].filter(Boolean).join(' · ')}{x.location && x.location !== here.location ? ' · ' + x.location : ''} · {STL[x.state] || 'Off'}{x.state === 'available' || x.state === 'busy' ? rings(x) : ''}</span>
+                </span>
+                <span style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                  {(x.state === 'available' || x.state === 'busy') && <button disabled={busy} onClick={() => go({ ext_id: x.id })} style={S.small}>Transfer</button>}
+                  <button disabled={busy} onClick={() => vm({ ext_id: x.id })} style={S.small}>Voicemail</button>
+                </span>
+              </div>
+            ))}
+            {(people.length > 0 || !hasExt) && <div style={{ ...S.cap, marginTop: 8 }}>CSRs</div>}
             {people.map(p => (
               <button key={p.id} disabled={busy} onClick={() => go({ profile_id: p.id })} style={S.row}>
                 <span>{p.name}{p.location ? <span style={{ opacity: 0.6 }}> · {p.location}</span> : null}</span>
                 <span style={{ fontSize: 11, color: p.state === 'ready' ? '#15803d' : '#64748b' }}>{p.state === 'ready' ? 'Ready' : p.state === 'on_call' ? 'On a call' : p.state === 'not_ready' ? (p.reason || 'Not ready') : 'Offline'}</span>
               </button>
             ))}
-            {people.length === 0 && <div style={S.empty}>{q ? 'No teammate by that name.' : 'Nobody found.'}</div>}
+            {people.length === 0 && exts.length === 0 && groups.length === 0 && <div style={S.empty}>{q ? 'Nobody by that name.' : 'Nobody found.'}</div>}
           </div>
           {inbound && queues.length > 0 && (
             <>
@@ -643,6 +695,7 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
             <input value={num} onChange={e => setNum(e.target.value)} placeholder="Other number (admins)" inputMode="tel" style={{ ...S.input, flex: 1 }} />
             <button disabled={busy || num.replace(/\D/g, '').length < 10} onClick={() => go({ number: num })} style={S.small}>Call</button>
           </div>
+          {hasExt && <div style={{ fontSize: 11.5, opacity: 0.75, marginTop: 6 }}>Everyone’s computer and cell ring at once; the first to answer gets the caller. If nobody answers in 25 seconds, the caller comes back to you.</div>}
         </>
       )}
     </div>

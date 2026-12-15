@@ -89,6 +89,11 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
   const [state, setState] = useState({ status: 'idle', label: '', sub: '', muted: false, seconds: 0, error: '' })
   const [open, setOpen] = useState(false)
   const [agent, setAgent] = useState(BLANK_AGENT)
+  // 12/15 (Becky): extensions (GM, sales, techs, billing) — the browser rings for transfers while their extension wants it,
+  // whatever their CSR status; those calls are never auto-answered (they pick up, or their cell does).
+  const extWantRef = useRef(false)
+  const agentRef = useRef(BLANK_AGENT)
+  useEffect(() => { agentRef.current = agent }, [agent])
   const [registered, setRegistered] = useState(false)
   const [statusBusy, setStatusBusy] = useState(false)
   const [inboundCall, setInboundCall] = useState(null) // { id, callerName, queueLabel, lineName, answeredAt }
@@ -144,7 +149,7 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
     call.on('disconnect', clear)
     // 11/27 (Becky): auto-answer — the CSR doesn't choose whether to take the call. A short ring so they
     // know it's coming, then it connects on its own.
-    setTimeout(() => { if (incomingRef.current === call) acceptRef.current?.() }, AUTO_ANSWER_MS)
+    if (!(extWantRef.current && agentRef.current.state !== 'ready')) setTimeout(() => { if (incomingRef.current === call) acceptRef.current?.() }, AUTO_ANSWER_MS)
   }, [patch])
 
   // One device per page, even if two callers ask at once (2026-11-22).
@@ -206,11 +211,25 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
         const d = await getDevice()
         d._wantRegistered = true
         if (!['registered', 'registering'].includes(d.state)) await d.register()
-      } else if (deviceRef.current?.state === 'registered' && !['on_call', 'wrap'].includes(a.state)) {
+      } else if (deviceRef.current?.state === 'registered' && !['on_call', 'wrap'].includes(a.state) && !extWantRef.current) {
         deviceRef.current._wantRegistered = false
         await deviceRef.current.unregister()
       }
     } catch (e) { console.warn('inbound registration failed', e) }
+  }, [getDevice])
+
+  const setExtOnline = useCallback(async (on) => {
+    extWantRef.current = !!on
+    try {
+      if (on) {
+        const d = await getDevice()
+        d._wantRegistered = true
+        if (!['registered', 'registering'].includes(d.state)) await d.register()
+      } else if (deviceRef.current?.state === 'registered' && !['ready', 'on_call', 'wrap'].includes(agentRef.current.state)) {
+        deviceRef.current._wantRegistered = false
+        await deviceRef.current.unregister()
+      }
+    } catch (e) { console.warn('extension registration failed', e) }
   }, [getDevice])
 
   const refreshStatus = useCallback(async () => {
@@ -388,7 +407,7 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
     ...state, open, setOpen, canDialNumbers, canCallPeople,
     callPerson, callQueue, callNumber, monitorCall, hangUp, toggleMute, sendDigit, reset,
     acceptIncoming, declineIncoming,
-    agent, setStatus, refreshStatus, statusBusy, registered, worksCalls,
+    agent, setStatus, refreshStatus, statusBusy, registered, worksCalls, setExtOnline,
     inboundCall, clearInbound,
     // older pages read voice.inbound — kept as a thin alias of the single status
     inbound: {
