@@ -3058,7 +3058,7 @@ export function mountOpsisQA(ROOT, cfg) {
       ((CAP.loc || CAP.ag || CAP.b) ? '<button class="lnk" data-act="ccreset" style="margin-bottom:8px">Clear filters</button>' : '') + '</div>';
     var chip = function (k, l) { return '<button class="sel' + (CAP.f === k ? ' btnd' : '') + '" data-act="ccf" data-f="' + k + '" style="padding:5px 12px;font-size:12.5px;' + (CAP.f === k ? '' : 'background:#EEF4EF;border-color:#CFE5DF;color:#14302A') + '">' + l + '</button>'; };
     var who = CAP.ag ? esc(CAP.ag) + (LOCK ? '' : ' · ' + esc(CAP.b)) : CAP.b ? esc(CAP.b) : '';
-    var list = '<div class="oq-card" id="cclist" style="scroll-margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Booked Calls' + (who ? ' · ' + who : '') + '</h2><p class="sub">Click a call to hear it and read what was said.' + (who ? ' <button class="lnk" data-act="ccclr">Show everyone</button>' : '') + '</p></div><div style="display:flex;gap:6px;flex-wrap:wrap">' + chip('all', 'All') + chip('asked', 'Card asked') + chip('cap', 'Captured') + chip('miss', 'Asked, not captured') + chip('not', 'Not asked') + '</div></div>' +
+    var list = '<div class="oq-card" id="cclist" data-noexp="1" style="scroll-margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2 class="ttl">Booked Calls' + (who ? ' · ' + who : '') + '</h2><p class="sub">Click a call to hear it and read what was said.' + (who ? ' <button class="lnk" data-act="ccclr">Show everyone</button>' : '') + '</p></div><div style="display:flex;gap:6px;flex-wrap:wrap">' + chip('all', 'All') + chip('asked', 'Card asked') + chip('cap', 'Captured') + chip('miss', 'Asked, not captured') + chip('not', 'Not asked') + '</div></div>' +
       (shown.length ? shown.map(function (c) {
         var q = c.cc_quote;
         return '<button class="click" data-call="' + esc(c.review_id) + '" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line2)"><span class="mut num" style="width:58px;flex:none;font-size:12.5px">' + fdate(c.call_date) + '</span><span style="flex:1;min-width:0"><span style="font-weight:600">' + esc(c.agent || 'Unknown') + '</span>' + (LOCK ? '' : ' <span class="mut" style="font-size:12.5px">· ' + esc(c.brand) + '</span>') + (c.location ? ' <span class="mut" style="font-size:12.5px">· ' + esc(c.location) + '</span>' : '') + (q ? '<span class="mut" style="display:block;font-size:12.5px;margin-top:2px;line-height:1.45">“' + esc(q) + '”</span>' : '') + '</span><span style="display:flex;gap:6px;flex:none">' + ccYes(c.asked_for_cc, 'Asked', 'Not asked') + (c.asked_for_cc ? ccYes(c.collected_cc, 'Captured', 'Not captured') : '') + '</span></button>';
@@ -4675,7 +4675,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function expTables(root) {
     var out = [];
     Array.prototype.forEach.call((root || document).querySelectorAll('table'), function (t, i) {
-      if (t.closest('.pop') || !t.offsetParent) return;
+      if (t.closest('.pop') || t.closest('[data-noexp]') || !t.offsetParent) return;
       var rows = Array.prototype.map.call(t.rows, function (tr) { return Array.prototype.map.call(tr.cells, function (td) { return (td.innerText || td.textContent || '').replace(/\s+/g, ' ').trim(); }); }).filter(function (r) { return r.join('') !== ''; });
       if (rows.length < 2) return;
       var card = t.closest('.oq-card'), h = card && card.querySelector('.cap, h2, h3, b');
@@ -4734,6 +4734,8 @@ export function mountOpsisQA(ROOT, cfg) {
     // Becky 11/24: the Ask AI bar isn't part of an export.
     c.querySelectorAll('#askq').forEach(function (x) { var f = x.closest('form') || x.parentElement; if (f && f !== c) f.remove(); });
     c.querySelectorAll('.pop, #layer, [data-tip], .sr, script, .skel').forEach(function (x) { x.remove(); });
+    // Becky 12/15: sections marked data-noexp (e.g. the card page's Booked Calls list) stay out of every export.
+    c.querySelectorAll('[data-noexp]').forEach(function (x) { x.remove(); });
     // Becky 11/24: "Why … is trending this way" is part of the export even when it's collapsed on screen.
     c.querySelectorAll('#why').forEach(function (w) { var b = w.querySelector('.md'); if (b) b.style.display = ''; w.querySelectorAll('[data-whytog] span.mut, #whychev').forEach(function (x) { x.remove(); }); if (b && b.querySelector('.dots')) w.remove(); });
     c.querySelectorAll('button.sel, button.more, button.lnk[data-ask], [data-ask], [data-act="pexp"], .np').forEach(function (x) { if (!x.classList.contains('on') && !/btnd/.test(x.className) || x.hasAttribute('data-ask')) x.remove(); });
@@ -4794,7 +4796,7 @@ export function mountOpsisQA(ROOT, cfg) {
       var sheets = (screen.rows.length ? [screen] : []).concat(shown.map(function (s) { s.sheet = 'Table – ' + s.sheet; return s; })).concat(callSheets.map(function (cs) { cs.sheet = 'All ' + cs.sheet.toLowerCase(); cs.title = 'Every call in this list (' + cs.rows.length + ')'; return cs; }));
       expRun(fmt, label, sheets, null, filters);
     };
-    if (!lists.length) return finish([]);
+    if (!lists.length || S.view === 'cardcap') return finish([]);   // 12/15: no call list in the card page export
     toast('Gathering every call for the export…');
     Promise.all(lists.map(function (kr) { return expAllCalls(EXP.bodies[kr[0]], kr[1].total).then(expCallSheet); }))
       .then(finish).catch(function (e) { toast((e && e.message) || 'Couldn’t gather the calls. Try again.'); });
