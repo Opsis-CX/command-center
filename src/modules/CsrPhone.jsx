@@ -174,13 +174,13 @@ export default function CsrPhone({ accent = '#14302A' }) {
     if (!call) return
     setSaving(true); setSaveErr('')
     let error = null
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 14; i++) {
       ;({ error } = await supabase.rpc('dialer_disposition', { p_queue: call.queue_id, p_code: code, p_callback_at: callbackAt, p_notes: notes || null }))
       if (!error || !/Still finishing the call record/.test(error.message)) break
-      await sleep(1500)
+      await sleep(500)
     }
     if (error) { setSaving(false); setSaveErr(error.message); return }
-    if (fields && Object.keys(fields).length) await supabase.rpc('dialer_save_fields', { p_queue: call.queue_id, p_fields: fields })
+    if (fields && Object.keys(fields).length) supabase.rpc('dialer_save_fields', { p_queue: call.queue_id, p_fields: fields }).then(() => {})
     setSaving(false); voice.reset(); setCall(null); setPhase('idle'); setNum(''); setName('')
     const b = backTo.current; backTo.current = null
     if (!b || b.state === 'ready') await act('csr_set_status', { p_state: 'ready' })

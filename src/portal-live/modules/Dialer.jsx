@@ -148,13 +148,13 @@ function InboundWork({ call, me }) {
 
   async function save({ code, notes, fields, callbackAt }) {
     setSaving(true); setSaveErr('')
-    const { error } = await supabase.rpc('inbound_disposition', {
-      p_call: call.id, p_code: code, p_notes: notes || null, p_fields: fields || {}, p_callback_at: callbackAt,
-    })
-    if (!error && typed != null) await supabase.rpc('csr_set_caller_name', { p_call: call.id, p_name: typed })
+    const [{ error }] = await Promise.all([
+      supabase.rpc('inbound_disposition', { p_call: call.id, p_code: code, p_notes: notes || null, p_fields: fields || {}, p_callback_at: callbackAt }),
+      typed != null ? supabase.rpc('csr_set_caller_name', { p_call: call.id, p_name: typed }) : Promise.resolve({}),
+    ])
     setSaving(false)
     if (error) { setSaveErr(error.message); return }
-    await voice.clearInbound()
+    voice.clearInbound()
   }
 
   const live = voice.busy
@@ -373,20 +373,23 @@ function OutboundWork({ me, embedded = false }) {
     if (!contact) return
     setSaving(true); setSaveErr('')
     let error = null
-    for (let i = 0; i < 5; i++) {
+    // 12/15 (Becky: the disposition took a second): retry the "call record not in yet" case quickly, then clear the
+    // screen right away; fields, status and the campaign list finish in the background
+    for (let i = 0; i < 12; i++) {
       ;({ error } = await supabase.rpc('dialer_disposition', { p_queue: contact.queue_id, p_code: code, p_callback_at: callbackAt, p_notes: notes || null }))
       if (!error || !/Still finishing the call record/.test(error.message)) break
-      await sleep(1500)
+      await sleep(500)
     }
     if (error) { setSaving(false); setSaveErr(error.message); return }
-    if (fields && Object.keys(fields).length) await supabase.rpc('dialer_save_fields', { p_queue: contact.queue_id, p_fields: fields })
+    const qid = contact.queue_id
     setSaving(false)
     voice.reset()
     setContact(null); setPhase('idle'); setInfo(null); setWrapStart(null); setMsg('Saved.')
     const back = wasReady.current && !pauseAfter && voice.agent.state !== 'not_ready'
+    const reason = back ? null : (pauseAfter ? 'Break' : 'Other')
     wasReady.current = false; setPauseAfter(false); lastSave.current = Date.now()
-    await voice.setStatus(back ? 'ready' : 'not_ready', back ? null : (pauseAfter ? 'Break' : 'Other'))
-    loadCampaigns()
+    if (fields && Object.keys(fields).length) supabase.rpc('dialer_save_fields', { p_queue: qid, p_fields: fields }).then(() => {})
+    voice.setStatus(back ? 'ready' : 'not_ready', reason).then(() => loadCampaigns())
   }
 
   if (campaigns === null) return <p className="page-sub">Loading…</p>

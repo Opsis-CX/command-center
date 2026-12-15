@@ -512,8 +512,11 @@ function CallerDetails({ iid, details, setDetails, onErr, ended, wrap, onSaved }
     if (!pick) { onErr('Pick the outcome first.'); return }
     setBusy(true)
     // anything still only "heard" counts as confirmed when the CSR confirms the whole card
-    for (const [k] of DETAIL_ROWS) if (f[k]?.status === 'heard') await supabase.rpc('cx_details_set', { p_interaction: iid, p_field: k, p_value: null, p_doors: null })
-    if (doors.some(x => x.status === 'heard')) await supabase.rpc('cx_details_set', { p_interaction: iid, p_field: null, p_value: null, p_doors: doors.map(x => ({ ...x, status: 'confirmed' })) })
+    // 12/15 (Becky: saving the outcome took a second): confirm everything at once, not one field after another
+    await Promise.all([
+      ...DETAIL_ROWS.filter(([k]) => f[k]?.status === 'heard').map(([k]) => supabase.rpc('cx_details_set', { p_interaction: iid, p_field: k, p_value: null, p_doors: null })),
+      ...(doors.some(x => x.status === 'heard') ? [supabase.rpc('cx_details_set', { p_interaction: iid, p_field: null, p_value: null, p_doors: doors.map(x => ({ ...x, status: 'confirmed' })) })] : []),
+    ])
     const { data, error } = await supabase.rpc('cx_details_finalize', { p_interaction: iid, p_outcome: pick, p_notes: noteText })
     setBusy(false)
     if (error) { onErr(error.message); return }
