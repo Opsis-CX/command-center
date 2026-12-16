@@ -137,7 +137,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       .then(({ data, error }) => { if (active) setSetup(error ? { needs_setup: false } : (data || { needs_setup: false })) })
     return () => { active = false }
   }, [me, clientId, csrSelf])
-  const needsSetup = !!(setup?.needs_setup && setup?.can_edit)
+  // Becky 12/16: a new client workspace may not use QA at all (e.g. chat only), so Opsis staff opening a
+  // workspace never get pushed into the call-scoring interview. Self-serve QA signups (client logins) still do.
+  const needsSetup = !!(setup?.needs_setup && setup?.can_edit && !staff)
 
   // Business reviews settings (12/3, STAGING): saved per workspace in Admin settings → Business reviews.
   // null = nothing saved = the page works exactly as before. Loaded before the portal mounts so the menu is right.
