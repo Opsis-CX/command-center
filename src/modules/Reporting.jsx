@@ -2135,7 +2135,7 @@ function CertQuizReport({ range, allowedIds }) {
 // so mixing them would silently average unlike questions together.
 // ============================================================
 const AIQA_CAMPAIGNS = [
-  { key: 'lavin', label: 'Lavin' },
+  { key: 'lavin', label: 'Web Leads' },   // 12/16: renamed from Lavin (key unchanged)
   { key: 'open_invoices', label: 'Open Invoices' },
   { key: 'garagedoor', label: 'Garage Door' },
 ]
@@ -4240,4 +4240,3 @@ function AiQaBillingReport({ range }) {
     </div>
   )
 }
-
