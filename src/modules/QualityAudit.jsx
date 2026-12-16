@@ -22,7 +22,7 @@ import { downloadCSV } from './projectCsv'
 // ============================================================
 
 const CAMPAIGNS = [
-  ['lavin', 'Lavin'],
+  ['lavin', 'Web Leads'],   // 12/16 Becky: renamed (key stays 'lavin'); web leads are nearly all of these calls
   ['open_invoices', 'Open Invoices'],
 ]
 const BRANDS = {
