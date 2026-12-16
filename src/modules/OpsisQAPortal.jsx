@@ -139,7 +139,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   }, [me, clientId, csrSelf])
   // Becky 12/16: a new client workspace may not use QA at all (e.g. chat only), so Opsis staff opening a
   // workspace never get pushed into the call-scoring interview. Self-serve QA signups (client logins) still do.
-  const needsSetup = !!(setup?.needs_setup && setup?.can_edit && !staff)
+  // Staff start it on purpose from QA settings ("Set up call scoring" → setup.force).
+  const needsSetup = !!(setup?.needs_setup && setup?.can_edit && (!staff || setup?.force))
+  const offerSetup = !!(staff && embedded && view === 'qasettings' && setup?.needs_setup && setup?.can_edit && !setup?.force)
 
   // Business reviews settings (12/3, STAGING): saved per workspace in Admin settings → Business reviews.
   // null = nothing saved = the page works exactly as before. Loaded before the portal mounts so the menu is right.
@@ -614,8 +616,30 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   }
   if (!me || setup === null) return embedded ? <p className="page-sub" style={{ padding: 16 }}>Loading…</p> : <div className="loading-screen">Loading…</div>
   if (needsSetup) {
-    return <QaSetupInterview clientId={clientId || me.client} company={setup.company}
-      onDone={() => setSetup({ ...setup, needs_setup: false })} />
+    return (
+      <>
+        {staff && setup?.force && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 12px 0' }}>
+            <button type="button" className="btn btn-ghost" onClick={() => setSetup({ ...setup, force: false })}>Cancel, not now</button>
+          </div>
+        )}
+        <QaSetupInterview clientId={clientId || me.client} company={setup.company}
+          onDone={() => setSetup({ ...setup, needs_setup: false, force: false })} />
+      </>
+    )
   }
-  return <div ref={ref} />
+  return (
+    <>
+      {offerSetup && (
+        <div style={{ margin: '0 0 14px', padding: '16px 18px', borderRadius: 12, background: 'light-dark(#E1F3FA, #0A181D)', border: '1px solid light-dark(#b9e2ef, #1d3640)', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+            <b>Call scoring isn't set up for this client yet.</b>
+            <div className="page-sub" style={{ fontSize: 13, marginTop: 2 }}>Only set it up if they're using Call QA. A few questions about their calls draft the scoring checklist for you to review.</div>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => setSetup({ ...setup, force: true })}>Set up call scoring</button>
+        </div>
+      )}
+      <div ref={ref} />
+    </>
+  )
 }
