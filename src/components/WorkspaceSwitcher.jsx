@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useWorkspace } from '../lib/workspace'
+import { supabase } from '../lib/supabase'
 
 export default function WorkspaceSwitcher({ onNavigate }) {
   const { id, list, current, set } = useWorkspace()
@@ -15,6 +16,15 @@ export default function WorkspaceSwitcher({ onNavigate }) {
     set(cid)
     // On a client page with no client picked any more → back to Overview.
     if (!cid && location.pathname.startsWith('/w/')) { navigate('/overview'); onNavigate && onNavigate() }
+    // Becky 12/16: a brand-new client workspace (no tools ever picked) opens on Tools & plans first,
+    // so you choose what they bought before landing on any of their pages.
+    if (cid) {
+      supabase.rpc('workspace_tabs_get', { p_ws: cid }).then(({ data, error }) => {
+        if (error || !data) return
+        const fresh = !(data.off || []).length && !(data.changes || []).length
+        if (fresh && location.pathname !== '/tools') { navigate('/tools'); onNavigate && onNavigate() }
+      })
+    }
   }
   const name = current ? current.name : 'Opsis CX'
   return (

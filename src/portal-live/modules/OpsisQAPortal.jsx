@@ -122,7 +122,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       .then(({ data, error }) => { if (active) setSetup(error ? { needs_setup: false } : (data || { needs_setup: false })) })
     return () => { active = false }
   }, [me, clientId, csrSelf])
-  const needsSetup = !!(setup?.needs_setup && setup?.can_edit)
+  // Becky 12/16: Opsis staff previewing a client (Portals menu) aren't pushed into call-scoring setup;
+  // client logins (staff=false) are unchanged.
+  const needsSetup = !!(setup?.needs_setup && setup?.can_edit && !staff)
 
   // The phone lives for the whole portal visit, not just the Phone page (Becky 11/22): a Ready CSR / RM / GM
   // stays Ready and keeps ringing whatever page they click to, and a ringing call jumps them to the Phone page
