@@ -15,7 +15,8 @@ import { setTheme, getTheme } from '../lib/theme'
 import { useIsDark } from '../lib/branding'
 import {
   DAY, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, H, Tile, Empty, Tag, Row, fn, shortDate, tripRange, inTripOn, dayNameOf,
-  addDays, mondayOf, minsOf, timeOf, inboxRole, isLive, needsAttention, isUrgentForHim,
+  addDays, mondayOf, minsOf, timeOf, inboxRole, isLive, needsAttention, isUrgentForHim, SetupOnly,
+  zoned, flightOf, tripBookings, isTripDuplicate, mapsUrl,
 } from './execDeskKit'
 
 // ---------------- palette + theme ----------------
@@ -77,7 +78,7 @@ export function useCalItems(d, extraLayers = true) {
     for (const l of d.layers || []) { const k = l.kind + ':' + l.name.trim().toLowerCase(); if (byName.has(k)) alias.set(l.id, byName.get(k).id); else byName.set(k, l) }
     const layers = [...byName.values()]
     const pseudo = new Map()
-    const items = d.cal.map(e => {
+    const items = d.cal.filter(e => !isTripDuplicate(e, d.trips)).map(e => {
       const k0 = layerKeyFor(e, d.layers || []); const k = alias.get(k0) || k0
       if (!layers.some(l => l.id === k) && !pseudo.has(k)) pseudo.set(k, { id: k, name: e.calendar_name || 'Calendar', color: '#64748b', kind: 'google' })
       const L = layers.find(l => l.id === k) || pseudo.get(k)
@@ -107,11 +108,40 @@ function daysOfItem(it, tz) {
   for (let i = 0; i < 60 && (k < e || i === 0); i++) { out.push(k); k = addDays(k, 1) }
   return out
 }
-function useLayerVisibility(deskId) {
-  const key = 'exec-cal-hidden:' + deskId
-  const [hidden, setHidden] = useState(() => { try { return JSON.parse(localStorage.getItem(key) || '[]') } catch { return [] } })
-  const toggle = id => setHidden(h => { const n = h.includes(id) ? h.filter(x => x !== id) : [...h, id]; try { localStorage.setItem(key, JSON.stringify(n)) } catch { /* private mode */ } return n })
-  return [hidden, toggle]
+// Which calendars show (Chelsea 12/16): saved per person per desk, so his choice follows him to every device.
+// Until he picks, he starts on the desk's simple view (Settings → theme.exec_calendars, e.g. EP - Work, Preaching, Trips).
+// A Preview by the assistant always shows his starting view and saves nothing.
+const prefCache = new Map()
+const prefListeners = new Set()
+export function useCalHidden(d, layers, { uid, execView, isMgr }) {
+  const deskId = d.desk.id
+  const previewing = execView && isMgr
+  const ck = deskId + ':' + uid
+  const [, force] = useState(0)
+  useEffect(() => { const f = () => force(x => x + 1); prefListeners.add(f); return () => prefListeners.delete(f) }, [])
+  useEffect(() => {
+    if (!uid || previewing || prefCache.has(ck)) return
+    prefCache.set(ck, undefined)
+    supabase.from('exec_user_prefs').select('prefs').eq('desk_id', deskId).eq('user_id', uid).maybeSingle()
+      .then(({ data }) => { prefCache.set(ck, data?.prefs?.cal_hidden || null); prefListeners.forEach(f => f()) })
+  }, [ck, uid, deskId, previewing])
+  const names = d.desk.theme?.exec_calendars
+  const starting = useMemo(() => {
+    if (!Array.isArray(names) || !names.length) return []
+    const want = names.map(n => n.trim().toLowerCase())
+    return layers.filter(l => !want.includes(l.name.trim().toLowerCase())).map(l => l.id)
+  }, [names, layers])
+  const saved = previewing ? null : prefCache.get(ck)
+  const legacy = () => { try { return JSON.parse(localStorage.getItem('exec-cal-hidden:' + deskId) || 'null') } catch { return null } }
+  const hidden = saved || (execView ? starting : legacy() || [])
+  async function set(next) {
+    if (previewing) return
+    prefCache.set(ck, next); prefListeners.forEach(f => f())
+    try { localStorage.setItem('exec-cal-hidden:' + deskId, JSON.stringify(next)) } catch { /* private mode */ }
+    if (uid) await supabase.from('exec_user_prefs').upsert({ desk_id: deskId, user_id: uid, prefs: { cal_hidden: next }, updated_at: new Date().toISOString() })
+  }
+  const toggle = id => set(hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id])
+  return { hidden, toggle, previewing }
 }
 
 // ============================================================
@@ -233,14 +263,15 @@ function ProjectTiles({ d, setTab, projects }) {
   )
 }
 
-function ComingUp({ d, tz, days = 5, setTab }) {
-  const { items } = useCalItems(d)
+function ComingUp({ d, tz, days = 5, setTab, uid, execView, isMgr }) {
+  const { items, layers } = useCalItems(d)
+  const { hidden } = useCalHidden(d, layers, { uid, execView, isMgr })
   const today = dkey(Date.now(), tz)
   const keys = Array.from({ length: days }, (_, i) => addDays(today, i))
   return (
     <div>
       {keys.map(k => {
-        const its = items.filter(it => it.layer !== 'pco' && daysOfItem(it, tz).includes(k)).sort((a, b) => (b.allDay - a.allDay) || new Date(a.start) - new Date(b.start))
+        const its = items.filter(it => it.layer !== 'pco' && !hidden.includes(it.layer) && daysOfItem(it, tz).includes(k)).sort((a, b) => (b.allDay - a.allDay) || new Date(a.start) - new Date(b.start))
         const off = d.desk.day_off && dayNameOf(k) === d.desk.day_off
         return (
           <div key={k} style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
@@ -248,14 +279,15 @@ function ComingUp({ d, tz, days = 5, setTab }) {
             {its.map(it => <div key={it.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, fontSize: 13.5 }}>
               <span style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, background: it.color, flex: '0 0 4px' }} />
               <span style={{ width: 62, flex: '0 0 62px', color: 'var(--ink-soft)', fontSize: 12.5 }}>{it.allDay ? 'All day' : timeOf(it.start, tz)}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>{it.title}{it.loc && !it.zoom ? <span style={{ color: 'var(--ink-soft)', fontSize: 12 }}> · {it.loc}</span> : ''}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>{it.title}{it.loc && !it.zoom ? <span style={{ color: 'var(--ink-soft)', fontSize: 12 }}> · {it.loc}</span> : ''}
+                <span style={{ display: 'block', fontSize: 11, color: 'var(--ink-faint)' }}>{it.calName}</span></span>
               {zoomBtn(it.zoom, true)}
             </div>)}
             {!its.length && <div style={{ fontSize: 12.5, color: 'var(--ink-faint)', marginTop: 4 }}>Nothing scheduled</div>}
           </div>
         )
       })}
-      {setTab && <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => setTab('calendar')}>Full calendar →</button>}
+      {setTab && <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}><button className="btn btn-ghost" onClick={() => setTab('calendar')}>Full calendar →</button><span style={{ fontSize: 11.5, color: 'var(--ink-faint)' }}>Shows the calendars ticked on the Calendar page.</span></div>}
     </div>
   )
 }
@@ -274,7 +306,7 @@ function DoneThisWeek({ d }) {
   )
 }
 
-function TodayHome({ d, tz, setTab, canManage, reload, execView }) {
+function TodayHome({ d, tz, setTab, canManage, reload, execView, uid, isMgr }) {
   const projects = useProjects(d.desk.id, execView)
   const today = dkey(Date.now(), tz)
   const todays = d.cal.filter(e => dkey(e.start_at, tz) === today).length
@@ -305,7 +337,7 @@ function TodayHome({ d, tz, setTab, canManage, reload, execView }) {
           </div>}
         </div>
         <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Coming up</div><ComingUp d={d} tz={tz} setTab={setTab} /></div>
+          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Coming up</div><ComingUp d={d} tz={tz} setTab={setTab} uid={uid} execView={execView} isMgr={isMgr} /></div>
           <TripsMini d={d} tz={tz} setTab={setTab} />
         </div>
       </div>
@@ -320,26 +352,29 @@ function TripsMini({ d, tz, setTab }) {
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Trips</div><button className="btn btn-ghost" onClick={() => setTab('travel')}>Travel →</button></div>
-      {trips.map(t => { const p = pendingOf(t, d.items); return <Row key={t.id} onClick={() => setTab('travel', { trip: t.id })}><span style={{ fontSize: 18 }}>✈️</span><div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13.5 }}>{t.destination || t.title}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{tripRange(t)}</div></div><Tag color={p.length ? '#d97706' : '#059669'}>{p.length ? `${p.length} pending` : 'All set'}</Tag></Row> })}
+      {trips.map(t => { const p = pendingOf(t, d); return <Row key={t.id} onClick={() => setTab('travel', { trip: t.id })}><span style={{ fontSize: 18 }}>✈️</span><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 13.5 }}>{t.destination || t.title}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{tripRange(t)}</div>
+        {p.length > 0 && <div style={{ fontSize: 12, color: '#b45309' }}>Still to book: {p.join(', ')}</div>}</div><span title={p.length ? 'Still to book or do: ' + p.join(', ') + '. Open the trip to see it.' : 'Flights and hotel are booked.'}><Tag color={p.length ? '#d97706' : '#059669'}>{p.length ? `${p.length} pending` : 'All set'}</Tag></span></Row> })}
+      {trips.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--ink-faint)', marginTop: 6 }}>Pending = a flight or hotel not booked yet, or an unchecked [ ] item in the trip's notes.</div>}
       {!trips.length && <Empty>No trips coming up.</Empty>}
     </div>
   )
 }
 
-function TodayAgenda({ d, tz, setTab, canManage, reload }) {
-  const { items } = useCalItems(d)
+function TodayAgenda({ d, tz, setTab, canManage, reload, uid, execView, isMgr }) {
+  const { items, layers } = useCalItems(d)
+  const { hidden } = useCalHidden(d, layers, { uid, execView, isMgr })
   const today = dkey(Date.now(), tz)
-  const its = items.filter(it => daysOfItem(it, tz).includes(today))
+  const its = items.filter(it => !hidden.includes(it.layer) && daysOfItem(it, tz).includes(today))
   return (
     <div>
       <Greeting d={d} tz={tz} line={`${its.filter(i => !i.allDay).length} things on the calendar today`} />
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(300px, 1fr)', gap: 16 }} className="exec-2col">
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <DayColumns d={d} tz={tz} days={[today]} items={items} hidden={[]} onPick={() => {}} tall />
+          <DayColumns d={d} tz={tz} days={[today]} items={items} hidden={hidden} onPick={() => {}} tall />
         </div>
         <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
           <NeedsYou d={d} reload={reload} setTab={setTab} canManage={canManage} compact />
-          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Next few days</div><ComingUp d={d} tz={tz} days={4} setTab={setTab} /></div>
+          <div className="card"><div style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 600 }}>Next few days</div><ComingUp d={d} tz={tz} days={4} setTab={setTab} uid={uid} execView={execView} isMgr={isMgr} /></div>
         </div>
       </div>
       <style>{'@media (max-width: 900px){ .exec-2col{ grid-template-columns: 1fr !important } }'}</style>
@@ -351,8 +386,45 @@ function TodayAgenda({ d, tz, setTab, canManage, reload }) {
 // CALENDAR
 // ============================================================
 const HOUR_PX = 46
+const shortTitle = it => { const f = flightOf(it.title); return f ? `✈ ${f.from}→${f.to}` : it.title }
+// multi-day all-day items (trips, vacations) as one bar across their days (Chelsea 12/16)
+function spanRows(its, days, tz) {
+  const lanes = []
+  const xs = its.map(it => {
+    const ds = daysOfItem(it, tz).filter(k => days.includes(k))
+    if (!ds.length) return null
+    const all = daysOfItem(it, tz)
+    return { it, s: days.indexOf(ds[0]), e: days.indexOf(ds[ds.length - 1]), contL: all[0] < days[0], contR: all[all.length - 1] > days[days.length - 1] }
+  }).filter(Boolean).sort((a, b) => a.s - b.s || (b.e - b.s) - (a.e - a.s))
+  for (const x of xs) { let l = lanes.findIndex(end => end < x.s); if (l < 0) { l = lanes.length; lanes.push(x.e) } else lanes[l] = x.e; x.lane = l }
+  return { bars: xs, lanes: lanes.length }
+}
+// hover card with the full title, time, calendar and place (Chelsea 12/16: titles cut off in Week view)
+function useTip() {
+  const [tip, setTip] = useState(null)
+  const bind = it => ({ onMouseEnter: e => setTip({ it, x: e.clientX, y: e.clientY }), onMouseMove: e => { const x = e.clientX, y = e.clientY; setTip(t => t && { ...t, x, y }) }, onMouseLeave: () => setTip(null) })
+  return [tip, bind]
+}
+function Tip({ tip, tz }) {
+  if (!tip) return null
+  const { it } = tip
+  const f = flightOf(it.title)
+  const days = it.allDay ? daysOfItem(it, tz) : null
+  const when = it.allDay ? `${shortDate(days[0])}${days.length > 1 ? ' – ' + shortDate(days[days.length - 1]) : ''} · all day`
+    : `${fmt(it.start, tz, { weekday: 'short', month: 'short', day: 'numeric' })} · ${timeOf(it.start, tz)}–${timeOf(it.end, tz)}`
+  const left = Math.max(8, Math.min(tip.x + 14, window.innerWidth - 296)), top = Math.min(tip.y + 16, window.innerHeight - 150)
+  return (
+    <div style={{ position: 'fixed', left, top, zIndex: 400, width: 280, pointerEvents: 'none', background: 'var(--card, #fff)', color: 'var(--ink)', border: '1px solid var(--line)', borderLeft: `4px solid ${it.color}`, borderRadius: 10, padding: '8px 10px', boxShadow: '0 10px 30px rgba(0,0,0,.18)', fontSize: 12.5, lineHeight: 1.4 }}>
+      <div style={{ fontWeight: 700, fontSize: 13.5 }}>{f ? <>✈️ {f.from} → {f.to}{f.flight ? <span style={{ fontWeight: 500 }}> · {f.flight}</span> : ''}</> : it.title}</div>
+      <div style={{ color: 'var(--ink-soft)' }}>{when}</div>
+      <div style={{ color: 'var(--ink-soft)' }}>{it.calName}</div>
+      {it.loc && <div>📍 {it.loc}</div>}
+    </div>
+  )
+}
 function DayColumns({ d, tz, days, items, hidden, onPick, tall }) {
   const today = dkey(Date.now(), tz)
+  const [tip, bind] = useTip()
   const visible = items.filter(it => !hidden.includes(it.layer))
   const timed = visible.filter(it => !it.allDay)
   const mins = timed.filter(it => days.includes(dkey(it.start, tz))).map(it => minsOf(it.start, tz))
@@ -360,28 +432,30 @@ function DayColumns({ d, tz, days, items, hidden, onPick, tall }) {
   const endH = Math.max(21, ...timed.filter(it => days.includes(dkey(it.start, tz))).map(it => Math.ceil((minsOf(it.end, tz) || 1440) / 60)))
   const hours = Array.from({ length: Math.max(1, Math.min(24, endH) - startH) }, (_, i) => startH + i)
   const nowMin = minsOf(new Date().toISOString(), tz)
+  const { bars, lanes } = spanRows(visible.filter(it => it.allDay), days, tz)
+  const cols = `56px repeat(${days.length}, minmax(0, 1fr))`
+  const head = days.length > 1 ? 1 : 0
   return (
     <div>
-      {/* all-day row */}
-      <div style={{ display: 'grid', gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))`, borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)' }}>
-        <div style={{ fontSize: 10.5, color: 'var(--ink-soft)', padding: '6px 4px', textAlign: 'right' }}>all day</div>
-        {days.map(k => {
-          const its = visible.filter(it => it.allDay && daysOfItem(it, tz).includes(k))
+      {/* all-day row: multi-day items are one bar */}
+      <div style={{ display: 'grid', gridTemplateColumns: cols, gridTemplateRows: `${head ? 'auto ' : ''}repeat(${Math.max(1, lanes)}, 22px)`, rowGap: 3, borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', paddingBottom: 4 }}>
+        <div style={{ gridColumn: 1, gridRow: `1 / span ${head + Math.max(1, lanes)}`, fontSize: 10.5, color: 'var(--ink-soft)', padding: '6px 4px', textAlign: 'right' }}>all day</div>
+        {days.map((k, i) => {
           const off = d.desk.day_off && dayNameOf(k) === d.desk.day_off
-          return <div key={k} style={{ borderLeft: '1px solid var(--line)', padding: 4, minHeight: 30, display: 'grid', gap: 3, alignContent: 'start', background: off ? 'rgba(100,116,139,.08)' : undefined }}>
-            {days.length > 1 && <div style={{ fontSize: 12, fontWeight: 700, color: k === today ? 'var(--accent)' : 'var(--ink)', textAlign: 'center' }}>{new Date(k + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })}{off ? <span style={{ fontWeight: 400, color: 'var(--ink-soft)' }}> · off</span> : ''}</div>}
-            {its.map(it => <div key={it.id} onClick={() => onPick(it)} title={it.title} style={{ fontSize: 11.5, padding: '2px 6px', borderRadius: 5, background: it.color, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer' }}>{it.title}</div>)}
+          return <div key={'bg' + k} style={{ gridColumn: i + 2, gridRow: `1 / span ${head + Math.max(1, lanes)}`, borderLeft: '1px solid var(--line)', background: off ? 'rgba(100,116,139,.08)' : undefined, marginBottom: -4 }}>
+            {head > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: k === today ? 'var(--accent)' : 'var(--ink)', textAlign: 'center', padding: '4px 0 2px' }}>{new Date(k + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })}{off ? <span style={{ fontWeight: 400, color: 'var(--ink-soft)' }}> · off</span> : ''}</div>}
           </div>
         })}
+        {bars.map(({ it, s, e, lane, contL, contR }) => <div key={it.id} onClick={() => onPick(it)} {...bind(it)} style={{ gridColumn: `${s + 2} / ${e + 3}`, gridRow: head + lane + 1, zIndex: 1, margin: '0 3px', fontSize: 11.5, padding: '2px 6px', borderRadius: `${contL ? 0 : 5}px ${contR ? 0 : 5}px ${contR ? 0 : 5}px ${contL ? 0 : 5}px`, background: it.color, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer', fontWeight: 600 }}>{contL ? '‹ ' : ''}{it.title}</div>)}
       </div>
       <div style={{ position: 'relative', maxHeight: tall ? 'none' : '68vh', overflowY: 'auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` }}>
+        <div style={{ display: 'grid', gridTemplateColumns: cols }}>
           <div>{hours.map(h => <div key={h} style={{ height: HOUR_PX, fontSize: 10.5, color: 'var(--ink-soft)', textAlign: 'right', paddingRight: 6, transform: 'translateY(-6px)' }}>{h === 0 ? '' : ((h % 12) || 12) + (h < 12 ? 'a' : 'p')}</div>)}</div>
           {days.map(k => {
             const its = timed.filter(it => dkey(it.start, tz) === k).sort((a, b) => new Date(a.start) - new Date(b.start))
             // side-by-side layout for overlaps
             const cols = []; const placed = its.map(it => {
-              const s = minsOf(it.start, tz); let e = minsOf(it.end, tz); if (e <= s) e = Math.min(1440, s + 30)
+              const s = minsOf(it.start, tz); let e = dkey(it.end, tz) === k ? minsOf(it.end, tz) : 1440; if (e <= s) e = Math.min(1440, s + 30)
               let c = cols.findIndex(end => end <= s); if (c < 0) { c = cols.length; cols.push(e) } else cols[c] = e
               return { it, s, e, c }
             })
@@ -390,9 +464,11 @@ function DayColumns({ d, tz, days, items, hidden, onPick, tall }) {
               {k === today && nowMin / 60 >= startH && <div style={{ position: 'absolute', left: 0, right: 0, top: (nowMin / 60 - startH) * HOUR_PX, borderTop: '2px solid #ef4444', zIndex: 3 }} />}
               {placed.map(({ it, s, e, c }) => {
                 const top = (s / 60 - startH) * HOUR_PX, h = Math.max(22, (e - s) / 60 * HOUR_PX - 2)
-                return <div key={it.id} onClick={() => onPick(it)} title={`${timeOf(it.start, tz)} ${it.title}`} style={{ position: 'absolute', top, height: h, left: `calc(${c / width * 100}% + 2px)`, width: `calc(${100 / width}% - 4px)`, background: it.color + '26', borderLeft: `3px solid ${it.color}`, borderRadius: 6, padding: '2px 6px', fontSize: 11.5, overflow: 'hidden', cursor: 'pointer', color: 'var(--ink)', zIndex: 2 }}>
-                  <div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</div>
-                  {h > 34 && <div style={{ color: 'var(--ink-soft)' }}>{timeOf(it.start, tz)}–{timeOf(it.end, tz)}</div>}
+                const showTime = h > 34
+                const lines = Math.max(1, Math.floor((h - 4 - (showTime ? 15 : 0)) / 14))
+                return <div key={it.id} onClick={() => onPick(it)} {...bind(it)} style={{ position: 'absolute', top, height: h, left: `calc(${c / width * 100}% + 2px)`, width: `calc(${100 / width}% - 4px)`, background: it.color + '26', borderLeft: `3px solid ${it.color}`, borderRadius: 6, padding: '2px 5px', fontSize: 11.5, overflow: 'hidden', cursor: 'pointer', color: 'var(--ink)', zIndex: 2 }}>
+                  <div style={{ fontWeight: 700, lineHeight: '14px', display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{shortTitle(it)}</div>
+                  {showTime && <div style={{ color: 'var(--ink-soft)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{timeOf(it.start, tz)}–{timeOf(it.end, tz)}</div>}
                   {it.zoom && h > 50 && <div style={{ marginTop: 2 }}>{zoomBtn(it.zoom, true)}</div>}
                 </div>
               })}
@@ -400,6 +476,7 @@ function DayColumns({ d, tz, days, items, hidden, onPick, tall }) {
           })}
         </div>
       </div>
+      <Tip tip={tip} tz={tz} />
     </div>
   )
 }
@@ -408,40 +485,43 @@ function MonthGrid({ tz, anchor, items, hidden, onPick, onDay, d }) {
   const first = anchor.slice(0, 8) + '01'
   const start = mondayOf(first)
   const today = dkey(Date.now(), tz)
-  const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i))
+  const [tip, bind] = useTip()
+  const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(start, w * 7 + i)))
   const visible = items.filter(it => !hidden.includes(it.layer))
+  const allDay = visible.filter(it => it.allDay)
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', fontSize: 11.5, fontWeight: 700, color: 'var(--ink-soft)', textAlign: 'center', padding: '6px 0', borderBottom: '1px solid var(--line)' }}>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => <div key={x}>{x}</div>)}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
-        {cells.map(k => {
-          const its = visible.filter(it => daysOfItem(it, tz).includes(k)).sort((a, b) => (b.allDay - a.allDay) || new Date(a.start) - new Date(b.start))
-          const inMonth = k.slice(0, 7) === anchor.slice(0, 7)
-          const off = d.desk.day_off && dayNameOf(k) === d.desk.day_off
-          return <div key={k} style={{ minHeight: 104, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', padding: 4, background: off ? 'rgba(100,116,139,.07)' : undefined, opacity: inMonth ? 1 : .45 }}>
-            <button type="button" onClick={() => onDay(k)} style={{ background: k === today ? 'var(--accent)' : 'none', color: k === today ? '#fff' : 'var(--ink)', border: 0, borderRadius: 20, minWidth: 22, height: 22, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{Number(k.slice(8))}</button>
-            {its.slice(0, 3).map(it => <div key={it.id} onClick={() => onPick(it)} title={it.title} style={{ fontSize: 11, marginTop: 2, padding: '1px 5px', borderRadius: 4, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...(it.allDay ? { background: it.color, color: '#fff' } : { borderLeft: `3px solid ${it.color}` }) }}>{!it.allDay && <b>{timeOf(it.start, tz)} </b>}{it.title}</div>)}
-            {its.length > 3 && <button type="button" onClick={() => onDay(k)} style={{ background: 'none', border: 0, fontSize: 11, color: 'var(--accent)', cursor: 'pointer', padding: '2px 4px' }}>+{its.length - 3} more</button>}
-          </div>
-        })}
-      </div>
+      {weeks.map(days => {
+        const { bars, lanes } = spanRows(allDay, days, tz)
+        const shown = Math.min(lanes, 3)
+        return <div key={days[0]} style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gridTemplateRows: `26px repeat(${shown}, 19px) 1fr`, rowGap: 2, minHeight: 104, borderBottom: '1px solid var(--line)' }}>
+          {days.map((k, i) => {
+            const inMonth = k.slice(0, 7) === anchor.slice(0, 7)
+            const off = d.desk.day_off && dayNameOf(k) === d.desk.day_off
+            const timed = visible.filter(it => !it.allDay && dkey(it.start, tz) === k).sort((a, b) => new Date(a.start) - new Date(b.start))
+            const hiddenBars = bars.filter(b => b.lane >= 3 && b.s <= i && b.e >= i).length
+            const room = Math.max(1, 4 - shown)
+            return [
+              <div key={'bg' + k} style={{ gridColumn: i + 1, gridRow: `1 / span ${shown + 2}`, borderRight: '1px solid var(--line)', background: off ? 'rgba(100,116,139,.07)' : undefined, opacity: inMonth ? 1 : .5 }} />,
+              <div key={'n' + k} style={{ gridColumn: i + 1, gridRow: 1, padding: '3px 4px 0', opacity: inMonth ? 1 : .5 }}><button type="button" onClick={() => onDay(k)} style={{ background: k === today ? 'var(--accent)' : 'none', color: k === today ? '#fff' : 'var(--ink)', border: 0, borderRadius: 20, minWidth: 22, height: 22, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{Number(k.slice(8))}</button></div>,
+              <div key={'t' + k} style={{ gridColumn: i + 1, gridRow: shown + 2, padding: '0 4px 4px', minWidth: 0, opacity: inMonth ? 1 : .5 }}>
+                {timed.slice(0, room).map(it => <div key={it.id} onClick={() => onPick(it)} {...bind(it)} style={{ fontSize: 11, marginTop: 2, padding: '1px 5px', borderRadius: 4, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', borderLeft: `3px solid ${it.color}` }}><b>{timeOf(it.start, tz)} </b>{shortTitle(it)}</div>)}
+                {(timed.length > room || hiddenBars > 0) && <button type="button" onClick={() => onDay(k)} style={{ background: 'none', border: 0, fontSize: 11, color: 'var(--accent)', cursor: 'pointer', padding: '2px 4px' }}>+{Math.max(0, timed.length - room) + hiddenBars} more</button>}
+              </div>,
+            ]
+          })}
+          {bars.filter(b => b.lane < 3).map(({ it, s, e, lane, contL, contR }) => <div key={it.id} onClick={() => onPick(it)} {...bind(it)} style={{ gridColumn: `${s + 1} / ${e + 2}`, gridRow: lane + 2, zIndex: 1, margin: '0 3px', fontSize: 11, padding: '1px 6px', borderRadius: `${contL ? 0 : 4}px ${contR ? 0 : 4}px ${contR ? 0 : 4}px ${contL ? 0 : 4}px`, background: it.color, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer', fontWeight: 600 }}>{it.title}</div>)}
+        </div>
+      })}
+      <Tip tip={tip} tz={tz} />
     </div>
   )
 }
 
-function zoned(dateK, time, tz) {
-  const [y, m, dd] = dateK.split('-').map(Number); const [hh, mm] = (time || '00:00').split(':').map(Number)
-  let t = Date.UTC(y, m - 1, dd, hh, mm)
-  for (let i = 0; i < 2; i++) {
-    const loc = new Date(new Date(t).toLocaleString('en-US', { timeZone: tz })); const utc = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'UTC' }))
-    t = Date.UTC(y, m - 1, dd, hh, mm) - (loc - utc)
-  }
-  return new Date(t).toISOString()
-}
-
-export function CalendarV2({ d, tz, canManage, reload, setErr }) {
+export function CalendarV2({ d, tz, canManage, reload, setErr, setNote, uid, execView, isMgr }) {
   const { items, layers } = useCalItems(d)
-  const [hidden, toggle] = useLayerVisibility(d.desk.id)
+  const { hidden, toggle, previewing } = useCalHidden(d, layers, { uid, execView, isMgr })
   const today = dkey(Date.now(), tz)
   const [view, setView] = useState(() => { try { return localStorage.getItem('exec-cal-view') || 'week' } catch { return 'week' } })
   const [anchor, setAnchor] = useState(today)
@@ -466,30 +546,39 @@ export function CalendarV2({ d, tz, canManage, reload, setErr }) {
     const { error } = await supabase.from('exec_cal_events').delete().eq('id', it.raw.id)
     if (error) setErr(error.message); setPick(null); reload()
   }
+  // the assistant sets the calendars he starts on (he can change his own afterwards)
+  async function saveStarting() {
+    const names = layers.filter(l => !hidden.includes(l.id)).map(l => l.name)
+    const { error } = await supabase.from('exec_desks').update({ theme: { ...(d.desk.theme || {}), exec_calendars: names } }).eq('id', d.desk.id)
+    if (error) setErr(error.message); else { setNote && setNote(`${execShort(d.desk)} starts on: ${names.join(', ')}. He can tick more himself.`); reload() }
+  }
   async function saveLayer() {
     if (!newLayer?.name?.trim()) return
     const { error } = await supabase.from('exec_cal_layers').insert({ desk_id: d.desk.id, kind: 'desk', name: newLayer.name.trim(), color: newLayer.color || '#2F5DA8', ref: newLayer.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36), sort: 5 })
     if (error) setErr(error.message); else { setNewLayer(null); reload() }
   }
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 230px) minmax(0, 1fr)', gap: 14 }} className="exec-cal">
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 260px) minmax(0, 1fr)', gap: 14 }} className="exec-cal">
       <style>{'@media (max-width: 900px){ .exec-cal{ grid-template-columns: 1fr !important } }'}</style>
-      <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gap: 12, alignContent: 'start', minWidth: 0 }}>
         {canManage && <button className="btn btn-primary" onClick={() => setAdding({ layer_id: deskLayers[0]?.id || '', title: '', date: anchor, end: anchor, allDay: true, start: '09:00', finish: '10:00', notes: '' })}>+ Add to a desk calendar</button>}
-        <div className="card" style={{ padding: 12 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', color: 'var(--ink-soft)', marginBottom: 6 }}>Calendars<Info text="Tick to show, untick to hide — your choice is saved on this device. Google calendars come from every connected account; desk calendars (Preaching, Vacation…) live here and the team edits them." /></div>
-          {layers.map(l => <label key={l.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, padding: '4px 0', cursor: 'pointer' }}>
-            <input type="checkbox" checked={!hidden.includes(l.id)} onChange={() => toggle(l.id)} style={{ accentColor: l.color }} />
-            <span style={{ width: 10, height: 10, borderRadius: 3, background: l.color, flex: '0 0 10px' }} />
-            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={l.name}>{l.name}</span>
+        <div className="card" style={{ padding: 12, minWidth: 0, overflow: 'hidden' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', color: 'var(--ink-soft)', marginBottom: 6 }}>Calendars<Info text="Tick to show, untick to hide. Your choice is saved to your login, so it's the same on every device, and Today's Coming up follows it. Google calendars come from every connected account; desk calendars (Preaching, Vacation…) live here and the team edits them." /></div>
+          {previewing && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginBottom: 6 }}>Showing the calendars he starts on. Exit preview to change them.</div>}
+          {layers.map(l => <label key={l.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, padding: '4px 0', cursor: 'pointer', minWidth: 0 }}>
+            <input type="checkbox" disabled={previewing} checked={!hidden.includes(l.id)} onChange={() => toggle(l.id)} style={{ accentColor: l.color, marginTop: 2, flex: '0 0 auto' }} />
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: l.color, flex: '0 0 10px', marginTop: 4 }} />
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.35 }}>{l.name}</span>
             {l.kind === 'desk' && <span style={{ fontSize: 10.5, color: 'var(--ink-faint)' }}>desk</span>}
           </label>)}
           {canManage && (newLayer ? <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
             <input className="field" placeholder="e.g. Sermon series, Staff birthdays" value={newLayer.name} onChange={e => setNewLayer({ ...newLayer, name: e.target.value })} />
             <div style={{ display: 'flex', gap: 6 }}><input type="color" value={newLayer.color} onChange={e => setNewLayer({ ...newLayer, color: e.target.value })} /><button className="btn btn-primary" onClick={saveLayer}>Add</button><button className="btn btn-ghost" onClick={() => setNewLayer(null)}>✕</button></div>
           </div> : <button className="btn btn-ghost" style={{ marginTop: 6, width: '100%' }} onClick={() => setNewLayer({ name: '', color: '#8A6D2B' })}>+ New desk calendar</button>)}
+          {canManage && <button className="btn btn-ghost" style={{ marginTop: 6, width: '100%', fontSize: 12, whiteSpace: 'normal' }} title={`Until he picks his own, ${execShort(d.desk)} sees only the calendars ticked here.`} onClick={saveStarting}>Use these as {execShort(d.desk)}'s starting view</button>}
+          {canManage && Array.isArray(d.desk.theme?.exec_calendars) && <div style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 4 }}>He starts on: {d.desk.theme.exec_calendars.join(', ')}</div>}
         </div>
-        {!hasGoogle && <div className="card" style={{ padding: 12, fontSize: 12.5 }}>Connect Google in Settings to pull his calendars.<Awaiting>the executive's Google Calendar sign-in</Awaiting></div>}
+        {!hasGoogle && <SetupOnly><div className="card" style={{ padding: 12, fontSize: 12.5 }}>Connect Google in Settings to pull his calendars.<Awaiting>the executive's Google Calendar sign-in</Awaiting></div></SetupOnly>}
       </div>
       <div style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
@@ -513,7 +602,7 @@ export function CalendarV2({ d, tz, canManage, reload, setErr }) {
                 {its.map(it => <div key={it.id} onClick={() => setPick(it)} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5, fontSize: 13.5, cursor: 'pointer' }}>
                   <span style={{ width: 10, height: 10, borderRadius: 3, background: it.color, flex: '0 0 10px' }} />
                   <span style={{ width: 110, flex: '0 0 110px', color: 'var(--ink-soft)', fontSize: 12.5 }}>{it.allDay ? 'All day' : `${timeOf(it.start, tz)}–${timeOf(it.end, tz)}`}</span>
-                  <span style={{ flex: 1 }}>{it.title}{it.loc ? <span style={{ color: 'var(--ink-soft)', fontSize: 12 }}> · {it.loc}</span> : ''}</span>
+                  <span style={{ flex: 1 }}>{it.title}{it.loc ? <span style={{ color: 'var(--ink-soft)', fontSize: 12 }}> · {it.loc}</span> : ''}<span style={{ color: 'var(--ink-faint)', fontSize: 11.5 }}> · {it.calName}</span></span>
                   {zoomBtn(it.zoom, true)}
                 </div>)}
               </div>
@@ -526,7 +615,7 @@ export function CalendarV2({ d, tz, canManage, reload, setErr }) {
           <div style={{ fontFamily: SERIF, fontSize: 19, fontWeight: 700 }}>{pick.title}</div>
           <div style={{ fontSize: 13.5, color: 'var(--ink-soft)', marginTop: 4 }}>{pick.allDay ? `${shortDate(pick.start.slice(0, 10))}${daysOfItem(pick, tz).length > 1 ? ' – ' + shortDate(daysOfItem(pick, tz).slice(-1)[0]) : ''} · all day` : `${fmt(pick.start, tz, { weekday: 'long', month: 'short', day: 'numeric' })} · ${timeOf(pick.start, tz)}–${timeOf(pick.end, tz)}`}</div>
           <div style={{ fontSize: 13, marginTop: 4 }}>{pick.calName}</div>
-          {pick.loc && <div style={{ fontSize: 13, marginTop: 6 }}>📍 {pick.loc}</div>}
+          {pick.loc && <div style={{ fontSize: 13, marginTop: 6 }}>📍 {/^https?:/.test(pick.loc) ? pick.loc : <a href={mapsUrl(pick.loc)} target="_blank" rel="noreferrer">{pick.loc}</a>}</div>}
           {(pick.raw?.notes) && <div style={{ fontSize: 13, marginTop: 8, whiteSpace: 'pre-wrap', maxHeight: 220, overflowY: 'auto', background: 'var(--bg-soft)', padding: 8, borderRadius: 8 }}>{pick.raw.notes}</div>}
           <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
             {zoomBtn(pick.zoom)}
@@ -838,8 +927,8 @@ export function EventsV2({ d, tz, canManage, reload, setErr }) {
 // ============================================================
 // TRAVEL — simple cards, details on click
 // ============================================================
-export const pendingOf = (t, items) => {
-  const its = items.filter(i => i.trip_id === t.id)
+export const pendingOf = (t, d) => {
+  const its = tripBookings(d, t)
   const p = []
   if (!its.some(i => i.kind === 'flight') && !/local|drive/i.test(t.purpose || '')) p.push('Flight')
   if (!its.some(i => i.kind === 'hotel') && t.end_date && t.end_date > t.start_date) p.push('Hotel')
@@ -849,38 +938,47 @@ export const pendingOf = (t, items) => {
 export function TravelV2({ d, tz, canManage, reload, setErr, focus }) {
   const [open, setOpen] = useState(focus || null)
   const [adding, setAdding] = useState(false)
-  const [t, setT] = useState({ title: '', destination: '', start_date: '', end_date: '', kind: 'domestic', purpose: '' })
+  const blank = { title: '', destination: '', start_date: '', end_date: '', kind: 'domestic', purpose: '' }
+  const [t, setT] = useState(blank)
+  const [formErr, setFormErr] = useState('')
   useEffect(() => { if (focus) setOpen(focus) }, [focus])
   const today = dkey(Date.now(), tz)
   const upcoming = d.trips.filter(x => !x.end_date || x.end_date >= today).sort((a, b) => (a.start_date || '').localeCompare(b.start_date || ''))
   const past = d.trips.filter(x => x.end_date && x.end_date < today).sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 8)
   const loose = d.items.filter(i => !i.trip_id)
-  async function add() { if (!t.title) return; const { error } = await supabase.from('exec_trips').insert({ ...t, desk_id: d.desk.id, start_date: t.start_date || null, end_date: t.end_date || t.start_date || null }); if (error) setErr(error.message); else { setAdding(false); setT({ title: '', destination: '', start_date: '', end_date: '', kind: 'domestic', purpose: '' }); reload() } }
+  // Saving a trip never fails quietly (Chelsea 12/16): only a name or destination and a start date are needed; anything missing is named.
+  async function add() {
+    const title = t.title.trim() || (t.destination.trim() ? 'Trip to ' + t.destination.trim() : '')
+    const missing = [!title && 'a trip name or destination', !t.start_date && 'a start date'].filter(Boolean)
+    if (missing.length) { setFormErr('Add ' + missing.join(' and ') + ' to save the trip.'); return }
+    if (t.end_date && t.end_date < t.start_date) { setFormErr('The end date is before the start date.'); return }
+    setFormErr('')
+    const { error } = await supabase.from('exec_trips').insert({ desk_id: d.desk.id, title, destination: t.destination.trim() || null, purpose: t.purpose.trim() || null, kind: t.kind,
+      start_date: t.start_date, end_date: t.end_date || t.start_date })
+    if (error) setFormErr("Couldn't save the trip: " + error.message); else { setAdding(false); setT(blank); reload() }
+  }
   async function attach(item, tripId) { await supabase.from('exec_trip_items').update({ trip_id: tripId || null }).eq('id', item.id); reload() }
   const cur = open && d.trips.find(x => x.id === open)
   const Card = ({ x }) => {
-    const p = pendingOf(x, d.items)
-    const n = d.items.filter(i => i.trip_id === x.id).length
+    const p = pendingOf(x, d)
+    const n = tripBookings(d, x).length
     return <button type="button" className="card" onClick={() => setOpen(x.id)} style={{ textAlign: 'left', cursor: 'pointer', borderTop: `4px solid ${x.kind === 'international' ? '#8b5cf6' : '#0ea5e9'}`, display: 'grid', gap: 6 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 16, color: 'var(--ink)' }}>{x.destination || x.title}</div>{x.kind === 'international' && <Tag color="#8b5cf6">International</Tag>}</div>
       <div style={{ fontSize: 13, color: 'var(--ink-soft)' }}>{tripRange(x)}{x.destination && x.title !== x.destination ? ' · ' + x.title : ''}</div>
       <div><Tag color={p.length ? '#d97706' : '#059669'}>{p.length ? `${p.length} item${p.length === 1 ? '' : 's'} pending` : 'All set'}</Tag> <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{n} booking{n === 1 ? '' : 's'}</span></div>
+      {p.length > 0 && <div style={{ fontSize: 12, color: '#b45309' }}>Still to book: {p.join(', ')}</div>}
     </button>
   }
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <div style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Trips come from TripIt (through his Google Calendar) and confirmation emails; add one by hand any time.<Info text="If TripIt is shared to his Google Calendar, each trip appears here automatically. Flights, hotels, cars and rides from confirmation emails are filed under the trip whose dates they fall in." /></div>
+        <div style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Trips come from TripIt, confirmation emails and flights on his calendars; add one by hand any time.<Info text="Connect TripIt in Settings (his TripIt calendar feed) and every TripIt trip appears here. Flights already on his calendars (Flighty, TripIt) and bookings from confirmation emails are shown under the trip whose dates they fall in." /></div>
         {canManage && <button className="btn btn-primary" onClick={() => setAdding(v => !v)}>+ Add trip</button>}
       </div>
-      {adding && <div className="card" style={{ marginBottom: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-        <input className="field" placeholder="Trip name (e.g. Brazil mission trip)" value={t.title} onChange={e => setT({ ...t, title: e.target.value })} />
-        <input className="field" placeholder="Destination" value={t.destination} onChange={e => setT({ ...t, destination: e.target.value })} />
-        <input className="field" type="date" value={t.start_date} onChange={e => setT({ ...t, start_date: e.target.value })} />
-        <input className="field" type="date" value={t.end_date} onChange={e => setT({ ...t, end_date: e.target.value })} />
-        <select className="field" value={t.kind} onChange={e => setT({ ...t, kind: e.target.value })}><option value="domestic">Domestic</option><option value="international">International</option></select>
-        <input className="field" placeholder="Purpose" value={t.purpose} onChange={e => setT({ ...t, purpose: e.target.value })} />
-        <button className="btn btn-primary" onClick={add}>Save trip</button>
+      {adding && <div className="card" style={{ marginBottom: 12 }}>
+        <TripFields t={t} setT={setT} />
+        {formErr && <div style={{ color: 'var(--danger, #dc2626)', fontSize: 13, marginTop: 8 }}>{formErr}</div>}
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}><button className="btn btn-primary" onClick={add}>Save trip</button><button className="btn btn-ghost" onClick={() => { setAdding(false); setFormErr('') }}>Cancel</button></div>
       </div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 12 }}>
         {upcoming.map(x => <Card key={x.id} x={x} />)}
@@ -897,12 +995,31 @@ export function TravelV2({ d, tz, canManage, reload, setErr, focus }) {
     </div>
   )
 }
+const FieldL = ({ l, children }) => <label style={{ display: 'grid', gap: 3, fontSize: 12, fontWeight: 600, color: 'var(--ink-soft)' }}>{l}{children}</label>
+function TripFields({ t, setT }) {
+  return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+    <FieldL l="Trip name"><input className="field" placeholder="e.g. Brazil mission trip" value={t.title} onChange={e => setT({ ...t, title: e.target.value })} /></FieldL>
+    <FieldL l="Destination (optional)"><input className="field" placeholder="e.g. São Paulo, Brazil" value={t.destination || ''} onChange={e => setT({ ...t, destination: e.target.value })} /></FieldL>
+    <FieldL l="Start"><input className="field" type="date" value={t.start_date || ''} onChange={e => setT({ ...t, start_date: e.target.value, end_date: t.end_date && t.end_date < e.target.value ? e.target.value : t.end_date })} /></FieldL>
+    <FieldL l="End"><input className="field" type="date" min={t.start_date || undefined} value={t.end_date || ''} onChange={e => setT({ ...t, end_date: e.target.value })} /></FieldL>
+    <FieldL l="Type"><select className="field" value={t.kind || 'domestic'} onChange={e => setT({ ...t, kind: e.target.value })}><option value="domestic">Domestic</option><option value="international">International</option></select></FieldL>
+    <FieldL l="Purpose (optional)"><input className="field" placeholder="e.g. Preaching, conference" value={t.purpose || ''} onChange={e => setT({ ...t, purpose: e.target.value })} /></FieldL>
+  </div>
+}
 function TripDetail({ t, d, tz, canManage, reload, setErr, close }) {
-  const its = d.items.filter(i => i.trip_id === t.id).sort((a, b) => new Date(a.start_at || 0) - new Date(b.start_at || 0))
-  const cal = d.cal.filter(e => t.start_date && dkey(e.start_at, tz) >= t.start_date && dkey(e.start_at, tz) <= (t.end_date || t.start_date) && e.source === 'tripit' && !e.all_day)
+  const its = tripBookings(d, t, tz)
+  const cal = d.cal.filter(e => t.start_date && dkey(e.start_at, tz) >= t.start_date && dkey(e.start_at, tz) <= (t.end_date || t.start_date) && e.source === 'tripit' && !e.all_day && !flightOf(e.title))
   const [notes, setNotes] = useState(t.notes || '')
   const [b, setB] = useState(null)
-  const p = pendingOf(t, d.items)
+  const [edit, setEdit] = useState(null)
+  const p = pendingOf(t, d)
+  async function saveTrip() {
+    if (!edit.title.trim() || !edit.start_date) { setErr('A trip needs a name and a start date.'); return }
+    if (edit.end_date && edit.end_date < edit.start_date) { setErr('The end date is before the start date.'); return }
+    const { error } = await supabase.from('exec_trips').update({ title: edit.title.trim(), destination: edit.destination?.trim() || null, purpose: edit.purpose?.trim() || null, kind: edit.kind, start_date: edit.start_date, end_date: edit.end_date || edit.start_date }).eq('id', t.id)
+    if (error) setErr(error.message); else { setEdit(null); reload() }
+  }
+  async function delItem(i) { if (!window.confirm(`Remove ${i.vendor || 'this booking'}?`)) return; await supabase.from('exec_trip_items').delete().eq('id', i.id); reload() }
   async function saveNotes() { const { error } = await supabase.from('exec_trips').update({ notes }).eq('id', t.id); if (error) setErr(error.message); else reload() }
   async function addBooking() {
     if (!b.vendor) return
@@ -912,14 +1029,16 @@ function TripDetail({ t, d, tz, canManage, reload, setErr, close }) {
   async function delTrip() { if (!window.confirm(`Delete the trip “${t.title}”? Its bookings stay, unfiled.`)) return; await supabase.from('exec_trip_items').update({ trip_id: null }).eq('trip_id', t.id); await supabase.from('exec_trips').delete().eq('id', t.id); close(); reload() }
   return (
     <Modal onClose={close} wide>
-      <div style={{ fontFamily: SERIF, fontSize: 21, fontWeight: 700 }}>{t.destination || t.title}</div>
-      <div style={{ fontSize: 13.5, color: 'var(--ink-soft)', marginTop: 2 }}>{t.title !== t.destination ? t.title + ' · ' : ''}{tripRange(t)}{t.purpose ? ' · ' + t.purpose : ''}</div>
+      {edit ? <div style={{ marginRight: 30 }}><TripFields t={edit} setT={setEdit} /><div style={{ display: 'flex', gap: 6, marginTop: 8 }}><button className="btn btn-primary" onClick={saveTrip}>Save</button><button className="btn btn-ghost" onClick={() => setEdit(null)}>Cancel</button></div></div> : <>
+      <div style={{ fontFamily: SERIF, fontSize: 21, fontWeight: 700 }}>{t.destination || t.title}{canManage && <button className="btn btn-ghost" style={{ marginLeft: 8, fontSize: 12 }} onClick={() => setEdit({ ...t })}>✎ Edit</button>}</div>
+      <div style={{ fontSize: 13.5, color: 'var(--ink-soft)', marginTop: 2 }}>{t.title !== t.destination ? t.title + ' · ' : ''}{tripRange(t)}{t.purpose ? ' · ' + t.purpose : ''}</div></>}
       <div style={{ marginTop: 8 }}>{p.length ? p.map(x => <Tag key={x} color="#d97706">{x} pending</Tag>) : <Tag color="#059669">All set</Tag>}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginTop: 14 }}>
         <div>
           <div style={{ fontWeight: 700, marginBottom: 6 }}>Bookings</div>
-          {its.map(i => <div key={i.id} style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--line)' }}>{TRIP_ICON[i.kind]} <b>{i.vendor}</b>{i.details?.from ? ` ${i.details.from} → ${i.details.to}` : ''}{i.confirmation ? <span style={{ color: 'var(--ink-soft)' }}> · #{i.confirmation}</span> : ''}
-            <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{fmt(i.start_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{i.end_at ? ' → ' + fmt(i.end_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}</div></div>)}
+          {its.map(i => <div key={i.id} style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--line)', display: 'flex', gap: 6 }}><div style={{ flex: 1 }}>{TRIP_ICON[i.kind]} <b>{i.vendor}</b>{i.details?.flight ? ' ' + i.details.flight : ''}{i.details?.from ? ` ${i.details.from} → ${i.details.to}` : ''}{i.confirmation ? <span style={{ color: 'var(--ink-soft)' }}> · #{i.confirmation}</span> : ''}{i.details?.seat ? <span style={{ color: 'var(--ink-soft)' }}> · seat {i.details.seat}</span> : ''}
+            <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{fmt(i.start_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{i.end_at ? ' → ' + fmt(i.end_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}{i.fromCalendar ? ' · from his calendar' : ''}</div></div>
+            {canManage && !i.fromCalendar && <button className="btn btn-ghost" style={{ alignSelf: 'flex-start', padding: '0 6px' }} title="Remove this booking" onClick={() => delItem(i)}>✕</button>}</div>)}
           {cal.map(e => <div key={e.id} style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--line)' }}>🧳 {e.title}<div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{fmt(e.start_at, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · from TripIt</div></div>)}
           {!its.length && !cal.length && <Empty>No bookings yet.</Empty>}
           {canManage && (b ? <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>

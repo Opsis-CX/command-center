@@ -22,7 +22,7 @@ import ExecProjects from './ExecProjects'
 import DeskChat from './ExecChat'
 import { useAuth } from '../lib/auth'
 
-import { DAY, money, num, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, H, Tile, Empty, Tag, Row, fn, isLive, cleanRows } from './execDeskKit'
+import { DAY, money, num, ago, fmt, dkey, TRIAGE, TRIP_ICON, Info, Awaiting, SetupOnly, ExecViewCtx, H, Tile, Empty, Tag, Row, fn, isLive, cleanRows, calFlights } from './execDeskKit'
 import { InboxV2, CalendarV2, TodayV2, EventsV2, TravelV2, ThemeSwitch, applyDeskPalette, PRESETS, useDeskLightDefault, useDeskFonts } from './ExecDeskViews'
 import { useIsDark, ICON_FILTERS, FONTS, fontStack, loadFont } from '../lib/branding'
 import NavIcon from '../components/NavIcon'
@@ -93,7 +93,7 @@ export default function ExecDesk({ portal = null }) {
     const calRows = (cal.data || []).filter(e => { const k = (e.title || '').trim().toLowerCase() + '|' + new Date(e.start_at).getTime() + '|' + (e.all_day ? 1 : 0); if (seen.has(k)) return false; seen.add(k); return true })
     setErr('')
     setD({ desk: desk.data, conns: conns.data || [], emails: cleanRows(emails.data, ['subject', 'snippet', 'from_name', 'reason', 'draft_reply']), trips: trips.data || [], items: items.data || [], receipts: receipts.data || [],
-      cal: cleanRows(calRows, ['title', 'location', 'notes']), layers: layers.data || [], events: cleanRows(events.data, ['title', 'location']), metrics: metrics.data || [], books: books.data || [], decisions: cleanRows(decisions.data, ['title', 'detail', 'suggestion']), quotes: quotes.data || [],
+      cal: cleanRows(calRows, ['title', 'location', 'notes']), calFlights: calFlights(calRows), layers: layers.data || [], events: cleanRows(events.data, ['title', 'location']), metrics: metrics.data || [], books: books.data || [], decisions: cleanRows(decisions.data, ['title', 'detail', 'suggestion']), quotes: quotes.data || [],
       members: members.data || [], tasks: (tasks.data || []).filter(t => t.status !== 'done'), doneTasks: (tasks.data || []).filter(t => t.status === 'done'), projects: projects.data || [], meetings: meetings.data || [], verse: (verse.data || [])[0] || null })
   }, [deskId])
   useEffect(() => { setD(null); load() }, [load])
@@ -186,10 +186,10 @@ export default function ExecDesk({ portal = null }) {
               {!portal && d.desk.subdomain && <a className="btn btn-ghost" href={`https://${d.desk.subdomain}.opsiscx.com`} target="_blank" rel="noreferrer">{d.desk.subdomain}.opsiscx.com ↗</a>}
             </div>
           </div>
-          {preview && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, background: '#f59e0b22', borderColor: '#f59e0b' }}>Previewing what {d.desk.exec_name} sees: only projects and tasks shared with him, simple statuses, and “Team” instead of names. Settings are hidden.</div>}
+          {preview && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, background: '#f59e0b22', borderColor: '#f59e0b' }}>Previewing what {d.desk.exec_name} sees: only the projects and to-dos shared with him, simple statuses, and “Team” instead of who a to-do is assigned to. Posts and messages keep their writer's name. Setup notes and Settings are hidden.</div>}
           {note && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>{note}</span><button className="btn btn-ghost" onClick={() => setNote('')}>✕</button></div>}
           {err && <div className="card" style={{ marginTop: 10, padding: '8px 12px', fontSize: 13, color: 'var(--danger, #dc2626)', display: 'flex', justifyContent: 'space-between' }}><span>{err}</span><button className="btn btn-ghost" onClick={() => setErr('')}>✕</button></div>}
-          <div style={{ marginTop: 16 }}>
+          <ExecViewCtx.Provider value={execView}><div style={{ marginTop: 16 }}>
             {tab === 'today' && <TodayV2 {...P} classic={<Today {...P} />} />}
             {tab === 'inbox' && <InboxV2 {...P} focus={params.get('mail')} />}
             {tab === 'chat' && <DeskChat d={d} canManage={canManage} execView={execView} onRead={loadUnread} />}
@@ -202,7 +202,7 @@ export default function ExecDesk({ portal = null }) {
             {tab === 'reach' && <Reach {...P} />}
             {tab === 'books' && <Books {...P} />}
             {tab === 'settings' && canManage && <Settings {...P} role={role} />}
-          </div>
+          </div></ExecViewCtx.Provider>
         </main>
       </div>
     </div>
@@ -343,6 +343,7 @@ function Today({ d, tz, setTab, canManage, reload, execView }) {
 // simple statuses (In progress / Waiting on others / Done this week) and "Team" instead of names.
 function TeamWork({ d, execView, setTab }) {
   const shared = d.tasks.filter(t => t.shared)
+  const notStarted = shared.filter(t => t.simple_status === 'Not started')
   const prog = shared.filter(t => t.simple_status === 'In progress')
   const wait = shared.filter(t => t.simple_status === 'Waiting on others')
   const done = d.doneTasks.filter(t => t.shared && t.done_at && Date.now() - new Date(t.done_at) < 7 * DAY)
@@ -356,6 +357,7 @@ function TeamWork({ d, execView, setTab }) {
     <div className="card">
       <H info={execView ? 'What the team is working on for you, by project.' : 'Only tasks shared with the executive show here — the team’s daily routines stay on your side. Share or hide in Projects.'} right={<button className="btn btn-ghost" onClick={() => setTab('tasks')}>Projects →</button>}>{execView ? 'What the team is handling' : 'What the executive sees'}</H>
       <Group title="In progress" color="#0089A6" items={prog} info="Shared tasks the team is working on." />
+      {notStarted.length > 0 && <Group title="Up next" color="#64748b" items={notStarted} info="Shared tasks the team hasn't started yet." />}
       <Group title="Waiting on others" color="#f59e0b" items={wait} info="Shared tasks held up by someone outside the team (marked Blocked in Projects)." />
       <Group title="Done this week" color="#059669" items={done} info="Shared tasks finished in the last 7 days." />
       {!shared.length && !execView && <div style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>Nothing is shared yet. Create his projects (Brazil trip, CEO dinners…) in Projects — their tasks are shared automatically — or share single tasks from a team project.</div>}
@@ -430,12 +432,13 @@ function Tasks({ d, execView, canManage, reload, setErr }) {
   const done = d.doneTasks.filter(t => (show === 'all' || (show === 'shared' ? t.shared : !t.shared)) && t.done_at && Date.now() - new Date(t.done_at) < 7 * DAY && (!proj || t.project_id === proj))
   async function share(t, v) { const { error } = await supabase.rpc('exec_task_share', { p_desk: d.desk.id, p_task: t.id, p_shared: v }); if (error) setErr(error.message); else reload() }
   async function setStatus(t, st) { const { error } = await supabase.rpc('exec_task_set_status', { p_desk: d.desk.id, p_task: t.id, p_status: st }); if (error) setErr(error.message); else reload() }
-  const SS = { 'In progress': '#0089A6', 'Waiting on others': '#f59e0b', Done: '#059669' }
+  const SS = { 'Not started': '#64748b', 'In progress': '#0089A6', 'Waiting on others': '#f59e0b', Done: '#059669' }
   if (!d.desk.client_id) return <div className="card">Link this desk to a client in Settings to show its tasks and projects.</div>
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
-        <Tile label="In progress" value={list.filter(t => t.simple_status === 'In progress').length} color="#0089A6" info="Open tasks not marked Blocked." />
+        <Tile label="Not started" value={list.filter(t => t.simple_status === 'Not started').length} color="#64748b" info="Open tasks nobody has started yet (To do in Projects)." />
+        <Tile label="In progress" value={list.filter(t => t.simple_status === 'In progress').length} color="#0089A6" info="Tasks someone is working on." />
         <Tile label="Waiting on others" value={list.filter(t => t.simple_status === 'Waiting on others').length} color="#f59e0b" info="Tasks marked Blocked in Projects — held up by someone outside the team." />
         <Tile label="Overdue" value={list.filter(t => t.due_date && t.due_date < tk).length} color="#ef4444" info="Open tasks whose due date is before today." />
         <Tile label="Done this week" value={done.length} color="#059669" info="Tasks finished in the last 7 days." />
@@ -450,9 +453,9 @@ function Tasks({ d, execView, canManage, reload, setErr }) {
           {execView ? <span style={{ flex: 1, fontSize: 13.5 }}>{t.name}</span> : <Link to={`/projects?task=${t.id}`} style={{ flex: 1, fontSize: 13.5, color: 'var(--ink)' }}>{t.name}</Link>}
           <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{t.project_name}</span>
           <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{execView ? 'Team' : (t.assignees || []).join(', ')}</span>
-          {canManage ? <select className="field" style={{ fontSize: 12 }} value={t.status === 'blocked' ? 'blocked' : 'open'} onChange={e => setStatus(t, e.target.value === 'blocked' ? 'blocked' : (t.status === 'blocked' ? 'inprogress' : t.status))}><option value="open">In progress</option><option value="blocked">Waiting on others</option></select>
+          {canManage ? <select className="field" style={{ fontSize: 12 }} value={t.status === 'blocked' ? 'blocked' : t.status === 'todo' ? 'todo' : 'inprogress'} onChange={e => setStatus(t, e.target.value)}><option value="todo">Not started</option><option value="inprogress">In progress</option><option value="blocked">Waiting on others</option></select>
             : <Tag color={SS[t.simple_status]}>{t.simple_status}</Tag>}
-          {canManage && <button className="btn btn-ghost" title={t.shared ? 'Shared with the executive — click to hide' : 'Team only — click to share with the executive'} onClick={() => share(t, !t.shared)} style={{ fontSize: 12 }}>{t.shared ? '👁 Shared' : '🔒 Team'}</button>}
+          {canManage && <button className="btn btn-ghost" title={t.shared ? 'Shared with the executive — click to hide' : 'Team only — click to share with the executive'} onClick={() => share(t, !t.shared)} style={{ fontSize: 12 }}>{t.shared ? '👥 Shared' : '🔒 Team only'}</button>}
           {canManage && <button className="btn btn-ghost" title="Mark done" onClick={() => setStatus(t, 'done')}>✓</button>}
           <span style={{ fontSize: 12, width: 56, textAlign: 'right', color: t.due_date && t.due_date < tk ? 'var(--danger, #dc2626)' : 'var(--ink-soft)' }}>{t.due_date ? fmt(t.due_date + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' }) : ''}</span>
         </Row>)}
@@ -508,10 +511,10 @@ function Receipts({ d, tz, canManage, reload, setErr }) {
         <Tile label="Missing receipt" value={d.receipts.filter(r => r.status === 'missing').length} color="#ef4444" onClick={() => setF('missing')} info="Charges you know about with no receipt found yet — ask the executive or the vendor." />
         <Tile label="Uploaded this month" value={d.receipts.filter(r => r.status === 'uploaded' && r.uploaded_at && new Date(r.uploaded_at).getMonth() === new Date().getMonth()).length} onClick={() => setF('uploaded')} info="Receipts marked uploaded to Expensify this calendar month." />
       </div>
-      <div className="card" style={{ marginBottom: 12, fontSize: 13 }}>
+      <SetupOnly><div className="card" style={{ marginBottom: 12, fontSize: 13 }}>
         Weekly Expensify routine: download each receipt here (or open the email), drag it into Expensify, then tick <b>Uploaded</b>. No more searching the inbox. <a href="https://www.expensify.com" target="_blank" rel="noreferrer">Open Expensify ↗</a>
         <Awaiting>Expensify partner credentials (send receipts to Expensify in one click)</Awaiting>
-      </div>
+      </div></SetupOnly>
       <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
         {[['to_upload', 'To upload'], ['missing', 'Missing'], ['uploaded', 'Uploaded'], ['not_needed', 'Not needed'], ['', 'All']].map(([k, l]) => <button key={k} className={'btn ' + (f === k ? 'btn-primary' : 'btn-ghost')} onClick={() => setF(k)}>{l}</button>)}
         {canManage && <AddReceipt deskId={d.desk.id} reload={reload} />}
@@ -549,8 +552,8 @@ function Reach({ d }) {
   const social = d.conns.find(c => c.provider === 'social')
   return (
     <div>
-      {!social && <div className="card" style={{ marginBottom: 12 }}>Reach uses the Facebook and Instagram accounts connected on the Social page. Pick the brand in Settings.<Awaiting>Meta Business Suite access for the executive's pages</Awaiting></div>}
-      <div className="card" style={{ marginBottom: 12, fontSize: 13 }}>LinkedIn: a personal profile can't be connected for numbers. Enter the week's followers and engagement below, or post through a scheduler like Buffer.<Awaiting>a LinkedIn approach (personal profile numbers by hand, or Buffer)</Awaiting></div>
+      {!social && <SetupOnly><div className="card" style={{ marginBottom: 12 }}>Reach uses the Facebook and Instagram accounts connected on the Social page. Pick the brand in Settings.<Awaiting>Meta Business Suite access for the executive's pages</Awaiting></div></SetupOnly>}
+      <SetupOnly><div className="card" style={{ marginBottom: 12, fontSize: 13 }}>LinkedIn: a personal profile can't be connected for numbers. Enter the week's followers and engagement below, or post through a scheduler like Buffer.<Awaiting>a LinkedIn approach (personal profile numbers by hand, or Buffer)</Awaiting></div></SetupOnly>
       {cur && <div style={{ fontWeight: 700, marginBottom: 8 }}>Week of {fmt(cur + 'T12:00:00Z', 'UTC', { month: 'long', day: 'numeric' })}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
         {chans.map(c => {
@@ -587,8 +590,8 @@ function Books({ d, canManage, reload }) {
   }
   return (
     <div>
-      <div className="card" style={{ marginBottom: 12, fontSize: 13 }}>Monthly royalties report in one place: units, Kindle pages read (KENP), royalties, rating and reviews per title. Amazon has no public sales API for authors, so each month's numbers come from the KDP report.
-        <Awaiting>Amazon Author Central access (we already have the KDP login) — monthly KDP report import</Awaiting></div>
+      <SetupOnly><div className="card" style={{ marginBottom: 12, fontSize: 13 }}>Monthly royalties report in one place: units, Kindle pages read (KENP), royalties, rating and reviews per title. Amazon has no public sales API for authors, so each month's numbers come from the KDP report.
+        <Awaiting>Amazon Author Central access (we already have the KDP login) — monthly KDP report import</Awaiting></div></SetupOnly>
       {titles.map(t => {
         const rows = d.books.filter(x => x.title === t)
         const [c, p] = rows
@@ -629,6 +632,7 @@ const PROVIDERS = [
   { key: 'social', name: 'Facebook + Instagram', ic: '📣', how: 'social', desc: 'Followers, engagement and top posts for Reach. Uses accounts already connected on the Social page.' },
   { key: 'meetings', name: 'Meeting notetaker', ic: '🎙️', how: 'builtin', desc: 'Meeting recaps come from Command Center Meetings for this desk\'s client — no extra login.' },
   { key: 'tasks', name: 'Tasks & projects', ic: '✅', how: 'builtin', desc: 'Tasks and projects come from Command Center Projects for this desk\'s client. Replaces Basecamp to-dos.' },
+  { key: 'tripit', name: 'TripIt', ic: '🧳', how: 'key', fields: [['feed_url', 'TripIt calendar feed link (webcal://www.tripit.com/feed/ical/…)']], desc: 'Every TripIt trip, flight, hotel and car — pulled from his TripIt calendar feed every 15 minutes. Trips that are also on the desk show once.', help: 'In TripIt (signed in as him): Settings → Calendar Feed → turn on "Publish my calendar feed" and copy the link. Paste it here.' },
   { key: 'travel', name: 'Airlines, hotels, cars, rides', ic: '✈️', how: 'email', desc: 'American, Marriott, Hertz, Uber and others are read from confirmation emails in the connected inboxes — no separate logins. Senders are listed under Triage rules.' },
   { key: 'expensify', name: 'Expensify', ic: '🧾', how: 'key', fields: [['partner_user_id', 'Partner user ID'], ['partner_user_secret', 'Partner user secret']], desc: 'Send receipts straight to Expensify.', help: 'Expensify → Settings → Integrations → Integration Server credentials.', awaiting: 'one-click send to Expensify (receipts download from the Receipts tab today)' },
   { key: 'kdp', name: 'Amazon KDP / Author Central', ic: '📚', how: 'manual', desc: 'Amazon has no API for author sales. Enter the month in Books from the KDP report.', awaiting: 'Author Central access and a monthly KDP report import' },

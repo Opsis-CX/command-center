@@ -3,7 +3,7 @@
 // and desk access itself (_exec_ok via the caller's own client, so RLS rules apply).
 //
 //   POST { op:'google_start', desk_id, return_url }        -> { url }  Gmail + Calendar consent (google-oauth-callback finishes it)
-//   POST { op:'save_key', desk_id, provider, label, fields } -> saves an API key connection (Planning Center, Ticket Tailor, Expensify…) and tests it
+//   POST { op:'save_key', desk_id, provider, label, fields } -> saves an API key connection (Planning Center, Ticket Tailor, TripIt feed, Expensify…) and tests it
 //   POST { op:'save_config', connection_id, config }       -> non-secret settings (e.g. social brand)
 //   POST { op:'test', connection_id }                     -> { ok, detail }
 //   POST { op:'disconnect', connection_id }
@@ -356,6 +356,82 @@ async function syncGoogle(desk: any, conn: any) {
   return `${added} new emails, ${cleared} cleared, ${evCount} calendar events`;
 }
 
+// ── TripIt calendar feed (Chelsea 12/16: no trips were coming from TripIt) ──
+// His TripIt "Calendar Feed" link (webcal://www.tripit.com/feed/ical/private/…) — trips, flights, hotels and cars as iCal events.
+function icsParse(txt: string) {
+  const lines = txt.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  const out: Record<string, { val: string; params: string }>[] = []; let cur: Record<string, { val: string; params: string }> | null = null;
+  for (const l of lines) {
+    if (l === "BEGIN:VEVENT") cur = {};
+    else if (l === "END:VEVENT") { if (cur) out.push(cur); cur = null; }
+    else if (cur) { const i = l.indexOf(":"); if (i < 0) continue; const [k, ...ps] = l.slice(0, i).split(";"); cur[k.toUpperCase()] = { val: l.slice(i + 1), params: ps.join(";") }; }
+  }
+  return out;
+}
+const icsText = (v?: string) => (v || "").replace(/\\n/gi, "\n").replace(/\\([,;\\])/g, "$1").trim();
+function zonedIso(y: number, mo: number, d: number, h: number, mi: number, tz: string) {
+  let t = Date.UTC(y, mo - 1, d, h, mi);
+  for (let i = 0; i < 3; i++) {
+    const loc = new Date(new Date(t).toLocaleString("en-US", { timeZone: tz })).getTime(); const utc = new Date(new Date(t).toLocaleString("en-US", { timeZone: "UTC" })).getTime();
+    t = Date.UTC(y, mo - 1, d, h, mi) - (loc - utc);
+  }
+  return new Date(t).toISOString();
+}
+function icsTime(p?: { val: string; params: string }): { iso: string; allDay: boolean } | null {
+  if (!p) return null;
+  const v = p.val.trim();
+  if (/VALUE=DATE(?!-)/i.test(p.params) || /^\d{8}$/.test(v)) return { iso: `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}T12:00:00Z`, allDay: true };
+  const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
+  if (!m) return null;
+  if (m[7]) return { iso: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`, allDay: false };
+  const tz = (p.params.match(/TZID=([^;:]+)/i) || [])[1]?.replace(/"/g, "") || "UTC";
+  try { return { iso: zonedIso(+m[1], +m[2], +m[3], +m[4], +m[5], tz), allDay: false }; } catch { return { iso: zonedIso(+m[1], +m[2], +m[3], +m[4], +m[5], "UTC"), allDay: false }; }
+}
+const tripWords = (s: string) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !["trip", "trips", "night", "nights", "days", "travel", "mission", "from", "with"].includes(w));
+async function tripitFeed(s: any) {
+  const url = String(s.feed_url || "").trim().replace(/^webcal:\/\//i, "https://");
+  if (!/^https:\/\/([a-z0-9-]+\.)*tripit\.com\//i.test(url)) throw new Error("That isn't a TripIt calendar feed link (it starts with webcal://www.tripit.com/feed/ical/…).");
+  const r = await fetch(url, { headers: { Accept: "text/calendar" } });
+  if (!r.ok) throw new Error(`TripIt feed ${r.status} — check the link in TripIt → Settings → Calendar Feed.`);
+  const txt = await r.text();
+  if (!txt.includes("BEGIN:VCALENDAR")) throw new Error("TripIt didn't return a calendar — check the feed link.");
+  return icsParse(txt);
+}
+async function syncTripit(desk: any, conn: any) {
+  const evs = await tripitFeed(await secretOf(conn.id));
+  const tmin = new Date(Date.now() - 35 * 864e5).toISOString(), tmax = new Date(Date.now() + 365 * 864e5).toISOString();
+  await admin.from("exec_cal_layers").upsert({ desk_id: desk.id, kind: "ics", ref: conn.id, name: "TripIt", color: "#0ea5e9", sort: 12 }, { onConflict: "desk_id,kind,ref", ignoreDuplicates: true });
+  const { data: layer } = await admin.from("exec_cal_layers").select("id").eq("desk_id", desk.id).eq("kind", "ics").eq("ref", conn.id).maybeSingle();
+  const keep = new Set<string>(); const rows: any[] = [];
+  for (const e of evs) {
+    const st = icsTime(e.DTSTART); if (!st) continue;
+    const en = icsTime(e.DTEND) || st;
+    if (en.iso < tmin || st.iso > tmax) continue;
+    const gid = `tripit:${conn.id}:${icsText(e.UID?.val) || st.iso + icsText(e.SUMMARY?.val)}`;
+    if (keep.has(gid)) continue; keep.add(gid);
+    rows.push({ desk_id: desk.id, connection_id: conn.id, google_id: gid, calendar_name: "TripIt", calendar_id: "tripit", source: "tripit", layer_id: layer?.id || null,
+      title: icsText(e.SUMMARY?.val) || "(TripIt)", start_at: st.iso, end_at: en.iso, all_day: st.allDay, location: icsText(e.LOCATION?.val) || null,
+      link: icsText(e.URL?.val) || null, notes: icsText(e.DESCRIPTION?.val).slice(0, 1500) || null });
+  }
+  for (let i = 0; i < rows.length; i += 200) await admin.from("exec_cal_events").upsert(rows.slice(i, i + 200), { onConflict: "desk_id,google_id" });
+  // each multi-day all-day block is a TripIt trip → a desk trip, unless the desk already has the same trip (same dates, shared place word)
+  let trips = 0;
+  const { data: have } = await admin.from("exec_trips").select("id, title, destination, start_date, end_date").eq("desk_id", desk.id);
+  for (const r of rows.filter((x) => x.all_day)) {
+    const sd = r.start_at.slice(0, 10), ed = new Date(new Date(r.end_at).getTime() - 864e5).toISOString().slice(0, 10);
+    const w = tripWords(r.title + " " + (r.location || ""));
+    const dup = (have || []).some((t: any) => (t.title === r.title && t.start_date === sd) || (t.start_date && t.start_date <= (ed < sd ? sd : ed) && (t.end_date || t.start_date) >= sd && tripWords(t.title + " " + (t.destination || "")).some((x) => w.includes(x))));
+    if (dup) continue;
+    const { data: nt } = await admin.from("exec_trips").insert({ desk_id: desk.id, title: r.title, destination: r.location || r.title.replace(/^.*?\bto\b\s*/i, ""), start_date: sd, end_date: ed < sd ? sd : ed,
+      kind: /brazil|brasil|mexico|canada|uk|london|paris|africa|asia|europe|costa rica|international/i.test(r.title + (r.location || "")) ? "international" : "domestic", notes: "From TripIt" }).select("id, title, destination, start_date, end_date").single();
+    if (nt) { (have || []).push(nt); trips++; }
+  }
+  const { data: mine } = await admin.from("exec_cal_events").select("id, google_id").eq("desk_id", desk.id).eq("connection_id", conn.id).gte("start_at", tmin).lte("start_at", tmax);
+  const gone = (mine || []).filter((x: any) => !keep.has(x.google_id)).map((x: any) => x.id);
+  for (let i = 0; i < gone.length; i += 100) await admin.from("exec_cal_events").delete().in("id", gone.slice(i, i + 100));
+  return `${rows.length} TripIt items${trips ? `, ${trips} new trip${trips === 1 ? "" : "s"}` : ""}`;
+}
+
 // ── Planning Center (Personal Access Token: app id + secret) ──
 async function pcoFetch(s: any, path: string) {
   const r = await fetch("https://api.planningcenteronline.com" + path, { headers: { Authorization: "Basic " + btoa(`${s.app_id}:${s.secret}`) } });
@@ -451,6 +527,7 @@ async function syncConn(desk: any, conn: any) {
     else if (conn.provider === "planning_center") detail = await syncPco(desk, conn);
     else if (conn.provider === "ticket_tailor") detail = await syncTt(desk, conn);
     else if (conn.provider === "social") detail = await syncSocial(desk, conn);
+    else if (conn.provider === "tripit") detail = await syncTripit(desk, conn);
     else return null;
     await mark(conn.id, { status: "connected", last_sync_at: new Date().toISOString(), last_error: null });
     return { provider: conn.provider, ok: true, detail };
@@ -471,6 +548,7 @@ async function testConn(conn: any) {
   const s = await secretOf(conn.id);
   if (conn.provider === "planning_center") { const j = await pcoFetch(s, "/people/v2/me"); return `Signed in as ${j.data?.attributes?.name || "Planning Center user"}`; }
   if (conn.provider === "ticket_tailor") { const j = await ttFetch(s, "/overview"); return `Connected to ${j.box_office_name || "Ticket Tailor"}`; }
+  if (conn.provider === "tripit") { const evs = await tripitFeed(s); return `TripIt feed found (${evs.length} items)`; }
   if (conn.provider === "google") { const tok = await googleToken(conn.id); const p = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/profile"); return `Gmail ${p.emailAddress} (${p.messagesTotal} messages)`; }
   return "Saved";
 }
@@ -517,7 +595,7 @@ Deno.serve(async (req) => {
       }
       case "save_key": {
         const provider = String(body.provider || ""); const label = String(body.label || "");
-        if (!["planning_center", "ticket_tailor", "expensify", "basecamp"].includes(provider)) return json({ error: "Unknown provider" }, 400);
+        if (!["planning_center", "ticket_tailor", "expensify", "basecamp", "tripit"].includes(provider)) return json({ error: "Unknown provider" }, 400);
         const { data: c, error } = await admin.from("exec_connections").upsert({ desk_id: deskId, provider, account_label: label, status: "connected",
           connected_at: new Date().toISOString(), last_error: null, config: body.config || {} }, { onConflict: "desk_id,provider,account_label" }).select("*").single();
         if (error) return json({ error: error.message }, 400);

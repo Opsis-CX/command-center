@@ -52,8 +52,9 @@ export function MessageBody({ text, people, me }) {
   })}</>
 }
 
-export function MentionInput({ value, onChange, onSend, people, placeholder, rows = 2, enterSends = true, below = false }) {
-  const ref = useRef(null)
+export function MentionInput({ value, onChange, onSend, people, placeholder, rows = 2, enterSends = true, below = false, inputRef }) {
+  const ownRef = useRef(null)
+  const ref = inputRef || ownRef
   const [q, setQ] = useState(null)       // text after @ while picking
   const [pick, setPick] = useState(0)
   const matches = q == null ? [] : people.filter(p => p.full_name.toLowerCase().includes(q.toLowerCase())).slice(0, 6)
@@ -91,6 +92,59 @@ export function MentionInput({ value, onChange, onSend, people, placeholder, row
         }} />
     </div>
   )
+}
+
+// ---- simple formatting for longer posts (Chelsea 12/16): **bold**, *italic*, "- " bullets, "1. " numbered lists, links ----
+const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*|https?:\/\/[^\s<]+[^\s<.,;:!?)])/g
+function Inline({ text, people, me }) {
+  return <>{text.split(INLINE).map((part, i) => {
+    if (!part) return null
+    if (/^\*\*[^*]+\*\*$/.test(part)) return <b key={i}><MessageBody text={part.slice(2, -2)} people={people} me={me} /></b>
+    if (/^\*[^*\s][^*]*\*$/.test(part)) return <i key={i}><MessageBody text={part.slice(1, -1)} people={people} me={me} /></i>
+    if (/^https?:\/\//.test(part)) return <a key={i} href={part} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>{part}</a>
+    return <MessageBody key={i} text={part} people={people} me={me} />
+  })}</>
+}
+export function RichBody({ text, people, me }) {
+  const lines = String(text || '').split('\n')
+  const out = []; let list = null
+  const flush = () => { if (list) { const L = list.type === 'ol' ? 'ol' : 'ul'; out.push(<L key={out.length} style={{ margin: '4px 0', paddingLeft: 22 }}>{list.items.map((t, i) => <li key={i} style={{ margin: '2px 0' }}><Inline text={t} people={people} me={me} /></li>)}</L>); list = null } }
+  for (const ln of lines) {
+    const b = ln.match(/^\s*[-•*]\s+(.*)$/), n = ln.match(/^\s*\d+[.)]\s+(.*)$/)
+    if (b || n) { const type = b ? 'ul' : 'ol'; if (!list || list.type !== type) { flush(); list = { type, items: [] } } list.items.push((b || n)[1]); continue }
+    flush()
+    out.push(ln.trim() ? <div key={out.length}><Inline text={ln} people={people} me={me} /></div> : <div key={out.length} style={{ height: 8 }} />)
+  }
+  flush()
+  return <div style={{ whiteSpace: 'normal' }}>{out}</div>
+}
+// toolbar for a textarea: Bold · Italic · Bullets · Numbers
+export function FormatBar({ inputRef, value, onChange }) {
+  function wrap(mark) {
+    const el = inputRef.current; if (!el) return
+    const a = el.selectionStart, b = el.selectionEnd
+    const sel = value.slice(a, b) || 'text'
+    const next = value.slice(0, a) + mark + sel + mark + value.slice(b)
+    onChange(next)
+    setTimeout(() => { el.focus(); el.selectionStart = a + mark.length; el.selectionEnd = a + mark.length + sel.length }, 0)
+  }
+  function lines(kind) {
+    const el = inputRef.current; if (!el) return
+    const a = value.lastIndexOf('\n', el.selectionStart - 1) + 1
+    let b = value.indexOf('\n', el.selectionEnd); if (b < 0) b = value.length
+    const block = value.slice(a, b).split('\n').map((l, i) => (kind === 'ul' ? '- ' : `${i + 1}. `) + l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, ''))
+    const next = value.slice(0, a) + block.join('\n') + value.slice(b)
+    onChange(next)
+    setTimeout(() => { el.focus() }, 0)
+  }
+  const B = ({ t, title, onClick, style }) => <button type="button" className="btn btn-ghost" title={title} onMouseDown={e => e.preventDefault()} onClick={onClick} style={{ padding: '2px 9px', fontSize: 13, ...style }}>{t}</button>
+  return <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+    <B t="B" title="Bold (**text**)" style={{ fontWeight: 800 }} onClick={() => wrap('**')} />
+    <B t="I" title="Italic (*text*)" style={{ fontStyle: 'italic' }} onClick={() => wrap('*')} />
+    <B t="• List" title="Bulleted list" onClick={() => lines('ul')} />
+    <B t="1. List" title="Numbered list" onClick={() => lines('ol')} />
+    <span style={{ fontSize: 11.5, color: 'var(--ink-faint)' }}>Links work as typed.</span>
+  </div>
 }
 
 // ================= Desk chat =================
@@ -170,6 +224,12 @@ export default function DeskChat({ d, canManage, onRead, execView }) {
     const { data, error } = await supabase.from('exec_chat_channels').insert({ desk_id: desk, kind: 'dm', member_ids: ids }).select('id').single()
     if (error) setErr(error.message); else { setAdding(null); setDmPick([]); await loadChans(); setCh(data.id) }
   }
+  const [editing, setEditing] = useState(null)   // { id, body }
+  async function saveEdit() {
+    const body = editing.body.trim(); if (!body) return
+    const { error } = await supabase.from(isProj ? 'exec_project_chat' : 'exec_chat_messages').update({ body, mentions: findMentions(body, people), edited_at: new Date().toISOString() }).eq('id', editing.id)
+    if (error) setErr(error.message); else { setEditing(null); loadMsgs() }
+  }
   async function delMsg(m) { if (!window.confirm('Delete this message?')) return; await supabase.from(isProj ? 'exec_project_chat' : 'exec_chat_messages').delete().eq('id', m.id); loadMsgs() }
 
   if (!chans) return <div style={{ color: 'var(--ink-soft)' }}>Loading chat…</div>
@@ -216,8 +276,10 @@ export default function DeskChat({ d, canManage, onRead, execView }) {
               {grouped ? <span style={{ width: 30 }} /> : <Avatar name={nameOf(m.author_id)} size={30} />}
               <div style={{ flex: 1, minWidth: 0 }}>
                 {!grouped && <div style={{ fontSize: 13 }}><b>{nameOf(m.author_id)}</b> <span style={{ fontSize: 11.5, color: 'var(--ink-faint)' }}>{ago(m.created_at)}</span></div>}
-                <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}><MessageBody text={m.body} people={people} me={me} /></div>
+                {editing?.id === m.id ? <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}><MentionInput value={editing.body} onChange={v => setEditing({ ...editing, body: v })} onSend={saveEdit} people={people} /><button className="btn btn-primary" onClick={saveEdit}>Save</button><button className="btn btn-ghost" onClick={() => setEditing(null)}>Cancel</button></div>
+                  : <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}><MessageBody text={m.body} people={people} me={me} />{m.edited_at && <span style={{ fontSize: 11, color: 'var(--ink-faint)' }}> (edited)</span>}</div>}
               </div>
+              {m.author_id === me && editing?.id !== m.id && <button className="btn btn-ghost" style={{ padding: '0 6px', opacity: .5, alignSelf: 'flex-start' }} title="Edit" onClick={() => setEditing({ id: m.id, body: m.body })}>✎</button>}
               {(m.author_id === me || canManage) && <button className="btn btn-ghost" style={{ padding: '0 6px', opacity: .5, alignSelf: 'flex-start' }} title="Delete" onClick={() => delMsg(m)}>✕</button>}
             </div>
           })}

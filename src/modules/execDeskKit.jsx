@@ -1,5 +1,5 @@
 // Executive Desk shared helpers (Becky 12/10)
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 export const DAY = 864e5
@@ -27,7 +27,12 @@ export function Info({ text }) {
     </span>
   )
 }
-export const Awaiting = ({ children }) => <div style={{ color: 'var(--danger, #dc2626)', fontWeight: 800, fontSize: 12.5, marginTop: 6 }}>Awaiting {children} to complete</div>
+// true while the executive (or the Preview of his view) is looking — setup notes never show to him (Chelsea 12/16)
+export const ExecViewCtx = createContext(false)
+export const useExecView = () => useContext(ExecViewCtx)
+export const Awaiting = ({ children }) => useContext(ExecViewCtx) ? null : <div style={{ color: 'var(--danger, #dc2626)', fontWeight: 800, fontSize: 12.5, marginTop: 6 }}>Awaiting {children} to complete</div>
+// wraps team-only setup cards ("Connect X in Settings…") so they disappear in his view
+export const SetupOnly = ({ children }) => useContext(ExecViewCtx) ? null : children
 export const H = ({ children, info, right }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
     <div style={{ fontWeight: 700, fontSize: 14.5 }}>{children}{info && <Info text={info} />}</div>{right}
@@ -81,3 +86,76 @@ const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo
 export const unescapeHtml = v => typeof v !== 'string' || !v.includes('&') ? v
   : v.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, c) => c[0] === '#' ? String.fromCodePoint(c[1].toLowerCase() === 'x' ? parseInt(c.slice(2), 16) : Number(c.slice(1))) : (ENT[c.toLowerCase()] ?? m))
 export const cleanRows = (rows, keys) => (rows || []).map(r => { const o = { ...r }; for (const k of keys) o[k] = unescapeHtml(o[k]); return o })
+
+// ---- time zones (Chelsea 12/16: travel times like 8:00 PM BRT / 6:00 PM ET) ----
+export const TZS = [
+  ['America/New_York', 'Eastern (ET)'], ['America/Chicago', 'Central (CT)'], ['America/Denver', 'Mountain (MT)'], ['America/Phoenix', 'Arizona'],
+  ['America/Los_Angeles', 'Pacific (PT)'], ['Pacific/Honolulu', 'Hawaii'], ['America/Sao_Paulo', 'Brazil (BRT)'], ['America/Mexico_City', 'Mexico City'],
+  ['America/Bogota', 'Colombia'], ['America/Costa_Rica', 'Costa Rica'], ['America/Puerto_Rico', 'Puerto Rico'], ['Europe/London', 'London'],
+  ['Europe/Paris', 'Central Europe'], ['Africa/Lagos', 'West Africa'], ['Africa/Nairobi', 'East Africa'], ['Asia/Jerusalem', 'Israel'],
+  ['Asia/Manila', 'Philippines'], ['Asia/Seoul', 'Korea'], ['Australia/Sydney', 'Sydney'],
+]
+const TZ_ABBR = { 'America/Sao_Paulo': 'BRT', 'America/Bogota': 'COT', 'America/Costa_Rica': 'CST', 'Africa/Lagos': 'WAT', 'Africa/Nairobi': 'EAT', 'Asia/Manila': 'PHT', 'Asia/Seoul': 'KST' }
+export const tzAbbr = (iso, tz) => {
+  if (TZ_ABBR[tz]) return TZ_ABBR[tz]
+  try { const v = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date(iso)).find(x => x.type === 'timeZoneName')?.value || ''; return v.replace(/^E[SD]T$/, 'ET').replace(/^C[SD]T$/, 'CT').replace(/^M[SD]T$/, 'MT').replace(/^P[SD]T$/, 'PT') } catch { return '' }
+}
+// "8:00 PM BRT · 6:00 PM ET" when the item's zone isn't the desk's
+export const timeWithZone = (iso, itemTz, deskTz) => {
+  if (!iso) return ''
+  const t = fmt(iso, itemTz || deskTz, { hour: 'numeric', minute: '2-digit' })
+  if (!itemTz || itemTz === deskTz || tzAbbr(iso, itemTz) === tzAbbr(iso, deskTz)) return t
+  return `${t} ${tzAbbr(iso, itemTz)} · ${fmt(iso, deskTz, { hour: 'numeric', minute: '2-digit' })} ${tzAbbr(iso, deskTz)}`
+}
+// a wall-clock date + time in a zone → ISO (no browser time zone involved)
+export function zoned(dateK, time, tz) {
+  const [y, m, dd] = dateK.split('-').map(Number); const [hh, mm] = (time || '00:00').split(':').map(Number)
+  let t = Date.UTC(y, m - 1, dd, hh, mm)
+  for (let i = 0; i < 3; i++) {
+    const loc = new Date(new Date(t).toLocaleString('en-US', { timeZone: tz })); const utc = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'UTC' }))
+    t = Date.UTC(y, m - 1, dd, hh, mm) - (loc - utc)
+  }
+  return new Date(t).toISOString()
+}
+// ISO → wall-clock {date, time} in a zone, for edit forms
+export const wallOf = (iso, tz) => iso ? { date: dkey(iso, tz), time: new Date(iso).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).replace(/^24/, '00') } : { date: '', time: '' }
+export const mapsUrl = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q)
+
+// ---- flights already on his calendars (Flighty / TripIt: "✈ MIA→GRU • AA 929") become trip bookings (Chelsea 12/16) ----
+const FLIGHT_RE = /^\s*✈️?\s*([A-Z]{3})\s*(?:→|->|–|-|to)\s*([A-Z]{3})(?:\s*[•·|–-]\s*(.+))?/
+// TripIt names flights "AA929 MIA to GRU"
+const TRIPIT_FLIGHT_RE = /^\s*([A-Z0-9]{2})\s?(\d{1,4})\s+([A-Z]{3})\s+to\s+([A-Z]{3})\b/
+export const flightOf = title => {
+  const t = (title || '').replace(/[​‌‍]/g, '')
+  const m = t.match(FLIGHT_RE); if (m) return { from: m[1], to: m[2], flight: (m[3] || '').trim() || null }
+  const x = t.match(TRIPIT_FLIGHT_RE); return x ? { from: x[3], to: x[4], flight: `${x[1]} ${x[2]}` } : null
+}
+export function calFlights(cal) {
+  const seen = new Set(); const out = []
+  for (const e of cal || []) {
+    const f = flightOf(e.title); if (!f) continue
+    const k = f.from + f.to + new Date(e.start_at).getTime(); if (seen.has(k)) continue; seen.add(k)
+    const n = e.notes || ''
+    const airline = n.match(/^\s*([A-Za-z][A-Za-z .'-]+?)\s+\d{1,4}\s*$/m)?.[1] || (f.flight || '').split(' ')[0] || 'Flight'
+    out.push({ id: 'calflight:' + e.id, kind: 'flight', vendor: airline, confirmation: n.match(/(?:Booking Code|Confirmation)[:#\s]+([A-Z0-9]{5,8})/i)?.[1] || null,
+      start_at: e.start_at, end_at: e.end_at, details: { flight: f.flight, from: f.from, to: f.to, seat: n.match(/Seat:\s*([0-9]{1,2}\s?[A-Z])/i)?.[1] || null, place: e.location || null }, fromCalendar: true })
+  }
+  return out
+}
+// every booking for a trip: filed items + flights on his calendars inside the trip's dates (not already filed)
+export function tripBookings(d, t, tz) {
+  const filed = (d.items || []).filter(i => i.trip_id === t.id)
+  const z = tz || d.desk?.timezone || 'America/New_York'
+  const cal = !t.start_date ? [] : (d.calFlights || []).filter(f => { const k = dkey(f.start_at, z); return k >= t.start_date && k <= (t.end_date || t.start_date) })
+    .filter(f => !filed.some(i => i.kind === 'flight' && i.start_at && Math.abs(new Date(i.start_at) - new Date(f.start_at)) < 3 * 36e5 && (!i.details?.from || i.details.from === f.details.from)))
+  return [...filed, ...cal].sort((a, b) => new Date(a.start_at || 0) - new Date(b.start_at || 0))
+}
+// an all-day calendar block that is the same trip as one on the desk (TripIt "Brazil" + the desk's Brazil trip) shows once
+const STOP = new Set(['trip', 'trips', 'night', 'nights', 'days', 'the', 'and', 'with', 'travel', 'mission', 'from'])
+const words = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.has(w))
+export function isTripDuplicate(e, trips) {
+  if (!e.all_day) return false
+  const s = (e.start_at || '').slice(0, 10), en = (e.end_at || e.start_at || '').slice(0, 10)
+  const ew = words(e.title + ' ' + (e.location || ''))
+  return trips.some(t => t.start_date && s <= (t.end_date || t.start_date) && en > t.start_date && words(t.title + ' ' + (t.destination || '')).some(w => ew.includes(w)))
+}
