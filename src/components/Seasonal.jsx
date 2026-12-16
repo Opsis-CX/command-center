@@ -1744,7 +1744,19 @@ class AdventGuard extends React.Component {
     )
   }
 }
+// 12/16 (Brittney): while a side panel (the Chat pop-up, profile panels…) is open, the holiday pieces
+// (snowman, header greeting, 25 Days button, garlands, snow) hide so they never sit on top of it.
+// display:none keeps everything mounted, so nothing resets when the panel closes.
 export default function Seasonal() {
+  const [panel, setPanel] = useState(() => (typeof window !== 'undefined' && window.__ccDrawers) > 0)
+  useEffect(() => {
+    const h = () => setPanel((window.__ccDrawers || 0) > 0)
+    window.addEventListener('cc:drawers', h); h()
+    return () => window.removeEventListener('cc:drawers', h)
+  }, [])
+  return <div className="cc-seasonal-root" style={{ display: panel ? 'none' : 'contents' }}><SeasonalInner /></div>
+}
+function SeasonalInner() {
   const { user } = useAuth()
   const [on, setOn] = useState(null)
   const [floaters, setFloaters] = useState([])

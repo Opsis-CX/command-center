@@ -367,7 +367,12 @@ export function Drawer({ title, onClose, children, width = 1100, closeDelay = 0,
     }
     document.addEventListener('keydown', onKey)
     const ov = document.body.style.overflow; document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ov; prev && prev.focus && prev.focus() }
+    // 12/16 (Brittney): holiday decorations hide while a panel is open (see Seasonal.jsx).
+    window.__ccDrawers = (window.__ccDrawers || 0) + 1; window.dispatchEvent(new Event('cc:drawers'))
+    return () => {
+      document.removeEventListener('keydown', onKey); document.body.style.overflow = ov; prev && prev.focus && prev.focus()
+      window.__ccDrawers = Math.max(0, (window.__ccDrawers || 1) - 1); window.dispatchEvent(new Event('cc:drawers'))
+    }
   }, [close])
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}
