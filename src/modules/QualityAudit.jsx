@@ -186,7 +186,8 @@ function BrandManager({ campaign, onClose, onChanged }) {
 }
 
 // ---------------- NEW AUDIT ----------------
-function NewAudit({ prefill, editAudit, onDone }) {
+// 12/16: exported so Live Listen can reuse this exact form (prefill.source = 'live_listen').
+export function NewAudit({ prefill, editAudit, onDone }) {
   const { user } = useAuth()
   const [questions, setQuestions] = useState([])
   const [subItems, setSubItems] = useState([])
@@ -200,7 +201,7 @@ function NewAudit({ prefill, editAudit, onDone }) {
   const [managingBrands, setManagingBrands] = useState(false)
 
   // editAudit = a submitted audit being corrected; prefill = a queued call.
-  const [campaign, setCampaign] = useState(editAudit?.campaign || 'lavin')
+  const [campaign, setCampaign] = useState(editAudit?.campaign || prefill?.campaign || 'lavin')
   const [auditType, setAuditType] = useState(editAudit?.audit_type || 'conversation')
   const [agentName, setAgentName] = useState(editAudit?.agent_name || prefill?.agent_name || '')
   // "Other" in the Agent dropdown: lets the auditor type a name that isn't
@@ -324,7 +325,7 @@ function NewAudit({ prefill, editAudit, onDone }) {
       auditor_id: user?.id || null,
       audit_type: auditType,
       campaign: auditType === 'conversation' ? campaign : null,
-      source: 'manual',
+      source: editAudit?.source || prefill?.source || 'manual',
       call_id: callId || null,
       call_date: callDate || null,
       recording_link: recording || null,
