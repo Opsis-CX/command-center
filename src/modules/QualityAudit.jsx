@@ -187,7 +187,10 @@ function BrandManager({ campaign, onClose, onChanged }) {
 
 // ---------------- NEW AUDIT ----------------
 // 12/16: exported so Live Listen can reuse this exact form (prefill.source = 'live_listen').
-export function NewAudit({ prefill, editAudit, onDone }) {
+export function NewAudit({ prefill, editAudit, onDone, onSaved }) {
+  // 12/16 Live Listen: only what the auditor can HEAR on the call — no documentation/disposition questions
+  // (qa_questions.live_hearable = false), no call ID, recording or disposition fields.
+  const live = (editAudit?.source || prefill?.source) === 'live_listen'
   const { user } = useAuth()
   const [questions, setQuestions] = useState([])
   const [subItems, setSubItems] = useState([])
@@ -246,8 +249,9 @@ export function NewAudit({ prefill, editAudit, onDone }) {
     return questions
       .filter(q => q.audit_type === auditType)
       .filter(q => auditType !== 'conversation' || q.campaign === campaign || q.campaign === 'all')
+      .filter(q => !live || q.live_hearable !== false)
       .sort((a, b) => a.sort_order - b.sort_order)
-  }, [questions, auditType, campaign])
+  }, [questions, auditType, campaign, live])
 
   const subItemsFor = useCallback((qid) => subItems.filter(s => s.question_id === qid).sort((a, b) => a.sort_order - b.sort_order), [subItems])
 
@@ -362,10 +366,15 @@ export function NewAudit({ prefill, editAudit, onDone }) {
       return
     }
 
-    const { error } = await supabase.from('qa_audits').insert(row)
+    const { data: savedRow, error } = await supabase.from('qa_audits').insert(row).select().single()
     // if this call came from the queue, it will simply stop showing as unaudited
     setSaving(false)
     if (error) { setErr(error.message); return }
+    if (onSaved) {
+      // hand the saved audit (plus readable answers) to the page that opened the form — Live Listen sends it to the agent
+      const readable = typeQuestions.map(q => ({ label: q.label, value: answers[q.id]?.value || null }))
+      try { await onSaved({ ...savedRow, readable }) } catch (e) { setErr(e.message) }
+    }
     setSavedMsg(`Saved — ${agentName}: ${score == null ? 'n/a' : score + '%'}${autoFail ? ' (auto-fail)' : ''}`)
     // reset the scoring part but keep type + agent for fast consecutive audits
     setAnswers({}); setAutoFail(false); setCallId(''); setRecording(''); setFeedback('')
@@ -376,7 +385,7 @@ export function NewAudit({ prefill, editAudit, onDone }) {
   if (loading) return <p className="page-sub">Loading form…</p>
 
   const sc = scoreColor(score)
-  const showDisposition = auditType === 'conversation' || auditType === 'disposition' || auditType === 'voicemail' || auditType === 'no_answer'
+  const showDisposition = !live && (auditType === 'conversation' || auditType === 'disposition' || auditType === 'voicemail' || auditType === 'no_answer')
 
   return (
     <div style={{ maxWidth: 880 }}>
@@ -408,7 +417,7 @@ export function NewAudit({ prefill, editAudit, onDone }) {
 
       {/* audit type */}
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {AUDIT_TYPES.filter(([k]) => !QCFG.types || QCFG.types[k] !== false || k === auditType).map(([k, label]) => (
+        {AUDIT_TYPES.filter(([k]) => !live || k === 'conversation' || k === 'voicemail').filter(([k]) => !QCFG.types || QCFG.types[k] !== false || k === auditType).map(([k, label]) => (
           <button key={k} className={'btn ' + (auditType === k ? 'btn-primary' : 'btn-ghost')} onClick={() => setAuditType(k)}>{label}</button>
         ))}
       </div>
@@ -452,7 +461,7 @@ export function NewAudit({ prefill, editAudit, onDone }) {
               )
             })()}
           </Field>
-          <Field label="Call ID / Link"><input value={callId} onChange={e => setCallId(e.target.value)} style={inputStyle} placeholder="Call ID" /></Field>
+          {!live && <Field label="Call ID / Link"><input value={callId} onChange={e => setCallId(e.target.value)} style={inputStyle} placeholder="Call ID" /></Field>}
           <Field label="Call date"><input type="date" value={callDate} onChange={e => setCallDate(e.target.value)} style={inputStyle} /></Field>
           <Field label="Brand / Location">
             <select value={brand} onChange={e => setBrand(e.target.value)} style={inputStyle}>
@@ -462,13 +471,13 @@ export function NewAudit({ prefill, editAudit, onDone }) {
             {auditType === 'conversation' && qbox('audits.brands', true) && <button type="button" onClick={() => setManagingBrands(true)} style={{ marginTop: 5, background: 'none', border: 0, color: 'var(--accent)', fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>+ Manage brands…</button>}
             {managingBrands && <BrandManager campaign={campaign} onClose={() => setManagingBrands(false)} onChanged={load} />}
           </Field>
-          <Field label="Call recording">
+          {!live && <Field label="Call recording">
             <input type="file" accept="audio/*,video/*" onChange={e => uploadRecording(e.target.files?.[0])} disabled={uploadingRec}
               style={{ ...inputStyle, padding: '6px 8px' }} />
             {uploadingRec && <div className="page-sub" style={{ fontSize: 12, marginTop: 4 }}>Uploading…</div>}
             {recError && <div style={{ fontSize: 12, marginTop: 4, color: 'var(--failed)' }}>{recError}</div>}
             {recording && !uploadingRec && <div className="page-sub" style={{ fontSize: 12, marginTop: 4 }}>✓ Recording attached — <a href={recording} target="_blank" rel="noreferrer">preview</a></div>}
-          </Field>
+          </Field>}
         </div>
       </div>
 
