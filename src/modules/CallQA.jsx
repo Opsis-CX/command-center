@@ -51,7 +51,9 @@ const clockOf = (t) => { const s = Math.max(0, Math.round(Number(t) || 0)); retu
 function TimedTranscript({ segments }) {
   return (
     <div style={{ maxHeight: 340, overflowY: 'auto', fontSize: 13, lineHeight: 1.5 }}>
-      {segments.map((seg, i) => (
+      {segments.map((seg, i) => seg.marker ? (
+        <div key={i} style={{ margin: '8px 0 6px', padding: '4px 8px', borderRadius: 6, background: 'light-dark(#f0fdfa, #133931)', color: TEAL_T, fontWeight: 700, fontSize: 12 }}>{clockOf(seg.t)} · {seg.text}</div>
+      ) : (
         <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 5 }}>
           <span style={{ color: TEAL_T, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 32 }}>{clockOf(seg.t)}</span>
           <span style={{ color: 'light-dark(#334155, #b3c1c7)' }}><b style={{ color: 'light-dark(#475569, #b3c1c7)' }}>{seg.s}:</b> {seg.text}</span>
@@ -1837,6 +1839,16 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
     if (transcript == null && c.id) supabase.from('ai_qa_calls').select('transcript, transcript_segments').eq('id', c.id).single().then(({ data }) => { if (active) { setTranscript(data?.transcript || ''); setSegments(data?.transcript_segments || []) } })
     return () => { active = false }
   }, [c.id])
+  // 2026-12-16 (R-15): every recording of this call — hold continuations and the colleague after a
+  // transfer — so the player and transcript cover the whole call, not just the first recording.
+  const [parts, setParts] = useState(null)
+  useEffect(() => {
+    let active = true
+    setParts(null)
+    if (c.id) supabase.rpc('callqa_call_parts', { p_call: c.id }).then(({ data }) => { if (active) setParts(Array.isArray(data) && data.length > 1 ? data : []) })
+    return () => { active = false }
+  }, [c.id])
+  const partInfo = useMemo(() => partLayout(parts), [parts])
   // Per-question answers are lazy-loaded (they're excluded from the list payload
   // to keep the initial load fast). null = not yet fetched.
   const [ans, setAns] = useState(row.answers ?? null)
@@ -2042,8 +2054,10 @@ function Detail({ row, onClose, onRescore, onExclude, onSetReviewed, onAdjust, o
           <Card style={{ background: 'light-dark(#f0fdfa, #133931)', border: '1px solid light-dark(#99f6e4, #2b6459)' }}><div style={{ fontWeight: 700, marginBottom: 4, color: TEAL_T }}>Coaching note</div><div style={{ fontSize: 13.5, color: 'light-dark(#134e4a, #2db9af)' }}>{row.coaching_note || '—'}</div></Card>
 
           <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}><div style={{ fontWeight: 700 }}>Transcript</div>{c.recording_url && <RecordingBtn callId={c.id} />}</div>
-            {transcript == null && segments == null ? <div style={{ fontSize: 13, color: '#94a3b8' }}>Loading transcript…</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}><div style={{ fontWeight: 700 }}>Transcript{partInfo && <span style={{ fontWeight: 400, fontSize: 12, color: '#94a3b8' }}> · {partInfo.parts.length} recordings</span>}</div>{partInfo ? <PartsPlayer info={partInfo} /> : (c.recording_url && <RecordingBtn callId={c.id} />)}</div>
+            {partInfo && partInfo.parts.findIndex((p) => p.id === c.id) > 0 && <div style={{ fontSize: 12.5, color: 'light-dark(#64748b, #9fb4bb)', marginBottom: 8 }}>This recording is part of a longer call. The player and transcript show the whole call.</div>}
+            {partInfo ? <TimedTranscript segments={partInfo.segments} />
+            : transcript == null && segments == null ? <div style={{ fontSize: 13, color: '#94a3b8' }}>Loading transcript…</div>
               : (segments && segments.length)
                 ? <TimedTranscript segments={segments} />
                 : <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13, color: 'light-dark(#334155, #b3c1c7)', margin: 0, maxHeight: 320, overflowY: 'auto', lineHeight: 1.5 }}>{formatTranscript(transcript) || 'No transcript.'}</pre>}
@@ -2383,6 +2397,54 @@ function DateField({ label, value, onChange, min, max }) {
       <div style={{ marginBottom: 3, fontWeight: 600 }}>{label}</div>
       <input type="date" value={value} min={min} max={max} onChange={(e) => onChange(e.target.value)} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid light-dark(#cbd5e1, #3a464c)', background: 'light-dark(#fff, #161d21)', fontSize: 13, fontFamily: 'inherit', color: value ? '#0f172a' : '#94a3b8' }} />
     </label>
+  )
+}
+// Signed, playable URL for one call's recording (callqa-recording returns {url} or the audio bytes).
+async function recordingUrl(callId) {
+  const { data, error } = await supabase.functions.invoke('callqa-recording', { body: { call_id: callId } })
+  if (error) throw error
+  if (data && !(data instanceof Blob) && data.url) return data.url
+  const blob = data instanceof Blob ? data : new Blob([data], { type: 'audio/mpeg' })
+  return URL.createObjectURL(blob)
+}
+// Lay the parts of one call on a single clock (first part at 0:00) with a label for each.
+function partLayout(parts) {
+  if (!parts || parts.length < 2) return null
+  const t0 = Date.parse(parts[0].started) || 0
+  let prevEnd = null
+  const out = parts.map((p, i) => {
+    const off = Math.max(0, Math.round(((Date.parse(p.started) || t0) - t0) / 1000))
+    const who = p.agent || 'CSR'
+    const gap = prevEnd != null ? off - prevEnd : 0
+    let label = i === 0 ? `Part 1 · ${who}` : p.kind === 'hold' ? `Part ${i + 1} · ${who}, back from hold` : p.kind === 'after' ? `Part ${i + 1} · ${who}, after the transfer` : `Part ${i + 1} · ${who}`
+    if (p.kind === 'before') label = `Part ${i + 1} · ${who}, before the transfer`
+    if (i > 0 && gap >= 5) label += ` (about ${clockOf(gap)} later)`
+    prevEnd = off + (Number(p.secs) || 0)
+    return { ...p, off, label }
+  })
+  const segments = out.flatMap((p) => [{ t: p.off, marker: true, text: p.label }, ...(p.segments || []).map((sg) => ({ ...sg, t: (Number(sg.t) || 0) + p.off }))])
+  return { parts: out, segments }
+}
+// Plays every part of a call one after another; chips jump to a part.
+function PartsPlayer({ info }) {
+  const [cur, setCur] = useState(null); const [urls, setUrls] = useState({}); const [loading, setLoading] = useState(false); const [err, setErr] = useState(false)
+  const playable = info.parts.filter((p) => p.has_rec)
+  async function play(i) {
+    const p = playable[i]; if (!p) return
+    setLoading(true); setErr(false)
+    try { const u = urls[p.id] || await recordingUrl(p.id); setUrls((m) => ({ ...m, [p.id]: u })); setCur(i) } catch (e) { setErr(true) }
+    setLoading(false)
+  }
+  if (!playable.length) return null
+  if (cur == null) return <button onClick={() => play(0)} disabled={loading} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>{loading ? 'Loading…' : (err ? '↻ Retry' : `▶ Recording (${playable.length} parts)`)}</button>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+      <audio key={playable[cur].id} controls autoPlay src={urls[playable[cur].id]} onEnded={() => { if (cur + 1 < playable.length) play(cur + 1) }} style={{ height: 34 }} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, justifyContent: 'flex-end', maxWidth: 420 }}>
+        {playable.map((p, i) => <button key={p.id} onClick={() => play(i)} title={p.label} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 11.5, fontWeight: i === cur ? 700 : 400, borderColor: i === cur ? TEAL_T : undefined }}>{clockOf(p.off)} Part {info.parts.indexOf(p) + 1}</button>)}
+        {err && <span style={{ fontSize: 11.5, color: '#b71c1c' }}>Couldn't load that part.</span>}
+      </div>
+    </div>
   )
 }
 function RecordingBtn({ callId }) {
