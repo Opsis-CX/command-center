@@ -73,7 +73,7 @@ import CardCaptureSetup from './modules/CardCaptureSetup'
 import PageSetup, { PRICE_TALK_SPEC, REVENUE_SPEC, QUALITY_SPEC, CALLREV_SPEC, CALIB_SPEC, CALLQA_SPEC, PRACTICE_SPEC, AICSR_SPEC, S2L_SPEC, COACHING_SPEC, HUB_SPEC, COACHVIEW_SPEC, LEARNING_SPEC, MYPHONE_SPEC, DIALER_SPEC, CAMPAIGNS_SPEC, INBOUND_SPEC, PHONEDIR_SPEC, WEBCHAT_SPEC, TASKS_SPEC, CLIENTRPT_SPEC, FINANCE_SPEC, PURCHASE_SPEC, HIRING_SPEC, REPORTING_SPEC, HOURLY_SPEC, SALES_SPEC, SOCIAL_SPEC } from './modules/PageSetup'
 import Directory from './modules/Directory'
 import QualityAudit from './modules/QualityAudit'
-import LiveListen from './modules/LiveListen'
+import LiveListen, { LiveListenBar } from './modules/LiveListen'
 import CallQA from './modules/CallQA'
 // Opsis QA client portal v2 (2026-10-20): new look for garageco.opsiscx.com. Client logins get it
 // when clients.portal_v2 = true; Opsis QA staff can preview it at /opsis-qa.
@@ -612,6 +612,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
       <Seasonal />
       <ReminderPopup />
       <TurriGuide />
+      {/* 12/16: keeps a Live Listen call playing (with Open / Stop) while the auditor is on other pages */}
+      <LiveListenBar />
       <div className="app">
         <Sidebar open={navOpen} onNavigate={() => setNavOpen(false)} />
         {/* tap-to-close backdrop, only visible on mobile when the nav is open */}
