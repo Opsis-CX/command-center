@@ -2772,13 +2772,18 @@ export function mountOpsisQA(ROOT, cfg) {
       dTile('Booked', pc(s('booked'), tot), fmt(s('booked')) + ' customers', '', 'A booked call with the same number within 7 days.') +
       dTile('Not called back', pc(s('not_called'), tot), fmt(s('not_called')) + ' customers', '', 'No outbound call to that number within 7 days.') +
       dTile('Time to first callback', fh(med), 'median', '', 'From the original call to the first outbound call to that number.') + '</div>' +
-      '<div style="overflow-x:auto;margin-top:12px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>On list</th><th>Called back</th><th>% called back</th><th>Talked</th><th>Booked</th><th>% booked</th><th>Not called back</th><th>Time to first callback</th></tr></thead><tbody>' +
-      B.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td><td class="num">' + fmt(b.total) + '</td><td class="num">' + fmt(b.dialed) + '</td><td class="num">' + pc(b.dialed, b.total) + '</td><td class="num">' + fmt(b.spoke_again) + '</td><td class="num">' + fmt(b.booked) + '</td><td class="num">' + pc(b.booked, b.total) + '</td><td class="num" style="color:' + (b.not_called / b.total > 0.5 ? '#A8441A' : 'inherit') + '">' + fmt(b.not_called) + '</td><td class="num">' + fh(b.median_hrs) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      '<div style="overflow-x:auto;margin-top:12px"><table class="tbl"><thead><tr><th>' + W_BRAND + '</th><th>Location</th><th>On list</th><th>Called back</th><th>% called back</th><th>Talked</th><th>Booked</th><th>% booked</th><th>Not called back</th><th>Time to first callback</th></tr></thead><tbody>' +
+      B.map(function (b) { return '<tr><td style="font-weight:600">' + esc(b.brand) + '</td><td>' + esc(b.location || '—') + '</td><td class="num">' + fmt(b.total) + '</td><td class="num">' + fmt(b.dialed) + '</td><td class="num">' + pc(b.dialed, b.total) + '</td><td class="num">' + fmt(b.spoke_again) + '</td><td class="num">' + fmt(b.booked) + '</td><td class="num">' + pc(b.booked, b.total) + '</td><td class="num" style="color:' + (b.not_called / b.total > 0.5 ? '#A8441A' : 'inherit') + '">' + fmt(b.not_called) + '</td><td class="num">' + fh(b.median_hrs) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function cbOut(id) {
     var r = ((CBR.d || {}).rows || []).filter(function (x) { return x.review_id === id; })[0]; if (!r) return '<span class="mut">—</span>';
     var c = r.outcome === 'Not called back' ? '#A8441A' : /talked|later/i.test(r.outcome) ? '#1F5A41' : '#56605B';
     return '<span style="color:' + c + ';font-weight:600;white-space:nowrap">' + esc(r.outcome) + '</span>' + (r.tries ? '<div class="mut" style="font-size:11.5px">' + r.tries + ' call' + (r.tries > 1 ? 's' : '') + '</div>' : '');
+  }
+  // Callbacks by location (Becky 12/17): each brand's list is split by the CSR's location.
+  function cbLocs(list) {
+    var g = {}; list.forEach(function (r) { var k = r.location || 'No location set'; (g[k] = g[k] || []).push(r); });
+    return Object.keys(g).sort(function (x, y) { return (x === 'No location set') - (y === 'No location set') || x.localeCompare(y); }).map(function (k) { return { loc: k, rows: g[k] }; });
   }
   function drawCallbacks() {
     var w = $('cbwrap'); if (!w || !CB.d) return; var d = CB.d, rows = d.rows || [], own = d.owners || {}, ed = d.can_edit;
@@ -2793,9 +2798,10 @@ export function mountOpsisQA(ROOT, cfg) {
         (ed ? '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + ((own[b] || []).length ? (own[b] || []).map(function (e) { return '<span class="pill" style="background:#EEF2FB;color:#2B3A67;display:inline-flex;gap:6px;align-items:center">' + esc(e) + '<button data-act="cbodel" data-b="' + esc(b) + '" data-e="' + esc(e) + '" aria-label="Remove ' + esc(e) + '" style="all:unset;cursor:pointer;font-weight:700">×</button></span>'; }).join('') : '<span class="mut" style="font-size:12px">No one gets this list by email yet</span>') + '</div>' +
           '<div style="display:flex;gap:6px;align-items:center"><label class="sr" for="cbo' + i + '">Add an email for ' + esc(b) + '</label><input id="cbo' + i + '" class="oq-field" style="width:240px" placeholder="Add an email (or several, with commas)"><button class="sel" data-act="cbosave" data-i="' + i + '" data-b="' + esc(b) + '" style="padding:6px 10px;font-size:12px">Add</button></div></div>'
           : '<span class="mut" style="font-size:12px">' + (em ? 'Emailed to ' + esc(em) : 'No one gets this list by email yet') + '</span>') + '</div>' +
-        '<div style="overflow-x:auto;margin-top:8px"><table class="tbl" style="font-size:13px"><thead><tr><th>Customer</th><th>Called</th><th>CSR</th><th>Why it didn’t book</th><th>What they needed</th><th>Called back?</th><th></th></tr></thead><tbody>' +
-        list.map(function (r) { return '<tr><td><b>' + esc(r.customer || 'Unknown name') + '</b><div class="num">' + (r.phone ? esc(fphone(r.phone)) : '<span style="color:#B4461F">no number</span>') + '</div></td><td class="mut" style="white-space:nowrap">' + esc(tm(r.started_at)) + '</td><td>' + esc(r.agent || '—') + '</td><td>' + esc(r.reason) + '</td><td style="max-width:360px">' + esc(String(r.what || r.summary || '').slice(0, 200)) + '</td><td>' + cbOut(r.review_id) + '</td><td><button class="sel" data-call="' + esc(r.review_id) + '" style="padding:4px 10px;font-size:12px">Listen</button></td></tr>'; }).join('') +
-        '</tbody></table></div></div>';
+        cbLocs(list).map(function (g) { return '<div style="margin-top:12px;font-weight:600;font-size:13.5px">' + esc(g.loc) + ' <span class="mut" style="font-weight:400">· ' + g.rows.length + '</span></div>' +
+        '<div style="overflow-x:auto;margin-top:6px"><table class="tbl" style="font-size:13px"><thead><tr><th>Customer</th><th>Called</th><th>CSR</th><th>Why it didn’t book</th><th>What they needed</th><th>Called back?</th><th></th></tr></thead><tbody>' +
+        g.rows.map(function (r) { return '<tr><td><b>' + esc(r.customer || 'Unknown name') + '</b><div class="num">' + (r.phone ? esc(fphone(r.phone)) : '<span style="color:#B4461F">no number</span>') + '</div></td><td class="mut" style="white-space:nowrap">' + esc(tm(r.started_at)) + '</td><td>' + esc(r.agent || '—') + '</td><td>' + esc(r.reason) + '</td><td style="max-width:360px">' + esc(String(r.what || r.summary || '').slice(0, 200)) + '</td><td>' + cbOut(r.review_id) + '</td><td><button class="sel" data-call="' + esc(r.review_id) + '" style="padding:4px 10px;font-size:12px">Listen</button></td></tr>'; }).join('') +
+        '</tbody></table></div>'; }).join('') + '</div>';
     }).join('');
     w.innerHTML = h;
   }
