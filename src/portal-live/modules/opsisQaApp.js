@@ -2069,6 +2069,7 @@ export function mountOpsisQA(ROOT, cfg) {
 
   // ---------- CSRs ----------
   function vCsrs(tok) {
+    if (CFG.modulesOn && CFG.mountExt) { vExt('agents2'); return; }  // 12/17 (Becky): new portals — agent metrics match the Overview
     setMain(crumb([['CSRs']]) + '<div class="oq-card" id="csrall">' + skel(30, 12) + '</div>');
     Promise.all([loadReport(), loadPrevReport(), loadExtras().catch(function () { return {}; }), api(Object.assign({ action: 'cardcap' }, win())).catch(function () { return null; })]).then(function (r) {
       if (tok !== T) return; noteKnown(r[0]);
@@ -2099,6 +2100,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var CARD_GOAL = 75, AI_NAMES = ['Dane', 'Sophia', 'Jason'], RECEP_BRANDS = ['PDQ', 'Dan’s Doors', "Dan's Doors"];
   var COACH = { m: 'card' };
   function vCoach(tok) {
+    if (CFG.modulesOn && CFG.mountExt) { vExt('coach2'); return; }
     setMain(crumb([['Coach view']]) + '<div id="coachtop"></div><div class="oq-card" id="coachneed">' + skel(30, 10) + '</div>' +
       '<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px"><div class="oq-card" id="coachesc">' + skel(30, 4) + '</div><div class="oq-card" id="coachkudo">' + skel(30, 4) + '</div></div>');
     Promise.all([loadReport(), loadPrevReport(), api(Object.assign({ action: 'cardcap' }, win())).catch(function () { return null; }), CFG.coachHistory().catch(function () { return []; })]).then(function (r) {
@@ -2236,6 +2238,7 @@ export function mountOpsisQA(ROOT, cfg) {
     return '<span style="font-size:11.5px;font-weight:600;color:' + (good ? '#1F8A5B' : '#B4432F') + '">' + (up ? '▲ ' : '▼ ') + (pts ? Math.abs(dd).toFixed(1) + ' pts' : k === 'qa' ? Math.abs(cur - prev).toFixed(1) + ' pts' : Math.abs(dd).toFixed(0) + '%') + '</span>';
   }
   function vReviews(tok) {
+    if (CFG.modulesOn && CFG.mountExt) { vExt('review2'); return; }
     if (!(CFG.bizReview && (IS_ADMIN || CFG.staff))) { S.view = 'overview'; return vOverview(tok); }
     var p = bzPeriod(), rev = BZ_REV_TABS.indexOf(BZ.tab) >= 0;
     var tabs = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div class="row" style="gap:4px;background:#EFECE6;padding:4px;border-radius:12px">' + BZ_TABS.map(function (t) { return '<button class="sel' + (BZ.tab === t[0] ? ' btnd' : '') + '" data-bztab="' + t[0] + '" style="min-height:34px;padding:6px 14px;border:none' + (BZ.tab === t[0] ? '' : ';background:transparent') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
@@ -4600,7 +4603,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var EXT = null;
   // Workforce (Erlang C) + AI Speed to Lead (2026-11-09): Command Center pages mounted inside this shell (CFG.mountExt).
   function vExt(kind) {
-    setMain(crumb([[({ overview: 'Overview', wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
+    setMain(crumb([[({ overview: 'Overview', agents2: W_CSRS, coach2: 'Coach view', review2: 'Business review', wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
     // the top bar's brand / location picks go along (Becky 11/20: Apple picked, wallboard still showed every brand)
     if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice(), start: S.start, end: S.end });
   }

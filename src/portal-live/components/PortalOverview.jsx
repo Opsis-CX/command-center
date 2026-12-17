@@ -74,6 +74,7 @@ const PANELS = {
   steps: { label: 'Call checklist: how often each step is done', group: 'Tables', def: 'For each step on your QA checklist, the share of scored calls where the agent did it. Steps that didn’t apply are left out.' },
   outcomes: { label: 'Call outcomes', group: 'Tables', def: 'How scored calls ended, from AI QA.' },
   dispositions: { label: 'Dispositions', group: 'Tables', def: 'The dispositions agents picked at the end of calls.' },
+  coaching: { label: 'Coaching sent', group: 'Tables', def: 'Call clips supervisors sent to agents in this period: praise or something to fix, and whether the agent saw it, acknowledged it or replied. Click one to open the call.' },
   sentiment_mix: { label: 'How customers felt', group: 'Charts', def: 'Share of scored calls ending happy (4–5), neutral (3) or upset (1–2).' },
 }
 const LAYOUTS = {
@@ -271,6 +272,12 @@ function PanelBody({ id, d, onDrill }) {
   if (id === 'steps') return <Bars rows={d.steps || []} value={r => Number(r.pct || 0)} max={100} label={r => r.label.split(':')[0]} fmt={v => `${v}%`}
     color={r => (r.pct >= 90 ? 'light-dark(#0F7B5C, #3DD6A3)' : r.pct >= 75 ? 'light-dark(#B7791F, #e5b04a)' : 'light-dark(#B42318, #ff9b8f)')}
     onPick={r => go({ step: r.key }, `Calls that missed: ${r.label.split(':')[0]}`, 'qa', true)} />
+  if (id === 'coaching') return <Table rows={d.coaching || []} onRow={r => r.iid && onDrill({ call: r.iid, title: `Coaching for ${r.agent}` })} sort="at" empty="No coaching sent in this period." cols={[
+    { k: 'at', l: 'Sent', f: r => new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) }, { k: 'agent', l: 'Agent' },
+    { k: 'kind', l: 'Type', f: r => (r.kind === 'praise' ? <span style={{ color: GREEN, fontWeight: 700 }}>★ Praise</span> : r.kind === 'fix' ? <span style={{ color: AMBER, fontWeight: 700 }}>Fix</span> : 'Listen') },
+    { k: 'note', l: 'Note', f: r => <span style={{ display: 'block', maxWidth: 420 }}>{r.note}</span> },
+    { k: 'qa', l: 'Call QA', n: 1, f: r => (r.qa == null ? '—' : `${Math.round(r.qa)}%`) },
+    { k: 'acked', l: 'Agent', f: r => (r.acked ? <span style={{ color: GREEN, fontWeight: 700 }}>✓ Acknowledged{r.reply ? ` · “${r.reply}”` : ''}</span> : r.seen ? 'Seen' : <span style={{ color: MUTED }}>Not opened</span>) }]} />
   if (id === 'outcomes') return <Bars rows={d.outcomes || []} value={r => r.n} label={r => r.k} onPick={r => go({ outcome: r.k }, `${r.k} calls`)} />
   if (id === 'dispositions') return <Bars rows={d.dispositions || []} value={r => r.n} label={r => r.k} onPick={r => go({ dispo: r.k }, `Disposition: ${r.k}`)} />
   if (id === 'sentiment_mix') {
@@ -342,6 +349,7 @@ function Drill({ clientId, start, end, q, onClose }) {
   const [err, setErr] = useState('')
   useEffect(() => {
     setRows(null); setOpen(null)
+    if (q.call) { setRows([]); return }
     supabase.rpc('ov_calls', { p_client: clientId || null, p_start: start, p_end: end, p_f: q.f || {} }).then(({ data, error }) => {
       if (error) setErr(error.message); else { setRows(data?.rows || []); setTotal(data?.total || 0) }
     })
@@ -351,11 +359,11 @@ function Drill({ clientId, start, end, q, onClose }) {
     <div role="dialog" aria-modal="true" aria-label={q.title} onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 60, display: 'flex', justifyContent: 'flex-end' }}>
       <div onClick={e => e.stopPropagation()} style={{ width: 'min(1100px, 100%)', height: '100%', overflowY: 'auto', background: CARD, color: INK, padding: '18px 20px', boxShadow: '-10px 0 30px rgba(0,0,0,.2)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start', marginBottom: 12 }}>
-          <div><h3 style={{ ...S.h3, fontSize: 18 }}>{q.title}</h3><p style={S.sub}>{rows ? `${num(total)} call${total === 1 ? '' : 's'}${total > rows.length ? ` · showing the latest ${rows.length}` : ''} · click a call to open it · click a column to sort` : 'Loading…'}</p></div>
+          <div><h3 style={{ ...S.h3, fontSize: 18 }}>{q.title}</h3><p style={S.sub}>{q.call ? 'The call this coaching came from.' : rows ? `${num(total)} call${total === 1 ? '' : 's'}${total > rows.length ? ` · showing the latest ${rows.length}` : ''} · click a call to open it · click a column to sort` : 'Loading…'}</p></div>
           <button style={S.btn} onClick={onClose}>Close</button>
         </div>
         {err && <p style={{ color: RED }}>{err}</p>}
-        {open ? <CallDetail clientId={clientId} id={open} onBack={() => setOpen(null)} />
+        {(open || q.call) ? <CallDetail clientId={clientId} id={open || q.call} onBack={() => (q.call ? onClose() : setOpen(null))} />
           : rows && <Table rows={rows} onRow={r => setOpen(r.id)} sort={q.sort || 'at'} asc={q.asc} empty="No calls match." cols={[
             { k: 'at', l: 'When', f: r => new Date(r.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) },
             { k: 'customer', l: 'Caller' }, { k: 'agent', l: 'Agent', f: r => r.agent || '—' }, { k: 'queue', l: 'Queue', f: r => queueName(r.queue) }, { k: 'status', l: 'Result' },
@@ -416,7 +424,7 @@ function Customize({ tiles, setTiles, onDone, onSave, canAccount, saving }) {
   )
 }
 
-export default function PortalOverview({ clientId, start, end, title }) {
+export default function PortalOverview({ clientId, start, end, title, preset = null, blurb = '', review = false }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [pref, setPref] = useState(null)
@@ -443,6 +451,7 @@ export default function PortalOverview({ clientId, start, end, title }) {
 
   const active = pref?.mine || pref?.account || { layout: 'support', tiles: [] }
   const tiles = useMemo(() => {
+    if (preset) return preset.filter(k => KPIS[k] || PANELS[k])
     const t = active.layout === 'custom' && active.tiles?.length ? active.tiles : (LAYOUTS[active.layout] || LAYOUTS.support).tiles
     return t.filter(k => KPIS[k] || PANELS[k])
   }, [active.layout, JSON.stringify(active.tiles)])
@@ -458,7 +467,7 @@ export default function PortalOverview({ clientId, start, end, title }) {
   const pickLayout = async key => { await save(key, [], false) }
   const shown = editing ? draft : tiles
   const kpis = shown.filter(k => KPIS[k]), panels = shown.filter(k => PANELS[k])
-  const wide = new Set(['volume_trend', 'agents', 'quality_trend'])
+  const wide = new Set(['volume_trend', 'agents', 'quality_trend', 'coaching'])
 
   return (
     <div style={{ display: 'grid', gap: 16, color: INK }}>
@@ -467,7 +476,7 @@ export default function PortalOverview({ clientId, start, end, title }) {
           {title && <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>{title}</h1>}
           <p style={S.sub}>{new Date(s + 'T12:00').toLocaleDateString()} – {new Date(e + 'T12:00').toLocaleDateString()} · compared with the {Math.round((new Date(e) - new Date(s)) / 864e5) + 1} days before</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        {preset ? (review && <button style={S.btn} onClick={() => window.print()}>Print / save as PDF</button>) : <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700, color: MUTED }}>Layout
             <select value={active.layout} disabled={editing || saving} onChange={ev => (ev.target.value === 'custom' ? (setDraft(tiles), setEditing(true)) : pickLayout(ev.target.value))}
               style={{ border: `1px solid ${LINE}`, background: CARD, color: INK, borderRadius: 10, padding: '7px 10px', minHeight: 36, fontFamily: 'inherit', fontSize: 14 }}>
@@ -477,10 +486,10 @@ export default function PortalOverview({ clientId, start, end, title }) {
           </label>
           {!editing && <button style={S.btn} onClick={() => { setDraft(tiles); setEditing(true) }}>Customize</button>}
           {!editing && pref?.mine && pref?.account && <button style={S.btn} onClick={() => save(active.layout, [], false, true)}>Use account default</button>}
-        </div>
+        </div>}
       </div>
       {note && <div role="status" style={{ fontSize: 13.5, color: MUTED }}>{note}</div>}
-      {!editing && LAYOUTS[active.layout] && <p style={{ ...S.sub, marginTop: -8 }}>{LAYOUTS[active.layout].blurb}</p>}
+      {preset ? (blurb && <p style={{ ...S.sub, marginTop: -8 }}>{blurb}</p>) : !editing && LAYOUTS[active.layout] && <p style={{ ...S.sub, marginTop: -8 }}>{LAYOUTS[active.layout].blurb}</p>}
       {editing && <Customize tiles={draft} setTiles={setDraft} canAccount={!!pref?.can_set_account} saving={saving} onDone={() => setEditing(false)}
         onSave={async account => { if (await save('custom', draft, account)) setEditing(false) }} />}
       {err && <div style={{ ...S.card, color: RED }}>{err}</div>}

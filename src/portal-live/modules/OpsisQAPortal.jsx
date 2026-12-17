@@ -28,6 +28,7 @@ import AiSpeedToLead, { portalS2lData } from './AiSpeedToLead'
 import { MemoryRouter } from 'react-router-dom'
 import SupervisorDashboard from './SupervisorDashboard'
 import PortalOverview from '../components/PortalOverview'
+import WallboardLive from '../components/WallboardLive'
 import PrivacyRequests from '../components/PrivacyRequests'
 import SupervisorWallboard from './SupervisorWallboard'
 // Phone setup (2026-11-10): clients build their own inbound lines + outbound campaigns
@@ -500,8 +501,11 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         root.render(
           <div style={PORTAL_THEME}>
             {kind === 'overview' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} />
+              : kind === 'agents2' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} preset={['handled', 'aht', 'talk', 'hold', 'acw', 'fcr', 'csat', 'qa', 'qa_pass', 'sentiment', 'agents', 'steps', 'quality_trend']} blurb="Every agent's handle time, quality and customer results. Click an agent to see their calls." />
+              : kind === 'coach2' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} preset={['qa', 'qa_pass', 'fcr', 'sentiment', 'escalations', 'csat', 'coaching', 'steps', 'agents', 'quality_trend', 'reasons']} blurb="Where coaching will move the numbers: missed checklist steps, who needs help, and the calls to coach from." />
+              : kind === 'review2' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} review preset={['offered', 'handled', 'service_level', 'asa', 'abandon_rate', 'aht', 'acw', 'hold', 'fcr', 'csat', 'qa', 'sentiment', 'escalations', 'callbacks', 'volume_trend', 'quality_trend', 'reasons', 'queues', 'agents', 'steps', 'sentiment_mix', 'dispositions', 'hourly']} blurb="Business review: this period against the one before it, ready to present." />
               : kind === 'supervisor' ? <SupervisorDashboard clientId={clientId} brands={pick.brands} locations={pick.locations} start={pick.start} end={pick.end} modern={!!mods} />
-              : kind === 'wallboard' ? <SupervisorWallboard clientId={clientId} brands={pick.brands} locations={pick.locations} tvLinks={!!mods} />
+              : kind === 'wallboard' ? (mods ? <WallboardLive clientId={clientId} /> : <SupervisorWallboard clientId={clientId} brands={pick.brands} locations={pick.locations} tvLinks={!!mods} />)
               : kind === 'phonesetup' ? <PhoneSetup clientId={clientId} />
               : kind === 'privacy' ? <PrivacyRequests clientId={clientId} />
               : kind === 'trends' ? <CxTrends clientId={clientId} />
