@@ -29,6 +29,69 @@ const setOut = (n, port, to) => (port.startsWith('opt:')
   ? { ...n, options: n.options.map((o, k) => (k === Number(port.slice(4)) ? { ...o, next: to } : o)) }
   : { ...n, [port]: to })
 const uid = () => 'n' + Math.random().toString(36).slice(2, 8)
+const mmss = v => (v == null ? '—' : `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, '0')}`)
+const menuPrompt = n => n.prompt || (n.options || []).map(o => `For ${o.label || 'option ' + o.key}, press ${o.key}.`).join(' ')
+
+// 12/17 (Becky): new portals — a customer-support starter flow (language, hours, returning callers, AI menu).
+function supportTemplate(line) {
+  const name = line.brand || line.name || 'Customer Support'
+  return {
+    start: 'greet',
+    nodes: {
+      greet: { type: 'say', x: 20, y: 30, text: `Thanks for calling ${name}. This call may be recorded for quality and training.`, next: 'lang' },
+      lang: { type: 'menu', x: 270, y: 30, nl: true, prompt: 'For English, press 1. Para español, oprima 2.', options: [
+        { key: '1', label: 'English', words: ['english'], next: 'hrs' },
+        { key: '2', label: 'Español', words: ['español', 'spanish'], next: 'qes' }], timeout_next: 'hrs' },
+      hrs: { type: 'hours', x: 520, y: 20, open: 'who', closed: 'aiq' },
+      who: { type: 'caller', x: 770, y: 20, known: 'wb', unknown: 'main' },
+      wb: { type: 'say', x: 770, y: 175, text: 'Welcome back! We see you called recently — we will get you right to someone.', next: 'main' },
+      main: { type: 'menu', x: 1030, y: 30, nl: true, prompt: 'In a few words, tell me why you are calling. Or, for order status press 1, returns and refunds press 2, billing press 3, or technical support press 4.', options: [
+        { key: '1', label: 'Order status', words: ['order', 'tracking', 'delivery', 'where is', 'shipped'], next: 'qord' },
+        { key: '2', label: 'Returns & refunds', words: ['return', 'refund', 'exchange', 'damaged'], next: 'qret' },
+        { key: '3', label: 'Billing', words: ['bill', 'charge', 'payment', 'charged twice'], next: 'qbil' },
+        { key: '4', label: 'Technical support', words: ['not working', 'broken', 'setup', 'help with'], next: 'qtec' }], timeout_next: 'qgen' },
+      qord: { type: 'queue', x: 1300, y: 0, label: 'Orders & delivery', queue: 'english', skill: 'english', priority: 0 },
+      qret: { type: 'queue', x: 1300, y: 100, label: 'Returns & refunds', queue: 'english', skill: 'english', priority: 2 },
+      qbil: { type: 'queue', x: 1300, y: 200, label: 'Billing', queue: 'english', skill: 'english', priority: 1 },
+      qtec: { type: 'queue', x: 1300, y: 300, label: 'Technical support', queue: 'english', skill: 'english', priority: 0 },
+      qgen: { type: 'queue', x: 1300, y: 400, label: 'General support', queue: 'english', skill: 'english', priority: 0 },
+      qes: { type: 'queue', x: 520, y: 330, label: 'Servicio en español', queue: 'spanish', skill: 'spanish', priority: 0 },
+      aiq: { type: 'ai', x: 770, y: 330 },
+    },
+  }
+}
+
+// How today's calls move through the flow, from real call data: closed vs open, returning vs new callers,
+// and menu choices weighted by how many calls each queue actually got.
+const qStat = (st, m) => st?.queues?.[String(m.queue || '').toLowerCase()] || st?.queues?.[String(m.skill || '').toLowerCase()] || st?.queues?.[String(m.label || '').toLowerCase()] || null
+function traffic(flow, st) {
+  const vol = {}, edge = {}
+  if (!flow?.start || !st || !st.total) return { vol, edge }
+  const N = flow.nodes, tot = st.total || 1
+  const go = (id, n, from, port, depth) => {
+    if (from) edge[from + '|' + port] = (edge[from + '|' + port] || 0) + n
+    if (!id || !N[id] || depth > 24 || n <= 0) return
+    vol[id] = (vol[id] || 0) + n
+    const m = N[id], outs = TYPES[m.type].outs(m)
+    if (m.type === 'hours') { const cl = Math.min(n, Math.round(n * (st.closed || 0) / tot)); go(m.open, n - cl, id, 'open', depth + 1); if (cl) go(m.closed, cl, id, 'closed', depth + 1) }
+    else if (m.type === 'caller') { const k = Math.round(n * (st.known || 0) / tot); go(m.known, k, id, 'known', depth + 1); go(m.unknown, n - k, id, 'unknown', depth + 1) }
+    else if (m.type === 'menu') {
+      const opts = m.options || []
+      const w = opts.map(o => { const t = N[o.next]; if (!t) return null; if (t.type === 'queue') return qStat(st, t)?.calls ?? null; return null })
+      const known = w.filter(x => x != null)
+      const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1
+      // several options pointing at one queue share it; anything unmatched gets an average share
+      const tgtCount = {}; opts.forEach(o => { tgtCount[N[o.next]?.queue || o.next] = (tgtCount[N[o.next]?.queue || o.next] || 0) + 1 })
+      const ww = opts.map((o, k) => (w[k] != null ? w[k] / (tgtCount[N[o.next]?.queue || o.next] || 1) : avg) * (1 - k * 0.12))
+      const sum = ww.reduce((a, b) => a + b, 0) || 1
+      let left = n
+      opts.forEach((o, k) => { const share = k === opts.length - 1 ? left : Math.round(n * ww[k] / sum); left -= share; go(o.next, share, id, `opt:${k}`, depth + 1) })
+    }
+    else if (outs.length) go(getOut(m, outs[0][0]), n, id, outs[0][0], depth + 1)
+  }
+  go(flow.start, st.total, null, null, 0)
+  return { vol, edge }
+}
 
 function template(line) {
   return {
@@ -48,7 +111,7 @@ function template(line) {
   }
 }
 
-export default function CallFlowBuilder({ clientId = null }) {
+export default function CallFlowBuilder({ clientId = null, modern = false }) {
   const args = useCallback(x => (clientId ? { ...x, p_client: clientId } : x), [clientId])
   const [d, setD] = useState(null)
   const [lineId, setLineId] = useState('')
@@ -58,12 +121,24 @@ export default function CallFlowBuilder({ clientId = null }) {
   const [link, setLink] = useState(null)      // { from, port, x, y }
   const [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const canvas = useRef(null), drag = useRef(null)
+  const [stats, setStats] = useState(null)
+  const [showTraffic, setShowTraffic] = useState(true)
+  const [sim, setSim] = useState(null)        // test call: { at, log: [], known, open, voice, done }
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('cx_setup_get', args({}))
     if (error) setErr(error.message); else setD(data)
   }, [args])
   useEffect(() => { load() }, [load])
+  // New portals: open the first Advanced line right away and keep today's traffic fresh.
+  useEffect(() => { if (modern && d && !lineId) { const f = (d.lines || []).find(l => l.engine === 'conf'); if (f) setLineId(f.id) } }, [modern, d, lineId])
+  useEffect(() => {
+    if (!modern) return
+    let live = true
+    const get = () => supabase.rpc('cf_stats', { p_client: clientId }).then(({ data }) => { if (live && data) setStats(data) })
+    get(); const t = setInterval(get, 30000)
+    return () => { live = false; clearInterval(t) }
+  }, [modern, clientId])
   const line = useMemo(() => d?.lines?.find(l => l.id === lineId) || null, [d, lineId])
   useEffect(() => {
     if (!line) return
@@ -127,7 +202,37 @@ export default function CallFlowBuilder({ clientId = null }) {
   if (!d) return <div style={S.card}>Loading…</div>
   const conf = (d.lines || []).filter(l => l.engine === 'conf')
   const n = sel ? nodes[sel] : null
-  const port = (id, k) => ({ x: nodes[id].x + W, y: nodes[id].y + 62 + k * 24 })   // header 28 + summary 22 + row 24
+  const port = (id, k) => ({ x: nodes[id].x + W, y: nodes[id].y + 62 + k * 24 + (modern && showTraffic ? 22 : 0) })   // header 28 + summary 22 (+ traffic 22) + row 24
+  const tr = modern && showTraffic ? traffic(flow, stats) : { vol: {}, edge: {} }
+  const maxEdge = Math.max(1, ...Object.values(tr.edge))
+
+  // ---- test call ----
+  const speak = (txt, on) => { try { if (on && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(txt); u.rate = 1.02; window.speechSynthesis.speak(u) } } catch { /* no voice */ } }
+  function walk(state, from) {
+    let at = from, log = [...state.log], guard = 0
+    while (at && nodes[at] && guard++ < 30) {
+      const m = nodes[at]
+      if (m.type === 'say') { log.push({ k: 'say', t: m.text || '(silence)' }); speak(m.text || '', state.voice); at = m.next; continue }
+      if (m.type === 'hours') { log.push({ k: 'sys', t: state.open ? 'Business hours: open' : 'Business hours: closed — the closure message plays' }); at = state.open ? m.open : m.closed; continue }
+      if (m.type === 'caller') { log.push({ k: 'sys', t: state.known ? 'Caller recognized as a returning customer' : 'New caller' }); at = state.known ? m.known : m.unknown; continue }
+      if (m.type === 'menu') { const p = menuPrompt(m); log.push({ k: 'say', t: p }); speak(p, state.voice); return { ...state, at, log, done: false } }
+      if (m.type === 'queue') {
+        const q = qStat(stats, m)
+        log.push({ k: 'end', t: `Caller joins “${m.label || m.queue || 'Queue'}”${m.skill ? ` (needs ${m.skill})` : ''}${m.priority ? `, priority ${m.priority}` : ''}.` +
+          (stats ? ` ${stats.agents_ready ?? 0} agent${stats.agents_ready === 1 ? '' : 's'} ready · ${q?.waiting ?? 0} waiting · expected wait about ${mmss(q?.asa ?? stats.asa ?? 0)}.` : '') })
+        return { ...state, at, log, done: true }
+      }
+      if (m.type === 'ai') { log.push({ k: 'end', t: 'The digital assistant (AI CSR) answers, helps the caller, and sends a summary to the team.' }); return { ...state, at, log, done: true } }
+      if (m.type === 'voicemail') { log.push({ k: 'end', t: 'Caller leaves a voicemail — it is transcribed and a callback task is created.' }); return { ...state, at, log, done: true } }
+      if (m.type === 'transfer') { log.push({ k: 'end', t: `Call is transferred to ${m.number || '(no number set)'}.` }); return { ...state, at, log, done: true } }
+      if (m.type === 'hangup') { log.push({ k: 'end', t: 'Call ends.' }); return { ...state, at, log, done: true } }
+      break
+    }
+    log.push({ k: 'end', t: 'Nothing is connected here — the caller would go to the line’s default queue.' })
+    return { ...state, at: null, log, done: true }
+  }
+  const startSim = (known, open, voice) => { try { window.speechSynthesis?.cancel() } catch { /* */ } setSim(walk({ log: [], known, open, voice }, flow.start)) }
+  const pressKey = o => { const s1 = { ...sim, log: [...sim.log, { k: 'you', t: `Caller ${o.key ? 'pressed ' + o.key : 'said nothing'}${o.label ? ' — “' + o.label + '”' : ''}` }] }; setSim(walk(s1, o.next)) }
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -147,7 +252,18 @@ export default function CallFlowBuilder({ clientId = null }) {
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {Object.entries(TYPES).map(([t, v]) => <button key={t} onClick={() => addNode(t)} style={{ ...S.small, borderColor: v.color, color: v.color }}>+ {v.label}</button>)}
               <button onClick={() => { if (window.confirm('Replace this flow with the starter template?')) { setFlow(template(line)); setSel(null) } }} style={S.small}>Start over</button>
+              {modern && <button onClick={() => { if (window.confirm('Load the customer-support starter? Nothing changes for callers until you save.')) { setFlow(supportTemplate(line)); setSel(null); setSim(null) } }} style={{ ...S.small, background: G, color: '#fff', borderColor: G }}>★ Customer-support starter</button>}
+              {modern && <label style={{ ...S.small, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showTraffic} onChange={e => setShowTraffic(e.target.checked)} /> Today’s traffic</label>}
             </div>
+            {modern && stats && <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, margin: '2px 0 8px', color: 'light-dark(#334155, #c6d3d8)' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, color: GT }}><span style={{ width: 8, height: 8, borderRadius: 4, background: '#22c55e', boxShadow: '0 0 0 3px rgba(34,197,94,.25)' }} />Live</span>
+              <span><b>{Number(stats.total || 0).toLocaleString()}</b> calls today</span>
+              <span><b>{stats.waiting ?? 0}</b> waiting now</span>
+              <span><b>{stats.agents_ready ?? 0}</b> agents ready</span>
+              <span>Service level <b>{stats.sl ?? '—'}%</b></span>
+              <span>Avg speed of answer <b>{mmss(stats.asa)}</b></span>
+              <span>Returning callers <b>{stats.total ? Math.round(100 * (stats.known || 0) / stats.total) : 0}%</b></span>
+            </div>}
             <div ref={canvas} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}
               style={{ position: 'relative', height: 560, overflow: 'auto', background: 'radial-gradient(light-dark(#e2e8f0, #222c31) 1px, transparent 1px) 0 0 / 18px 18px', borderRadius: 10, border: '1px solid light-dark(#e2e8f0, #2a3439)', touchAction: 'none' }}>
               <svg style={{ position: 'absolute', inset: 0, width: 2000, height: 1400, pointerEvents: 'none' }}>
@@ -155,7 +271,11 @@ export default function CallFlowBuilder({ clientId = null }) {
                 {Object.entries(nodes).flatMap(([id, m]) => TYPES[m.type].outs(m).map(([p], k) => {
                   const to = getOut(m, p); if (!to || !nodes[to]) return null
                   const a = port(id, k), b = { x: nodes[to].x, y: nodes[to].y + 16 }, mx = (a.x + b.x) / 2
-                  return <path key={id + p} d={`M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x - 2},${b.y}`} fill="none" stroke="#64748b" strokeWidth="1.6" markerEnd="url(#cfb-arrow)" />
+                  const ev = tr.edge[id + '|' + p], simHot = sim && sim.log.length && (sim.at === to)
+                  return <g key={id + p}>
+                    <path d={`M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x - 2},${b.y}`} fill="none" stroke={simHot ? '#22c55e' : ev ? 'light-dark(#0e7490, #5fd0e4)' : '#64748b'} strokeOpacity={ev ? 0.75 : 1} strokeWidth={ev ? 1.6 + 5 * (ev / maxEdge) : 1.6} markerEnd="url(#cfb-arrow)" />
+                    {ev > 0 && <text x={mx} y={(a.y + b.y) / 2 - 4} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="light-dark(#0e7490, #7fdcec)" style={{ paintOrder: 'stroke', stroke: 'light-dark(#fff, #0b1418)', strokeWidth: 3 }}>{ev.toLocaleString()}</text>}
+                  </g>
                 }))}
                 {link && (() => { const k = TYPES[nodes[link.from].type].outs(nodes[link.from]).findIndex(([p]) => p === link.port); const a = port(link.from, k); return <path d={`M${a.x},${a.y} L${link.x},${link.y}`} stroke={G} strokeDasharray="4 3" strokeWidth="1.6" fill="none" /> })()}
               </svg>
@@ -163,7 +283,7 @@ export default function CallFlowBuilder({ clientId = null }) {
                 const T = TYPES[m.type]
                 return (
                   <div key={id} onPointerUp={() => dropOn(id)} onClick={() => setSel(id)}
-                    style={{ position: 'absolute', left: m.x, top: m.y, width: W, background: 'light-dark(#fff, #161d21)', borderRadius: 10, boxShadow: sel === id ? `0 0 0 2px ${T.color}` : '0 1px 3px rgba(0,0,0,0.15)', border: `1px solid ${link && link.from !== id ? T.color : '#e2e8f0'}`, userSelect: 'none' }}>
+                    style={{ position: 'absolute', left: m.x, top: m.y, width: W, background: 'light-dark(#fff, #161d21)', borderRadius: 10, boxShadow: sim && sim.at === id ? '0 0 0 3px #22c55e, 0 0 18px rgba(34,197,94,.45)' : sel === id ? `0 0 0 2px ${T.color}` : '0 1px 3px rgba(0,0,0,0.15)', border: `1px solid ${link && link.from !== id ? T.color : '#e2e8f0'}`, userSelect: 'none' }}>
                     <div onPointerDown={e => { const p = pt(e); drag.current = { id, dx: p.x - m.x, dy: p.y - m.y }; e.preventDefault() }}
                       style={{ background: T.color, color: '#fff', borderRadius: '9px 9px 0 0', height: 28, boxSizing: 'border-box', padding: '6px 8px', fontSize: 12, fontWeight: 800, cursor: 'grab', display: 'flex', justifyContent: 'space-between' }}>
                       <span>{flow.start === id ? '▶ ' : ''}{T.label}</span><span style={{ opacity: 0.8 }}>⠿</span>
@@ -171,6 +291,14 @@ export default function CallFlowBuilder({ clientId = null }) {
                     <div style={{ height: 22, boxSizing: 'border-box', padding: '4px 8px', fontSize: 11.5, color: 'light-dark(#475569, #b3c1c7)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {m.type === 'say' ? (m.text || '…') : m.type === 'queue' ? `${m.label || m.queue || 'Queue'}${m.skill ? ' · ' + m.skill : ''}` : m.type === 'transfer' ? (m.number || 'No number') : m.type === 'menu' ? (m.nl ? 'Keys + understands speech' : 'Keys + simple words') : ''}
                     </div>
+                    {modern && showTraffic && (() => {
+                      const v = tr.vol[id] || 0, q = m.type === 'queue' ? qStat(stats, m) : null
+                      return <div style={{ height: 22, boxSizing: 'border-box', padding: '3px 8px', fontSize: 11, display: 'flex', gap: 8, alignItems: 'center', background: 'light-dark(#ecfeff, #0d2a30)', color: 'light-dark(#0e7490, #7fdcec)', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                        <span>{v.toLocaleString()} today</span>
+                        {q && <span style={{ fontWeight: 600 }}>SL {q.sl ?? '—'}% · ASA {mmss(q.asa)} · {q.waiting || 0} waiting</span>}
+                        {!q && stats?.total > 0 && <span style={{ fontWeight: 600 }}>{Math.round(100 * v / stats.total)}% of calls</span>}
+                      </div>
+                    })()}
                     {T.outs(m).map(([p, l]) => (
                       <div key={p} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, padding: '0 0 0 8px', height: 24, boxSizing: 'border-box' }}>
                         <span style={{ color: getOut(m, p) ? '#0f172a' : '#b45309' }}>{l}</span>
@@ -237,6 +365,35 @@ export default function CallFlowBuilder({ clientId = null }) {
                 </div>
               )}
             </div>
+            {modern && <div style={S.card}>
+              <div style={S.h3}>Test call</div>
+              <div style={S.mut}>Walk through the flow as a caller would — nothing is dialed.</div>
+              {!sim ? (
+                <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+                  {[['New caller, during hours', false, true], ['Returning customer, during hours', true, true], ['Caller after hours', false, false]].map(([l, k, o]) => (
+                    <button key={l} style={{ ...S.small, textAlign: 'left' }} onClick={() => startSim(k, o, false)}>▶ {l}</button>
+                  ))}
+                  <button style={{ ...S.small, textAlign: 'left' }} onClick={() => startSim(false, true, true)}>🔊 New caller, read the prompts aloud</button>
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+                  <div style={{ maxHeight: 280, overflow: 'auto', display: 'grid', gap: 5 }}>
+                    {sim.log.map((x, i) => (
+                      <div key={i} style={{ fontSize: 12.5, padding: '6px 8px', borderRadius: 8, background: x.k === 'say' ? 'light-dark(#f0fdfa, #0f2a26)' : x.k === 'you' ? 'light-dark(#eff6ff, #14243a)' : x.k === 'end' ? 'light-dark(#f0fdf4, #11291b)' : 'light-dark(#f8fafc, #1b2327)', fontWeight: x.k === 'end' ? 700 : 400 }}>
+                        {x.k === 'say' ? '🔊 ' : x.k === 'you' ? '☎ ' : x.k === 'end' ? '✓ ' : '• '}{x.t}
+                      </div>
+                    ))}
+                  </div>
+                  {!sim.done && nodes[sim.at]?.type === 'menu' && (
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                      {(nodes[sim.at].options || []).map((o, k) => <button key={k} style={S.small} onClick={() => pressKey(o)}>{o.key} · {o.label || '…'}</button>)}
+                      <button style={S.small} onClick={() => pressKey({ key: '', label: '', next: nodes[sim.at].timeout_next })}>Say nothing</button>
+                    </div>
+                  )}
+                  <button style={S.small} onClick={() => { try { window.speechSynthesis?.cancel() } catch { /* */ } setSim(null) }}>{sim.done ? 'Run another test' : 'Stop test'}</button>
+                </div>
+              )}
+            </div>}
             <div style={S.card}>
               <div style={S.h3}>{on ? 'This line follows the flow' : 'Not in use yet'}</div>
               {problems.length > 0

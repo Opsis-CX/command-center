@@ -516,7 +516,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'coachclips' ? <CoachingDesk />
               : kind === 'mycoach' ? <CoachingInbox />
               : kind === 'intraday' ? <WfmIntraday clientId={clientId} />
-              : kind === 'callflow' ? <CallFlowBuilder clientId={clientId} />
+              : kind === 'callflow' ? <CallFlowBuilder clientId={clientId} modern={!!mods} />
               : kind === 'field' ? <FieldService clientId={clientId || me.client} />
               : kind === 'screenrec' ? <ScreenRecordings clientId={clientId} brands={pick.brands} start={pick.start} end={pick.end} />
               : kind === 'confirm' ? <ApptConfirmations clientId={clientId || me.client} brands={pick.brands} />
