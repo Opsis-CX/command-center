@@ -331,12 +331,13 @@ function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openR
     const m = {}
     for (const b of blocks) {
       if (b.state === 'past' || b.filled >= b.total) continue
-      const k = `${b.date}|${b.start}|${b.end}|${b.locked ? 'L' : ''}`
+      // 12/17: same time + same title (role) share a card; different titles at the same time stay separate
+      const k = `${b.date}|${b.start}|${b.end}|${b.locked ? 'L' : ''}|${b.role || ''}`
       if (!m[b.date]) m[b.date] = {}
-      const g = (m[b.date][k] = m[b.date][k] || { start: b.start, end: b.end, open: 0, ids: [], locked: b.locked })
+      const g = (m[b.date][k] = m[b.date][k] || { start: b.start, end: b.end, open: 0, ids: [], locked: b.locked, role: b.role || '' })
       g.open += b.total - b.filled; g.ids.push(b.id)
     }
-    return Object.fromEntries(Object.entries(m).map(([d, gs]) => [d, Object.values(gs).sort((a, z) => a.start.localeCompare(z.start))]))
+    return Object.fromEntries(Object.entries(m).map(([d, gs]) => [d, Object.values(gs).sort((a, z) => a.start.localeCompare(z.start) || a.role.localeCompare(z.role))]))
   }, [blocks])
   const totalOpen = Object.values(openByDay).flat().filter(g => !g.locked).reduce((s, g) => s + g.open, 0)
   if (!blocks.length) return <div className="page-sub" style={{ padding: '6px 18px 18px', fontSize: 13 }}>No intervals here in this range.</div>
@@ -346,8 +347,9 @@ function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openR
             {days.map(d => (
               <td key={d}>{(openByDay[d] || []).length === 0 ? <span className="page-sub">—</span> : (openByDay[d] || []).map((g, i) => (
                 <div key={i} className={'st-chip stack ' + (g.locked ? 'locked' : 'open')} onClick={() => onOpen(g.ids[0])}
-                  title={`${fmtTT(g.start)} – ${fmtTT(g.end)} · ${g.open} ${g.locked ? 'closed (locked)' : 'open'}${g.ids.length > 1 ? ` · ${g.ids.length} intervals at this time` : ''}`}>
+                  title={`${fmtTT(g.start)} – ${fmtTT(g.end)}${g.role ? ' · ' + g.role : ''} · ${g.open} ${g.locked ? 'closed (locked)' : 'open'}${g.ids.length > 1 ? ` · ${g.ids.length} intervals at this time` : ''}`}>
                   <span>{compact ? fmtT(g.start) : `${fmtTT(g.start)} – ${fmtTT(g.end)}`}</span>
+                  {!compact && g.role && <span className="ttl" style={{ flexBasis: 'auto' }}>{shortRole(g.role)}</span>}
                   <span className="cnt">{g.locked && <Ico d={ICO.lock} size={10} />}{g.open} {g.locked ? 'closed' : 'open'}</span>
                 </div>
               ))}</td>
