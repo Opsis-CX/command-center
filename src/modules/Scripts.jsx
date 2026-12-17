@@ -21,7 +21,29 @@ const SAMPLE = {
   reason: 'a broken garage door spring', lead_source: 'Web form', menu_option: 'New business', company: 'Rivera Plumbing',
 }
 
-export default function Scripts() {
+// Portal mode (Becky 12/16): <Scripts portalClient={id} /> runs inside a client's portal (Phone setup → Scripts).
+// It reads and saves only that client's scripts through pc_scripts_list / pc_script_get / pc_script_save.
+const NEW_CFG = { title: 'New script', steps: [{ title: 'Greet', blocks: [{ type: 'say', text: 'Thanks for calling, this is {{agent.FirstName}}. How can I help you today?' }] }] }
+function dataApi(portalClient) {
+  if (!portalClient) return {
+    list: async () => supabase.from('call_scripts').select('id, name, brand, kind, active, client_id, updated_at').order('name'),
+    get: async (id) => supabase.from('call_scripts').select('*').eq('id', id).single(),
+    create: async () => supabase.from('call_scripts').insert({ name: 'New script', kind: 'any', config: { ...NEW_CFG, steps: [{ title: 'Greet', blocks: [{ type: 'say', text: 'Hi {{first_name}}, this is {{agent_first}}…' }] }] } }).select('id').single(),
+    save: async (row) => supabase.from('call_scripts').update({ name: row.name, brand: row.brand || null, client_id: row.client_id || null, kind: row.kind, active: row.active, config: row.config, updated_at: new Date().toISOString() }).eq('id', row.id),
+    copy: async (row) => supabase.from('call_scripts').insert({ name: `${row.name} (copy)`, brand: row.brand, client_id: row.client_id, kind: row.kind, config: row.config }).select('id').single(),
+  }
+  const a = (x) => (portalClient === 'self' ? x : { ...x, p_client: portalClient })   // 'self' = a client login's own portal
+  return {
+    list: async () => { const r = await supabase.rpc('pc_scripts_list', a({})); return { data: r.data?.scripts || null, error: r.error } },
+    get: async (id) => supabase.rpc('pc_script_get', a({ p_id: id })),
+    create: async () => { const r = await supabase.rpc('pc_script_save', a({ p: { name: 'New script', kind: 'any', config: NEW_CFG } })); return { data: r.data ? { id: r.data } : null, error: r.error } },
+    save: async (row) => supabase.rpc('pc_script_save', a({ p: { id: row.id, name: row.name, brand: row.brand || null, kind: row.kind, active: row.active, config: row.config } })),
+    copy: async (row) => { const r = await supabase.rpc('pc_script_save', a({ p: { name: `${row.name} (copy)`, brand: row.brand, kind: row.kind, config: row.config } })); return { data: r.data ? { id: r.data } : null, error: r.error } },
+  }
+}
+
+export default function Scripts({ portalClient = null } = {}) {
+  const api = dataApi(portalClient)
   const [list, setList] = useState(null)
   const [clients, setClients] = useState([])
   const [selId, setSelId] = useState(null)
@@ -29,19 +51,16 @@ export default function Scripts() {
   const [err, setErr] = useState('')
 
   const load = async () => {
-    const { data, error } = await supabase.from('call_scripts').select('id, name, brand, kind, active, client_id, updated_at').order('name')
+    const { data, error } = await api.list()
     if (error) setErr(error.message); else setList(data || [])
   }
   useEffect(() => {
     load()
-    supabase.from('clients').select('id, name').order('name').then(({ data }) => setClients(data || []))
+    if (!portalClient) supabase.from('clients').select('id, name').order('name').then(({ data }) => setClients(data || []))
   }, [])
 
   async function create() {
-    const { data, error } = await supabase.from('call_scripts').insert({
-      name: 'New script', kind: 'any',
-      config: { title: 'New script', steps: [{ title: 'Greet', blocks: [{ type: 'say', text: 'Hi {{first_name}}, this is {{agent_first}}…' }] }] },
-    }).select('id').single()
+    const { data, error } = await api.create()
     if (error) { setErr(error.message); return }
     await load(); setSelId(data.id)
   }
@@ -50,20 +69,21 @@ export default function Scripts() {
   if (!list) return <p className="page-sub">Loading…</p>
   const shown = list.filter(s => !q || `${s.name} ${s.brand || ''}`.toLowerCase().includes(q.toLowerCase()))
 
-  if (selId) return <Editor id={selId} clients={clients} onBack={() => { setSelId(null); load() }} onDuplicated={id => { load(); setSelId(id) }} />
+  if (selId) return <Editor id={selId} api={api} portal={!!portalClient} clients={clients} onBack={() => { setSelId(null); load() }} onDuplicated={id => { load(); setSelId(id) }} />
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
-          <h1 className="page-title">Scripts</h1>
-          <p className="page-sub" style={{ margin: 0 }}>The guided call screens agents see on inbound and outbound calls. Assign each one to campaigns or inbound menu options.</p>
+          {portalClient ? <h2 style={{ margin: 0, fontSize: 18 }}>Call scripts</h2> : <h1 className="page-title">Scripts</h1>}
+          <p className="page-sub" style={{ margin: 0 }}>The guided call screens agents see on inbound and outbound calls. {portalClient ? 'Pick one on an inbound line\u2019s menu option or an outbound campaign. Placeholders are listed under Script fields.' : 'Assign each one to campaigns or inbound menu options.'}</p>
         </div>
         <button onClick={create} style={S.primary}>+ New script</button>
       </div>
       {err && <div style={S.error}>{err}</div>}
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search scripts…" style={{ ...S.input, maxWidth: 320, marginBottom: 12 }} />
       <div style={{ display: 'grid', gap: 8 }}>
+        {shown.length === 0 && <p className="page-sub">No scripts yet. Click + New script to write the first one.</p>}
         {shown.map(s => (
           <button key={s.id} onClick={() => setSelId(s.id)} style={S.row}>
             <div style={{ minWidth: 0 }}>
@@ -82,7 +102,7 @@ export default function Scripts() {
 }
 
 // =====================================================================
-function Editor({ id, clients, onBack, onDuplicated }) {
+function Editor({ id, api, portal, clients, onBack, onDuplicated }) {
   const [row, setRow] = useState(null)
   const [tab, setTab] = useState('header')
   const [preview, setPreview] = useState(false)
@@ -90,8 +110,8 @@ function Editor({ id, clients, onBack, onDuplicated }) {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    supabase.from('call_scripts').select('*').eq('id', id).single().then(({ data }) => setRow(data))
-  }, [id])
+    api.get(id).then(({ data }) => setRow(data))
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!row) return <p className="page-sub">Loading…</p>
 
   const cfg = row.config || {}
@@ -100,21 +120,16 @@ function Editor({ id, clients, onBack, onDuplicated }) {
 
   async function save() {
     setSaving(true); setMsg('')
-    const { error } = await supabase.from('call_scripts').update({
-      name: row.name, brand: row.brand || null, client_id: row.client_id || null, kind: row.kind, active: row.active,
-      config: row.config, updated_at: new Date().toISOString(),
-    }).eq('id', row.id)
+    const { error } = await api.save(row)
     setSaving(false); setMsg(error ? error.message : 'Saved.')
   }
   async function duplicate() {
-    const { data, error } = await supabase.from('call_scripts').insert({
-      name: `${row.name} (copy)`, brand: row.brand, client_id: row.client_id, kind: row.kind, config: row.config,
-    }).select('id').single()
+    const { data, error } = await api.copy(row)
     if (error) setMsg(error.message); else onDuplicated(data.id)
   }
 
   const tabs = [['header', 'Header & alerts'], ['steps', 'Steps'], ['voicemail', 'Voicemail & objections'], ['facts', 'Facts & zips'],
-    ['fields', 'Qualifiers'], ...(row.kind !== 'outbound' ? [['dispositions', 'Dispositions']] : []), ['used', 'Used by']]
+    ['fields', 'Qualifiers'], ...(row.kind !== 'outbound' ? [['dispositions', 'Dispositions']] : []), ...(portal ? [] : [['used', 'Used by']])]
 
   return (
     <div>
@@ -141,9 +156,9 @@ function Editor({ id, clients, onBack, onDuplicated }) {
           <div style={S.card}>
             <div style={S.grid3}>
               <L label="Script name"><input style={S.input} value={row.name || ''} onChange={e => set({ name: e.target.value })} /></L>
-              <L label="Brand (shown on the screen)"><input style={S.input} value={row.brand || ''} onChange={e => set({ brand: e.target.value })} /></L>
-              <L label="Client"><select style={S.input} value={row.client_id || ''} onChange={e => set({ client_id: e.target.value || null })}>
-                <option value="">—</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></L>
+              {!portal && <L label="Brand (shown on the screen)"><input style={S.input} value={row.brand || ''} onChange={e => set({ brand: e.target.value })} /></L>}
+              {!portal && <L label="Client"><select style={S.input} value={row.client_id || ''} onChange={e => set({ client_id: e.target.value || null })}>
+                <option value="">—</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></L>}
               <L label="Used for"><select style={S.input} value={row.kind} onChange={e => set({ kind: e.target.value })}>
                 <option value="inbound">Inbound calls</option><option value="outbound">Outbound campaigns</option><option value="any">Both</option></select></L>
               <label style={{ ...S.lbl, display: 'flex', gap: 8, alignItems: 'center', marginTop: 22 }}>
