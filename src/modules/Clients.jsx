@@ -8,6 +8,7 @@ import { ClientPage } from './FinanceClients'
 import { ColorField, LogoField, BrandPreview, uploadBrandImage, PRESETS, SIDEBAR_PRESETS, BRAND_CSS } from './Branding'
 import { useBranding } from '../lib/branding'
 import PortalModulesPicker from '../components/PortalModulesPicker'
+import CsmPicker from '../components/CsmPicker'
 import { refreshWorkspaces } from '../lib/workspace'
 
 // ============================================================
@@ -460,6 +461,7 @@ export default function Clients() {
                     {sel === INTERNAL ? `${T.projects} that don't belong to a ${T.client.toLowerCase()} — your own team's work.`
                       : `${theirProjects.length} ${theirProjects.length === 1 ? T.project.toLowerCase() : T.projects.toLowerCase()} · ${taskCounts[sel] || 0} task${(taskCounts[sel] || 0) === 1 ? '' : 's'} · ${scheduleCounts[sel] || 0} schedule${(scheduleCounts[sel] || 0) === 1 ? '' : 's'}`}
                   </div>
+                  {sel !== INTERNAL && selClient && <div style={{ marginTop: 8 }}><CsmPicker client={selClient} disabled={!canEdit} onSaved={() => load()} /></div>}
                 </div>
                 {sel !== INTERNAL && canEdit && selClient?.portal_name && selClient?.tools_default_off && <button className="btn btn-ghost" onClick={() => setModsFor({ client: selClient, isNew: false })}>🧩 Portal modules</button>}
                 {sel !== INTERNAL && canEdit && <button className="btn btn-ghost" onClick={() => setRenaming({ kind: 'client', id: sel, name: selClient?.name || '' })}>✎ Rename</button>}

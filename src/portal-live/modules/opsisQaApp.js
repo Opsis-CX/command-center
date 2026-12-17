@@ -308,6 +308,13 @@ export function mountOpsisQA(ROOT, cfg) {
       tg.addEventListener('click', function () { setCoachMode(!COACHMODE); });
       $('nav').appendChild(tg);
     }
+    // Becky 12/16: the client's Opsis CX success manager, at the bottom of the menu (client logins and staff previews)
+    if (CFG.csm && CFG.csm.name && !CFG.csrSelf) {
+      var cs = document.createElement('div');
+      cs.style.cssText = 'margin-top:14px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.08);font-size:12.5px;line-height:1.4';
+      cs.innerHTML = '<div style="opacity:.75">Your success manager</div><b>' + esc(CFG.csm.name) + '</b>' + (CFG.csm.email ? '<div style="opacity:.85;overflow-wrap:anywhere">' + esc(CFG.csm.email) + '</div>' : '');
+      $('nav').appendChild(cs);
+    }
   }
   var RANGES = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['month', 'This month'], ['lastmonth', 'Last month'], ['custom', 'Custom…']];
   function rangeLabel() { if (S.range === 'custom') return fdate(S.start) + ' – ' + fdate(S.end); var r = RANGES.filter(function (x) { return x[0] === S.range; })[0]; return r ? r[1] : ''; }

@@ -83,6 +83,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   const [setup, setSetup] = useState(null)
   // Portal modules (Becky 12/16): undefined while loading; null = no module list (menu as before); else page keys
   const [mods, setMods] = useState(undefined)
+  const [csm, setCsm] = useState(null)   // Becky 12/16: the client's Opsis CX success manager { name, email }
   useEffect(() => { let on = true; loadAccounts().then(a => { if (on) setAccounts(a) }); return () => { on = false } }, [])
   useEffect(() => {
     let active = true
@@ -129,6 +130,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     if (!me) return
     const cid = clientId || me.client
     if (!cid || csrSelf) { setMods(null); return }
+    supabase.rpc('client_csm', { p_client: cid }).then(({ data }) => { if (active) setCsm(data || null) })
     supabase.rpc('workspace_tabs_get', { p_ws: cid }).then(({ data, error }) => {
       if (!active) return
       if (error || !data?.default_off) return setMods(null)
@@ -179,6 +181,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup || mods === undefined) return
     const destroy = mountOpsisQA(ref.current, {
       modulesOn: mods || undefined,
+      csm: csm || undefined,
       supervisor: !!sup,
       portalRole: prole,
       portalLocation: ploc,
@@ -518,7 +521,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       },
     })
     return destroy
-  }, [me, sup, accounts, setup, mods]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [me, sup, accounts, setup, mods, csm]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) {
     return (

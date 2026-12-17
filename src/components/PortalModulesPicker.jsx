@@ -6,6 +6,7 @@
 // ============================================================
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import CsmPicker from './CsmPicker'
 
 export const PORTAL_MODULES = [
   ['Performance', [
@@ -96,6 +97,7 @@ export default function PortalModulesPicker({ client, isNew, onClose }) {
         <div style={{ padding: '20px 22px 12px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--card, #fff)', zIndex: 1 }}>
           <h2 style={{ margin: 0, fontSize: 20 }}>{isNew ? `${name} is added. Pick their portal modules` : `Portal modules for ${name}`}</h2>
           <p className="page-sub" style={{ margin: '4px 0 0' }}>Only what you turn on shows in their portal's sidebar. You can change this any time from the client's 🧩 Portal modules button.</p>
+          {isNew && <div style={{ marginTop: 10 }}><CsmPicker client={client} compact /></div>}
         </div>
         <div style={{ padding: '8px 22px 16px' }}>
           {!pick && !err && <p className="page-sub">Loading…</p>}
