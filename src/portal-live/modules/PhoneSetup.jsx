@@ -395,7 +395,7 @@ function LineForm({ d, row, can, saving, msg, args, onData, onCancel, onSave }) 
       <Section title="When nobody answers">
         <div style={S.form}>
           <Field label="Ring CSRs for"><select disabled={dis} value={f.ring_seconds} onChange={e => set('ring_seconds', Number(e.target.value))} style={S.input}>{[15, 20, 25, 30, 45, 60].map(s => <option key={s} value={s}>{s} seconds</option>)}</select></Field>
-          <Field label="Then"><select disabled={dis} value={f.ai_enabled ? 'ai' : 'vm'} onChange={e => set('ai_enabled', e.target.value === 'ai')} style={S.input}><option value="ai">The AI CSR answers</option><option value="vm">Voicemail</option></select></Field>
+          <Field label="Then"><select disabled={dis} value={f.no_answer || (f.ai_enabled ? 'ai' : 'vm')} onChange={e => { const v = e.target.value; setF(x => ({ ...x, no_answer: v, ai_enabled: v === 'ai' })) }} style={S.input}><option value="ai">The AI CSR answers</option><option value="vm">Voicemail</option>{!(d.brands || []).length && <option value="hold">Keep them on hold (abandon if they hang up)</option>}</select></Field>
           <Field label="Missed calls go to" hint={mcMsg || (missedCamps.length ? 'Missed and hung-up callers are added to this campaign so a CSR calls them back.' : `No ${f.brand || ''} campaigns yet — pick "Create a missed calls campaign" and we'll set one up with this line's CSRs.`)}>
             <select disabled={dis || mcBusy} value={f.callback_campaign_id || ''} onChange={e => { const v = e.target.value; if (v === '__new') { createMissed(); return } set('callback_campaign_id', v || null) }} style={S.input}>
               <option value="">Don't call them back automatically</option>
