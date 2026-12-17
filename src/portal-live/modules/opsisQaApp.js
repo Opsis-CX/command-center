@@ -279,7 +279,8 @@ export function mountOpsisQA(ROOT, cfg) {
   // Coach mode (Becky + Rob 11/19): a coach's landing page with everything else out of the way. On by default for
   // Opsis coaches (staff who aren't app admins); anyone with the Coach view can switch it on or off (remembered per browser).
   var COACH_NAV = ['coach', 'hub', 'csrs', 'calls', 'cardcap', 'calib', 'practice', 'coachclips'];
-  function COACH_OK() { return !OPSIS && !CFG.csrSelf && !!CFG.coachHistory && !!CFG.supervisor; }
+  // Becky 12/17: Coach mode removed — no toggle, no "View as → Coach mode". Coach logins (portal_role 'coach') keep their coaching-only menu.
+  function COACH_OK() { return false; }
   var COACHMODE = (function () { if (COACH_ROLE) return true; if (!COACH_OK()) return false; try { var v = localStorage.getItem('oq_coachmode'); if (v === '1' || v === '0') return v === '1'; } catch (e) {} return !!CFG.coachDefault; })();
   function setCoachMode(on) { if (COACH_ROLE && !on) return; COACHMODE = !!on; try { localStorage.setItem('oq_coachmode', on ? '1' : '0'); } catch (e) {} if (on) go('coach'); else { renderNav(); renderWho(); } toast(on ? 'Coach mode on: just the coaching pages.' : 'Coach mode off: full menu.'); }
   function renderNav() {
@@ -380,7 +381,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var QAFLOW = function () { return !!($('fsteps') && $('dtrend')); }; // brand page: Call Flow opens from the QA score tile
   // Location filter (Becky 11/18): GMs start on their own location and can switch to any other location of their brand;
   // RMs and admins start on all locations. Applies to the dashboard tiles (Phones, Booking, trend, By CSR).
-  if (S.locs === undefined) S.locs = CFG.portalRole === 'gm' && CFG.portalLocation ? [CFG.portalLocation] : [];
+  if (S.locs === undefined) S.locs = [] /* Becky 12/17: GMs start on all locations too */;
   function loadDash(brands) {
     brands = brands || S.brands;
     var k = [S.start, S.end, brands.join('|'), S.locs.join('|')].join('~');
@@ -5536,7 +5537,7 @@ export function mountOpsisQA(ROOT, cfg) {
       var ALLN = R.rows.length; R = Object.assign({}, R, { rows: S.brands.length ? R.rows.filter(function (r) { return S.brands.indexOf(r.brand) >= 0; }) : R.rows });
       // Location filter (Becky 11/18, PORT-05): same picker as the dashboard (S.locs) — GMs start on their own location and can
       // switch to another location or all locations. Location comes from the CSR roster (brand + name).
-      if (!S.locs) S.locs = CFG.portalRole === 'gm' && CFG.portalLocation ? [CFG.portalLocation] : [];
+      if (!S.locs) S.locs = [] /* Becky 12/17: GMs start on all locations too */;
       var LM = HUB.locs, locOf = function (r) { return LM ? LM.map[r.brand + '|' + String(r.name).toLowerCase().trim()] || null : null; };
       var BRN = R.rows.length, locList = [];
       if (LM) { R.rows.forEach(function (r) { var l = locOf(r); if (l && locList.indexOf(l) < 0) locList.push(l); }); locList.sort(); }
