@@ -917,14 +917,14 @@ const V2_NAV = [
   ['recording', 'Recording & quality', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'],
   ['hours', 'Hours & closures', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
 ]
-const TEAL = 'var(--g, #0089A6)'
+const TEAL = 'var(--gd, #00728A)'   // darker shade of the client's accent, so white text always reads
 const V = {
   wrap: { display: 'grid', gridTemplateColumns: 'minmax(0, 230px) minmax(0, 1fr)', gap: 22, alignItems: 'start' },
   side: { position: 'sticky', top: 12, display: 'grid', gap: 2 },
-  h1: { fontSize: 22, fontWeight: 800, margin: 0, lineHeight: 1.15 },
-  navBtn: { display: 'flex', gap: 10, alignItems: 'center', textAlign: 'left', border: 0, background: 'none', padding: '10px 12px', borderRadius: 10, cursor: 'pointer', fontWeight: 600, color: 'light-dark(#5B6B73, #9DB2BA)', minHeight: 44, fontFamily: 'inherit', fontSize: 14.5, width: '100%' },
+  h1: { fontSize: 22, fontWeight: 800, margin: 0, lineHeight: 1.15, color: 'light-dark(#0B1A20, #E6F1F5)' },
+  navBtn: { display: 'flex', gap: 10, alignItems: 'center', textAlign: 'left', border: 0, background: 'none', padding: '10px 12px', borderRadius: 10, cursor: 'pointer', fontWeight: 600, color: 'light-dark(#3B4B53, #B3C4CB)', minHeight: 44, fontFamily: 'inherit', fontSize: 14.5, width: '100%', boxShadow: 'none' },
   navOn: { background: 'light-dark(#fff, #0A181D)', color: 'light-dark(#0B1A20, #E6F1F5)', boxShadow: '0 0 0 1px light-dark(#E2E8EC, #1B2C33)' },
-  card: { background: 'light-dark(#fff, #0A181D)', border: '1px solid light-dark(#E2E8EC, #1B2C33)', borderRadius: 16, padding: '18px 20px', marginBottom: 14 },
+  card: { background: 'light-dark(#fff, #0A181D)', color: 'light-dark(#0B1A20, #E6F1F5)', border: '1px solid light-dark(#E2E8EC, #1B2C33)', borderRadius: 16, padding: '18px 20px', marginBottom: 14 },
   hd: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 16 },
   h2: { fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.15 },
   h3: { fontSize: 16, fontWeight: 800, margin: '0 0 2px' },
@@ -1138,11 +1138,11 @@ export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, 
 
   return (
     <div style={V.wrap} className="ps2">
-      <style>{'@media (max-width: 820px){ .ps2{grid-template-columns:minmax(0,1fr)!important} .ps2 nav{grid-auto-flow:column;overflow-x:auto;position:static!important} }'}</style>
-      <aside>
-        <h1 style={V.h1}>Phone setup</h1>
+      <style>{'@media (max-width: 820px){ .ps2{grid-template-columns:minmax(0,1fr)!important} .ps2 .ps2nav{grid-auto-flow:column;overflow-x:auto;position:static!important} }'}</style>
+      <div style={{ background: 'none', color: 'inherit' }}>
+        <div role="heading" aria-level={1} style={V.h1}>Phone setup</div>
         <p style={{ ...V.sub, margin: '4px 0 16px' }}>How customers reach you and how your agents answer.</p>
-        <nav style={V.side} aria-label="Phone setup sections">
+        <div className="ps2nav" role="navigation" style={V.side} aria-label="Phone setup sections">
           {V2_NAV.map(([k, label, ic]) => (
             <button key={k} type="button" aria-current={page === k ? 'page' : undefined} onClick={() => { if (page === 'scripts' && k !== 'scripts') load(); setPage(k); setErr('') }} style={{ ...V.navBtn, ...(page === k ? V.navOn : {}) }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={page === k ? 'currentColor' : 'currentColor'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none', color: page === k ? undefined : undefined }}><path d={ic} /></svg>
@@ -1151,17 +1151,17 @@ export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, 
               {k === 'agents' && <span style={{ marginLeft: 'auto', fontSize: 12 }}>{agents.length}</span>}
             </button>
           ))}
-        </nav>
+        </div>
         <div style={{ ...V.card, marginTop: 16, padding: 14 }}>
           <div style={{ ...V.kvs, marginBottom: 6 }}>At a glance</div>
           <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>{d.lines.filter(l => l.active).length} line{d.lines.filter(l => l.active).length === 1 ? '' : 's'} on<br />{agents.length} agent{agents.length === 1 ? '' : 's'} · {skillNames.length} skill{skillNames.length === 1 ? '' : 's'}<br />{d.lines.reduce((n, l) => n + (l.today?.calls || 0), 0)} calls in the last 24 hours</div>
         </div>
-      </aside>
-      <main style={{ minWidth: 0 }}>
+      </div>
+      <div style={{ minWidth: 0 }}>
         {(msg || note) && <div style={V.ok}>{note || msg}</div>}
         {err && <div style={V.err}>{err}</div>}
         {page_[page]()}
-      </main>
+      </div>
     </div>
   )
 }
