@@ -410,18 +410,13 @@ function ClientPortal({ session, clientId }) {
   const { signOut, user } = useAuth()   // user is needed by PushEnrollmentBanner below
   const [brand, setBrand] = useState(null)          // { portal_name, portal_accent, portal_logo_url, name }
   const [mustChange, setMustChange] = useState(null) // null = still checking
-  const [tab, setTab] = useState('qa')                // 'qa' | 'csr'
   const [hasCsrs, setHasCsrs] = useState(false)       // only show the tab when this login manages CSRs
-  // Portal v2 (clients.portal_v2): the new Opsis QA look. "Classic view" switches back to the
-  // original Call QA screen and is remembered on this device.
-  const [myV2, setMyV2] = useState(null)              // profiles.portal_v2: per-person override (null = follow the client)
-  const [classic, setClassic] = useState(() => { try { return localStorage.getItem('oqa-classic') === '1' } catch { return false } })
-  const setClassicView = (v) => { setClassic(v); try { localStorage.setItem('oqa-classic', v ? '1' : '0') } catch { /* private mode */ } }
+  // The classic Call QA view was retired 12/17/2026 (Becky): every client login gets the Opsis QA portal.
 
   useEffect(() => {
     let active = true
-    supabase.from('profiles').select('must_change_password, portal_v2').eq('id', session.user.id).single()
-      .then(({ data }) => { if (active) { setMustChange(!!data?.must_change_password); setMyV2(data?.portal_v2 ?? null) } })
+    supabase.from('profiles').select('must_change_password').eq('id', session.user.id).single()
+      .then(({ data }) => { if (active) setMustChange(!!data?.must_change_password) })
       .catch(() => { if (active) setMustChange(false) })
     return () => { active = false }
   }, [session.user.id])
@@ -446,38 +441,8 @@ function ClientPortal({ session, clientId }) {
   if (mustChange === null || brand === null) return <div className="loading-screen">Loading…</div>
   if (mustChange) return <ChangePassword forced onDone={() => setMustChange(false)} />
 
-  const newView = myV2 ?? !!brand.portal_v2
-  if (newView && !classic) {
-    return <><OpsisQAPortal logo={brand.portal_logo_url || undefined} hasCsrs={hasCsrs} csrMode="manager"
-      onClassic={() => setClassicView(true)} onSignOut={() => signOut()} /><PortalThanksgiving /></>
-  }
-  const accent = brand.portal_accent || '#0f766e'
-  const name = brand.portal_name || brand.name || 'Call QA'
-  const tabBtn = (k, label) => (
-    <button onClick={() => setTab(k)} style={{ background: tab === k ? '#fff' : 'rgba(255,255,255,0.12)', color: tab === k ? accent : '#fff', border: '1px solid rgba(255,255,255,0.35)', padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>{label}</button>
-  )
-  return (
-    <div style={{ minHeight: '100vh', background: 'light-dark(#f1f5f9, #1b2327)' }}>
-      <PortalThanksgiving />
-      <header style={{ background: accent, color: '#fff', padding: '0 20px', height: 58, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {brand.portal_logo_url
-            ? <img src={brand.portal_logo_url} alt={name} style={{ height: 32, width: 'auto', borderRadius: 4, background: '#fff', padding: 2 }} />
-            : <div style={{ fontWeight: 800, fontSize: 18, letterSpacing: 0.3 }}>{name}</div>}
-          {hasCsrs
-            ? <div style={{ display: 'flex', gap: 6 }}>{tabBtn('qa', 'Call Quality & Conversion')}{tabBtn('csr', 'CSR Scorecards')}</div>
-            : <span style={{ fontSize: 13, opacity: 0.85 }}>Call Quality &amp; Conversion</span>}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          {newView && <button onClick={() => setClassicView(false)} style={{ background: '#fff', color: accent, border: '1px solid rgba(255,255,255,0.35)', padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>Try the new view</button>}
-          <span style={{ fontSize: 13, opacity: 0.9 }}>{session.user.email}</span>
-          <button onClick={() => signOut()} style={{ background: 'rgba(255,255,255,0.18)', color: '#fff', border: '1px solid rgba(255,255,255,0.35)', padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>Sign out</button>
-        </div>
-      </header>
-      {tab === 'csr' && hasCsrs ? <CsrScorecard supabase={supabase} mode="manager" accent={accent} /> : <CallQA portal />}
-      <footer style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, padding: '24px 0 32px' }}>Powered by Opsis CX</footer>
-    </div>
-  )
+  return <><OpsisQAPortal logo={brand.portal_logo_url || undefined} hasCsrs={hasCsrs} csrMode="manager"
+    onSignOut={() => signOut()} /><PortalThanksgiving /></>
 }
 // New-hire onboarding shell — a Certification-only view. New hires keep their agent
 // account (so certification data works exactly as it does for agents) but are locked
