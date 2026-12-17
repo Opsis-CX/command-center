@@ -4604,7 +4604,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var EXT = null;
   // Workforce (Erlang C) + AI Speed to Lead (2026-11-09): Command Center pages mounted inside this shell (CFG.mountExt).
   function vExt(kind) {
-    setMain(crumb([[({ overview: 'Overview', insights2: 'Insights', agents2: W_CSRS, coach2: 'Coach view', review2: 'Business review', wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
+    setMain(crumb([[({ overview: 'Overview', insights2: 'Insights', reports2: 'Reporting', agents2: W_CSRS, coach2: 'Coach view', review2: 'Business review', wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
     // the top bar's brand / location picks go along (Becky 11/20: Apple picked, wallboard still showed every brand)
     if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice(), start: S.start, end: S.end });
   }
@@ -4943,6 +4943,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
 
   function vReporting(tok) {
+    if (CFG.modulesOn && CFG.mountExt) { vExt('reports2'); return; }  // 12/17 (Becky): new portals get Five9-style Standard Reports
     setMain(crumb([['Reporting']]) + '<div id="rpwrap"><div class="oq-card">' + skel(36, 6) + '</div></div>');
     var key = S.start + '|' + S.end + '|' + S.brands.join(',');
     if (RP.sc && RP.key === key) { drawReporting(); return; }

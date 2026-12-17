@@ -29,6 +29,7 @@ import { MemoryRouter } from 'react-router-dom'
 import SupervisorDashboard from './SupervisorDashboard'
 import PortalOverview from '../components/PortalOverview'
 import WallboardLive from '../components/WallboardLive'
+import PortalReports from '../components/PortalReports'
 import PortalInsights from '../components/PortalInsights'
 import PrivacyRequests from '../components/PrivacyRequests'
 import SupervisorWallboard from './SupervisorWallboard'
@@ -502,6 +503,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         root.render(
           <div style={PORTAL_THEME}>
             {kind === 'overview' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} />
+              : kind === 'reports2' ? <PortalReports clientId={clientId} start={pick.start} end={pick.end} />
               : kind === 'insights2' ? <PortalInsights clientId={clientId} start={pick.start} end={pick.end} />
               : kind === 'agents2' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} preset={['handled', 'aht', 'talk', 'hold', 'acw', 'fcr', 'csat', 'qa', 'qa_pass', 'sentiment', 'agents', 'steps', 'quality_trend']} blurb="Every agent's handle time, quality and customer results. Click an agent to see their calls." />
               : kind === 'coach2' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} preset={['qa', 'qa_pass', 'fcr', 'sentiment', 'escalations', 'csat', 'coaching', 'steps', 'agents', 'quality_trend', 'reasons']} blurb="Where coaching will move the numbers: missed checklist steps, who needs help, and the calls to coach from." />
