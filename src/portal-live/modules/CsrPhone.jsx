@@ -101,6 +101,8 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
     // 12/16 (Becky): this agent's permissions (Phone setup → Agents) and the account's not-ready reasons
     const [{ data, error }, pm, rc] = await Promise.all([(modern && clientId ? supabase.rpc('csr_phone_get_for', { p_client: clientId }) : supabase.rpc('csr_phone_get')), supabase.rpc('cx_my_agent_perms'), supabase.rpc('csr_reason_codes')])
     if (error) setErr(error.message); else { setD(data ? { ...data, can_dial: pm.data?.dial_external !== false, reason_codes: rc.data || null } : data); setErr('') }
+    // 12/17 (Becky): Ready in a new portal = Ready for this client's lines only (refreshed every 20 s; lapses 60 s after you leave)
+    if (modern && clientId) supabase.rpc('csr_ready_scope', { p_client: clientId }).then(() => {})
     const b = await supabase.rpc('csr_today_booked')
     if (!b.error) setBooked(Number(b.data) || 0)
   }, [modern, clientId])
