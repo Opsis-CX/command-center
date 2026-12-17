@@ -14,7 +14,7 @@ import { supabase } from '../lib/supabase'
 
 const G = '#14302A'
 const GT = 'light-dark(#14302A, #9fd6bd)'  // brand green for text/lines: lighter in dark mode
-const LINE_DEFAULTS = { transcribe: false, pci_auto: true, announce_position: true, callback_offer: true, hold_offer_ai: true, hold_options_after_secs: 60, block_spam: true, robo_gate: false, nl_greeting: false, survey_sms: false, auto_qa: true, max_wait_secs: 300, overflow: false, overflow_after_secs: 60, sticky: true, sticky_secs: 20, ring_seconds: 20, missed_not_ready: true, whisper: true, survey: false, sla_secs: 20, alert_wait_secs: 90, ai_number: '', hold_music_url: '', transfer_numbers: [] }
+export const LINE_DEFAULTS = { transcribe: false, pci_auto: true, announce_position: true, callback_offer: true, hold_offer_ai: true, hold_options_after_secs: 60, block_spam: true, robo_gate: false, nl_greeting: false, survey_sms: false, auto_qa: true, max_wait_secs: 300, overflow: false, overflow_after_secs: 60, sticky: true, sticky_secs: 20, ring_seconds: 20, missed_not_ready: true, whisper: true, survey: false, sla_secs: 20, alert_wait_secs: 90, ai_number: '', hold_music_url: '', transfer_numbers: [] }
 const CAMP_DEFAULTS = { transcribe: false, pci_auto: true, local_presence: false, require_consent: false, amd: false, vm_drop: false, auto_qa: true, vm_drop_text: '', vm_drop_audio: '', transfer_numbers: [] }
 
 export default function CxEngineSetup({ args, people = [], can }) {
@@ -45,7 +45,7 @@ export default function CxEngineSetup({ args, people = [], can }) {
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={S.card}>
         <div style={S.h2}>Advanced engine</div>
-        <div style={S.mut}>Lines and campaigns on the Advanced engine get hold, warm/cold transfer, conference, supervisor listen/whisper/barge, a real hold queue, live transcript with agent assist, and AI wrap-up. Lines left on Standard work exactly as before. Live transcript adds a small per-minute charge, so it is off until you turn it on.</div>
+        <div style={S.mut}>Lines and campaigns on the Advanced engine get hold, warm/cold transfer, conference, supervisor listen/whisper/barge, a real hold queue, live transcript with agent assist, and AI wrap-up. Lines left on Standard work exactly as before. Live transcript is off until you turn it on.</div>
         {msg && <div style={{ ...S.ok, marginTop: 8 }}>{msg}</div>}
         {err && <div style={{ color: 'light-dark(#b91c1c, #e86464)', fontSize: 13, marginTop: 8 }}>{err}</div>}
       </div>
@@ -388,7 +388,7 @@ export function StormSwitch({ clientId = null, collapsible = false }) {
     </div>
   )
 }
-function EmergencySwitch({ args, can, flash, onErr, collapsible = false }) {
+export function EmergencySwitch({ args, can, flash, onErr, collapsible = false }) {
   const [open, setOpen] = useState(!collapsible)
   const [rows, setRows] = useState(null)
   const [pick, setPick] = useState({})
@@ -471,7 +471,7 @@ function EmergencySwitch({ args, can, flash, onErr, collapsible = false }) {
 }
 
 // ---------- blocked numbers (spam) ----------
-function BlockedNumbers({ args, flash, onErr }) {
+export function BlockedNumbers({ args, flash, onErr }) {
   const [rows, setRows] = useState([])
   const [num, setNum] = useState('')
   const [why, setWhy] = useState('')
@@ -550,7 +550,7 @@ const S = {
 
 // Screen recording (Becky 12/14, Rob's requirements 86 + 94): off until an admin turns it on.
 // Billing (12/14): per user per month, only users recorded that month. Opsis staff set the price; clients see it.
-function ScreenRecSetting({ args, can, flash, onErr }) {
+export function ScreenRecSetting({ args, can, flash, onErr, plain = false }) {
   const [d, setD] = useState(null)
   const [days, setDays] = useState(60)
   const [arch, setArch] = useState(0)          // 12/14: 0 = off, 365 / 730 = 1-year / 2-year archive add-on
@@ -582,11 +582,11 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
   const deal = Number(d.price_per_user) < Number(d.list_price)
   return (
     <div style={S.card}>
-      <div style={S.h3}>Screen recording</div>
-      <div style={S.mut}>Records each CSR’s screen from the moment a call connects until about a minute into wrap-up, paused whenever the call recording is paused for payment. CSRs share their screen once per day when asked; a CSR with two monitors shares both, and both are recorded. Recordings play back in Call reviews. Off until you turn it on.</div>
+      {!plain && <div style={S.h3}>Screen recording</div>}
+      {plain ? <div style={S.mut}>Records the agent’s screen during each call (paused while card numbers are taken). Plays back with the call in Call reviews.</div> : <div style={S.mut}>Records each CSR’s screen from the moment a call connects until about a minute into wrap-up, paused whenever the call recording is paused for payment. CSRs share their screen once per day when asked; a CSR with two monitors shares both, and both are recorded. Recordings play back in Call reviews. Off until you turn it on.</div>}
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 13.5 }}>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: can ? 'pointer' : 'default' }}>
-          <input type="checkbox" disabled={!can} checked={!!d.enabled} onChange={e => save(e.target.checked, days)} /> Record CSR screens on calls
+          <input type="checkbox" disabled={!can} checked={!!d.enabled} onChange={e => save(e.target.checked, days)} /> Record {plain ? 'agent' : 'CSR'} screens on calls
         </label>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Keep for quick playback
           <select disabled={!can} value={days} onChange={e => { const v = Number(e.target.value); setDays(v); save(!!d.enabled, v) }} style={{ padding: '4px 8px', borderRadius: 8 }}>
@@ -603,41 +603,9 @@ function ScreenRecSetting({ args, can, flash, onErr }) {
       </div>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, fontSize: 13.5, cursor: can ? 'pointer' : 'default' }}>
         <input type="checkbox" disabled={!can || !d.enabled} checked={d.require_share !== false} onChange={e => flags({ p_require_share: e.target.checked })} />
-        CSRs must share every screen to go Ready <span style={S.mut}>(anyone who stops sharing is set to Not Ready, never mid-call)</span>
+        {plain ? 'Agents' : 'CSRs'} must share every screen to go Ready <span style={S.mut}>(anyone who stops sharing is set to Not Ready, never mid-call)</span>
       </label>
-      {d.can_price && (
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, fontSize: 13 }}>
-          <input type="checkbox" checked={!!d.on_statement} onChange={e => flags({ p_on_statement: e.target.checked })} />
-          <span><span style={S.mut}>Opsis CX staff only:</span> show screen recording on the client’s billing statement (turn on at go-live)</span>
-        </label>
-      )}
-      <div style={{ marginTop: 12, fontSize: 13.5 }}>
-        <b>Price:</b> {money(d.price_per_user)} per user per month{deal && <> <span style={{ textDecoration: 'line-through', color: 'light-dark(#64748b, #9fb4bb)' }}>{money(d.list_price)}</span> <span style={{ fontWeight: 700, color: 'light-dark(#14532D, #8fdcae)' }}>founders rate</span></>}
-        {d.archive_days > 0 && <> + {money(d.archive_price)} archive{Number(d.archive_price) < Number(d.archive_list) && <> <span style={{ textDecoration: 'line-through', color: 'light-dark(#64748b, #9fb4bb)' }}>{money(d.archive_list)}</span></>}</>}
-        <div style={S.mut}>Archived recordings still play in Call reviews; the first play can take a few seconds longer.{!d.archive_days && ` Archive add-on: ${money(d.archive_price)} per user per month.`}</div>
-        <div style={S.mut}>You only pay for users who were recorded at least once that month.</div>
-      </div>
-      {use.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginTop: 8 }}>
-          <thead><tr>{['Month', 'Users recorded', 'Recordings', 'Amount'].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
-          <tbody>{use.map(u => (
-            <tr key={u.month}><td style={S.td}>{mon(u.month)}{u.partial ? ' (so far)' : ''}</td><td style={S.td}>{u.users}</td><td style={S.td}>{u.recordings}</td><td style={S.td}>{money(u.amount)}</td></tr>
-          ))}</tbody>
-        </table>
-      )}
-      {d.can_price && (
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 13 }}>
-          <span style={S.mut}>Opsis CX staff only:</span>
-          <label>Price $<input value={price} onChange={e => setPrice(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
-          <label>List $<input value={list} onChange={e => setList(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
-          <label>Archive $<input value={ap} onChange={e => setAp(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
-          <label>Archive list $<input value={al} onChange={e => setAl(e.target.value)} inputMode="decimal" style={{ width: 60, padding: '3px 6px', borderRadius: 6 }} /></label>
-          <button onClick={savePrice} style={{ padding: '4px 10px', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>Save price</button>
-        </div>
-      )}
-      {d.can_price && (
-        <div style={{ ...S.mut, marginTop: 6 }}>Archive storage (Amazon S3): {!d.archive_run ? 'no runs yet' : d.archive_run.ready ? `connected · last run ${new Date(d.archive_run.ran_at).toLocaleString()} · moved ${d.archive_run.moved}, deleted ${d.archive_run.deleted}` : 'not connected yet (AWS keys not added) — recordings stay in Supabase until it is'}{d.archive_run?.error ? ` · error: ${d.archive_run.error}` : ''}</div>
-      )}
+      {/* Becky 12/16: no prices on portal screens. Staff set the price and billing in Command Center. */}
     </div>
   )
 }

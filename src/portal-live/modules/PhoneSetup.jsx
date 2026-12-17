@@ -7,7 +7,7 @@
 import Scripts from '../../modules/Scripts'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import CxEngineSetup, { StormSwitch } from '../components/CxEngineSetup'
+import CxEngineSetup, { StormSwitch, LINE_DEFAULTS, ScreenRecSetting } from '../components/CxEngineSetup'
 import ExtensionsAdmin from '../components/ExtensionsAdmin'
 
 // Speed-to-lead "middle ground" cadence (Becky's doc, Sept 2026): 8 dials over 5 dialing days, 5 in the first two days.
@@ -86,6 +86,7 @@ export default function PhoneSetup({ clientId = null }) {
 
   if (edit?.kind === 'line') return <LineForm d={d} row={edit.row} can={can} saving={saving} msg={msg} args={args} onData={setD} onCancel={() => { setEdit(null); setMsg('') }} onSave={r => save('line', r)} />
   if (edit?.kind === 'camp') return <CampForm d={d} row={edit.row} can={can} saving={saving} msg={msg} args={args} reload={load} onCancel={() => { setEdit(null); setMsg('') }} onSave={r => save('camp', r)} />
+  if (brandless) return <PhoneSetupV2 d={d} setD={setD} load={load} args={args} can={can} msg={msg} onEdit={setEdit} clientId={clientId} />
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -901,4 +902,309 @@ const S = {
   segBtn: { border: 'none', background: 'transparent', padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit' },
   segOn: { background: '#14302A', color: '#fff' },
   ok: { background: 'light-dark(#E6F0EA, #222c31)', border: '1px solid light-dark(#CFE3D8, #355a46)', color: 'light-dark(#14302A, #e8eef0)', borderRadius: 10, padding: '8px 12px', fontSize: 13 },
+}
+
+// =====================================================================================================================
+// Phone setup v2 (Becky 12/16, "world-class" redesign, mockup https://claude.ai/artifact/V6jgCbBepFmR3FRnp88Yun).
+// Used for new (brandless, module-picked) portals only; GarageCo keeps the tabbed page above. Left menu of setup
+// areas. No prices anywhere. Reuses the line editor, scripts, access, extensions and engine pieces.
+// =====================================================================================================================
+const V2_NAV = [
+  ['lines', 'Lines', 'M4 5a2 2 0 0 1 2-2h2l2 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 2v2a2 2 0 0 1-2 2A15 15 0 0 1 4 5z'],
+  ['routing', 'Routing & queues', 'M4 6h10M4 12h16M4 18h7M18 4l2 2-2 2M15 16l2 2-2 2'],
+  ['agents', 'Agents & skills', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6'],
+  ['scripts', 'Scripts', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5'],
+  ['recording', 'Recording & quality', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'],
+  ['hours', 'Hours & closures', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
+]
+const TEAL = 'var(--g, #0089A6)'
+const V = {
+  wrap: { display: 'grid', gridTemplateColumns: 'minmax(0, 230px) minmax(0, 1fr)', gap: 22, alignItems: 'start' },
+  side: { position: 'sticky', top: 12, display: 'grid', gap: 2 },
+  h1: { fontSize: 22, fontWeight: 800, margin: 0, lineHeight: 1.15 },
+  navBtn: { display: 'flex', gap: 10, alignItems: 'center', textAlign: 'left', border: 0, background: 'none', padding: '10px 12px', borderRadius: 10, cursor: 'pointer', fontWeight: 600, color: 'light-dark(#5B6B73, #9DB2BA)', minHeight: 44, fontFamily: 'inherit', fontSize: 14.5, width: '100%' },
+  navOn: { background: 'light-dark(#fff, #0A181D)', color: 'light-dark(#0B1A20, #E6F1F5)', boxShadow: '0 0 0 1px light-dark(#E2E8EC, #1B2C33)' },
+  card: { background: 'light-dark(#fff, #0A181D)', border: '1px solid light-dark(#E2E8EC, #1B2C33)', borderRadius: 16, padding: '18px 20px', marginBottom: 14 },
+  hd: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 16 },
+  h2: { fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.15 },
+  h3: { fontSize: 16, fontWeight: 800, margin: '0 0 2px' },
+  sub: { color: 'light-dark(#5B6B73, #9DB2BA)', fontSize: 13.5, margin: 0 },
+  btn: { border: '1px solid light-dark(#E2E8EC, #1B2C33)', background: 'light-dark(#fff, #0A181D)', borderRadius: 10, padding: '9px 14px', fontWeight: 700, cursor: 'pointer', minHeight: 40, fontFamily: 'inherit', fontSize: 14 },
+  pri: { border: 0, background: TEAL, color: '#fff', borderRadius: 10, padding: '9px 16px', fontWeight: 700, cursor: 'pointer', minHeight: 40, fontFamily: 'inherit', fontSize: 14 },
+  pill: { display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 999, padding: '3px 10px', fontSize: 12.5, fontWeight: 700, background: 'light-dark(#E1F3FA, #0E2730)', color: TEAL },
+  pillOk: { background: 'light-dark(#E3F6EF, #0D2A22)', color: 'light-dark(#0F7B5C, #3DD6A3)' },
+  pillOff: { background: 'light-dark(#F3F6F8, #102027)', color: 'light-dark(#5B6B73, #9DB2BA)' },
+  row: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, padding: '14px 0', borderTop: '1px solid light-dark(#E2E8EC, #1B2C33)', flexWrap: 'wrap' },
+  kv: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginTop: 14 },
+  kvc: { background: 'light-dark(#F3F6F8, #0E1E24)', borderRadius: 12, padding: '10px 12px' },
+  kvs: { display: 'block', color: 'light-dark(#5B6B73, #9DB2BA)', fontSize: 12, fontWeight: 600 },
+  step: { background: 'light-dark(#F3F6F8, #0E1E24)', border: '1px solid light-dark(#E2E8EC, #1B2C33)', borderRadius: 12, padding: '10px 12px', fontSize: 13.5, minWidth: 0, maxWidth: 260 },
+  stepCap: { display: 'block', color: 'light-dark(#5B6B73, #9DB2BA)', fontSize: 11.5, fontWeight: 700 },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid light-dark(#E2E8EC, #1B2C33)', borderRadius: 999, padding: '3px 10px', fontSize: 12.5, fontWeight: 600 },
+  chipOn: { borderColor: TEAL, background: 'light-dark(#E1F3FA, #0E2730)', color: TEAL },
+  sel: { border: '1px solid light-dark(#E2E8EC, #1B2C33)', background: 'light-dark(#fff, #0A181D)', borderRadius: 10, padding: '8px 10px', minHeight: 40, fontSize: 15, fontFamily: 'inherit', color: 'inherit' },
+  th: { textAlign: 'left', fontSize: 12, color: 'light-dark(#5B6B73, #9DB2BA)', fontWeight: 700, padding: '8px 10px', borderBottom: '1px solid light-dark(#E2E8EC, #1B2C33)' },
+  td: { padding: '12px 10px', borderBottom: '1px solid light-dark(#E2E8EC, #1B2C33)', verticalAlign: 'middle' },
+  ok: { background: 'light-dark(#E3F6EF, #0D2A22)', color: 'light-dark(#0F7B5C, #3DD6A3)', borderRadius: 10, padding: '8px 12px', fontSize: 13.5, fontWeight: 600, marginBottom: 12 },
+  err: { background: 'light-dark(#FEF2F2, #2a1515)', color: 'light-dark(#B42318, #ff9b8f)', borderRadius: 10, padding: '8px 12px', fontSize: 13.5, marginBottom: 12 },
+}
+const NO_ANSWER = [['hold', 'Keep them on hold (abandon if they hang up)'], ['ai', 'AI agent answers'], ['vm', 'Voicemail']]
+const V2_DAYS = [['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat'], ['0', 'Sun']]
+const fmtT = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h >= 12 ? 'PM' : 'AM'}` }
+function hoursOf(l) {
+  const h = l.hours || {}
+  return V2_DAYS.map(([k, n]) => { const w = h[k] ?? (k === '0' ? h['7'] : null); return [n, Array.isArray(w) && w.length >= 2 ? `${fmtT(w[0])} – ${fmtT(w[1])}` : 'Closed'] })
+}
+function V2Switch({ on, onChange, label, disabled }) {
+  return (
+    <button type="button" role="switch" aria-checked={!!on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+      style={{ width: 46, height: 26, borderRadius: 999, border: 0, padding: 3, cursor: disabled ? 'not-allowed' : 'pointer', flex: 'none', background: on ? TEAL : 'light-dark(#D5DEE3, #24363d)', opacity: disabled ? 0.5 : 1 }}>
+      <span style={{ display: 'block', width: 20, height: 20, borderRadius: 999, background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transform: on ? 'translateX(20px)' : 'none', transition: 'transform .15s' }} />
+    </button>
+  )
+}
+function V2Row({ title, hint, children }) {
+  return <div style={V.row}><div style={{ flex: '1 1 280px', minWidth: 0 }}><b style={{ display: 'block' }}>{title}</b>{hint && <span style={V.sub}>{hint}</span>}</div>{children}</div>
+}
+
+export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, initialPage = 'lines' }) {
+  const [page, setPage] = useState(initialPage)
+  const [cx, setCx] = useState(null)       // cx_setup_get: engine + settings per line, skills
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState('')
+  const loadCx = useCallback(async () => {
+    const { data, error } = await supabase.rpc('cx_setup_get', args({}))
+    if (error) setErr(error.message); else setCx(data)
+  }, [args])
+  useEffect(() => { loadCx() }, [loadCx])
+  const flash = t => { setNote(t); setErr(''); setTimeout(() => setNote(''), 2500) }
+  const cxLine = id => (cx?.lines || []).find(l => l.id === id)
+  // Save Advanced-engine settings for a line. New portals always use the Advanced engine for these features.
+  async function saveCx(line, patch) {
+    const cur = cxLine(line.id)
+    const next = { ...LINE_DEFAULTS, ...(cur?.cx || {}), ...patch }
+    const { error } = await supabase.rpc('cx_line_cx_save', args({ p_line: line.id, p_engine: 'conf', p_cx: next }))
+    if (error) { setErr(error.message); return } flash('Saved.'); loadCx(); load()
+  }
+  async function saveLine(line, patch) {
+    const { data, error } = await supabase.rpc('pc_line_save', args({ p: { id: line.id, name: line.name, ...patch } }))
+    if (error) { setErr(error.message); return } setD(data); flash('Saved.'); loadCx()
+  }
+  const agents = (d.people || [])
+  const skills = cx?.skills || []
+  const skillNames = [...new Set([...skills.map(s => s.skill), ...d.lines.flatMap(l => (l.menu || []).map(m => m.skill).filter(Boolean))])].sort()
+
+  const page_ = {
+    lines: () => (
+      <>
+        <div style={V.hd}><div><h2 style={V.h2}>Lines</h2><p style={V.sub}>The phone numbers customers call. Open a line to change its greeting, menu and who answers.</p></div>
+          {can && <button style={V.pri} onClick={() => onEdit({ kind: 'line', row: null })}>+ New line</button>}</div>
+        {d.lines.length === 0 && <div style={V.card}><b>No lines yet.</b><p style={V.sub}>Add your first line. Your success manager connects the phone number.</p></div>}
+        {d.lines.map(l => {
+          const menu = l.menu || []
+          const na = NO_ANSWER.find(x => x[0] === l.no_answer)?.[1] || 'Voicemail'
+          return (
+            <div key={l.id} style={V.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <div><h3 style={V.h3}>{l.name}</h3><p style={V.sub}>{l.published_number || (l.number ? fmtPhone(l.number) : 'No phone number yet. Your success manager connects it.')} · {(TZS.find(t => t[0] === l.timezone) || [, l.timezone])[1]}</p></div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <span style={{ ...V.pill, ...(l.active ? V.pillOk : V.pillOff) }}>{l.active ? 'On' : 'Off'}</span>
+                  <button style={V.btn} onClick={() => onEdit({ kind: 'line', row: l })}>{can ? 'Edit line' : 'View line'}</button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+                <div style={V.step}><span style={V.stepCap}>1 · Greeting</span>{l.greeting ? `“${String(l.greeting).slice(0, 48)}${String(l.greeting).length > 48 ? '…' : ''}”` : 'Default greeting'}</div><span aria-hidden="true">→</span>
+                <div style={V.step}><span style={V.stepCap}>2 · Menu</span>{menu.length ? menu.map(m => m.label).join(' · ') : 'No menu, straight to agents'}</div><span aria-hidden="true">→</span>
+                <div style={V.step}><span style={V.stepCap}>3 · Who answers</span>{menu.some(m => m.skill) ? 'Matched by skill' : `${(l.members || []).length} agent${(l.members || []).length === 1 ? '' : 's'}`}</div><span aria-hidden="true">→</span>
+                <div style={V.step}><span style={V.stepCap}>4 · Nobody free</span>{na}</div>
+              </div>
+              <div style={V.kv}>
+                <div style={V.kvc}><span style={V.kvs}>Calls, last 24 hours</span><b>{l.today?.calls ?? 0}</b></div>
+                <div style={V.kvc}><span style={V.kvs}>Missed, last 24 hours</span><b>{l.today?.missed ?? 0}</b></div>
+                <div style={V.kvc}><span style={V.kvs}>Recording</span><b>{l.record_calls ? 'On' : 'Off'}</b></div>
+              </div>
+            </div>
+          )
+        })}
+      </>
+    ),
+    routing: () => (
+      <>
+        <div style={V.hd}><div><h2 style={V.h2}>Routing & queues</h2><p style={V.sub}>Where each menu choice goes, which skill answers it, and what callers hear while they wait.</p></div></div>
+        {d.lines.length === 0 && <div style={V.card}><p style={V.sub}>Add a line first.</p></div>}
+        {d.lines.map(l => {
+          const c = { ...LINE_DEFAULTS, ...(cxLine(l.id)?.cx || {}) }
+          return (
+            <Fragment key={l.id}>
+              <div style={V.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div><h3 style={V.h3}>{l.name}: menu</h3><p style={V.sub}>Each option sends callers to a queue. Add a skill so only agents with it get those calls.</p></div>
+                  {can && <button style={V.btn} onClick={() => onEdit({ kind: 'line', row: l })}>Edit menu</button>}
+                </div>
+                <div style={{ overflowX: 'auto', marginTop: 10 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                    <thead><tr>{['Key', 'Option', 'Skill needed', 'Priority'].map(h => <th key={h} style={V.th}>{h}</th>)}</tr></thead>
+                    <tbody>
+                      {(l.menu || []).length === 0 && <tr><td style={V.td} colSpan={4}><span style={V.sub}>No menu. Every caller goes straight to the agents on this line.</span></td></tr>}
+                      {(l.menu || []).map((m, i) => (
+                        <tr key={i}><td style={V.td}><b>{m.key}</b></td><td style={V.td}>{m.label}</td>
+                          <td style={V.td}>{m.skill ? <span style={{ ...V.chip, ...V.chipOn }}>{m.skill}</span> : <span style={V.sub}>Anyone</span>}</td>
+                          <td style={V.td}>{(m.priority || 0) > 0 ? 'High' : 'Normal'}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div style={V.card}>
+                <h3 style={V.h3}>{l.name}: while callers wait</h3>
+                <V2Row title="When nobody is free" hint="What happens if every agent is busy.">
+                  <select disabled={!can} value={l.no_answer || 'vm'} style={V.sel} aria-label="When nobody is free"
+                    onChange={e => saveLine(l, { no_answer: e.target.value, ai_enabled: e.target.value === 'ai' })}>{NO_ANSWER.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+                </V2Row>
+                <V2Row title="Tell callers their place in line" hint="“You are caller number 3. Your wait is about 2 minutes.”"><V2Switch disabled={!can} on={c.announce_position} label="Place in line" onChange={v => saveCx(l, { announce_position: v })} /></V2Row>
+                <V2Row title="Offer a callback while they wait" hint={l.callback_campaign_id ? 'They keep their place and an agent calls them back.' : 'Needs “Missed calls go to” set on the line.'}><V2Switch disabled={!can || !l.callback_campaign_id} on={c.callback_offer && !!l.callback_campaign_id} label="Offer callback" onChange={v => saveCx(l, { callback_offer: v })} /></V2Row>
+                <V2Row title="Offer hold options after" hint="Seconds on hold before the callback offer plays.">
+                  <select disabled={!can} value={c.hold_options_after_secs} style={V.sel} aria-label="Offer hold options after" onChange={e => saveCx(l, { hold_options_after_secs: Number(e.target.value) })}>{[30, 60, 90, 120, 180].map(n => <option key={n} value={n}>{n} seconds</option>)}</select>
+                </V2Row>
+                <V2Row title="Returning callers go to the agent they spoke with last" hint="If that agent is free within 20 seconds."><V2Switch disabled={!can} on={c.sticky} label="Returning callers" onChange={v => saveCx(l, { sticky: v })} /></V2Row>
+                <V2Row title="Ring each agent for">
+                  <select disabled={!can} value={c.ring_seconds} style={V.sel} aria-label="Ring each agent for" onChange={e => saveCx(l, { ring_seconds: Number(e.target.value) })}>{[10, 15, 20, 25, 30].map(n => <option key={n} value={n}>{n} seconds</option>)}</select>
+                </V2Row>
+                <V2Row title="Answer target" hint="Calls answered within this time count toward your service level.">
+                  <select disabled={!can} value={c.sla_secs} style={V.sel} aria-label="Answer target" onChange={e => saveCx(l, { sla_secs: Number(e.target.value) })}>{[10, 20, 30, 45, 60, 90].map(n => <option key={n} value={n}>{n} seconds</option>)}</select>
+                </V2Row>
+                <V2Row title="Alert supervisors when a caller waits longer than">
+                  <select disabled={!can} value={c.alert_wait_secs} style={V.sel} aria-label="Alert supervisors after" onChange={e => saveCx(l, { alert_wait_secs: Number(e.target.value) })}>{[60, 90, 120, 180, 300].map(n => <option key={n} value={n}>{n / 60 >= 1 && n % 60 === 0 ? `${n / 60} minute${n === 60 ? '' : 's'}` : `${n} seconds`}</option>)}</select>
+                </V2Row>
+                <V2Row title="Block spam and robocalls" hint="Known spam numbers are rejected automatically."><V2Switch disabled={!can} on={c.block_spam} label="Block spam" onChange={v => saveCx(l, { block_spam: v })} /></V2Row>
+              </div>
+            </Fragment>
+          )
+        })}
+      </>
+    ),
+    agents: () => (
+      <>
+        <div style={V.hd}><div><h2 style={V.h2}>Agents & skills</h2><p style={V.sub}>Who takes calls, and the skills that decide which calls reach them.</p></div></div>
+        <SkillsCard agents={agents} skills={skills} names={skillNames} can={can} args={args} onDone={() => { flash('Saved.'); loadCx() }} onErr={setErr} />
+        <CsrAccess d={d} args={args} />
+        {can && <ExtensionsAdmin args={args} can={can} />}
+      </>
+    ),
+    scripts: () => (
+      <>
+        <div style={V.card}><Scripts portalClient={clientId || 'self'} /></div>
+        <ScriptFields />
+      </>
+    ),
+    recording: () => (
+      <>
+        <div style={V.hd}><div><h2 style={V.h2}>Recording & quality</h2><p style={V.sub}>What gets recorded, transcribed and scored.</p></div></div>
+        {d.lines.map(l => {
+          const c = { ...LINE_DEFAULTS, ...(cxLine(l.id)?.cx || {}) }
+          return (
+            <div key={l.id} style={V.card}>
+              <h3 style={V.h3}>{l.name}</h3>
+              <V2Row title="Record calls" hint="Callers hear “This call may be recorded.”"><V2Switch disabled={!can} on={l.record_calls} label="Record calls" onChange={v => saveLine(l, { record_calls: v })} /></V2Row>
+              <V2Row title="Live transcript & agent assist" hint="Agents see the conversation as text with real-time suggestions; AI writes the wrap-up."><V2Switch disabled={!can} on={c.transcribe} label="Live transcript" onChange={v => saveCx(l, { transcribe: v })} /></V2Row>
+              <V2Row title="Score every call" hint="Answered calls go to Call reviews with their transcript."><V2Switch disabled={!can || !c.transcribe} on={c.auto_qa && c.transcribe} label="Score every call" onChange={v => saveCx(l, { auto_qa: v })} /></V2Row>
+              <V2Row title="Pause recording for card numbers" hint="Pauses automatically when a card number is heard. Agents can also pause by hand."><V2Switch disabled={!can} on={c.pci_auto} label="Pause for card numbers" onChange={v => saveCx(l, { pci_auto: v })} /></V2Row>
+              <V2Row title="Post-call survey" hint="After the agent hangs up, the caller rates the call 1 to 5."><V2Switch disabled={!can} on={c.survey} label="Post-call survey" onChange={v => saveCx(l, { survey: v })} /></V2Row>
+            </div>
+          )
+        })}
+        <div style={V.card}><h3 style={V.h3}>Screen recording</h3><ScreenRecSetting args={args} can={can} flash={flash} onErr={setErr} plain /></div>
+      </>
+    ),
+    hours: () => (
+      <>
+        <div style={V.hd}><div><h2 style={V.h2}>Hours & closures</h2><p style={V.sub}>When your lines are open, and closing right away for an emergency.</p></div></div>
+        {d.lines.map(l => (
+          <div key={l.id} style={V.card}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <h3 style={V.h3}>{l.name}: regular hours</h3>{can && <button style={V.btn} onClick={() => onEdit({ kind: 'line', row: l })}>Edit hours</button>}
+            </div>
+            <div style={V.kv}>{hoursOf(l).map(([n, t]) => <div key={n} style={V.kvc}><span style={V.kvs}>{n}</span><b>{t}</b></div>)}</div>
+          </div>
+        ))}
+        <div style={{ ...V.card, borderColor: 'light-dark(#F4C7C0, #4a2320)' }}>
+          <h3 style={{ ...V.h3, color: 'light-dark(#B42318, #ff9b8f)' }}>Emergency closure</h3>
+          <p style={V.sub}>Close lines right now for weather, an outage or an emergency. Callers hear your message.</p>
+          <div style={{ marginTop: 10 }}><StormPill clientId={clientId} /></div>
+        </div>
+      </>
+    ),
+  }
+
+  return (
+    <div style={V.wrap} className="ps2">
+      <style>{'@media (max-width: 820px){ .ps2{grid-template-columns:minmax(0,1fr)!important} .ps2 nav{grid-auto-flow:column;overflow-x:auto;position:static!important} }'}</style>
+      <aside>
+        <h1 style={V.h1}>Phone setup</h1>
+        <p style={{ ...V.sub, margin: '4px 0 16px' }}>How customers reach you and how your agents answer.</p>
+        <nav style={V.side} aria-label="Phone setup sections">
+          {V2_NAV.map(([k, label, ic]) => (
+            <button key={k} type="button" aria-current={page === k ? 'page' : undefined} onClick={() => { if (page === 'scripts' && k !== 'scripts') load(); setPage(k); setErr('') }} style={{ ...V.navBtn, ...(page === k ? V.navOn : {}) }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={page === k ? 'currentColor' : 'currentColor'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none', color: page === k ? undefined : undefined }}><path d={ic} /></svg>
+              {label}
+              {k === 'lines' && <span style={{ marginLeft: 'auto', fontSize: 12 }}>{d.lines.length}</span>}
+              {k === 'agents' && <span style={{ marginLeft: 'auto', fontSize: 12 }}>{agents.length}</span>}
+            </button>
+          ))}
+        </nav>
+        <div style={{ ...V.card, marginTop: 16, padding: 14 }}>
+          <div style={{ ...V.kvs, marginBottom: 6 }}>At a glance</div>
+          <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>{d.lines.filter(l => l.active).length} line{d.lines.filter(l => l.active).length === 1 ? '' : 's'} on<br />{agents.length} agent{agents.length === 1 ? '' : 's'} · {skillNames.length} skill{skillNames.length === 1 ? '' : 's'}<br />{d.lines.reduce((n, l) => n + (l.today?.calls || 0), 0)} calls in the last 24 hours</div>
+        </div>
+      </aside>
+      <main style={{ minWidth: 0 }}>
+        {(msg || note) && <div style={V.ok}>{note || msg}</div>}
+        {err && <div style={V.err}>{err}</div>}
+        {page_[page]()}
+      </main>
+    </div>
+  )
+}
+
+function SkillsCard({ agents, skills, names, can, args, onDone, onErr }) {
+  const [newSkill, setNewSkill] = useState('')
+  const [who, setWho] = useState('')
+  async function setSkill(profile, skill, level) {
+    const { error } = await supabase.rpc('cx_skill_set', args({ p_profile: profile, p_skill: skill, p_level: level }))
+    if (error) onErr(error.message); else onDone()
+  }
+  const has = (id, sk) => skills.some(s => s.profile_id === id && s.skill === sk)
+  return (
+    <div style={V.card}>
+      <h3 style={V.h3}>Skills</h3>
+      <p style={V.sub}>Give agents skills, then require a skill on a menu option (Routing & queues) so only those agents get those calls.</p>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
+        {names.length === 0 && <span style={V.sub}>No skills yet.</span>}
+        {names.map(n => <span key={n} style={{ ...V.chip, ...V.chipOn }}>{n} · {skills.filter(s => s.skill === n).length} agent{skills.filter(s => s.skill === n).length === 1 ? '' : 's'}</span>)}
+      </div>
+      {can && agents.length > 0 && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
+          <select value={who} onChange={e => setWho(e.target.value)} style={V.sel} aria-label="Agent"><option value="">Pick an agent…</option>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <input value={newSkill} onChange={e => setNewSkill(e.target.value)} list="ps2-skills" placeholder="Skill, e.g. Returns" style={{ ...V.sel, minWidth: 180 }} aria-label="Skill" />
+          <datalist id="ps2-skills">{names.map(n => <option key={n} value={n} />)}</datalist>
+          <button style={V.pri} disabled={!who || !newSkill.trim()} onClick={() => { setSkill(who, newSkill.trim(), 3); setNewSkill('') }}>Give skill</button>
+        </div>
+      )}
+      {agents.length > 0 && (
+        <div style={{ overflowX: 'auto', marginTop: 14 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <thead><tr><th style={V.th}>Agent</th><th style={V.th}>Skills</th></tr></thead>
+            <tbody>{agents.map(a => (
+              <tr key={a.id}><td style={V.td}><b>{a.name}</b></td>
+                <td style={V.td}><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {names.filter(n => has(a.id, n)).map(n => <span key={n} style={{ ...V.chip, ...V.chipOn }}>{n}{can && <button type="button" aria-label={`Remove ${n} from ${a.name}`} onClick={() => setSkill(a.id, n, 0)} style={{ border: 0, background: 'none', cursor: 'pointer', color: 'inherit', padding: '0 0 0 4px', fontSize: 14 }}>×</button>}</span>)}
+                  {names.filter(n => has(a.id, n)).length === 0 && <span style={V.sub}>None</span>}
+                </div></td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {agents.length === 0 && <p style={{ ...V.sub, marginTop: 12 }}>No agents yet. Invite them under Team & access, then give them skills here.</p>}
+    </div>
+  )
 }
