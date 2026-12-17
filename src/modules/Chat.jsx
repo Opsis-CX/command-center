@@ -423,10 +423,67 @@ function humanSize(bytes) {
   return `${n.toFixed(n < 10 && i > 0 ? 1 : 0)} ${u[i]}`
 }
 
+// 12/17 (privacy): chat files live in a private storage area and open through signed links, only for members
+// of the chat they were posted in. Links are fetched in batches, cached for the session and refreshed before
+// they expire, so a long chat with many pictures costs a handful of requests, not one per picture.
+const CHAT_BUCKET = 'chat-attachments'
+const CHAT_LINK_TTL = 6 * 3600
+const _chatLinks = new Map()          // storage_path -> { url, exp }
+const _chatWaiting = new Map()        // storage_path -> [resolve, ...]
+let _chatBatchTimer = null
+function chatPathOf(att) {
+  if (att?.storage_path) return att.storage_path
+  const m = String(att?.public_url || '').match(/\/chat-attachments\/([^?]+)/)
+  if (!m) return null
+  try { return decodeURIComponent(m[1]) } catch { return m[1] }
+}
+function chatLinkNow(att) {
+  const p = chatPathOf(att); const c = p && _chatLinks.get(p)
+  return c && c.exp > Date.now() + 5 * 60000 ? c.url : null
+}
+function chatLink(att) {
+  const p = chatPathOf(att)
+  if (!p) return Promise.resolve(null)
+  const now = chatLinkNow(att); if (now) return Promise.resolve(now)
+  return new Promise((resolve) => {
+    if (!_chatWaiting.has(p)) _chatWaiting.set(p, [])
+    _chatWaiting.get(p).push(resolve)
+    if (_chatBatchTimer) return
+    _chatBatchTimer = setTimeout(async () => {
+      _chatBatchTimer = null
+      const batch = [..._chatWaiting.keys()].slice(0, 200)
+      const waiters = batch.map((k) => [k, _chatWaiting.get(k)]); batch.forEach((k) => _chatWaiting.delete(k))
+      let got = {}
+      try {
+        const { data } = await supabase.storage.from(CHAT_BUCKET).createSignedUrls(batch, CHAT_LINK_TTL)
+        for (const r of data || []) if (r?.path && r.signedUrl) got[r.path] = r.signedUrl
+      } catch { /* leave empty: the file shows as unavailable */ }
+      const exp = Date.now() + CHAT_LINK_TTL * 1000
+      for (const [k, list] of waiters) { const u = got[k] || null; if (u) _chatLinks.set(k, { url: u, exp }); list.forEach((fn) => fn(u)) }
+      if (_chatWaiting.size) chatLink({ storage_path: [..._chatWaiting.keys()][0] })   // next batch
+    }, 25)
+  })
+}
+function useChatLink(att) {
+  const [url, setUrl] = useState(() => chatLinkNow(att))
+  const p = chatPathOf(att)
+  useEffect(() => {
+    let alive = true
+    const now = chatLinkNow(att)
+    if (now) { setUrl(now); return () => { alive = false } }
+    chatLink(att).then((u) => { if (alive) setUrl(u) })
+    return () => { alive = false }
+  }, [p]) // eslint-disable-line react-hooks/exhaustive-deps
+  return url
+}
+// The picture list for the lightbox: the same signed links the pictures on screen use.
+function chatImageLinks(list) { return list.map((x) => chatLinkNow(x)).filter(Boolean) }
+
 // Plays audio attachments inline. Phone-system WAVs (GSM etc.) can't be decoded
 // by the browser (they show 0:00), so on Play we fetch the file and, if needed,
 // transcode it to mp3 first. Works for both already-posted files and new ones.
 function AudioAttachment({ att }) {
+  const link = useChatLink(att)
   const [phase, setPhase] = useState('idle')   // idle | working | ready | error
   const [src, setSrc] = useState(null)
   const [msg, setMsg] = useState('')
@@ -434,7 +491,9 @@ function AudioAttachment({ att }) {
     if (phase === 'working') return
     setPhase('working'); setMsg('Loading…')
     try {
-      const blob = await fetch(att.public_url).then(r => { if (!r.ok) throw new Error('fetch failed'); return r.blob() })
+      const link = await chatLink(att)
+      if (!link) throw new Error('no link')
+      const blob = await fetch(link).then(r => { if (!r.ok) throw new Error('fetch failed'); return r.blob() })
       let playable = blob
       if (await needsTranscode(blob)) { setMsg('Phone-system recording — converting so it plays (the first one this session takes a moment)…'); playable = await transcodeToMp3(blob) }
       setSrc(URL.createObjectURL(playable)); setPhase('ready'); setMsg('')
@@ -446,7 +505,7 @@ function AudioAttachment({ att }) {
         <span style={{ fontSize: 20 }}>🎧</span>
         <span style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{att.file_name}</div>
-          <a href={att.public_url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{humanSize(att.file_size)} · Download</a>
+          <a href={link || undefined} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{humanSize(att.file_size)} · Download</a>
         </span>
         {phase !== 'ready' && (
           <button onClick={play} disabled={phase === 'working'}
@@ -467,17 +526,21 @@ function AttachmentView({ att, onMediaLoad, onOpenImage }) {
   const isImg = type.startsWith('image/')
   const isVid = type.startsWith('video/')
   const isAudio = type.startsWith('audio/') || /\.(wav|mp3|m4a|ogg|aac|amr)$/i.test(att.file_name || '')
+  const url = useChatLink(att)
+  if ((isImg || isVid) && !url) {
+    return <div style={{ width: 200, height: 120, borderRadius: 8, border: '1px solid var(--line)', marginTop: 6, background: 'var(--canvas)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--ink-soft)' }}>{isImg ? '🖼' : '🎬'} {att.file_name}</div>
+  }
 
   if (isImg) {
     return (
-      <img src={att.public_url} alt={att.file_name} onLoad={onMediaLoad}
-        onClick={() => onOpenImage && onOpenImage(att.public_url)}
+      <img src={url} alt={att.file_name} onLoad={onMediaLoad}
+        onClick={() => onOpenImage && onOpenImage(url)}
         style={{ maxWidth: 280, maxHeight: 240, borderRadius: 8, border: '1px solid var(--line)', display: 'block', marginTop: 6, cursor: 'zoom-in' }} />
     )
   }
   if (isVid) {
     return (
-      <video src={att.public_url} controls onLoadedMetadata={onMediaLoad}
+      <video src={url} controls onLoadedMetadata={onMediaLoad}
         style={{ maxWidth: 320, maxHeight: 260, borderRadius: 8, border: '1px solid var(--line)', marginTop: 6, display: 'block' }} />
     )
   }
@@ -485,7 +548,7 @@ function AttachmentView({ att, onMediaLoad, onOpenImage }) {
 
   // generic file card
   return (
-    <a href={att.public_url} target="_blank" rel="noreferrer"
+    <a href={url || undefined} target="_blank" rel="noreferrer"
       style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, padding: '8px 12px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--canvas)', textDecoration: 'none', color: 'var(--ink)', maxWidth: 300 }}>
       <span style={{ fontSize: 22 }}>📄</span>
       <span style={{ minWidth: 0 }}>
@@ -2804,9 +2867,8 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
                   {attachments.filter(a => a.message_id === m.id).map(a => (
                     <AttachmentView key={a.id} att={a} onMediaLoad={onMediaLoad}
                       onOpenImage={(url) => {
-                        const imgs = attachments
-                          .filter(x => x.message_id === m.id && (x.file_type || '').startsWith('image/'))
-                          .map(x => x.public_url)
+                        const imgs = chatImageLinks(attachments
+                          .filter(x => x.message_id === m.id && (x.file_type || '').startsWith('image/')))
                         const idx = Math.max(0, imgs.indexOf(url))
                         setLightbox({ images: imgs, index: idx })
                       }} />
@@ -4052,9 +4114,8 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
 
   const attsFor = (msgId) => tAttachments.filter(a => a.message_id === msgId)
   const openImage = (msgId) => (url) => {
-    const imgs = tAttachments
-      .filter(x => x.message_id === msgId && (x.file_type || '').startsWith('image/'))
-      .map(x => x.public_url)
+    const imgs = chatImageLinks(tAttachments
+      .filter(x => x.message_id === msgId && (x.file_type || '').startsWith('image/')))
     const idx = Math.max(0, imgs.indexOf(url))
     setLightbox({ images: imgs, index: idx })
   }
