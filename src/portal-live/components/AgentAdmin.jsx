@@ -306,7 +306,7 @@ function AgentProperties({ id, args, clientId, catalog, people, onClose, onChang
     if (msg) flash(msg)
     return data
   }
-  async function skill(sk, level) { if (await rpc('cx_skill_set', { p_profile: id, p_skill: sk, p_level: level }) !== null) { load(); onChanged() } }
+  async function skill(sk, level) { if (await rpc('pc_skill_cell_set', { p_profile: id, p_skill: sk, p_level: level, p_lock: true }) !== null) { load(); onChanged() } }
   async function queue(z, on, prio) { const r = await rpc('pc_agent_queue_set', { p_profile: id, p_line: z.line_id, p_queue: z.queue, p_on: on, p_priority: prio ?? z.priority }); if (r) { take({ ...r }); onChanged() } }
   async function cb(t, action, to) { if (action === 'delete' && !window.confirm('Delete this callback?')) return; if (await rpc('pc_agent_callback_set', { p_task: t.id, p_action: action, p_to: to || null }) !== null) load() }
   async function remove() {
@@ -408,7 +408,7 @@ function AgentProperties({ id, args, clientId, catalog, people, onClose, onChang
 
         {tab === 'skills' && (
           <>
-            <p style={{ ...A.sub, marginBottom: 12 }}>Calls that need a skill go to agents who have it. When several agents have it, the higher level gets the call first (1 = learning, 5 = expert).</p>
+            <p style={{ ...A.sub, marginBottom: 12 }}>Calls that need a skill go to agents who have it, higher level first (1 = learning, 5 = expert). Levels update automatically every night; a level you set here is locked until you unlock it on the Skills page.</p>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead><tr><th style={A.th}>Skill</th><th style={A.th}>Level</th><th style={A.th}></th></tr></thead>
               <tbody>
@@ -592,68 +592,163 @@ export function AgentProfilesPage({ args, can }) {
 }
 
 // =====================================================================================================================
-// Skills (Five9 "Skills") — every skill, who has it and at what level
+// Skills (Five9 "Skills") — every skill, who has it and at what level, and the automatic levels (Becky 12/16):
+// everyone starts at 1; levels 2-5 come from hours worked on the account + the agent's QA score on calls in that skill;
+// levels go up and down (down after "wait before lowering"); a level set by hand is locked until unlocked.
+// RPCs: pc_skill_overview, pc_skill_cell_set, pc_skill_rules_set, pc_skill_auto_run_now. Nightly: cx_skill_auto_run.
 // =====================================================================================================================
-export function SkillsPage({ d, args, can, onChanged }) {
-  const people = d.people || []
-  const [rows, setRows] = useState(null)       // [{ id, name, skills: Map }]
-  const [all, setAll] = useState([])
+const LV = [2, 3, 4, 5]
+function rulesFor(rules, skill) { return skill && rules?.skills?.[skill] ? rules.skills[skill] : rules }
+function RulesEditor({ ov, can, onSave }) {
+  const [skill, setSkill] = useState('')
+  const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(ov.rules || ov.defaults)))
+  const [dirty, setDirty] = useState(false)
+  const cur = rulesFor(draft, skill)
+  const custom = !!(skill && draft.skills?.[skill])
+  const levels = cur?.levels || ov.defaults.levels
+  const setLv = (k, f, v) => {
+    setDirty(true)
+    setDraft(d => {
+      const n = JSON.parse(JSON.stringify(d))
+      const tgt = skill ? n.skills[skill] : n
+      tgt.levels = tgt.levels || {}
+      tgt.levels[k] = { ...(tgt.levels[k] || {}), [f]: v === '' ? undefined : Number(v) }
+      if (f === 'score' && v === '') { delete tgt.levels[k].score; delete tgt.levels[k].calls }
+      return n
+    })
+  }
+  function makeCustom(on) {
+    setDirty(true)
+    setDraft(d => { const n = JSON.parse(JSON.stringify(d)); n.skills = n.skills || {}; if (on) n.skills[skill] = { levels: JSON.parse(JSON.stringify(n.levels || ov.defaults.levels)) }; else delete n.skills[skill]; return n })
+  }
+  const num = (v, k, f, ph, w = 76) => <input disabled={!can || (skill && !custom)} type="number" min={0} value={v ?? ''} placeholder={ph} onChange={e => setLv(k, f, e.target.value)} style={{ ...A.in, width: w, minHeight: 36, padding: '4px 8px' }} aria-label={`Level ${k} ${f}`} />
+  return (
+    <div style={A.card}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <Switch disabled={!can} on={draft.on !== false} label="Automatic skill levels" onChange={v => { setDraft(d => ({ ...d, on: v })); setDirty(true) }} />
+          <div><h3 style={A.h3}>Automatic skill levels</h3><p style={A.sub}>Checked every night at 4:20 AM Eastern. Everyone starts at level 1; agents move up and down as they earn it.</p></div>
+        </div>
+        <select value={skill} onChange={e => setSkill(e.target.value)} style={A.in} aria-label="Rules for">
+          <option value="">Rules for every skill</option>{(ov.skills || []).map(k => <option key={k} value={k}>Rules for {title(k)}{draft.skills?.[k] ? ' (custom)' : ''}</option>)}
+        </select>
+      </div>
+      {skill && can && <div style={{ marginTop: 10 }}><Check on={custom} label={`${title(skill)} has its own rules`} onChange={makeCustom} /></div>}
+      <div style={{ overflowX: 'auto', marginTop: 10 }}>
+        <table style={{ borderCollapse: 'collapse', fontSize: 14, minWidth: 560 }}>
+          <thead><tr>{['Level', 'Hours worked', 'QA score in this skill', 'Scored calls in this skill'].map(h => <th key={h} style={A.th}>{h}</th>)}</tr></thead>
+          <tbody>
+            <tr><td style={A.td}><b>1</b> <span style={A.sub}>learning</span></td><td style={A.td} colSpan={3}><span style={A.sub}>Everyone, from day one</span></td></tr>
+            {LV.map(k => { const l = levels[k] || {}; return (
+              <tr key={k}><td style={A.td}><b>{k}</b> {k === 5 && <span style={A.sub}>expert</span>}</td>
+                <td style={A.td}>{num(l.hours, k, 'hours', '0')} <span style={A.sub}>+</span></td>
+                <td style={A.td}>{num(l.score, k, 'score', 'Any')} <span style={A.sub}>or higher</span></td>
+                <td style={A.td}>{l.score != null ? <>{num(l.calls, k, 'calls', '20')} <span style={A.sub}>at least</span></> : <span style={A.sub}>—</span>}</td></tr>
+            ) })}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+        <label style={{ ...A.lbl, gridAutoFlow: 'column', alignItems: 'center' }}>Count QA from the last
+          <select disabled={!can} value={draft.window_days || 30} onChange={e => { setDraft(d => ({ ...d, window_days: Number(e.target.value) })); setDirty(true) }} style={A.in}>{[14, 30, 60, 90].map(n => <option key={n} value={n}>{n} days</option>)}</select></label>
+        <label style={{ ...A.lbl, gridAutoFlow: 'column', alignItems: 'center' }}>Wait before lowering a level
+          <select disabled={!can} value={draft.wait_days ?? 14} onChange={e => { setDraft(d => ({ ...d, wait_days: Number(e.target.value) })); setDirty(true) }} style={A.in}>{[0, 7, 14, 21, 30].map(n => <option key={n} value={n}>{n ? `${n} days` : 'No wait'}</option>)}</select></label>
+        <span style={{ flex: 1 }} />
+        {can && <button style={A.pri} disabled={!dirty} onClick={async () => { if (await onSave(draft)) setDirty(false) }}>Save rules</button>}
+      </div>
+      <p style={{ ...A.sub, marginTop: 10 }}>Hours worked = time logged in on this account. The QA score only counts calls that came in for that skill, so an agent needs enough scored calls there before the score counts.</p>
+    </div>
+  )
+}
+
+export function SkillsPage({ args, can, onChanged }) {
+  const [ov, setOv] = useState(null)
   const [err, setErr] = useState('')
-  const [adding, setAdding] = useState('')
+  const [note, setNote] = useState('')
   const [newSkill, setNewSkill] = useState('')
-  const load = useCallback(async () => {
-    const res = await Promise.all(people.map(p => supabase.rpc('pc_agent_get', args({ p_profile: p.id }))))
-    const r = res.map((x, i) => ({ id: people[i].id, name: people[i].name, skills: new Map((x.data?.skills || []).map(s => [s.skill, s.level])) }))
-    setRows(r)
-    setAll([...new Set([...res.flatMap(x => x.data?.all_skills || []), ...r.flatMap(a => [...a.skills.keys()])])].sort())
-  }, [args, people])
+  const [extra, setExtra] = useState([])
+  const [busy, setBusy] = useState(false)
+  const flash = t => { setNote(t); setTimeout(() => setNote(''), 2600) }
+  const load = useCallback(async () => { const { data, error } = await supabase.rpc('pc_skill_overview', args({})); if (error) setErr(error.message); else setOv(data) }, [args])
   useEffect(() => { load() }, [load])
-  async function set(pid, sk, lvl) {
-    const { error } = await supabase.rpc('cx_skill_set', args({ p_profile: pid, p_skill: sk, p_level: lvl }))
-    if (error) setErr(error.message); else { load(); onChanged() }
+  async function call(fn, a, msg) {
+    setErr('')
+    const { data, error } = await supabase.rpc(fn, args(a))
+    if (error) { setErr(error.message); return false }
+    setOv(data); if (msg) flash(typeof msg === 'function' ? msg(data) : msg); onChanged && onChanged(); return true
   }
+  if (!ov) return <div style={A.card}>{err || 'Loading…'}</div>
+  const skills = [...new Set([...(ov.skills || []), ...extra])]
+  const agents = ov.agents || []
   async function delSkill(sk) {
-    const who = (rows || []).filter(a => a.skills.has(sk))
-    if (!window.confirm(`Remove “${title(sk)}” from ${who.length} agent${who.length === 1 ? '' : 's'}? Menu options that need it stay set; edit them in Routing.`)) return
-    for (const a of who) await supabase.rpc('cx_skill_set', args({ p_profile: a.id, p_skill: sk, p_level: 0 }))
-    load(); onChanged()
+    const who = agents.filter(a => a.cells?.[sk]?.level)
+    if (!window.confirm(`Remove “${title(sk)}” from ${who.length} agent${who.length === 1 ? '' : 's'}? If a menu option still needs it, the nightly run gives it back at level 1.`)) return
+    for (const a of who) await supabase.rpc('pc_skill_cell_set', args({ p_profile: a.id, p_skill: sk, p_level: 0, p_lock: true }))
+    load(); onChanged && onChanged()
   }
-  const skills = [...all, ...(adding && !all.includes(adding) ? [adding] : [])]
   return (
     <>
       <div style={A.hd}>
-        <div><h2 style={A.h2}>Skills</h2><p style={A.sub}>Calls that need a skill only ring agents who have it, highest level first. Set the skill a call needs on each menu option in Routing.</p></div>
-        {can && <div style={{ display: 'flex', gap: 8 }}>
+        <div><h2 style={A.h2}>Skills</h2><p style={A.sub}>Calls that need a skill ring agents who have it, highest level first. Set the skill each menu option needs in Routing.</p></div>
+        {can && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input value={newSkill} onChange={e => setNewSkill(e.target.value)} placeholder="New skill, e.g. Returns" style={A.in} aria-label="New skill" />
-          <button style={A.pri} disabled={!newSkill.trim()} onClick={() => { setAdding(newSkill.trim().toLowerCase()); setNewSkill('') }}>+ Add skill</button>
+          <button style={A.btn} disabled={!newSkill.trim()} onClick={() => { setExtra(x => [...x, newSkill.trim().toLowerCase()]); setNewSkill('') }}>+ Add skill</button>
+          <button style={A.pri} disabled={busy} onClick={async () => { setBusy(true); await call('pc_skill_auto_run_now', {}, d => (d.changed ? `${d.changed} level${d.changed === 1 ? '' : 's'} updated.` : 'Everyone is already at the right level.')); setBusy(false) }}>{busy ? 'Checking…' : 'Update levels now'}</button>
         </div>}
       </div>
-      {err && <div style={A.err}>{err}</div>}
+      {note && <div style={A.note}>{note}</div>}{err && <div style={A.err}>{err}</div>}
+
       <div style={A.card}>
-        {!rows ? 'Loading…' : people.length === 0 ? <Empty title="Add agents first" text="Skills belong to agents. Add agents on the Agents page." /> : skills.length === 0 ? <Empty title="No skills yet" text="Add a skill like “Returns” or “Spanish”, then pick a level for each agent." /> : (
+        {agents.length === 0 ? <Empty title="Add agents first" text="Skills belong to agents. Add agents on the Agents page." /> : skills.length === 0 ? <Empty title="No skills yet" text="Add a skill like “Returns” or “Spanish”, or require one on a menu option in Routing." /> : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-              <thead><tr><th style={A.th}>Agent</th>{skills.map(s => (
-                <th key={s} style={{ ...A.th, textAlign: 'center' }}>{title(s)}<div style={{ fontWeight: 600 }}>{rows.filter(a => a.skills.has(s)).length} agent{rows.filter(a => a.skills.has(s)).length === 1 ? '' : 's'}</div>
-                  {can && rows.some(a => a.skills.has(s)) && <button style={{ ...A.sm, ...A.danger, minHeight: 24, padding: '0 6px', fontSize: 11.5, marginTop: 4 }} onClick={() => delSkill(s)}>Remove</button>}</th>
+              <thead><tr><th style={A.th}>Agent</th><th style={A.th}>Hours</th>{skills.map(s => (
+                <th key={s} style={{ ...A.th, textAlign: 'center' }}>{title(s)}{ov.rules?.skills?.[s] && <div style={{ ...A.pill, ...A.chipOn, fontSize: 10.5, marginTop: 2 }}>own rules</div>}
+                  {can && agents.some(a => a.cells?.[s]?.level) && <div><button style={{ ...A.sm, ...A.danger, minHeight: 22, padding: '0 6px', fontSize: 11, marginTop: 4 }} onClick={() => delSkill(s)}>Remove</button></div>}</th>
               ))}</tr></thead>
-              <tbody>{rows.map(a => (
-                <tr key={a.id}><td style={A.td}><b>{a.name}</b></td>
-                  {skills.map(s => (
-                    <td key={s} style={{ ...A.td, textAlign: 'center' }}>
-                      <select disabled={!can} value={a.skills.get(s) || 0} onChange={e => set(a.id, s, Number(e.target.value))} aria-label={`${a.name} ${s}`}
-                        style={{ ...A.in, minHeight: 34, padding: '4px 6px', fontSize: 13.5, ...(a.skills.has(s) ? { borderColor: TEAL, color: TEAL, fontWeight: 700 } : {}) }}>
-                        <option value={0}>—</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>Level {n}</option>)}
-                      </select>
-                    </td>
-                  ))}
+              <tbody>{agents.map(a => (
+                <tr key={a.id}><td style={A.td}><b>{a.name}</b></td><td style={A.td}>{a.hours != null ? a.hours : <span style={A.sub}>—</span>}</td>
+                  {skills.map(s => {
+                    const c = a.cells?.[s] || {}
+                    return (
+                      <td key={s} style={{ ...A.td, textAlign: 'center', minWidth: 140 }}>
+                        <div style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                          <select disabled={!can} value={c.level || 0} onChange={e => call('pc_skill_cell_set', { p_profile: a.id, p_skill: s, p_level: Number(e.target.value), p_lock: true }, `${a.name}: ${title(s)} set and locked.`)} aria-label={`${a.name} ${s} level`}
+                            style={{ ...A.in, minHeight: 34, padding: '4px 6px', fontSize: 13.5, ...(c.level ? { borderColor: TEAL, color: TEAL, fontWeight: 700 } : {}) }}>
+                            <option value={0}>—</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>Level {n}</option>)}
+                          </select>
+                          <button disabled={!can} onClick={() => call('pc_skill_cell_set', { p_profile: a.id, p_skill: s, p_level: null, p_lock: !c.locked }, c.locked ? 'Unlocked. The nightly check can change it again.' : 'Locked. The nightly check won’t change it.')}
+                            title={c.locked ? 'Locked: set by hand. Click to let the nightly check manage it.' : 'Automatic. Click to lock this level.'} aria-label={c.locked ? 'Unlock' : 'Lock'}
+                            style={{ ...A.sm, minHeight: 30, padding: '0 7px', ...(c.locked ? { borderColor: TEAL, color: TEAL } : {}) }}>{c.locked ? '🔒' : 'Auto'}</button>
+                        </div>
+                        <div style={{ ...A.sub, fontSize: 11.5, marginTop: 3 }}>{c.calls ? `QA ${c.score} · ${c.calls} call${c.calls === 1 ? '' : 's'}` : 'No scored calls'}{c.below_since ? ` · lowering after ${new Date(new Date(c.below_since).getTime() + (ov.rules?.wait_days ?? 14) * 864e5).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</div>
+                      </td>
+                    )
+                  })}
                 </tr>
               ))}</tbody>
             </table>
           </div>
         )}
       </div>
-      <p style={A.sub}>Level 1 = learning, 5 = expert. “—” means they don’t get calls that need that skill.</p>
+
+      <RulesEditor key={JSON.stringify(ov.rules)} ov={{ ...ov, skills }} can={can} onSave={r => call('pc_skill_rules_set', { p_rules: r }, 'Rules saved. They apply at tonight’s check, or click Update levels now.')} />
+
+      <div style={A.card}>
+        <h3 style={A.h3}>Recent level changes</h3>
+        {(ov.log || []).length === 0 ? <p style={A.sub}>No changes yet.</p> : (
+          <div style={{ overflowX: 'auto', marginTop: 8 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead><tr>{['When', 'Agent', 'Skill', 'Change', 'Why'].map(h => <th key={h} style={A.th}>{h}</th>)}</tr></thead>
+              <tbody>{ov.log.map((l, i) => (
+                <tr key={i}><td style={A.td}>{fmtDate(l.at)}</td><td style={A.td}>{l.agent}</td><td style={A.td}>{title(l.skill)}</td>
+                  <td style={A.td}><b>{l.from ?? '—'} → {l.to ?? 'removed'}</b>{l.from != null && l.to != null && <span style={{ marginLeft: 6, color: l.to > l.from ? 'light-dark(#0F7B5C, #3DD6A3)' : 'light-dark(#B42318, #ff9b8f)' }}>{l.to > l.from ? '▲' : '▼'}</span>}</td>
+                  <td style={A.td}><span style={A.sub}>{l.reason}</span></td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </>
   )
 }

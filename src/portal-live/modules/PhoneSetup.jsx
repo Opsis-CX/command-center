@@ -1094,7 +1094,7 @@ export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, 
     ),
     agents: () => <AgentsPage d={d} args={args} can={can} clientId={clientId} onChanged={load} />,
     profiles: () => <AgentProfilesPage args={args} can={can} />,
-    skills: () => <SkillsPage d={d} args={args} can={can} onChanged={() => { load(); loadCx() }} />,
+    skills: () => <SkillsPage args={args} can={can} onChanged={() => { load(); loadCx() }} />,
     dispositions: () => <DispositionsPage args={args} can={can} />,
     reasons: () => <ReasonCodesPage args={args} can={can} />,
     directory: () => (
