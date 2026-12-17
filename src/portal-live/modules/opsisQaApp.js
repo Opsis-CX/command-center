@@ -3197,6 +3197,9 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   // ---------- Practice: AI practice customer (pilot) ----------
   var PR = { d: null, brand: '', live: null, result: null, busy: false, err: null, view: null, okChecked: false };
+  // 12/17 (Becky): new portals never see GarageCo's brands — their own brands, or their own name
+  function prBrands() { return CFG.modulesOn ? ((KNOWN.brands || []).length ? KNOWN.brands.slice() : [CLIENT]) : PR_BRANDS; }
+  function prDefault() { return CFG.modulesOn ? prBrands()[0] : 'Quality Overhead Door'; }
   var PR_BRANDS = ['Apple Door', 'Cedar Park Overhead Door', 'Cheney Door', 'Cunningham Door', 'Dan’s Doors', 'Genson Overhead Door', 'Omaha Door', 'PDQ', 'Quality Overhead Door', 'TVG'];
   function prCheckAccess() {
     if (PR.okChecked || OPSIS) return; PR.okChecked = true;
@@ -3212,7 +3215,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function vPractice(tok) {
     if (!PR.live) PR.result = null;
     setMain(crumb([['Practice']]) + '<div id="prwrap"><div class="oq-card">' + skel(30, 6) + '</div></div>');
-    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) { var lastB = null; try { lastB = localStorage.getItem('oqa_pr_brand'); } catch (x) { } PR.brand = r.lock || (lastB && PR_BRANDS.indexOf(lastB) >= 0 ? lastB : null) || ((r.redos || [])[0] || {}).source_brand || 'Quality Overhead Door'; } drawPractice(); })
+    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) { var lastB = null; try { lastB = localStorage.getItem('oqa_pr_brand'); } catch (x) { } PR.brand = r.lock || (lastB && prBrands().indexOf(lastB) >= 0 ? lastB : null) || ((r.redos || [])[0] || {}).source_brand || prDefault(); } drawPractice(); })
       .catch(function (e) { if (tok === T && $('prwrap')) $('prwrap').innerHTML = errBox(e); });
   }
   // Redo calls (Rob + Becky 11/30): its own page under Coaching Hub so Practice is just the practice scenarios.
@@ -3223,7 +3226,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function vRedo(tok) {
     if (!PR.live) PR.result = null;
     setMain((CFG.csrSelf ? crumb([['Redo calls']]) : crumb([['Coaching Hub', 'hub'], ['Redo calls']])) + '<div id="prwrap"><div class="oq-card">' + skel(30, 6) + '</div></div>');
-    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) PR.brand = r.lock || ((r.redos || [])[0] || {}).source_brand || 'Quality Overhead Door'; drawPractice(); })
+    prList().then(function (r) { if (tok !== T) return; PR.d = r; if (!PR.brand) PR.brand = r.lock || ((r.redos || [])[0] || {}).source_brand || prDefault(); drawPractice(); })
       .catch(function (e) { if (tok === T && $('prwrap')) $('prwrap').innerHTML = errBox(e); });
   }
   function prRedoSearchHtml() {
@@ -3244,7 +3247,7 @@ export function mountOpsisQA(ROOT, cfg) {
     }).catch(function (e) { if (PR.rq && PR.rq.q === q) { PR.rq = { q: q, err: e.message || 'Search failed.' }; if (S.view === 'redo') drawPractice(); } });
   }
   // go-live PRAC-06 (11/20): tries / best and the history follow the "Practice as" brand.
-  function prBrandNow() { return LOCK || PR.brand || 'Quality Overhead Door'; }
+  function prBrandNow() { return LOCK || PR.brand || prDefault(); }
   function prMine(sid) { var me = PR.d && PR.d.me, b = prBrandNow(); return ((PR.d && PR.d.sessions) || []).filter(function (s) { return s.scenario_id === sid && s.user_id === me && s.status === 'scored' && (!s.brand || s.brand === b); }); }
   // Redo (11/25): scenarios built from one real call live in d.redos; look them up together with the library.
   function prAllSc() { var d = PR.d || {}; return (d.scenarios || []).concat(d.redos || []); }
@@ -3282,7 +3285,7 @@ export function mountOpsisQA(ROOT, cfg) {
     var showWho = hist.some(function (x) { return x.user_id !== d.me; });
     var htbl = '<div class="oq-card"><h2 class="ttl">' + (ONREDO ? 'Redo history' : 'Practice history') + '</h2><p class="sub">' + esc(d.teamLabel || (showWho ? 'Everyone in the pilot' : 'Your practice calls')) + ' · click one to see the debrief.</p>' + (hist.length ? '<div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="font-size:13px"><thead><tr><th>When</th>' + (showWho ? '<th>Who</th>' : '') + '<th>Scenario</th>' + (LOCK ? '' : '<th>Brand</th>') + '<th style="text-align:right">Length</th><th style="text-align:right">Booked</th><th style="text-align:right" title="How many checklist steps the live assist had to nudge during the call">Nudges</th><th style="text-align:right">Score</th></tr></thead><tbody>' +
       hist.map(function (x) { return '<tr style="cursor:pointer" data-act="prview" data-id="' + esc(x.id) + '"><td>' + fdate(String(x.started_at).slice(0, 10)) + '</td>' + (showWho ? '<td>' + esc(x.user_name || '') + '</td>' : '') + '<td>' + esc(names[x.scenario_id] || '') + '</td>' + (LOCK ? '' : '<td class="mut">' + esc(short(x.brand || '')) + '</td>') + '<td class="num" style="text-align:right">' + (x.duration_secs ? fsecs(x.duration_secs) : '—') + '</td><td style="text-align:right">' + (x.status === 'failed' ? '<span class="mut">too short</span>' : x.booked ? 'Yes' : 'No') + '</td><td class="num" style="text-align:right">' + (x.assist_nudges == null ? '<span class="mut">—</span>' : x.assist_nudges) + '</td><td style="text-align:right">' + prScoreChip(x.score_pct) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="mut" style="margin-top:8px">No practice calls yet.</p>') + '</div>';
-    var pick = LOCK || CFG.csrSelf ? '' : '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px" class="mut" title="The brand the AI caller asks for on the practice scenarios below. Redo calls always use the real call’s brand.">Practice scenarios as<select id="prbrand" class="oq-field" style="min-width:210px">' + PR_BRANDS.map(function (b) { return '<option' + (PR.brand === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>';
+    var pick = LOCK || CFG.csrSelf || (CFG.modulesOn && prBrands().length < 2) ? '' : '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px" class="mut" title="The brand the AI caller asks for on the practice scenarios below. Redo calls always use the real call’s brand.">Practice scenarios as<select id="prbrand" class="oq-field" style="min-width:210px">' + prBrands().map(function (b) { return '<option' + (PR.brand === b ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>';
     var libHead = pick ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px"><h2 class="ttl" style="margin:0">Practice scenarios</h2>' + pick + '</div>' : '';
     if (ONREDO) {
       w.innerHTML = (PR.err ? '<div class="banner" style="background:#FDECEC;border-color:#F3C7C7;color:#A61B1B">' + esc(PR.err) + '</div>' : '') + prRedoSearchHtml() + (prRedoHtml(d) || '<div class="oq-card"><h2 class="ttl" style="margin:0">Redo calls</h2><p class="sub" style="margin:4px 0 0">' + (CFG.csrSelf ? 'None yet. Your coach picks these from your real calls.' : 'None yet. Any real call scored under 80% can be redone: find it by phone number above, or press <b>↻ Redo</b> on the call.') + '</p></div>') + htbl;
@@ -3487,7 +3490,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function prStart(id) {
     var sc = prAllSc().filter(function (s) { return s.id === id; })[0]; if (!sc || PR.busy) return;
     PR.busy = true; PR.err = null; PR.result = null;
-    var brand = (sc.source_brand) || LOCK || PR.brand || 'Quality Overhead Door';
+    var brand = (sc.source_brand) || LOCK || PR.brand || prDefault();
     var L = PR.live = { sc: sc, brand: brand, lines: [], state: 'ringing', mode: 'listening', secs: 0, conv: null, sid: null, ready: false, assist: { items: null, checks: 0, nudged: {}, busy: false, again: false } };
     drawPractice(); prRing(true, prIsSales(sc));
     L.prep = Promise.resolve().then(function () { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser can\u2019t use the microphone here. Try Chrome or Edge.'); return navigator.mediaDevices.getUserMedia({ audio: true }); }).then(function (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); return Promise.all([prIsSales(sc) ? salesApi({ op: 'start', scenario_id: id, brand: brand }) : CFG.csrSelf ? redoApi({ op: 'start_any', scenario_id: id, brand: brand }) : sc.source_review_id ? redoApi({ op: 'start', scenario_id: id }) : api({ action: 'practice', op: 'start', scenario_id: id, brand: brand }), prSdk()]); })
@@ -4226,7 +4229,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   function rcStart() {
     if (RC.live) return; RC.err = null; RC.res = null;
-    var brand = (LOCK || RC.brand || 'Quality Overhead Door').replace(/\u2019/g, "'"), loc = RC.loc || '';
+    var brand = (LOCK || RC.brand || prDefault()).replace(/\u2019/g, "'"), loc = RC.loc || '';
     var L = RC.live = { brand: brand + (loc && loc !== 'Main' ? ' · ' + loc : ''), lines: [], state: 'connecting', mode: 'listening', secs: 0 }; drawRecep();
     var fail = function (e) { if (L.timer) clearInterval(L.timer); if (RC.live !== L) return; RC.live = null; RC.err = (e && e.message) || String(e); drawRecep(); };
     Promise.resolve().then(function () { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser can’t use the microphone here. Try Chrome or Edge.'); return navigator.mediaDevices.getUserMedia({ audio: true }); })
@@ -6807,6 +6810,8 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   function suggestList() { var b = askBrand(); return b ? ['Who is the top performer at ' + b + '?', 'Why is ' + b + '’s score trending down?', 'Which CSRs never ask for the card?', 'What are customers objecting to most?', 'Which calls should we coach on this week?', 'Show me a great call I can use for training'] : SUGGEST; }
   var SUGGEST = ['Who is the top performer at Cedar Park?', 'Why is Cheney’s score trending down?', 'Which CSRs never ask for the card?', 'What are customers objecting to most?', 'How many callbacks did Cheney call back last week?', 'How many online bookings this month aren’t in Acumatica?', 'Show me a great call I can use for training'];
+  // 12/17 (Becky): new portals get questions about their own account, not GarageCo's
+  if (CFG.modulesOn) SUGGEST = ['Who are my top agents this week?', 'How many calls did we miss today?', 'What are customers calling about most?', 'Which agents need coaching on empathy?', 'Show me a great call I can use for training'];
   function askPanel() {
     var A = S.ask, h = '<div class="overlay" data-close="1"><div class="drawer" role="dialog" aria-modal="true" aria-label="Ask Turri" style="background:#fff"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div style="display:flex;gap:10px;align-items:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F7D5B" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg><div><b style="font-size:16px">🪼 Ask Turri</b><div class="mut" style="font-size:12px">' + (S.brands.length ? S.brands.map(short).join(', ') : 'All brands') + ' · ' + fdate(S.start) + ' – ' + fdate(S.end) + '</div></div></div><button class="sel" data-close="1" aria-label="Close" style="width:44px;justify-content:center">✕</button></div><div id="convo" style="display:flex;flex-direction:column;gap:12px;flex:1">';
     if (!A.msgs.length) h += '<p class="mut" style="font-size:13px">Ask Turri anything in your portal: calls and CSRs, phone stats, callbacks, Broccoli and online bookings, Acumatica, revenue, card capture, lead time and the sales funnel.</p><div style="display:flex;flex-direction:column;gap:6px">' + suggestList().map(function (q) { return '<button class="chip" data-ask="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
