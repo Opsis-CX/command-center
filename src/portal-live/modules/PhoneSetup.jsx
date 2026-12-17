@@ -100,7 +100,8 @@ export default function PhoneSetup({ clientId = null }) {
       {tab === 'people' ? <ExtensionsAdmin args={args} can={can} /> : tab === 'access' ? <CsrAccess d={d} args={args} /> : tab === 'cx' ? <CxEngineSetup args={args} people={d.people || []} can={can} /> : tab === 'central' ? <CentralTeam args={args} onChange={load} /> : tab === 'blend' ? <Blending d={d} args={args} /> : tab === 'in' ? (
         <>
           {/* Storm / emergency closure — moved here from the Wallboard (Becky 11/20: the wallboard is informational only) */}
-          <StormSwitch clientId={clientId} />
+          {/* Becky 12/16: for new (brandless) portals it's a small pill that opens the closure box only when an admin needs it */}
+          {(d.brands || []).length ? <StormSwitch clientId={clientId} /> : <StormPill clientId={clientId} />}
           {can && <div><button style={S.primary} onClick={() => setEdit({ kind: 'line', row: null })}>+ New inbound line</button></div>}
           {d.lines.length === 0 && <div style={S.card}><p style={S.mut}>No inbound lines yet.</p></div>}
           <div style={S.grid}>
@@ -241,15 +242,16 @@ function Hours({ value, onChange, disabled }) {
 // Anyone already picked stays visible so they can be unchecked.
 // Centralized CSRs approved for this brand (Central team tab) show too, tagged "Central".
 // Admins can flip "Show everyone" to pick from every CSR.
-function People({ people, selected, onChange, disabled, filter, brand, location, allowAll }) {
+// Becky 12/16: a client with no brands (brandless) never sees brand wording: everyone shows, and CSRs are "Agents".
+function People({ people, selected, onChange, disabled, filter, brand, location, allowAll, brandless }) {
   const [all, setAll] = useState(false)
   const loc = String(location || '').trim().toLowerCase()
   const central = p => !!brand && p.brand !== brand && (p.approved || []).includes(brand)
-  const list = people.filter(p => selected.includes(p.id) || all || (
+  const list = people.filter(p => selected.includes(p.id) || all || (brandless && (!filter || filter(p))) || (
     (!filter || filter(p)) && (
       central(p) ||
       ((brand ? p.brand === brand : false) && (!loc || !p.location || String(p.location).toLowerCase() === loc)))))
-  const groups = [['CSR', 'CSRs'], ['GM', 'GMs'], ['RM', 'RMs'], ['ADMIN', 'Admins'], ['MANAGER', 'Managers']]
+  const groups = [['CSR', brandless ? 'Agents' : 'CSRs'], ['GM', 'GMs'], ['RM', 'RMs'], ['ADMIN', 'Admins'], ['MANAGER', 'Managers']]
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       {groups.map(([r, label]) => {
@@ -272,9 +274,21 @@ function People({ people, selected, onChange, disabled, filter, brand, location,
           </div>
         )
       })}
-      {list.length === 0 && <span style={S.mut}>{brand ? `No ${brand}${loc ? ' ' + location : ''} people yet.` : 'Pick a brand first.'}</span>}
-      {allowAll && !disabled && <label style={{ fontSize: 12.5, color: 'light-dark(#5F6763, #b3c1c7)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+      {list.length === 0 && <span style={S.mut}>{brandless ? 'No agents yet. Add them under People & extensions.' : brand ? `No ${brand}${loc ? ' ' + location : ''} people yet.` : 'Pick a brand first.'}</span>}
+      {allowAll && !disabled && !brandless && <label style={{ fontSize: 12.5, color: 'light-dark(#5F6763, #b3c1c7)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
         <input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Show every CSR (all brands)</label>}
+    </div>
+  )
+}
+function StormPill({ clientId }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        style={{ border: '1px solid light-dark(#E1DCD2, #2a3439)', background: open ? 'light-dark(#FEF2F2, #2a1515)' : 'light-dark(#fff, #161d21)', color: 'light-dark(#991b1b, #f19a9a)', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 32 }}>
+        {open ? 'Hide emergency closure' : 'Emergency closure…'}
+      </button>
+      {open && <div style={{ marginTop: 10 }}><StormSwitch clientId={clientId} /></div>}
     </div>
   )
 }
@@ -314,9 +328,9 @@ function LineForm({ d, row, can, saving, msg, args, onData, onCancel, onSave }) 
     .filter(c => !c.is_manual && (!f.brand || c.brand === f.brand) && (!f.location || !c.location || String(c.location).toLowerCase() === String(f.location).toLowerCase()))
     .sort((a, b) => ((a.kind === 'missed') ? 0 : 1) - ((b.kind === 'missed') ? 0 : 1) || a.name.localeCompare(b.name))
   async function createMissed() {
-    if (!f.brand) { setMcMsg('Pick a brand first.'); return }
+    if (!f.brand && (d.brands || []).length) { setMcMsg('Pick a brand first.'); return }
     setMcBusy(true); setMcMsg('')
-    const name = `${f.brand}${f.location ? ' ' + f.location : ''} — Missed calls`
+    const name = [f.brand, f.location].filter(Boolean).join(' ') ? `${[f.brand, f.location].filter(Boolean).join(' ')} — Missed calls` : `${f.name || 'Main line'} — Missed calls`
     const agents = [...new Set((f.members || []).map(m => m.profile_id))]
     const { data, error } = await supabase.rpc('pc_campaign_save', args({ p: {
       name, brand: f.brand, location: f.location || null, status: 'active', kind: 'missed', timezone: f.timezone || 'America/Chicago',
@@ -334,8 +348,8 @@ function LineForm({ d, row, can, saving, msg, args, onData, onCancel, onSave }) 
       <Section title="Basics">
         <div style={S.form}>
           <Field label="Line name"><input disabled={dis} value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Cheney Door — Salina main line" style={S.input} /></Field>
-          <Field label="Brand">{d.scope.brand ? <input disabled value={d.scope.brand} style={S.input} /> :
-            <select disabled={dis} value={f.brand || ''} onChange={e => set('brand', e.target.value)} style={S.input}><option value="">Pick a brand</option>{d.brands.map(b => <option key={b}>{b}</option>)}</select>}</Field>
+          {(d.brands || []).length > 0 && <Field label="Brand">{d.scope.brand ? <input disabled value={d.scope.brand} style={S.input} /> :
+            <select disabled={dis} value={f.brand || ''} onChange={e => set('brand', e.target.value)} style={S.input}><option value="">Pick a brand</option>{d.brands.map(b => <option key={b}>{b}</option>)}</select>}</Field>}
           <Field label="Location"><input disabled={dis || !!d.scope.location} value={f.location || ''} onChange={e => set('location', e.target.value)} placeholder="e.g. Salina" style={S.input} /></Field>
           <Field label="Number customers call" hint={f.number ? `Connected: ${fmtPhone(f.number)}` : 'Opsis connects the line to this number.'}>
             <input disabled={dis} value={f.published_number || ''} onChange={e => set('published_number', e.target.value)} placeholder="(785) 555-0100" style={S.input} /></Field>
@@ -368,7 +382,7 @@ function LineForm({ d, row, can, saving, msg, args, onData, onCancel, onSave }) 
         {queues.map(q => (
           <div key={q} style={{ marginBottom: 12 }}>
             {queues.length > 1 && <div style={{ fontWeight: 700, marginBottom: 6 }}>{q === 'main' ? 'Everyone else / no option picked' : (f.menu.find(m => m.queue === q)?.label || q)}</div>}
-            <People people={d.people} allowAll={!d.scope.brand} brand={d.scope.brand || f.brand} location={d.scope.location || f.location} selected={membersOf(q)} onChange={ids => setMembers(q, ids)} disabled={dis} />
+            <People people={d.people} brandless={!(d.brands || []).length} allowAll={!d.scope.brand} brand={d.scope.brand || f.brand} location={d.scope.location || f.location} selected={membersOf(q)} onChange={ids => setMembers(q, ids)} disabled={dis} />
           </div>
         ))}
       </Section>
@@ -436,8 +450,8 @@ function CampForm({ d, row, can, saving, msg, args, reload, onCancel, onSave }) 
       <Section title="Basics">
         <div style={S.form}>
           <Field label="Campaign name"><input disabled={dis} value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Missed calls — Cheney Salina" style={S.input} /></Field>
-          <Field label="Brand">{d.scope.brand ? <input disabled value={d.scope.brand} style={S.input} /> :
-            <select disabled={dis} value={f.brand || ''} onChange={e => set('brand', e.target.value)} style={S.input}><option value="">Pick a brand</option>{d.brands.map(b => <option key={b}>{b}</option>)}</select>}</Field>
+          {(d.brands || []).length > 0 && <Field label="Brand">{d.scope.brand ? <input disabled value={d.scope.brand} style={S.input} /> :
+            <select disabled={dis} value={f.brand || ''} onChange={e => set('brand', e.target.value)} style={S.input}><option value="">Pick a brand</option>{d.brands.map(b => <option key={b}>{b}</option>)}</select>}</Field>}
           <Field label="Location (optional)"><input disabled={dis || !!d.scope.location} value={f.location || ''} onChange={e => set('location', e.target.value)} style={S.input} /></Field>
           <Field label="Type" hint="Sets where it falls in the calling order (Blending)."><select disabled={dis} value={f.kind || 'other'} onChange={e => set('kind', e.target.value)} style={S.input}>
             {KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
@@ -501,7 +515,7 @@ function CampForm({ d, row, can, saving, msg, args, reload, onCancel, onSave }) 
           <option value="">No script</option>{d.scripts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </Section>
-      <Section title="CSRs on this campaign"><People people={d.people} allowAll={!d.scope.brand} brand={d.scope.brand || f.brand} location={d.scope.location || f.location} selected={f.agents || []} onChange={v => set('agents', v)} disabled={dis} /></Section>
+      <Section title="CSRs on this campaign"><People people={d.people} brandless={!(d.brands || []).length} allowAll={!d.scope.brand} brand={d.scope.brand || f.brand} location={d.scope.location || f.location} selected={f.agents || []} onChange={v => set('agents', v)} disabled={dis} /></Section>
       <Section title="Dispositions" hint="What CSRs pick at the end of each call. Add, remove, rename or reorder them. The group decides Rob's intent and booking rates.">
         <DispoEditor salesLabel={d.sales_label} value={f.dispositions || d.dispositions} standard={d.dispositions} disabled={dis} onChange={v => set('dispositions', v)} />
       </Section>
