@@ -23,6 +23,11 @@ export function setWorkspace() {
   try { localStorage.removeItem(KEY) } catch { /* private window */ }
   window.dispatchEvent(new CustomEvent(EVT, { detail: '' }))
 }
+// A new client portal (Clients → Add client) shows in the Workspace menu right away, no page refresh.
+export function refreshWorkspaces() {
+  _list = null; _loading = null
+  return loadWorkspaces().then(l => { window.dispatchEvent(new CustomEvent('cc-ws-list')); return l })
+}
 export function loadWorkspaces() {
   if (_list) return Promise.resolve(_list)
   if (!_loading) {
@@ -47,8 +52,9 @@ export function useWorkspace(opts) {
     let on = true
     loadWorkspaces().then(l => { if (on) setList(l) })
     const h = (e) => { if (!local) setId(e.detail || '') }
-    window.addEventListener(EVT, h)
-    return () => { on = false; window.removeEventListener(EVT, h) }
+    const r = () => setList(_list)
+    window.addEventListener(EVT, h); window.addEventListener('cc-ws-list', r)
+    return () => { on = false; window.removeEventListener(EVT, h); window.removeEventListener('cc-ws-list', r) }
   }, [local])
   const current = (list || []).find(p => p.client_id === id) || null
   const cid = current ? id : ''

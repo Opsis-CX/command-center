@@ -246,6 +246,17 @@ export function mountOpsisQA(ROOT, cfg) {
   var MGR_OK = MGR_NAV.concat(['brand', 'csr', 'calls', 'hubqs', 'repeat', 'kpi']).concat(TILE_VIEWS);
   function mgrNav() { if (!MGR) return; NAV = [['', [].concat.apply([], NAV.map(function (sec) { return sec[1]; })).filter(function (n) { return MGR_NAV.indexOf(n[0]) >= 0; })]]; }
   mgrNav();
+  // Portal modules (Becky 12/16): a client set up as a bare skeleton (clients.tools_default_off) gets only the pages
+  // turned on in its "Pick portal modules" list. CFG.modulesOn = those page keys; no list = the menu as before.
+  var MOD_CAT = [['', [['overview', 'Overview'], ['insights', 'Insights'], ['reviews', 'Business reviews'], ['trends', 'Call trends'], ['phone', 'Phone stats'], ['brands', W_BRANDS], ['csrs', W_CSRS], ['calls', 'Call reviews'], ['callbacks', 'Callbacks'], ['calib', 'Calibration'], ['coach', 'Coach view'], ['hub', 'Coaching Hub'], ['practice', 'Practice'], ['receptionist', 'AI CSR'], ['reporting', 'Reporting'], ['myphone', 'Phone'], ['supervisor', 'Supervisor'], ['wallboard', 'Wallboard'], ['screenrec', 'Screen recordings'], ['aistl', 'AI Speed to Lead'], ['field', 'Dispatch Hub'], ['wfm', 'Workforce'], ['intraday', 'Intraday'], ['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue'], ['leadtime', 'Booking lead time']]],
+    ['YOUR SETUP', [['qasettings', 'QA settings'], ['kb', 'Knowledge base'], ['connect', 'Connect your calls'], ['callflow', 'Call flow'], ['phonesetup', 'Phone setup'], ['team', 'Team & access'], ['brandset', 'Portal settings']]]];
+  function modOn() { return CFG.modulesOn ? CFG.modulesOn.concat(IS_ADMIN || CFG.staff ? ['team', 'brandset'] : []) : null; }
+  function modNav() {
+    var on = modOn(); if (!on || CFG.csrSelf) return;
+    NAV = MOD_CAT.map(function (sec) { return [sec[0], sec[1].filter(function (n) { return on.indexOf(n[0]) >= 0; })]; }).filter(function (sec) { return sec[1].length; });
+    if (!NAV.length || NAV[0][0]) NAV.unshift(['', []]);
+  }
+  modNav();
   function renderWho() {
     var w = $('oqwho'); if (!w) return;
     w.innerHTML = '<b>' + esc(CFG.userName || '') + '</b><span>' + esc(MGR ? (CFG.portalRole === 'rm' ? 'Regional manager' : 'General manager') : COACH_ROLE ? 'Coach' : ROLE === 'manager' ? 'Brand manager' : (RNAME[ROLE] || '')) + (LOCK ? ' · ' + esc(short(LOCK)) : '') + '</span>' +
@@ -3183,7 +3194,7 @@ export function mountOpsisQA(ROOT, cfg) {
     if (CFG.csrSelf) { redoApi({ op: 'access' }).then(function (r) { if (!r || !r.allowed) return; PR.allowed = true; var hubSec = NAV.filter(function (x) { return x[0] === 'Coaching Hub'; })[0]; if (!NAV.some(function (x) { return x[0] === 'Practice'; })) { if (hubSec) hubSec[1].push(['redo', 'Redo calls']); NAV.push(['Practice', hubSec ? [['practice', 'Practice calls']] : [['practice', 'Practice calls'], ['redo', 'Redo calls']]]); } renderNav(); if (S.view === 'csrnone') go('practice'); else if (S.view === 'hub' && typeof paintRedoNudge === 'function') paintRedoNudge(); }).catch(function () { }); return; }
     api({ action: 'practice', op: 'access' }).then(function (r) {
       if (!r || !r.allowed) return; PR.allowed = true;
-      var sec = NAV[0][1]; if (!sec.some(function (n) { return n[0] === 'practice'; })) { var keys = function () { return sec.map(function (n) { return n[0]; }); }; var i = keys().indexOf('hub'); sec.splice(i >= 0 ? i + 1 : sec.length, 0, ['practice', 'Practice']); var j = keys().indexOf('reporting'); sec.splice(j >= 0 ? j + 1 : sec.length, 0, ['receptionist', 'AI CSR']); mgrNav(); }
+      var sec = NAV[0][1]; if (!sec.some(function (n) { return n[0] === 'practice'; })) { var keys = function () { return sec.map(function (n) { return n[0]; }); }; var i = keys().indexOf('hub'); sec.splice(i >= 0 ? i + 1 : sec.length, 0, ['practice', 'Practice']); var j = keys().indexOf('reporting'); sec.splice(j >= 0 ? j + 1 : sec.length, 0, ['receptionist', 'AI CSR']); mgrNav(); modNav(); }
       renderNav();
     }).catch(function () { });
   }
@@ -7219,7 +7230,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
   function render() {
     // Coaching clips + My coaching removed from the portal (Becky 11/23: unused; coaching notes, Coaching Hub and Call reviews cover it).
-    if (S.view === 'coachclips') S.view = 'overview'; if (S.view === 'mycoach') S.view = 'hub';
+    if (S.view === 'coachclips') S.view = 'overview'; if (modOn() && !CFG.csrSelf && S.view === 'overview' && modOn().indexOf('overview') < 0) { var fm = [].concat.apply([], NAV.map(function (x) { return x[1]; }))[0]; S.view = fm ? fm[0] : 'brandset'; } if (S.view === 'mycoach') S.view = 'hub';
     prCheckAccess();
     if (S.view !== 'practice' && S.view !== 'redo' && PR.live && PR.live.state === 'ringing') prCancel();
     if (CFG.csrSelf) {

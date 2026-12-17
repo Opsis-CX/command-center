@@ -81,6 +81,8 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   const [accounts, setAccounts] = useState(null)
   // { needs_setup, can_edit, company } from RPC qa_setup_status; null while checking
   const [setup, setSetup] = useState(null)
+  // Portal modules (Becky 12/16): undefined while loading; null = no module list (menu as before); else page keys
+  const [mods, setMods] = useState(undefined)
   useEffect(() => { let on = true; loadAccounts().then(a => { if (on) setAccounts(a) }); return () => { on = false } }, [])
   useEffect(() => {
     let active = true
@@ -120,6 +122,18 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     if (!cid) { setSetup({ needs_setup: false }); return }
     supabase.rpc('qa_setup_status', { p_client: cid })
       .then(({ data, error }) => { if (active) setSetup(error ? { needs_setup: false } : (data || { needs_setup: false })) })
+    return () => { active = false }
+  }, [me, clientId, csrSelf])
+  useEffect(() => {
+    let active = true
+    if (!me) return
+    const cid = clientId || me.client
+    if (!cid || csrSelf) { setMods(null); return }
+    supabase.rpc('workspace_tabs_get', { p_ws: cid }).then(({ data, error }) => {
+      if (!active) return
+      if (error || !data?.default_off) return setMods(null)
+      setMods((data.on || []).filter(p => p.startsWith('/w/')).map(p => p.slice(3)))
+    })
     return () => { active = false }
   }, [me, clientId, csrSelf])
   // Becky 12/16: Opsis staff previewing a client (Portals menu) aren't pushed into call-scoring setup;
@@ -162,8 +176,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   }, [sup, csrSelf, csrPhone, setup === null, needsSetup]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup) return
+    if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup || mods === undefined) return
     const destroy = mountOpsisQA(ref.current, {
+      modulesOn: mods || undefined,
       supervisor: !!sup,
       portalRole: prole,
       portalLocation: ploc,
@@ -503,7 +518,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       },
     })
     return destroy
-  }, [me, sup, accounts, setup]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [me, sup, accounts, setup, mods]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) {
     return (

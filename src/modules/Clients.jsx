@@ -7,6 +7,8 @@ import { useTerms, loadTerms } from '../lib/terms'
 import { ClientPage } from './FinanceClients'
 import { ColorField, LogoField, BrandPreview, uploadBrandImage, PRESETS, SIDEBAR_PRESETS, BRAND_CSS } from './Branding'
 import { useBranding } from '../lib/branding'
+import PortalModulesPicker from '../components/PortalModulesPicker'
+import { refreshWorkspaces } from '../lib/workspace'
 
 // ============================================================
 // CLIENTS (revamped 2026-10-30) — where the company structure lives:
@@ -111,6 +113,7 @@ export default function Clients() {
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(null)          // { name, invoicing, tasks }
+  const [modsFor, setModsFor] = useState(null)        // { client, isNew } — Pick portal modules (Becky 12/16)
   const [newProject, setNewProject] = useState('')
   const [renaming, setRenaming] = useState(null)      // { kind, id, name }
   const [sure, setSure] = useState(null)
@@ -204,8 +207,14 @@ export default function Clients() {
     if (error) { setBusy(false); return setMsg({ kind: 'err', text: friendly(error) }) }
     if (finMgr && !adding.invoicing) await supabase.rpc('finance_client_set_flags', { p_client: data.id, p_in_invoicing: false, p_show_in_tasks: null })
     if (finMgr) setInvoicing(prev => ({ ...prev, [data.id]: adding.invoicing }))
+    // Becky 12/16: every new client is a portal right away (portal name = client name, new portal look),
+    // starting as a bare skeleton; the first thing that opens is the list of portal modules to turn on.
+    const { data: pc } = await supabase.from('clients').update({ portal_name: name, portal_v2: true }).eq('id', data.id).select().maybeSingle()
+    refreshWorkspaces().catch(() => {})
     setBusy(false); setAdding(null); await load(); setSel(data.id)
-    setMsg({ kind: 'ok', text: `Added “${name}” — now add its ${T.projects.toLowerCase()}.` })
+    setMsg({ kind: 'ok', text: `Added “${name}”.` })
+    if (pc?.portal_name) setModsFor({ client: pc, isNew: true })
+    else setMsg({ kind: 'err', text: `Added “${name}”, but couldn't turn its portal on. Type a Portal name on its Branding tab.` })
   }
   async function setFlag(c, patch) {
     setMsg(null)
@@ -314,6 +323,7 @@ export default function Clients() {
 
   return (
     <div>
+      {modsFor && <PortalModulesPicker client={modsFor.client} isNew={modsFor.isNew} onClose={() => { setModsFor(null); refreshWorkspaces().catch(() => {}) }} />}
       <style>{CSS}</style>
       <div style={{ marginBottom: 16 }}>
         <h1 className="page-title">{T.clients}</h1>
@@ -451,6 +461,7 @@ export default function Clients() {
                       : `${theirProjects.length} ${theirProjects.length === 1 ? T.project.toLowerCase() : T.projects.toLowerCase()} · ${taskCounts[sel] || 0} task${(taskCounts[sel] || 0) === 1 ? '' : 's'} · ${scheduleCounts[sel] || 0} schedule${(scheduleCounts[sel] || 0) === 1 ? '' : 's'}`}
                   </div>
                 </div>
+                {sel !== INTERNAL && canEdit && selClient?.portal_name && selClient?.tools_default_off && <button className="btn btn-ghost" onClick={() => setModsFor({ client: selClient, isNew: false })}>🧩 Portal modules</button>}
                 {sel !== INTERNAL && canEdit && <button className="btn btn-ghost" onClick={() => setRenaming({ kind: 'client', id: sel, name: selClient?.name || '' })}>✎ Rename</button>}
                 {sel !== INTERNAL && canArchive && (
                   <button className="btn btn-ghost" style={{ color: '#B91C1C' }} disabled={busy}
