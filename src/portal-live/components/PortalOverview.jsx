@@ -92,7 +92,7 @@ function Info({ text }) {
   const [open, setOpen] = useState(false)
   return (
     <span style={{ position: 'relative', display: 'inline-flex' }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button type="button" aria-label="What this means" onClick={() => setOpen(o => !o)} onBlur={() => setOpen(false)}
+      <button type="button" aria-label="What this means" onClick={e => { e.stopPropagation(); setOpen(o => !o) }} onBlur={() => setOpen(false)}
         style={{ border: 0, background: 'none', color: MUTED, cursor: 'help', padding: '0 2px', fontSize: 13, lineHeight: 1, fontFamily: 'inherit' }}>ⓘ</button>
       {open && <span role="tooltip" style={{ position: 'absolute', top: 'calc(100% + 6px)', left: -8, zIndex: 30, width: 250, background: 'light-dark(#0B1A20, #E6F1F5)', color: 'light-dark(#fff, #0B1A20)', fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, padding: '8px 10px', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,.18)', whiteSpace: 'normal', textAlign: 'left' }}>{text}</span>}
     </span>
@@ -109,10 +109,28 @@ function Delta({ k, cur, prev }) {
   return <span style={{ color: better == null ? MUTED : better ? GREEN : RED, fontSize: 12.5, fontWeight: 700 }}>{d > 0 ? '▲' : '▼'} {shown} <span style={{ color: MUTED, fontWeight: 500 }}>vs before</span></span>
 }
 
-function Kpi({ k, d }) {
+// what clicking a tile opens (the calls behind the number)
+const DRILL = {
+  offered: [{ kind: 'inbound' }, 'All inbound calls'], handled: [{ kind: 'answered' }, 'Handled calls'],
+  service_level: [{ kind: 'missed_sl' }, 'Calls that missed the service level', 'wait'], asa: [{ kind: 'answered' }, 'Handled calls, longest wait first', 'wait'],
+  longest_wait: [{ kind: 'inbound' }, 'Calls, longest wait first', 'wait'], abandon_rate: [{ kind: 'abandoned' }, 'Abandoned calls'], callbacks: [{ kind: 'callback' }, 'Callbacks requested'],
+  aht: [{ kind: 'answered' }, 'Handled calls, longest handle time first', 'aht'], talk: [{ kind: 'answered' }, 'Handled calls, longest talk first', 'talk'],
+  hold: [{ kind: 'hold' }, 'Calls with a hold, longest first', 'hold'], hold_pct: [{ kind: 'hold' }, 'Calls with a hold', 'hold'], acw: [{ kind: 'answered' }, 'Handled calls, longest after-call work first', 'acw'],
+  transfer_rate: [{ kind: 'transfer' }, 'Transferred calls'], fcr: [{ kind: 'not_resolved' }, 'Calls not resolved on the first contact'],
+  csat: [{ kind: 'survey' }, 'Surveyed calls, lowest score first', 'csat', true], csat_top: [{ kind: 'survey' }, 'Surveyed calls', 'csat'],
+  qa: [{ kind: 'scored' }, 'Scored calls, lowest QA first', 'qa', true], qa_pass: [{ kind: 'below_pass' }, 'Calls below the passing score', 'qa', true],
+  sentiment: [{ kind: 'scored' }, 'Scored calls, most upset first', 'senti', true], sent_pos: [{ kind: 'scored', senti: 'pos' }, 'Calls that ended happy'],
+  escalations: [{ outcome: 'Escalated' }, 'Escalated calls'], opps: [{ kind: 'scored' }, 'Scored calls'], booked: [{ kind: 'scored' }, 'Scored calls'], booking_rate: [{ kind: 'scored' }, 'Scored calls'],
+  outbound: [{ kind: 'outbound' }, 'Outbound calls'], outbound_connected: [{ kind: 'outbound' }, 'Outbound calls'],
+}
+
+function Kpi({ k, d, onDrill }) {
   const m = KPIS[k]
+  const dr = DRILL[k]
   return (
-    <div style={{ ...S.card, padding: '14px 16px' }}>
+    <div role="button" tabIndex={0} title="See the calls behind this number" onClick={() => dr && onDrill({ f: dr[0], title: dr[1], sort: dr[2], asc: dr[3] })}
+      onKeyDown={e => { if (e.key === 'Enter' && dr) onDrill({ f: dr[0], title: dr[1], sort: dr[2], asc: dr[3] }) }}
+      style={{ ...S.card, padding: '14px 16px', cursor: 'pointer' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: MUTED, fontSize: 13, fontWeight: 700 }}>{m.label}<Info text={m.def} /></div>
       <div style={{ fontSize: 26, fontWeight: 800, margin: '6px 0 4px', fontVariantNumeric: 'tabular-nums' }}>{m.fmt(d.cur?.[k])}</div>
       <Delta k={k} cur={d.cur?.[k]} prev={d.prev?.[k]} />
@@ -130,12 +148,14 @@ function Panel({ id, children, wide }) {
   )
 }
 
-function Bars({ rows, value, label, color = TEAL, fmt = num, max }) {
+function Bars({ rows, value, label, color = TEAL, fmt = num, max, onPick }) {
   const top = max || Math.max(1, ...rows.map(value))
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       {rows.map((r, i) => (
-        <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 38%) 1fr 56px', gap: 10, alignItems: 'center', fontSize: 13.5 }}>
+        <div key={i} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} title={onPick ? 'See these calls' : undefined}
+          onClick={onPick ? () => onPick(r) : undefined} onKeyDown={onPick ? e => { if (e.key === 'Enter') onPick(r) } : undefined}
+          style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 38%) 1fr 56px', gap: 10, alignItems: 'center', fontSize: 13.5, cursor: onPick ? 'pointer' : 'default', borderRadius: 6, padding: '2px 4px' }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={label(r)}>{label(r)}</span>
           <span style={{ background: SOFT, borderRadius: 6, height: 12, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.max(2, 100 * value(r) / top)}%`, background: typeof color === 'function' ? color(r) : color, borderRadius: 6 }} /></span>
           <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmt(value(r))}</span>
@@ -146,7 +166,7 @@ function Bars({ rows, value, label, color = TEAL, fmt = num, max }) {
   )
 }
 
-function VolumeChart({ daily }) {
+function VolumeChart({ daily, onPick }) {
   const days = daily.filter(x => x.offered > 0 || daily.length <= 14)
   if (!days.length) return <p style={S.sub}>No calls in this period yet.</p>
   const W = 720, H = 220, P = 28, max = Math.max(1, ...days.map(x => x.offered)), bw = (W - P * 2) / days.length
@@ -158,7 +178,8 @@ function VolumeChart({ daily }) {
         {[0, 0.5, 1].map(f => <line key={f} x1={P} x2={W - P} y1={H - P - f * (H - P * 2)} y2={H - P - f * (H - P * 2)} stroke="currentColor" opacity=".08" />)}
         {days.map((x, i) => (
           <g key={x.d}>
-            <rect x={P + i * bw + bw * 0.15} width={bw * 0.7} y={y(x.offered)} height={H - P - y(x.offered)} rx="3" fill="var(--gd, #00728A)" opacity=".25"><title>{`${x.d}: ${x.offered} offered, ${x.handled} handled, SL ${x.sl ?? '—'}%`}</title></rect>
+            <rect x={P + i * bw} width={bw} y={P} height={H - P * 2} fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)} />
+            <rect x={P + i * bw + bw * 0.15} width={bw * 0.7} y={y(x.offered)} height={H - P - y(x.offered)} rx="3" fill="var(--gd, #00728A)" opacity=".25" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)}><title>{`${x.d}: ${x.offered} offered, ${x.handled} handled, SL ${x.sl ?? '—'}%`}</title></rect>
             <rect x={P + i * bw + bw * 0.15} width={bw * 0.7} y={y(x.handled)} height={H - P - y(x.handled)} rx="3" fill="var(--gd, #00728A)" opacity=".85" pointerEvents="none" />
             {(days.length <= 16 || i % Math.ceil(days.length / 12) === 0) && <text x={P + i * bw + bw / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="currentColor" opacity=".6">{new Date(x.d + 'T12:00').toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })}</text>}
           </g>
@@ -173,7 +194,7 @@ function VolumeChart({ daily }) {
   )
 }
 
-function QualityChart({ daily }) {
+function QualityChart({ daily, onPick }) {
   const days = daily.filter(x => x.qa != null)
   if (!days.length) return <p style={S.sub}>No scored calls in this period yet.</p>
   const W = 720, H = 200, P = 28, bw = (W - P * 2) / Math.max(1, days.length - 1)
@@ -182,18 +203,38 @@ function QualityChart({ daily }) {
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="QA score and CSAT by day">
       {[50, 75, 100].map(v => <g key={v}><line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="currentColor" opacity=".08" /><text x={4} y={y(v) + 4} fontSize="10" fill="currentColor" opacity=".5">{v}</text></g>)}
       <polyline points={days.map((x, i) => `${P + i * bw},${y(Math.max(50, x.qa))}`).join(' ')} fill="none" stroke="var(--gd, #00728A)" strokeWidth="2.5" />
-      {days.map((x, i) => x.csat != null && <circle key={x.d} cx={P + i * bw} cy={yc(x.csat)} r="4" fill="light-dark(#7C3AED, #b79cf5)"><title>{`${x.d}: QA ${x.qa}, CSAT ${x.csat}`}</title></circle>)}
+      {days.map((x, i) => <circle key={'q' + x.d} cx={P + i * bw} cy={y(Math.max(50, x.qa))} r="5" fill="var(--gd, #00728A)" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)}><title>{`${x.d}: QA ${x.qa}`}</title></circle>)}
+      {days.map((x, i) => x.csat != null && <circle key={x.d} cx={P + i * bw} cy={yc(x.csat)} r="6" fill="light-dark(#7C3AED, #b79cf5)" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)}><title>{`${x.d}: QA ${x.qa}, CSAT ${x.csat}`}</title></circle>)}
     </svg>
   )
 }
 
-function Table({ cols, rows, empty = 'Nothing in this period yet.' }) {
+function Table({ cols, rows, empty = 'Nothing in this period yet.', onRow, sort: sort0, asc: asc0 }) {
+  const [sort, setSort] = useState(sort0 || null)
+  const [asc, setAsc] = useState(!!asc0)
+  const sorted = useMemo(() => {
+    if (!sort) return rows
+    const c = cols.find(x => x.k === sort), v = r => (c?.v ? c.v(r) : r[sort])
+    return rows.slice().sort((a, b) => {
+      const x = v(a), y = v(b)
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1
+      const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })
+      return asc ? r : -r
+    })
+  }, [rows, sort, asc, cols])
   if (!rows.length) return <p style={S.sub}>{empty}</p>
+  const click = k => { if (sort === k) setAsc(a => !a); else { setSort(k); setAsc(!cols.find(c => c.k === k)?.n) } }
   return (
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead><tr>{cols.map(c => <th key={c.k} style={c.n ? S.thn : S.th}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{c.l}{c.def && <Info text={c.def} />}</span></th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i}>{cols.map(c => <td key={c.k} style={c.n ? S.tdn : S.td}>{c.f ? c.f(r) : r[c.k]}</td>)}</tr>)}</tbody>
+        <thead><tr>{cols.map(c => (
+          <th key={c.k} style={{ ...(c.n ? S.thn : S.th), cursor: 'pointer', userSelect: 'none' }} onClick={() => click(c.k)} aria-sort={sort === c.k ? (asc ? 'ascending' : 'descending') : 'none'} title="Sort">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{c.l}{c.def && <Info text={c.def} />}<span style={{ opacity: sort === c.k ? 1 : 0.3, fontSize: 10 }}>{sort === c.k ? (asc ? '▲' : '▼') : '↕'}</span></span>
+          </th>))}</tr></thead>
+        <tbody>{sorted.map((r, i) => (
+          <tr key={i} onClick={onRow ? () => onRow(r) : undefined} style={{ cursor: onRow ? 'pointer' : 'default' }} title={onRow ? 'Open' : undefined}
+            onMouseEnter={e => { if (onRow) e.currentTarget.style.background = SOFT }} onMouseLeave={e => { e.currentTarget.style.background = '' }}>
+            {cols.map(c => <td key={c.k} style={c.n ? S.tdn : S.td}>{c.f ? c.f(r) : r[c.k]}</td>)}</tr>))}</tbody>
       </table>
     </div>
   )
@@ -201,47 +242,130 @@ function Table({ cols, rows, empty = 'Nothing in this period yet.' }) {
 
 const tone = (v, good, ok) => (v == null ? MUTED : v >= good ? GREEN : v >= ok ? AMBER : RED)
 
-function PanelBody({ id, d }) {
-  if (id === 'volume_trend') return <VolumeChart daily={d.daily || []} />
-  if (id === 'quality_trend') return <QualityChart daily={d.daily || []} />
+const dayLbl = x => new Date(x + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+const hrLbl = h => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })
+
+function PanelBody({ id, d, onDrill }) {
+  const go = (f, title, sort, asc) => onDrill({ f, title, sort, asc })
+  if (id === 'volume_trend') return <VolumeChart daily={d.daily || []} onPick={x => go({ date: x.d }, `Calls on ${dayLbl(x.d)}`)} />
+  if (id === 'quality_trend') return <QualityChart daily={d.daily || []} onPick={x => go({ date: x.d, kind: 'scored' }, `Scored calls on ${dayLbl(x.d)}`, 'qa', true)} />
   if (id === 'hourly') {
-    const rows = (d.hourly || []).map(h => ({ ...h, l: new Date(2000, 0, 1, h.h).toLocaleTimeString([], { hour: 'numeric' }) }))
-    return <Bars rows={rows} value={r => Number(r.per_day)} label={r => `${r.l}${r.abandoned ? ` · ${r.abandoned} abandoned` : ''}`} fmt={v => dec(v)} />
+    const rows = (d.hourly || []).map(h => ({ ...h, l: hrLbl(h.h) }))
+    return <Bars rows={rows} value={r => Number(r.per_day)} label={r => `${r.l}${r.abandoned ? ` · ${r.abandoned} abandoned` : ''}`} fmt={v => dec(v)} onPick={r => go({ hour: r.h }, `Calls that came in at ${r.l}`)} />
   }
-  if (id === 'reasons') return <Table rows={d.reasons || []} cols={[
+  if (id === 'reasons') return <Table rows={d.reasons || []} onRow={r => go({ topic: r.k }, `${r.k} calls`)} sort="n" cols={[
     { k: 'k', l: 'Reason' }, { k: 'n', l: 'Calls', n: 1, f: r => num(r.n) },
     { k: 'fcr', l: 'Resolved first call', n: 1, def: KPIS.fcr.def, f: r => <span style={{ color: tone(r.fcr, 80, 65), fontWeight: 700 }}>{pct(r.fcr)}</span> },
     { k: 'aht', l: 'Avg handle', n: 1, f: r => mmss(r.aht) }]} />
-  if (id === 'queues') return <Table rows={d.queues || []} cols={[
+  if (id === 'queues') return <Table rows={d.queues || []} onRow={r => go({ queue: r.q }, `${queueName(r.q)} queue calls`)} sort="offered" cols={[
     { k: 'q', l: 'Queue', f: r => queueName(r.q) }, { k: 'offered', l: 'Offered', n: 1, f: r => num(r.offered) }, { k: 'handled', l: 'Handled', n: 1, f: r => num(r.handled) },
     { k: 'sl', l: 'Service level', n: 1, def: KPIS.service_level.def, f: r => <span style={{ color: tone(r.sl, 80, 70), fontWeight: 700 }}>{pct(r.sl)}</span> },
     { k: 'asa', l: 'ASA', n: 1, def: KPIS.asa.def, f: r => mmss(r.asa) },
     { k: 'abandon_rate', l: 'Abandon', n: 1, def: KPIS.abandon_rate.def, f: r => <span style={{ color: r.abandon_rate > 10 ? RED : r.abandon_rate > 5 ? AMBER : 'inherit', fontWeight: 700 }}>{pct(r.abandon_rate)}</span> }]} />
-  if (id === 'agents') return <Table rows={d.agents || []} cols={[
+  if (id === 'agents') return <Table rows={d.agents || []} onRow={r => go({ agent: r.id }, `${r.name}'s calls`)} sort="handled" cols={[
     { k: 'name', l: 'Agent' }, { k: 'handled', l: 'Handled', n: 1, f: r => num(r.handled) },
     { k: 'aht', l: 'AHT', n: 1, def: KPIS.aht.def, f: r => mmss(r.aht) }, { k: 'hold', l: 'Hold', n: 1, def: KPIS.hold.def, f: r => mmss(r.hold) }, { k: 'acw', l: 'ACW', n: 1, def: KPIS.acw.def, f: r => mmss(r.acw) },
     { k: 'qa', l: 'QA', n: 1, def: KPIS.qa.def, f: r => <span style={{ color: tone(r.qa, d.pass || 85, 75), fontWeight: 700 }}>{r.qa == null ? '—' : `${r.qa}%`}</span> },
-    { k: 'fcr', l: 'FCR', n: 1, def: KPIS.fcr.def, f: r => pct(r.fcr) }, { k: 'csat', l: 'CSAT', n: 1, def: KPIS.csat.def, f: r => (r.csat == null ? '—' : Number(r.csat).toFixed(2)) },
-    { k: 'sentiment', l: 'Sentiment', n: 1, def: KPIS.sentiment.def, f: r => dec(r.sentiment) }]} />
-  if (id === 'steps') return <Bars rows={d.steps || []} value={r => Number(r.pct || 0)} max={100} label={r => r.label.split(':')[0]} fmt={v => `${v}%`} color={r => (r.pct >= 90 ? 'light-dark(#0F7B5C, #3DD6A3)' : r.pct >= 75 ? 'light-dark(#B7791F, #e5b04a)' : 'light-dark(#B42318, #ff9b8f)')} />
-  if (id === 'outcomes') return <Bars rows={d.outcomes || []} value={r => r.n} label={r => r.k} />
-  if (id === 'dispositions') return <Bars rows={d.dispositions || []} value={r => r.n} label={r => r.k} />
+    { k: 'fcr', l: 'FCR', n: 1, def: KPIS.fcr.def, f: r => pct(r.fcr) }, { k: 'csat', l: 'CSAT', n: 1, def: KPIS.csat.def, v: r => (r.csat == null ? null : Number(r.csat)), f: r => (r.csat == null ? '—' : Number(r.csat).toFixed(2)) },
+    { k: 'sentiment', l: 'Sentiment', n: 1, def: KPIS.sentiment.def, v: r => (r.sentiment == null ? null : Number(r.sentiment)), f: r => dec(r.sentiment) }]} />
+  if (id === 'steps') return <Bars rows={d.steps || []} value={r => Number(r.pct || 0)} max={100} label={r => r.label.split(':')[0]} fmt={v => `${v}%`}
+    color={r => (r.pct >= 90 ? 'light-dark(#0F7B5C, #3DD6A3)' : r.pct >= 75 ? 'light-dark(#B7791F, #e5b04a)' : 'light-dark(#B42318, #ff9b8f)')}
+    onPick={r => go({ step: r.key }, `Calls that missed: ${r.label.split(':')[0]}`, 'qa', true)} />
+  if (id === 'outcomes') return <Bars rows={d.outcomes || []} value={r => r.n} label={r => r.k} onPick={r => go({ outcome: r.k }, `${r.k} calls`)} />
+  if (id === 'dispositions') return <Bars rows={d.dispositions || []} value={r => r.n} label={r => r.k} onPick={r => go({ dispo: r.k }, `Disposition: ${r.k}`)} />
   if (id === 'sentiment_mix') {
     const c = d.cur || {}, pos = c.sent_pos, neg = c.sent_neg, neu = pos == null ? null : Math.max(0, 100 - pos - (neg || 0))
     if (pos == null) return <p style={S.sub}>No scored calls in this period yet.</p>
+    const seg = (w, bg, key, t) => <button type="button" title={`See the ${t} calls`} onClick={() => go({ kind: 'scored', senti: key }, `Calls that ended ${t}`)}
+      style={{ width: `${w}%`, background: bg, border: 0, padding: 0, cursor: 'pointer' }} aria-label={`${t}: ${w}%`} />
+    const lab = (key, t, v, col) => <button type="button" onClick={() => go({ kind: 'scored', senti: key }, `Calls that ended ${t}`)} style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', color: 'inherit', fontFamily: 'inherit', fontSize: 13.5 }}><b style={{ color: col }}>{v}%</b> {t}</button>
     return (
       <div>
         <div style={{ display: 'flex', height: 22, borderRadius: 8, overflow: 'hidden', margin: '4px 0 10px' }}>
-          <span style={{ width: `${pos}%`, background: GREEN }} /><span style={{ width: `${neu}%`, background: 'light-dark(#CBD5DA, #3a4b52)' }} /><span style={{ width: `${neg}%`, background: RED }} />
+          {seg(pos, GREEN, 'pos', 'happy')}{seg(neu, 'light-dark(#CBD5DA, #3a4b52)', 'neu', 'neutral')}{seg(neg, RED, 'neg', 'upset')}
         </div>
-        <div style={{ display: 'flex', gap: 16, fontSize: 13.5, flexWrap: 'wrap' }}>
-          <span><b style={{ color: GREEN }}>{pos}%</b> happy</span><span><b>{neu}%</b> neutral</span><span><b style={{ color: RED }}>{neg}%</b> upset</span>
-          <span style={{ color: MUTED }}>Average {dec(c.sentiment)} / 5 · CSAT {c.csat == null ? '—' : Number(c.csat).toFixed(2)} from {num(c.csat_n)} surveys</span>
+        <div style={{ display: 'flex', gap: 16, fontSize: 13.5, flexWrap: 'wrap', alignItems: 'center' }}>
+          {lab('pos', 'happy', pos, GREEN)}{lab('neu', 'neutral', neu, 'inherit')}{lab('neg', 'upset', neg, RED)}
+          <button type="button" onClick={() => go({ kind: 'survey' }, 'Surveyed calls', 'csat', true)} style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', color: MUTED, fontFamily: 'inherit', fontSize: 13.5 }}>Average {dec(c.sentiment)} / 5 · CSAT {c.csat == null ? '—' : Number(c.csat).toFixed(2)} from {num(c.csat_n)} surveys</button>
         </div>
       </div>
     )
   }
   return null
+}
+
+const SENT = v => (v == null ? '—' : v >= 4 ? <span style={{ color: GREEN, fontWeight: 700 }}>Happy</span> : v === 3 ? 'Neutral' : <span style={{ color: RED, fontWeight: 700 }}>Upset</span>)
+
+function CallDetail({ clientId, id, onBack }) {
+  const [c, setC] = useState(null)
+  const [err, setErr] = useState('')
+  useEffect(() => { supabase.rpc('ov_call', { p_client: clientId || null, p_id: id }).then(({ data, error }) => (error ? setErr(error.message) : setC(data))) }, [clientId, id])
+  if (err) return <div><button style={S.sm} onClick={onBack}>← Back</button><p style={{ color: RED }}>{err}</p></div>
+  if (!c) return <p style={S.sub}>Loading the call…</p>
+  const ans = Object.entries(c.answers || {}).filter(([, v]) => v && v.answer !== 'na')
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div><button style={S.sm} onClick={onBack}>← Back to the list</button></div>
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <h3 style={{ ...S.h3, fontSize: 18 }}>{c.customer || 'Caller'}</h3>
+        <span style={S.sub}>{new Date(c.at).toLocaleString()} · {c.agent || 'No agent'} · {queueName(c.queue)} queue</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
+        {[['Wait', mmss(c.wait)], ['Talk', mmss(c.talk)], ['Hold', mmss(c.hold)], ['ACW', mmss(c.acw)], ['QA', c.qa == null ? '—' : `${Math.round(c.qa)}%`], ['Outcome', c.outcome || '—'], ['Sentiment', SENT(c.senti)], ['CSAT', c.csat ?? '—'], ['Disposition', c.dispo || '—']].map(([l, v]) => (
+          <div key={l} style={{ background: SOFT, borderRadius: 10, padding: '8px 10px' }}><div style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>{l}</div><div style={{ fontWeight: 800, marginTop: 2 }}>{v}</div></div>))}
+      </div>
+      {c.summary && <div><div style={{ fontWeight: 800, marginBottom: 4 }}>Summary</div><p style={{ margin: 0, lineHeight: 1.5 }}>{c.summary}</p></div>}
+      {c.coaching && <div style={{ background: 'light-dark(#E1F3FA, #0E2730)', borderRadius: 10, padding: '10px 12px' }}><b>Coaching:</b> {c.coaching}</div>}
+      {ans.length > 0 && <div>
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>Call checklist</div>
+        <div style={{ display: 'grid', gap: 6 }}>{ans.map(([k, v]) => (
+          <div key={k} style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: '8px 10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{(v.label || k).split(':')[0]}</b><span style={{ color: v.answer === 'yes' ? GREEN : RED, fontWeight: 800 }}>{v.answer === 'yes' ? '✓ Done' : '✕ Missed'}</span></div>
+            <div style={{ fontSize: 13, color: MUTED, marginTop: 3 }}>{v.rationale}</div>
+            {v.evidence && <div style={{ fontSize: 13, marginTop: 4, fontStyle: 'italic' }}>“{v.evidence}”</div>}
+          </div>))}</div>
+      </div>}
+      {Array.isArray(c.segments) && c.segments.length > 0 && <div>
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>Transcript</div>
+        <div style={{ display: 'grid', gap: 4, maxHeight: 360, overflowY: 'auto', background: SOFT, borderRadius: 10, padding: 10 }}>
+          {c.segments.map((x, i) => <div key={i} style={{ fontSize: 13.5 }}><span style={{ color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{mmss(x.t)}</span> <b style={{ color: x.s === 'Agent' ? TEAL : 'inherit' }}>{x.s === 'Agent' ? (c.agent || 'Agent').split(' ')[0] : 'Caller'}:</b> {x.text}</div>)}
+        </div>
+      </div>}
+    </div>
+  )
+}
+
+function Drill({ clientId, start, end, q, onClose }) {
+  const [rows, setRows] = useState(null)
+  const [total, setTotal] = useState(0)
+  const [open, setOpen] = useState(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    setRows(null); setOpen(null)
+    supabase.rpc('ov_calls', { p_client: clientId || null, p_start: start, p_end: end, p_f: q.f || {} }).then(({ data, error }) => {
+      if (error) setErr(error.message); else { setRows(data?.rows || []); setTotal(data?.total || 0) }
+    })
+  }, [clientId, start, end, JSON.stringify(q.f)])
+  useEffect(() => { const k = e => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
+  return (
+    <div role="dialog" aria-modal="true" aria-label={q.title} onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 60, display: 'flex', justifyContent: 'flex-end' }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: 'min(1100px, 100%)', height: '100%', overflowY: 'auto', background: CARD, color: INK, padding: '18px 20px', boxShadow: '-10px 0 30px rgba(0,0,0,.2)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start', marginBottom: 12 }}>
+          <div><h3 style={{ ...S.h3, fontSize: 18 }}>{q.title}</h3><p style={S.sub}>{rows ? `${num(total)} call${total === 1 ? '' : 's'}${total > rows.length ? ` · showing the latest ${rows.length}` : ''} · click a call to open it · click a column to sort` : 'Loading…'}</p></div>
+          <button style={S.btn} onClick={onClose}>Close</button>
+        </div>
+        {err && <p style={{ color: RED }}>{err}</p>}
+        {open ? <CallDetail clientId={clientId} id={open} onBack={() => setOpen(null)} />
+          : rows && <Table rows={rows} onRow={r => setOpen(r.id)} sort={q.sort || 'at'} asc={q.asc} empty="No calls match." cols={[
+            { k: 'at', l: 'When', f: r => new Date(r.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) },
+            { k: 'customer', l: 'Caller' }, { k: 'agent', l: 'Agent', f: r => r.agent || '—' }, { k: 'queue', l: 'Queue', f: r => queueName(r.queue) }, { k: 'status', l: 'Result' },
+            { k: 'wait', l: 'Wait', n: 1, f: r => mmss(r.wait) }, { k: 'aht', l: 'Handle', n: 1, f: r => mmss(r.aht) }, { k: 'hold', l: 'Hold', n: 1, f: r => mmss(r.hold) }, { k: 'acw', l: 'ACW', n: 1, f: r => mmss(r.acw) },
+            { k: 'qa', l: 'QA', n: 1, f: r => (r.qa == null ? '—' : <span style={{ color: tone(r.qa, 85, 75), fontWeight: 700 }}>{Math.round(r.qa)}%</span>) },
+            { k: 'senti', l: 'Sentiment', n: 1, f: r => SENT(r.senti) }, { k: 'csat', l: 'CSAT', n: 1, f: r => r.csat ?? '—' },
+            { k: 'topic', l: 'Reason', f: r => r.topic || '—' }, { k: 'outcome', l: 'Outcome', f: r => r.outcome || '—' }]} />}
+      </div>
+    </div>
+  )
 }
 
 function Customize({ tiles, setTiles, onDone, onSave, canAccount, saving }) {
@@ -300,6 +424,7 @@ export default function PortalOverview({ clientId, start, end, title }) {
   const [draft, setDraft] = useState([])
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState('')
+  const [drill, setDrill] = useState(null)
   const today = new Date().toLocaleDateString('en-CA')
   const s = start || new Date(Date.now() - 13 * 864e5).toLocaleDateString('en-CA'), e = end || today
 
@@ -360,11 +485,12 @@ export default function PortalOverview({ clientId, start, end, title }) {
         onSave={async account => { if (await save('custom', draft, account)) setEditing(false) }} />}
       {err && <div style={{ ...S.card, color: RED }}>{err}</div>}
       {!d && !err && <div style={{ ...S.card, color: MUTED }}>Loading the numbers…</div>}
+      {drill && <Drill clientId={clientId} start={s} end={e} q={drill} onClose={() => setDrill(null)} />}
       {d && (
         <>
-          {kpis.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>{kpis.map(k => <Kpi key={k} k={k} d={d} />)}</div>}
+          {kpis.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>{kpis.map(k => <Kpi key={k} k={k} d={d} onDrill={setDrill} />)}</div>}
           {panels.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: 16 }}>
-            {panels.map(k => <Panel key={k} id={k} wide={wide.has(k)}><PanelBody id={k} d={d} /></Panel>)}
+            {panels.map(k => <Panel key={k} id={k} wide={wide.has(k)}><PanelBody id={k} d={d} onDrill={setDrill} /></Panel>)}
           </div>}
           {!shown.length && <div style={{ ...S.card, color: MUTED }}>No tiles turned on. Use Customize to add some.</div>}
         </>
