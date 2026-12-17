@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, Fragment } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useSignedUrls } from '../lib/signedUrls'
 import { useAuth } from '../lib/auth'
 import { pbox } from '../lib/pageCfg'
 import ProposalBuilder from './ProposalBuilder'
@@ -805,6 +806,7 @@ function DealPanel({ deal, user, stages: STAGES, onClose, onTransition, onWon, o
   const [upBusy, setUpBusy] = useState(false)
   const [upErr, setUpErr] = useState('')
   const attList = deal.attachments || []
+  const attSigned = useSignedUrls(DEAL_BUCKET, attList.map(a => a.path))
 
   const loadHistory = useCallback(async () => {
     const [{ data: ev }, { data: act }, { data: mail }] = await Promise.all([
@@ -1168,8 +1170,7 @@ function DealPanel({ deal, user, stages: STAGES, onClose, onTransition, onWon, o
               <div style={{ display: 'grid', gap: 6 }}>
                 {attList.map(a => {
                   const isImg = (a.type || '').startsWith('image/')
-                  const { data } = supabase.storage.from(DEAL_BUCKET).getPublicUrl(a.path)
-                  const url = data?.publicUrl || '#'
+                  const url = attSigned[a.path] || '#'
                   return (
                     <div key={a.path} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid var(--line)', borderRadius: 8, padding: '8px 10px', background: 'var(--canvas)' }}>
                       {isImg

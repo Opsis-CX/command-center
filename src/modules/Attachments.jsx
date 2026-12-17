@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { useSignedUrls } from '../lib/signedUrls'
 import { useProjectsData } from './projectsData'
 import { formatFileSize } from './projectHelpers'
 
@@ -22,6 +23,7 @@ export default function Attachments({ taskId }) {
   const { attachments, setAttachments, tasks, setTasks, projects, userId, logActivity } = useProjectsData()
   const task = tasks.find(t => t.id === taskId)
   const items = attachments.filter(a => a.task_id === taskId)
+  const signed = useSignedUrls('task-attachments', items.map(a => a.storage_path))
   const [uploading, setUploading] = useState('')
   const [driveDraft, setDriveDraft] = useState(task?.drive_link || '')
   const fileRef = useRef(null)
@@ -90,8 +92,7 @@ export default function Attachments({ taskId }) {
           {items.length === 0 ? <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>No files attached yet.</div> :
             items.map(a => {
               const isImage = (a.file_type || '').startsWith('image/')
-              const { data } = supabase.storage.from('task-attachments').getPublicUrl(a.storage_path)
-              const url = data?.publicUrl || '#'
+              const url = signed[a.storage_path] || '#'
               const canDelete = a.uploaded_by === userId
               return (
                 <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: 'var(--bg-soft, #f7f7f5)', borderRadius: 8, border: '1px solid var(--line)' }}>

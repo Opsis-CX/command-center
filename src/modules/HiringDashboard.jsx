@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { signedUrl } from '../lib/signedUrls'
 import { usePageCfg, pbox } from '../lib/pageCfg'
 import { useAuth } from '../lib/auth'
 import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
@@ -853,10 +854,11 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
     return () => { active = false }
   }, [app.id, app.status]) // eslint-disable-line
   useEffect(() => {
-    if (app.resume_path) {
-      const { data } = supabase.storage.from('hiring-files').getPublicUrl(app.resume_path)
-      setResumeUrl(data?.publicUrl || null)
-    } else setResumeUrl(null)
+    // 12/17 privacy: résumés open through a 1-hour signed link (only for people allowed to open résumés).
+    let alive = true
+    if (app.resume_path) signedUrl('hiring-files', app.resume_path).then((u) => { if (alive) setResumeUrl(u) })
+    else setResumeUrl(null)
+    return () => { alive = false }
   }, [app.resume_path])
   // Load this applicant's assessment (if they've submitted one) so we can
   // show their answers and play their voice recordings.
@@ -875,8 +877,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
         a._urls = {}
         for (const p of paths) {
           if (a[p]) {
-            const { data: pub } = supabase.storage.from('hiring-files').getPublicUrl(a[p])
-            a._urls[p] = pub?.publicUrl || null
+            a._urls[p] = await signedUrl('hiring-files', a[p])
           }
         }
       }
