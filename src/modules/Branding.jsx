@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { hasPerm, usingNewPermissions } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
@@ -27,13 +27,29 @@ export const BRAND_CSS = `
 `
 
 // A color field: swatches + picker + hex box.
+// Becky 12/16: the color picker box closed as soon as you moved to another color, because every move re-drew the
+// page. The browser's color box is now left alone while it's open; the color is applied when you close it.
+function NativeColor({ value, onPick, disabled, label }) {
+  const ref = useRef(null)
+  const pick = useRef(onPick)
+  pick.current = onPick
+  useEffect(() => { const el = ref.current; if (el && el.value.toLowerCase() !== String(value).toLowerCase()) el.value = value }, [value])
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const done = () => pick.current(el.value)
+    el.addEventListener('change', done)
+    return () => el.removeEventListener('change', done)
+  }, [])
+  return <input ref={ref} type="color" disabled={disabled} defaultValue={value} style={{ width: 34, height: 28, border: 0, background: 'transparent', cursor: 'pointer' }} aria-label={`${label} picker`} title="Pick a color; it's applied when you close the color box" />
+}
+
 export function ColorField({ label, value, onChange, presets, disabled, hint }) {
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{label}</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {presets.map(c => <button key={c} type="button" disabled={disabled} className={'br-sw' + ((value || '').toLowerCase() === c.toLowerCase() ? ' on' : '')} style={{ background: c, boxShadow: c === '#FFFFFF' ? 'inset 0 0 0 1px var(--line)' : 'none' }} onClick={() => onChange(c)} aria-label={c} />)}
-        <input type="color" disabled={disabled} value={hexOk(value) ? value : '#0077B6'} onChange={e => onChange(e.target.value)} style={{ width: 34, height: 28, border: 0, background: 'transparent', cursor: 'pointer' }} aria-label={`${label} picker`} />
+        <NativeColor disabled={disabled} value={hexOk(value) ? value : '#0077B6'} onPick={onChange} label={label} />
         <input className="br-in" style={{ width: 100 }} disabled={disabled} value={value || ''} placeholder="#0077B6" maxLength={7}
           onChange={e => onChange(e.target.value.startsWith('#') ? e.target.value : '#' + e.target.value)} aria-label={`${label} hex`} />
         {value && !disabled && <button type="button" className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onChange('')}>Default</button>}
