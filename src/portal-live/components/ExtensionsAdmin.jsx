@@ -89,6 +89,13 @@ export default function ExtensionsAdmin({ args, can, plain = false }) {
     if (error) setErr(error.message); else load()
   }
 
+  // 12/16 (Becky): delete for good (Turn off keeps them for history)
+  async function del(p) {
+    if (!window.confirm(`Delete ${p.name} (ext ${p.ext}) from the directory? This can't be undone.`)) return
+    const { error } = await supabase.rpc('cx_ext_delete', args({ p_client: null, p_id: p.id }))
+    if (error) setErr(error.message); else { setMsg(`${p.name} deleted.`); load() }
+  }
+
   if (err && !d) return <div style={S.card}><b>Couldn’t load people.</b><p style={S.mut}>{err}</p></div>
   if (!d) return <div style={S.card}>Loading people…</div>
 
@@ -167,6 +174,7 @@ export default function ExtensionsAdmin({ args, can, plain = false }) {
                     <button style={S.btnSm} onClick={() => setAdd({ ...p, ring_on: p.ring_on, groups: (p.groups || []).join('; ') })}>Edit</button>
                     {p.active ? <button style={{ ...S.btnSm, marginLeft: 4 }} onClick={() => remove(p)}>Turn off</button>
                       : <button style={{ ...S.btnSm, marginLeft: 4 }} onClick={() => runImport([{ name: p.name, ext: p.ext, active: 'true' }], false)}>Turn on</button>}
+                    <button style={{ ...S.btnSm, marginLeft: 4, color: 'light-dark(#B42318, #ff9b8f)' }} onClick={() => del(p)}>Delete</button>
                   </>}</td>
                 </tr>
               ))}</tbody>

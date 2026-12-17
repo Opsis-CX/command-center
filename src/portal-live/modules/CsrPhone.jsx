@@ -98,8 +98,9 @@ export default function CsrPhone({ accent = '#14302A' }) {
   const [booked, setBooked] = useState(0)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc('csr_phone_get')
-    if (error) setErr(error.message); else { setD(data); setErr('') }
+    // 12/16 (Becky): this agent's permissions (Phone setup → Agents) and the account's not-ready reasons
+    const [{ data, error }, pm, rc] = await Promise.all([supabase.rpc('csr_phone_get'), supabase.rpc('cx_my_agent_perms'), supabase.rpc('csr_reason_codes')])
+    if (error) setErr(error.message); else { setD(data ? { ...data, can_dial: pm.data?.dial_external !== false, reason_codes: rc.data || null } : data); setErr('') }
     const b = await supabase.rpc('csr_today_booked')
     if (!b.error) setBooked(Number(b.data) || 0)
   }, [])
@@ -203,7 +204,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
   if (voice?.incoming && !voice?.inboundCall && phase === 'idle') {
     return (
       <div className="csr-wrap" style={S.wrap}>{CSS}
-        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />
+        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
         <div style={{ ...S.center, marginTop: 40 }}>
           <div style={{ ...S.card, textAlign: 'center', padding: '36px 24px' }}>
             <div style={S.eyebrow}>Incoming call</div>
@@ -222,7 +223,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     )
   }
   if (onInbound && phase === 'idle') {
-    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />{callRow(<Dialer embedded />)}</div>
+    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />{callRow(<Dialer embedded />)}</div>
   }
 
   // ---------- a manual call in progress / wrapping up ----------
@@ -245,7 +246,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     )
     return (
       <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}
-        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />
+        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
         {callRow(<>
           <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', customer_name: call.name || '', brand: call.brand || '' }}
             context={[{ label: 'Calling', value: `${call.name || 'Customer'} · …${call.last4}` }, { label: 'Brand', value: call.brand }]}
@@ -268,7 +269,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
   ]
   return (
     <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
-      <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && !d.inbound_only ? startManual : null} />
+      <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
       {/* 12/15 (Becky): people with an extension (GM, sales, techs, billing) — status, where calls ring, call a customer, voicemail */}
       <ExtensionCard accent={accent} />
@@ -317,7 +318,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
               </div>
             </div>
           </div>
-          {d.manual && !d.inbound_only && (
+          {d.manual && d.can_dial !== false && !d.inbound_only && (
             <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
               <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={S.eyebrow}>Make a call</div>
@@ -359,7 +360,9 @@ const CSS = <style>{'.csr-cxcol:empty{display:none} body.csr-phone.cx-docked .cs
 
 function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent, onMakeCall = null }) {
   const onCallNow = look.label === STATE_LOOK.on_call.label  // 12/11: no Ready button in the middle of a call
-  const [reason, setReason] = useState('Break')
+  const reasons = (d.reason_codes || []).map(r => r?.name).filter(Boolean)
+  const reasonList = reasons.length ? reasons : REASONS
+  const [reason, setReason] = useState(reasonList[0])
   const st = d.status?.state || 'offline'
   const brands = [...new Set((d.lines || []).map(l => String(l.name || '').split(/\s+[—·-]\s+/)[0]).filter(Boolean))]
   // 12/11 restyle (Becky): the films' look — page title, a status pill and plain buttons. Same controls as before.
@@ -379,7 +382,7 @@ function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent, onMake
           {st !== 'ready' && !onCallNow && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...S.btn, minHeight: 44, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, padding: '0 20px' }}>Ready</button>}
           {st === 'ready' && (<>
             <label style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }} htmlFor="csr-break">Reason</label>
-            <select id="csr-break" value={reason} onChange={e => setReason(e.target.value)} style={{ ...S.btn, minHeight: 44, paddingRight: 8 }}>{REASONS.map(r => <option key={r}>{r}</option>)}</select>
+            <select id="csr-break" value={reason} onChange={e => setReason(e.target.value)} style={{ ...S.btn, minHeight: 44, paddingRight: 8 }}>{reasonList.map(r => <option key={r}>{r}</option>)}</select>
             <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'not_ready', p_reason: reason })} style={{ ...S.btn, minHeight: 44 }}>Take a break</button>
           </>)}
           <button disabled={busy} onClick={() => { if (window.confirm('Log out for the day? Calls will stop coming to you.')) act('csr_day_end') }} style={{ ...S.btn, minHeight: 44, border: '1px solid transparent', background: 'transparent', color: 'light-dark(#245866, #9fb4bb)' }}>Log out</button>

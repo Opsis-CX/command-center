@@ -9,6 +9,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import CxEngineSetup, { StormSwitch, LINE_DEFAULTS, ScreenRecSetting } from '../components/CxEngineSetup'
 import ExtensionsAdmin from '../components/ExtensionsAdmin'
+import { AgentsPage, AgentProfilesPage, SkillsPage, DispositionsPage, ReasonCodesPage } from '../components/AgentAdmin'
 
 // Speed-to-lead "middle ground" cadence (Becky's doc, Sept 2026): 8 dials over 5 dialing days, 5 in the first two days.
 const WHEN = [['asap', 'Right away (within 15 seconds)'], ['after_minutes', 'Minutes after the last step'], ['after_hours', 'Hours after the last dial'], ['morning', 'Morning (8–11 am)'], ['late_morning', 'Late morning (10 am–12 pm)'],
@@ -910,12 +911,20 @@ const S = {
 // areas. No prices anywhere. Reuses the line editor, scripts, access, extensions and engine pieces.
 // =====================================================================================================================
 const V2_NAV = [
-  ['lines', 'Lines', 'M4 5a2 2 0 0 1 2-2h2l2 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 2v2a2 2 0 0 1-2 2A15 15 0 0 1 4 5z'],
+  ['Calls'],
+  ['lines', 'Lines & menus', 'M4 5a2 2 0 0 1 2-2h2l2 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 2v2a2 2 0 0 1-2 2A15 15 0 0 1 4 5z'],
   ['routing', 'Routing & queues', 'M4 6h10M4 12h16M4 18h7M18 4l2 2-2 2M15 16l2 2-2 2'],
-  ['agents', 'Agents & skills', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6'],
-  ['scripts', 'Scripts', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5'],
-  ['recording', 'Recording & quality', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'],
   ['hours', 'Hours & closures', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
+  ['People'],
+  ['agents', 'Agents', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6'],
+  ['profiles', 'Agent profiles', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4'],
+  ['skills', 'Skills', 'M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.5 6.5 19.5l1-6.3L3 8.9 9 8z'],
+  ['directory', 'Transfer directory', 'M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zM8 9h6M8 13h6M20 8v12'],
+  ['During the call'],
+  ['scripts', 'Scripts & fields', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5'],
+  ['dispositions', 'Dispositions', 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9'],
+  ['reasons', 'Not-ready reasons', 'M10 9v6M14 9v6M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
+  ['recording', 'Recording & quality', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'],
 ]
 const TEAL = 'var(--gd, #00728A)'   // darker shade of the client's accent, so white text always reads
 const V = {
@@ -1083,12 +1092,15 @@ export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, 
         })}
       </>
     ),
-    agents: () => (
+    agents: () => <AgentsPage d={d} args={args} can={can} clientId={clientId} onChanged={load} />,
+    profiles: () => <AgentProfilesPage args={args} can={can} />,
+    skills: () => <SkillsPage d={d} args={args} can={can} onChanged={() => { load(); loadCx() }} />,
+    dispositions: () => <DispositionsPage args={args} can={can} />,
+    reasons: () => <ReasonCodesPage args={args} can={can} />,
+    directory: () => (
       <>
-        <div style={V.hd}><div><h2 style={V.h2}>Agents & skills</h2><p style={V.sub}>Who takes calls, and the skills that decide which calls reach them.</p></div></div>
-        <SkillsCard agents={agents} skills={skills} names={skillNames} can={can} args={args} onDone={() => { flash('Saved.'); loadCx() }} onErr={setErr} />
-        <CsrAccess d={d} args={args} />
-        {can && <ExtensionsAdmin args={args} can={can} plain />}
+        <div style={V.hd}><div><h2 style={V.h2}>Transfer directory</h2><p style={V.sub}>People and numbers agents can transfer callers to, like a supervisor or the warehouse. Agents with an extension show here too. Adding someone here doesn’t make them an agent.</p></div></div>
+        <ExtensionsAdmin args={args} can={can} plain />
       </>
     ),
     scripts: () => (
@@ -1143,7 +1155,7 @@ export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, 
         <div role="heading" aria-level={1} style={V.h1}>Phone setup</div>
         <p style={{ ...V.sub, margin: '4px 0 16px' }}>How customers reach you and how your agents answer.</p>
         <div className="ps2nav" role="navigation" style={V.side} aria-label="Phone setup sections">
-          {V2_NAV.map(([k, label, ic]) => (
+          {V2_NAV.map(([k, label, ic]) => !label ? <div key={k} style={{ ...V.kvs, textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 11, padding: '12px 12px 4px' }}>{k}</div> : (
             <button key={k} type="button" aria-current={page === k ? 'page' : undefined} onClick={() => { if (page === 'scripts' && k !== 'scripts') load(); setPage(k); setErr('') }} style={{ ...V.navBtn, ...(page === k ? V.navOn : {}) }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={page === k ? 'currentColor' : 'currentColor'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none', color: page === k ? undefined : undefined }}><path d={ic} /></svg>
               {label}
@@ -1205,6 +1217,99 @@ function SkillsCard({ agents, skills, names, can, args, onDone, onErr }) {
         </div>
       )}
       {agents.length === 0 && <p style={{ ...V.sub, marginTop: 12 }}>No agents yet. Invite them under Team & access, then give them skills here.</p>}
+    </div>
+  )
+}
+
+// Agents (Becky 12/16): one list of everyone who answers this client's calls, with + Add agent (Opsis CX team
+// members, for Opsis staff) and each agent's own settings (skills) behind Edit.
+function AgentsCard({ agents, skills, names, can, args, staff, onData, onDone, onErr }) {
+  const [adding, setAdding] = useState(false)
+  const [team, setTeam] = useState(null)
+  const [pick, setPick] = useState('')
+  const [open, setOpen] = useState(null)        // agent id whose settings are open
+  const [newSkill, setNewSkill] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!adding || team) return
+    supabase.rpc('pc_staff_pick', args({})).then(({ data }) => setTeam(data || []))
+  }, [adding, team, args])
+  const has = (id, sk) => skills.some(s => s.profile_id === id && s.skill === sk)
+  async function setSkill(profile, skill, on) {
+    const { error } = await supabase.rpc('cx_skill_set', args({ p_profile: profile, p_skill: skill, p_level: on ? 3 : 0 }))
+    if (error) onErr(error.message); else onDone()
+  }
+  async function add() {
+    if (!pick) return
+    setBusy(true)
+    const { data, error } = await supabase.rpc('pc_agent_add', args({ p_profile: pick }))
+    setBusy(false)
+    if (error) return onErr(error.message)
+    setAdding(false); setPick(''); setOpen(pick); onData(data)
+  }
+  async function remove(a) {
+    if (!window.confirm(`Remove ${a.name} from this client's lines? Their calls stop ringing them here.`)) return
+    const { data, error } = await supabase.rpc('pc_agent_remove', args({ p_profile: a.id }))
+    if (error) onErr(error.message); else { setOpen(null); onData(data) }
+  }
+  const ids = new Set(agents.map(a => a.id))
+  return (
+    <div style={V.card}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div><h3 style={V.h3}>Agents</h3><p style={V.sub}>Everyone who answers this client’s calls. Open an agent to set their skills.</p></div>
+        {can && staff && <button style={V.pri} onClick={() => setAdding(x => !x)}>{adding ? 'Close' : '+ Add agent'}</button>}
+      </div>
+      {adding && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 12, padding: 12, borderRadius: 12, background: 'light-dark(#F3F6F8, #0E1E24)' }}>
+          <select value={pick} onChange={e => setPick(e.target.value)} style={{ ...V.sel, minWidth: 240 }} aria-label="Opsis CX team member">
+            <option value="">{team ? 'Pick someone on the Opsis CX team…' : 'Loading…'}</option>
+            {(team || []).filter(t => !ids.has(t.id)).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          <button style={V.pri} disabled={!pick || busy} onClick={add}>{busy ? 'Adding…' : 'Add as agent'}</button>
+          <span style={V.sub}>They answer every line on this account. Only people with a Command Center login are listed.</span>
+        </div>
+      )}
+      {names.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
+          {names.map(n => <span key={n} style={{ ...V.chip, ...V.chipOn }}>{n} · {skills.filter(s => s.skill === n && ids.has(s.profile_id)).length}</span>)}
+        </div>
+      )}
+      {agents.length === 0 ? <p style={{ ...V.sub, marginTop: 12 }}>No agents yet.{staff ? ' Click + Add agent.' : ' Ask your success manager to add them.'}</p> : (
+        <div style={{ marginTop: 12 }}>
+          {agents.map(a => {
+            const mine = names.filter(n => has(a.id, n))
+            return (
+              <div key={a.id} style={{ borderTop: '1px solid light-dark(#E2E8EC, #1B2C33)', padding: '12px 0' }}>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <b style={{ flex: '0 1 200px' }}>{a.name}</b>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 240px' }}>
+                    {mine.length ? mine.map(n => <span key={n} style={{ ...V.chip, ...V.chipOn }}>{n}</span>) : <span style={V.sub}>No skills</span>}
+                  </div>
+                  {can && <button style={V.btn} onClick={() => { setOpen(o => (o === a.id ? null : a.id)); setNewSkill('') }}>{open === a.id ? 'Done' : 'Edit'}</button>}
+                </div>
+                {open === a.id && (
+                  <div style={{ marginTop: 10, padding: 14, borderRadius: 12, background: 'light-dark(#F3F6F8, #0E1E24)' }}>
+                    <div style={{ fontWeight: 700, marginBottom: 8 }}>{a.name}: skills</div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {names.map(n => (
+                        <label key={n} style={{ ...V.chip, ...(has(a.id, n) ? V.chipOn : {}), cursor: 'pointer', padding: '6px 12px' }}>
+                          <input type="checkbox" checked={has(a.id, n)} onChange={e => setSkill(a.id, n, e.target.checked)} /> {n}
+                        </label>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
+                      <input value={newSkill} onChange={e => setNewSkill(e.target.value)} placeholder="New skill, e.g. Returns" style={{ ...V.sel, minWidth: 200 }} aria-label="New skill" />
+                      <button style={V.btn} disabled={!newSkill.trim()} onClick={() => { setSkill(a.id, newSkill.trim(), true); setNewSkill('') }}>Add skill</button>
+                      <span style={{ flex: 1 }} />
+                      <button style={{ ...V.btn, color: 'light-dark(#B42318, #ff9b8f)' }} onClick={() => remove(a)}>Remove agent</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

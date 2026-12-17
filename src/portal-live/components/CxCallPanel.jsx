@@ -38,6 +38,14 @@ export default function CxCallPanel({ inline = false } = {}) {
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [xfer, setXfer] = useState(false)
+  // 12/16 (Becky): this agent's permissions on this call's account (Phone setup → Agents). null = no limits.
+  const [perms, setPerms] = useState(null)
+  useEffect(() => {
+    if (!iid) { setPerms(null); return }
+    let on = true
+    supabase.rpc('cx_my_agent_perms', { p_interaction: iid }).then(({ data }) => { if (on) setPerms(data || null) })
+    return () => { on = false }
+  }, [iid])
   const [ended, setEnded] = useState(null)         // interaction id we show the wrap-up for
   const [, tick] = useState(0)
   const lastId = useRef(0)
@@ -196,6 +204,8 @@ export default function CxCallPanel({ inline = false } = {}) {
   const alerts = useMemo(() => (live?.assist || []).filter(a => a.kind === 'alert').slice(-3).reverse(), [live])
   const wrap = useMemo(() => [...(live?.assist || [])].reverse().find(a => a.kind === 'wrap')?.payload || i?.ai_wrap || null, [live, i])
   const liveNow = i && ['connected', 'held'].includes(i.status)
+  const may = k => !perms || perms[k] !== false
+  const mayXfer = ['transfer_agents', 'transfer_queues', 'transfer_directory', 'transfer_external', 'conference_agents', 'conference_directory', 'conference_external'].some(may)
   // 11/28 (Becky: "we need one script"): when the guided script is on screen, it is the only script —
   // this panel drops its Next card, checklist, facts and rebuttal box and keeps controls, caller details and transcript
   const hasScript = typeof document !== 'undefined' && !!document.querySelector('.cs-root')
@@ -279,11 +289,11 @@ export default function CxCallPanel({ inline = false } = {}) {
       {liveNow && (
         <div style={S.controls}>
           <button onClick={() => voice.toggleMute()} style={{ ...S.ctl, ...(voice.muted ? { background: '#fef3c7', color: '#92400e', borderColor: '#f59e0b' } : {}) }}>{voice.muted ? 'Unmute' : 'Mute'}</button>
-          <button disabled={!!busy || !customer} onClick={() => act(i.status === 'held' ? 'unhold' : 'hold', {}, 'hold')} style={S.ctl}>{i.status === 'held' ? 'Resume' : 'Hold'}</button>
-          <button disabled={!!busy} onClick={() => setXfer(x => !x)} style={S.ctl}>Transfer</button>
-          <button disabled={!!busy || !i.recording_sid} onClick={() => act(i.recording_paused ? 'resume_recording' : 'pause_recording', {}, 'rec')} style={S.ctl} title="Pause while the customer reads card details">{i.recording_paused ? 'Resume rec' : 'Pause rec'}</button>
+          {(may('hold') || i.status === 'held') && <button disabled={!!busy || !customer} onClick={() => act(i.status === 'held' ? 'unhold' : 'hold', {}, 'hold')} style={S.ctl}>{i.status === 'held' ? 'Resume' : 'Hold'}</button>}
+          {mayXfer && <button disabled={!!busy} onClick={() => setXfer(x => !x)} style={S.ctl}>Transfer</button>}
+          {(may('pause_recording') || i.recording_paused) && <button disabled={!!busy || !i.recording_sid} onClick={() => act(i.recording_paused ? 'resume_recording' : 'pause_recording', {}, 'rec')} style={S.ctl} title="Pause while the customer reads card details">{i.recording_paused ? 'Resume rec' : 'Pause rec'}</button>}
           <button disabled={!!busy || i.needs_help} onClick={raiseHand} style={S.ctl}>{i.needs_help ? 'Help asked' : 'Need help'}</button>
-          {i.direction === 'out' && <button disabled={!!busy || i.pending?.vm_dropped} onClick={() => act('vm_drop', {}, 'vm')} style={S.ctl} title="Plays the campaign’s voicemail message to the machine and frees you for the next call">Voicemail</button>}
+          {i.direction === 'out' && may('vm_drop') && <button disabled={!!busy || i.pending?.vm_dropped} onClick={() => act('vm_drop', {}, 'vm')} style={S.ctl} title="Plays the campaign’s voicemail message to the machine and frees you for the next call">Voicemail</button>}
           {i.direction === 'in' && <button disabled={!!busy} onClick={reportSpam} style={S.ctl} title="Block this number and end the call">Spam</button>}
           <button disabled={!!busy} onClick={() => { if (window.confirm('End this call for everyone?')) act('end', {}, 'end') }} style={{ ...S.ctl, background: '#dc2626', color: '#fff', borderColor: '#dc2626' }}>End</button>
         </div>
@@ -302,7 +312,7 @@ export default function CxCallPanel({ inline = false } = {}) {
           <div style={{ fontSize: 11.5, opacity: 0.75, marginTop: 4 }}>Warm transfer: talk first, then Complete transfer. The caller hears hold music until then.</div>
         </div>
       )}
-      {xfer && liveNow && <TransferBox iid={iid} onDone={() => { setXfer(false); load() }} onErr={setErr} inbound={i.direction === 'in'} />}
+      {xfer && liveNow && <TransferBox iid={iid} perms={perms} onDone={() => { setXfer(false); load() }} onErr={setErr} inbound={i.direction === 'in'} />}
       {err && <div style={{ ...S.note, color: /notified|blocked/.test(err) ? 'light-dark(#166534, #29bc61)' : 'light-dark(#b91c1c, #e86464)' }}>{err}</div>}
 
       {/* only alerts that need action now: recording paused for card details (coaching notes no longer interrupt) */}
@@ -633,9 +643,10 @@ function CallerDetails({ iid, details, setDetails, onErr, ended, wrap, onSaved }
   )
 }
 
-function TransferBox({ iid, onDone, onErr, inbound }) {
+function TransferBox({ iid, onDone, onErr, inbound, perms = null }) {
+  const may = k => !perms || perms[k] !== false
   const [dir, setDir] = useState(null)
-  const [type, setType] = useState('warm')
+  const [type, setType] = useState(() => (['transfer_agents', 'transfer_queues', 'transfer_directory', 'transfer_external'].some(k => !perms || perms[k] !== false) ? 'warm' : 'conference'))
   const [num, setNum] = useState('')
   const [q, setQ] = useState('')
   const [scope, setScope] = useState('here')
@@ -660,6 +671,10 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
   const queues = (dir?.queues || []).filter(x => hit(x.label) || hit(x.line))
   const numbers = (dir?.numbers || []).filter(x => hit(x.label))
   const hasExt = (dir?.extensions || []).length > 0 || (dir?.groups || []).length > 0
+  const ok = kind => may((type === 'conference' ? 'conference_' : 'transfer_') + kind) && !(type === 'conference' && kind === 'queues')
+  const canVm = may('send_voicemail')
+  const anyXfer = ['agents', 'queues', 'directory', 'external'].some(k => may('transfer_' + k))
+  const anyConf = ['agents', 'directory', 'external'].some(k => may('conference_' + k))
   const DOT = { available: '#2F7D5B', on_call: '#C2562A', busy: '#E0A82A', off: '#B9B5AA' }
   const STL = { available: 'Available', on_call: 'On a call', busy: 'Busy', off: 'Off' }
   const rowS = { ...S.row, cursor: 'default' }
@@ -667,7 +682,7 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
   return (
     <div style={S.xfer}>
       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-        {[['warm', 'Warm (talk first)'], ['cold', 'Cold (send now)'], ['conference', 'Add to call']].map(([k, l]) => (
+        {[['warm', 'Warm (talk first)'], ['cold', 'Cold (send now)'], ['conference', 'Add to call']].filter(([k]) => (k === 'conference' ? anyConf : anyXfer)).map(([k, l]) => (
           <button key={k} onClick={() => setType(k)} style={{ ...S.tabBtn, ...(type === k ? S.tabOn : {}), flex: 1, fontSize: 11.5 }}>{l}</button>
         ))}
       </div>
@@ -682,30 +697,30 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
             </div>
           )}
           <div style={{ maxHeight: 260, overflowY: 'auto', marginTop: 6 }}>
-            {groups.length > 0 && <div style={{ ...S.cap, marginTop: 4 }}>Groups · rings whoever is available</div>}
-            {groups.map(g => (
+            {(ok('directory') || canVm) && groups.length > 0 && <div style={{ ...S.cap, marginTop: 4 }}>Groups · rings whoever is available</div>}
+            {(ok('directory') || canVm) && groups.map(g => (
               <div key={g.id} style={rowS}>
                 <span><b>{g.name}</b> <span style={{ opacity: 0.6, fontSize: 11.5 }}>· {g.available} of {g.members} available</span></span>
-                {g.available > 0
+                {g.available > 0 && ok('directory')
                   ? <button disabled={busy} onClick={() => go({ group_id: g.id })} style={S.small}>Transfer</button>
-                  : <button disabled={busy} onClick={() => vm({ group_id: g.id })} style={S.small}>Voicemail</button>}
+                  : canVm ? <button disabled={busy} onClick={() => vm({ group_id: g.id })} style={S.small}>Voicemail</button> : null}
               </div>
             ))}
-            {exts.length > 0 && <div style={{ ...S.cap, marginTop: 8 }}>People</div>}
-            {exts.map(x => (
+            {(ok('directory') || canVm) && exts.length > 0 && <div style={{ ...S.cap, marginTop: 8 }}>People</div>}
+            {(ok('directory') || canVm) && exts.map(x => (
               <div key={x.id} style={rowS}>
                 <span style={{ minWidth: 0 }}>
                   <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: DOT[x.state] || DOT.off, marginRight: 6 }} />
                   <b>{x.name}</b> <span style={{ opacity: 0.6, fontSize: 11.5 }}>{[x.role, x.ext].filter(Boolean).join(' · ')}{x.location && x.location !== here.location ? ' · ' + x.location : ''} · {STL[x.state] || 'Off'}{x.state === 'available' || x.state === 'busy' ? rings(x) : ''}</span>
                 </span>
                 <span style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                  {(x.state === 'available' || x.state === 'busy') && <button disabled={busy} onClick={() => go({ ext_id: x.id })} style={S.small}>Transfer</button>}
-                  <button disabled={busy} onClick={() => vm({ ext_id: x.id })} style={S.small}>Voicemail</button>
+                  {(x.state === 'available' || x.state === 'busy') && ok('directory') && <button disabled={busy} onClick={() => go({ ext_id: x.id })} style={S.small}>Transfer</button>}
+                  {canVm && <button disabled={busy} onClick={() => vm({ ext_id: x.id })} style={S.small}>Voicemail</button>}
                 </span>
               </div>
             ))}
-            {(people.length > 0 || !hasExt) && <div style={{ ...S.cap, marginTop: 8 }}>CSRs</div>}
-            {people.map(p => (
+            {ok('agents') && (people.length > 0 || !hasExt) && <div style={{ ...S.cap, marginTop: 8 }}>{perms ? 'Agents' : 'CSRs'}</div>}
+            {ok('agents') && people.map(p => (
               <button key={p.id} disabled={busy} onClick={() => go({ profile_id: p.id })} style={S.row}>
                 <span>{p.name}{p.location ? <span style={{ opacity: 0.6 }}> · {p.location}</span> : null}</span>
                 <span style={{ fontSize: 11, color: p.state === 'ready' ? '#15803d' : '#64748b' }}>{p.state === 'ready' ? 'Ready' : p.state === 'on_call' ? 'On a call' : p.state === 'not_ready' ? (p.reason || 'Not ready') : 'Offline'}</span>
@@ -713,22 +728,22 @@ function TransferBox({ iid, onDone, onErr, inbound }) {
             ))}
             {people.length === 0 && exts.length === 0 && groups.length === 0 && <div style={S.empty}>{q ? 'Nobody by that name.' : 'Nobody found.'}</div>}
           </div>
-          {inbound && queues.length > 0 && (
+          {inbound && ok('queues') && queues.length > 0 && (
             <>
               <div style={{ ...S.cap, marginTop: 8 }}>Send back to a queue</div>
               {queues.map(x => <button key={x.line_id + x.queue} disabled={busy} onClick={() => go({ line_id: x.line_id, queue: x.queue })} style={S.row}><span>{x.label}</span><span style={{ fontSize: 11, opacity: 0.6 }}>{x.line}</span></button>)}
             </>
           )}
-          {numbers.length > 0 && (
+          {ok('external') && numbers.length > 0 && (
             <>
               <div style={{ ...S.cap, marginTop: 8 }}>Outside numbers</div>
               {numbers.map((x, n) => <button key={n} disabled={busy} onClick={() => go({ number: x.number, label: x.label })} style={S.row}><span>{x.label}</span><span style={{ fontSize: 11, opacity: 0.6 }}>…{String(x.number).slice(-4)}</span></button>)}
             </>
           )}
-          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+          {ok('external') && <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
             <input value={num} onChange={e => setNum(e.target.value)} placeholder="Other number (admins)" inputMode="tel" style={{ ...S.input, flex: 1 }} />
             <button disabled={busy || num.replace(/\D/g, '').length < 10} onClick={() => go({ number: num })} style={S.small}>Call</button>
-          </div>
+          </div>}
           {hasExt && <div style={{ fontSize: 11.5, opacity: 0.75, marginTop: 6 }}>Everyone’s computer and cell ring at once; the first to answer gets the caller. If nobody answers in 25 seconds, the caller comes back to you.</div>}
         </>
       )}
