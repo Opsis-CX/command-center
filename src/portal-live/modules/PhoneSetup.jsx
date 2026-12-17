@@ -78,7 +78,11 @@ export default function PhoneSetup({ clientId = null }) {
   if (err && !d) return <div style={S.card}><b>Couldn’t load phone setup.</b><p style={S.mut}>{err}</p></div>
   if (!d) return <div style={S.card}>Loading phone setup…</div>
   const can = !!d.can_edit
-  const scope = d.scope.location ? `${d.scope.brand} · ${d.scope.location}` : d.scope.brand || 'All brands'
+  // Becky 12/16: a client with no brands (new portals) gets a plain Phone setup: no brand scope, "agents", and only the
+  // tabs that apply. Outbound campaigns + Blending come back once the client has campaigns; Central team needs brands.
+  const brandless = !(d.brands || []).length
+  const hasCamps = d.campaigns.some(c => !c.is_manual)
+  const scope = brandless ? '' : d.scope.location ? `${d.scope.brand} · ${d.scope.location}` : d.scope.brand || 'All brands'
 
   if (edit?.kind === 'line') return <LineForm d={d} row={edit.row} can={can} saving={saving} msg={msg} args={args} onData={setD} onCancel={() => { setEdit(null); setMsg('') }} onSave={r => save('line', r)} />
   if (edit?.kind === 'camp') return <CampForm d={d} row={edit.row} can={can} saving={saving} msg={msg} args={args} reload={load} onCancel={() => { setEdit(null); setMsg('') }} onSave={r => save('camp', r)} />
@@ -87,11 +91,15 @@ export default function PhoneSetup({ clientId = null }) {
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <div style={S.h1}>Phone setup <span style={{ fontWeight: 600, color: 'light-dark(#5F6763, #b3c1c7)', fontSize: 14 }}>· {scope}</span></div>
-          <div style={S.mut}>{can ? 'Build the lines your customers call and the lists your CSRs call out to.' : 'View only. Ask an admin or your RM to make changes.'}</div>
+          <div style={S.h1}>Phone setup {scope && <span style={{ fontWeight: 600, color: 'light-dark(#5F6763, #b3c1c7)', fontSize: 14 }}>· {scope}</span>}</div>
+          <div style={S.mut}>{can ? (brandless ? 'Build the lines your customers call and how your agents answer them.' : 'Build the lines your customers call and the lists your CSRs call out to.') : (brandless ? 'View only. Ask an admin to make changes.' : 'View only. Ask an admin or your RM to make changes.')}</div>
         </div>
         <div style={S.seg}>
-          {[['in', `Inbound lines (${d.lines.length})`], ['out', `Outbound campaigns (${d.campaigns.filter(c => !c.is_manual).length})`], ['blend', 'Blending']].concat([['access', 'CSR access']]).concat(!d.scope.brand && can ? [['people', 'People & extensions']] : []).concat(!d.scope.brand && can ? [['central', 'Central team']] : []).concat([['cx', 'Advanced engine']]).concat(!(d.brands || []).length ? [['scripts', 'Scripts'], ['fields', 'Script fields']] : []).map(([k, l]) => (
+          {(brandless
+            ? [['in', `Inbound lines (${d.lines.length})`]].concat(hasCamps ? [['out', `Outbound campaigns (${d.campaigns.filter(c => !c.is_manual).length})`], ['blend', 'Blending']] : [])
+                .concat([['access', 'Agent access']]).concat(can ? [['people', 'Agents & extensions']] : []).concat([['cx', 'Call routing'], ['scripts', 'Scripts'], ['fields', 'Script fields']])
+            : [['in', `Inbound lines (${d.lines.length})`], ['out', `Outbound campaigns (${d.campaigns.filter(c => !c.is_manual).length})`], ['blend', 'Blending']].concat([['access', 'CSR access']]).concat(!d.scope.brand && can ? [['people', 'People & extensions']] : []).concat(!d.scope.brand && can ? [['central', 'Central team']] : []).concat([['cx', 'Advanced engine']])
+          ).map(([k, l]) => (
             <button key={k} onClick={() => { if (tab === 'scripts' && k !== 'scripts') load(); setTab(k) }} style={{ ...S.segBtn, ...(tab === k ? S.segOn : {}) }}>{l}</button>
           ))}
         </div>

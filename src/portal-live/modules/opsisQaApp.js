@@ -72,7 +72,7 @@ export function mountOpsisQA(ROOT, cfg) {
   if (CFG.staff && !CFG.clientId && PORTALQ === 'opsiscx') CFG.clientId = OPSIS_ID;
   var OPSIS = CFG.clientId === OPSIS_ID;
   if (OPSIS) { CFG.phone = false; CFG.clientName = 'Opsis CX'; }
-  var W_BRAND = OPSIS ? 'Campaign' : 'Brand', W_BRANDS = OPSIS ? 'Campaigns' : 'Brands', W_CSR = OPSIS ? 'Agent' : 'CSR', W_CSRS = OPSIS ? 'Agents' : 'CSRs';
+  var W_BRAND = OPSIS ? 'Campaign' : 'Brand', W_BRANDS = OPSIS ? 'Campaigns' : 'Brands', W_CSR = OPSIS || CFG.modulesOn ? 'Agent' : 'CSR', W_CSRS = OPSIS || CFG.modulesOn ? 'Agents' : 'CSRs';  // Becky 12/16: new (module-picked) portals say Agents
   // Multi-brand coach (Becky 11/20): brands this coach may switch between (CFG.myBrands -> RPC my_portal_brands).
   var MYBR = [];
   var ROLE = CFG.role || 'manager', LOCK = CFG.brandLock || null, CAN_EDIT = ROLE !== 'viewer', IS_ADMIN = ROLE === 'admin';
@@ -320,7 +320,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function rangeLabel() { if (S.range === 'custom') return fdate(S.start) + ' – ' + fdate(S.end); var r = RANGES.filter(function (x) { return x[0] === S.range; })[0]; return r ? r[1] : ''; }
   // Example question follows the brand on screen (2026-10-26)
   function askBrand() { return LOCK ? short(LOCK) : S.brands.length === 1 ? short(S.brands[0]) : null; }
-  function askEx() { var b = askBrand(); return b ? 'Who is the top performer at ' + b + '?' : 'Which brand has the best booking rate?'; }
+  function askEx() { if (CFG.modulesOn) return 'How many calls did we miss today?'; var b = askBrand(); return b ? 'Who is the top performer at ' + b + '?' : 'Which brand has the best booking rate?'; }
   function topbar() {
     var bl = S.view === 'brand' && S.brand ? short(S.brand) : S.brands.length ? (S.brands.length === 1 ? short(S.brands[0]) : S.brands.length + ' ' + W_BRANDS.toLowerCase()) : 'All ' + W_BRANDS.toLowerCase();
     return '<div class="row" style="align-items:center;position:relative">' + ((HIST.length || typeof window.__oqExtBack === 'function' || (typeof CAL !== 'undefined' && CAL.item && S.view === 'calib')) ? '<button class="sel" data-oqback="1" aria-label="Back to the previous page" title="Back to the previous page" style="min-height:46px">\u2190 Back</button>' : '') +
@@ -331,7 +331,7 @@ export function mountOpsisQA(ROOT, cfg) {
       '<div style="flex:1 1 0"></div>' +
       (/^hub|^help$/.test(S.view) ? '' : '<button class="sel" data-pop="export" aria-haspopup="true" title="Download what this page shows">\u2913 Export</button>') +
       (LOCK && MYBR.length > 1 ? '<label class="sr" for="mybr">Brand</label><select id="mybr" class="sel" data-mybr="1" title="Switch between your brands" style="cursor:pointer">' + MYBR.map(function (b) { return '<option value="' + esc(b) + '"' + (b === LOCK ? ' selected' : '') + '>' + esc(short(b)) + '</option>'; }).join('') + '</select>'
-        : LOCK ? '<span class="sel" style="cursor:default">' + esc(short(LOCK)) + '</span>' : '<button class="sel" data-pop="brands" aria-haspopup="true">' + esc(bl) + ' ▾</button>') +
+        : LOCK ? '<span class="sel" style="cursor:default">' + esc(short(LOCK)) + '</span>' : (CFG.modulesOn && KNOWN.brands.length < 2) ? '' : '<button class="sel" data-pop="brands" aria-haspopup="true">' + esc(bl) + ' ▾</button>') +
       (/^hub/.test(S.view) ? (SELF ? '<span class="sel" style="cursor:default" title="The Coaching Hub runs week by week, Monday to Sunday">' + esc((HUB.roster && HUB.roster.week_label) || 'This week') + '</span>' : '<label class="sr" for="hubwk">Week</label><select id="hubwk" class="sel" data-hubweek="1" title="The Coaching Hub runs week by week, Monday to Sunday. Pick a past week to look back." style="cursor:pointer">' + hubWeeks().map(function (w) { return '<option value="' + w[0] + '"' + (HUB.week === w[0] ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>') : '<button class="sel" data-pop="range" aria-haspopup="true">' + esc(rangeLabel()) + ' ▾</button>') +
       popHtml() + '</div>' +
       (CFG.staff ? '<div class="banner"><b>Opsis view</b> · You’re seeing ' + esc(CLIENT) + '’s portal as an account admin. Changes you make here are real and are logged.</div>' : '');
@@ -358,7 +358,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
 
   // ---------------- views ----------------
-  function setMain(html) { $('main').innerHTML = topbar() + html + '<div class="foot">Powered by <b>Opsis CX</b> · ' + esc(CLIENT) + ' call quality</div>'; }
+  function setMain(html) { $('main').innerHTML = topbar() + html + '<div class="foot">Powered by <b>Opsis CX</b> · ' + esc(CLIENT) + (CFG.modulesOn ? ' portal' : ' call quality') + '</div>'; }
 
   // Keep "Calls to review" no taller than the call-flow card beside it (it scrolls), so the
   // next row sits right under both instead of leaving a gap under the shorter card.
