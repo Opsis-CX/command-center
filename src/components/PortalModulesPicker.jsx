@@ -52,6 +52,7 @@ export const PORTAL_MODULES = [
     ['qasettings', 'QA settings', 'Call scoring checklist and rules.'],
     ['kb', 'Knowledge base', 'Their policies and answers for agents and AI.'],
     ['connect', 'Connect your calls', 'Bring in calls from their own phone system.'],
+    ['privacy', 'Privacy requests', 'Find, export or erase a caller’s data (GDPR / CCPA requests).'],
   ]],
 ]
 
