@@ -1079,6 +1079,7 @@ export function mountOpsisQA(ROOT, cfg) {
   }
 
   function vOverview(tok) {
+    if (CFG.modulesOn && CFG.mountExt) { S.tileFrom = null; vExt('overview'); return; }  // 12/17 (Becky): new portals get the customizable Overview (layouts: support / home services / sales). GarageCo unchanged.
     if (MGR && LOCK && DASHON()) { S.brand = LOCK; vFocus(tok, 'brand', true); return; }
     if (DASHON()) { vOverviewDash(tok); return; }
     var ovBrand = LOCK ? short(LOCK) : S.brands.length === 1 ? short(S.brands[0]) : S.brands.length ? S.brands.length + ' ' + W_BRANDS.toLowerCase() : 'All ' + W_BRANDS.toLowerCase();
@@ -4599,7 +4600,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var EXT = null;
   // Workforce (Erlang C) + AI Speed to Lead (2026-11-09): Command Center pages mounted inside this shell (CFG.mountExt).
   function vExt(kind) {
-    setMain(crumb([[({ wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
+    setMain(crumb([[({ overview: 'Overview', wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
     // the top bar's brand / location picks go along (Becky 11/20: Apple picked, wallboard still showed every brand)
     if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice(), start: S.start, end: S.end });
   }

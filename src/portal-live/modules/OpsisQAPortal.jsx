@@ -27,6 +27,7 @@ import AiSpeedToLead, { portalS2lData } from './AiSpeedToLead'
 // Supervisor tools (2026-11-10): Wallboard + the phone for RMs, GMs, admins and Opsis staff.
 import { MemoryRouter } from 'react-router-dom'
 import SupervisorDashboard from './SupervisorDashboard'
+import PortalOverview from '../components/PortalOverview'
 import PrivacyRequests from '../components/PrivacyRequests'
 import SupervisorWallboard from './SupervisorWallboard'
 // Phone setup (2026-11-10): clients build their own inbound lines + outbound campaigns
@@ -495,7 +496,8 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         const scoped = (b) => invoke(clientId ? { ...b, client_id: clientId } : b)
         root.render(
           <div style={PORTAL_THEME}>
-            {kind === 'supervisor' ? <SupervisorDashboard clientId={clientId} brands={pick.brands} locations={pick.locations} start={pick.start} end={pick.end} modern={!!mods} />
+            {kind === 'overview' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} />
+              : kind === 'supervisor' ? <SupervisorDashboard clientId={clientId} brands={pick.brands} locations={pick.locations} start={pick.start} end={pick.end} modern={!!mods} />
               : kind === 'wallboard' ? <SupervisorWallboard clientId={clientId} brands={pick.brands} locations={pick.locations} tvLinks={!!mods} />
               : kind === 'phonesetup' ? <PhoneSetup clientId={clientId} />
               : kind === 'privacy' ? <PrivacyRequests clientId={clientId} />
