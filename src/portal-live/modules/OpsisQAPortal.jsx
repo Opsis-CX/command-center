@@ -153,6 +153,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     // No phone on the setup interview (Becky 11/23): it mounts once setup is done.
     // CSR logins get it only when the phone is on for them (CSR view, Becky 11/30).
     if (csrSelf ? !csrPhone : (!sup || setup === null || needsSetup)) return
+    if (mods === undefined) return   // 12/17: wait until we know if this is a new portal (inbound phone, client-scoped)
     const phoneEl = document.createElement('div')
     Object.entries(PORTAL_THEME).forEach(([k, v]) => { if (k.startsWith('--')) phoneEl.style.setProperty(k, v); else phoneEl.style[k] = v })
     const parking = document.createElement('div'); parking.style.display = 'none'; parking.appendChild(phoneEl)
@@ -168,7 +169,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       <div style={PORTAL_THEME}>
         <MemoryRouter>
           <VoiceProvider canCallPeople={false} canDialNumbers={false}>
-            {createPortal(<CsrPhone accent="#14302A" />, phoneEl)}
+            {createPortal(<CsrPhone accent="#14302A" clientId={clientId} modern={!!mods} />, phoneEl)}
             <Softphone />
             <RingBounce onRing={toPhone} />
           </VoiceProvider>
@@ -177,7 +178,9 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     )
     phoneRef.current = { show: (el) => el.appendChild(phoneEl), park: () => parking.appendChild(phoneEl) }
     return () => { phoneRef.current = null; setTimeout(() => { root.unmount(); parking.remove(); host.remove() }, 0) }
-  }, [sup, csrSelf, csrPhone, setup === null, needsSetup]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sup, csrSelf, csrPhone, setup === null, needsSetup, mods === undefined]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 12/17: new portals get the new-portal call screen (disposition drop-down at the bottom right)
+  useEffect(() => { if (!mods) return; document.body.classList.add('portal-modern'); return () => document.body.classList.remove('portal-modern') }, [!!mods])
 
   useEffect(() => {
     if (!me || !ref.current || sup === null || accounts === null || setup === null || needsSetup || mods === undefined) return
@@ -511,7 +514,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'confirm' ? <ApptConfirmations clientId={clientId || me.client} brands={pick.brands} />
               : kind === 'myphone' ? (
                 <MemoryRouter>
-                  <VoiceProvider canCallPeople={false} canDialNumbers={false}><CsrPhone accent="#14302A" /><Softphone /></VoiceProvider>
+                  <VoiceProvider canCallPeople={false} canDialNumbers={false}><CsrPhone accent="#14302A" clientId={clientId} modern={!!mods} /><Softphone /></VoiceProvider>
                 </MemoryRouter>)
               : kind === 'wfm' ? <Workforce data={portalWfmData(scoped)} portal pick={pick} /> : <AiSpeedToLead data={portalS2lData(scoped)} portal />}
           </div>

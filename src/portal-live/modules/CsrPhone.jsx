@@ -73,7 +73,7 @@ function CardExport() {
   )
 }
 
-export default function CsrPhone({ accent = '#14302A' }) {
+export default function CsrPhone({ accent = '#14302A', clientId = null, modern = false }) {
   const voice = useVoice()
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
@@ -99,11 +99,11 @@ export default function CsrPhone({ accent = '#14302A' }) {
 
   const load = useCallback(async () => {
     // 12/16 (Becky): this agent's permissions (Phone setup → Agents) and the account's not-ready reasons
-    const [{ data, error }, pm, rc] = await Promise.all([supabase.rpc('csr_phone_get'), supabase.rpc('cx_my_agent_perms'), supabase.rpc('csr_reason_codes')])
+    const [{ data, error }, pm, rc] = await Promise.all([(modern && clientId ? supabase.rpc('csr_phone_get_for', { p_client: clientId }) : supabase.rpc('csr_phone_get')), supabase.rpc('cx_my_agent_perms'), supabase.rpc('csr_reason_codes')])
     if (error) setErr(error.message); else { setD(data ? { ...data, can_dial: pm.data?.dial_external !== false, reason_codes: rc.data || null } : data); setErr('') }
     const b = await supabase.rpc('csr_today_booked')
     if (!b.error) setBooked(Number(b.data) || 0)
-  }, [])
+  }, [modern, clientId])
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t) }, [load])
   // 11/28 (Becky): a call that ended without a disposition (page refreshed, box closed) — offer to finish it
   const [resume, setResume] = useState(null)
@@ -204,7 +204,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
   if (voice?.incoming && !voice?.inboundCall && phase === 'idle') {
     return (
       <div className="csr-wrap" style={S.wrap}>{CSS}
-        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
+        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
         <div style={{ ...S.center, marginTop: 40 }}>
           <div style={{ ...S.card, textAlign: 'center', padding: '36px 24px' }}>
             <div style={S.eyebrow}>Incoming call</div>
@@ -223,7 +223,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     )
   }
   if (onInbound && phase === 'idle') {
-    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />{callRow(<Dialer embedded />)}</div>
+    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />{callRow(<Dialer embedded />)}</div>
   }
 
   // ---------- a manual call in progress / wrapping up ----------
@@ -246,7 +246,7 @@ export default function CsrPhone({ accent = '#14302A' }) {
     )
     return (
       <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}
-        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
+        <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
         {callRow(<>
           <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', customer_name: call.name || '', brand: call.brand || '' }}
             context={[{ label: 'Calling', value: `${call.name || 'Customer'} · …${call.last4}` }, { label: 'Brand', value: call.brand }]}
@@ -260,16 +260,17 @@ export default function CsrPhone({ accent = '#14302A' }) {
 
   // ---------- home (12/9 phone v2): status bar, the next call, today's four numbers ----------
   const t = d.today || {}
-  const onCall = loggedIn && (d.queue_campaigns || 0) > 0 && (docked || ['connecting', 'ringing', 'in-call', 'ended'].includes(voice?.status))
+  // 12/17 (Becky): new portals are inbound-first — the call screen opens for any call, no outbound campaign needed
+  const onCall = loggedIn && (modern || (d.queue_campaigns || 0) > 0) && (docked || ['connecting', 'ringing', 'in-call', 'ended'].includes(voice?.status))
   const tiles = [
     ['Calls today', (t.inbound || 0) + (t.outbound || 0)],
-    ['Booked', booked],
+    modern ? ['Avg handle', (() => { const n = (t.inbound || 0) + (t.outbound || 0); return n ? mmss(Math.round(((t.talk_secs || 0) + (t.inbound_talk || 0)) / n)) : '—' })()] : ['Booked', booked],
     ['Talk time', hhmm((t.talk_secs || 0) + (t.inbound_talk || 0))],
     ['Logged in', hhmm(dayLen)],
   ]
   return (
     <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
-      <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
+      <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
       {/* 12/15 (Becky): people with an extension (GM, sales, techs, billing) — status, where calls ring, call a customer, voicemail */}
       <ExtensionCard accent={accent} />
@@ -291,10 +292,10 @@ export default function CsrPhone({ accent = '#14302A' }) {
           </div>
         </div>
       ) : onCall ? (
-        callRow(<Dialer embedded />)
+        callRow(<Dialer embedded inboundOnly={modern} />)
       ) : (
         <div style={{ marginTop: 20, display: 'grid', gap: 16 }}>
-          {(d.queue_campaigns || 0) > 0 ? <Dialer embedded /> : null}
+          {(d.queue_campaigns || 0) > 0 ? <Dialer embedded inboundOnly={modern} /> : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' }}>
             {(d.queue_campaigns || 0) > 0 ? null : (
               <div style={{ ...S.card, flex: '2 1 520px', minHeight: 240, alignItems: 'center', justifyContent: 'center', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -358,13 +359,13 @@ function callRow(main) {
 }
 const CSS = <style>{'.csr-cxcol:empty{display:none} body.csr-phone.cx-docked .cs-root{padding-right:0 !important} body.csr-phone .sp-fab{display:none !important}'}</style>
 
-function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent, onMakeCall = null }) {
+function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent, onMakeCall = null, modern = false }) {
   const onCallNow = look.label === STATE_LOOK.on_call.label  // 12/11: no Ready button in the middle of a call
   const reasons = (d.reason_codes || []).map(r => r?.name).filter(Boolean)
   const reasonList = reasons.length ? reasons : REASONS
   const [reason, setReason] = useState(reasonList[0])
   const st = d.status?.state || 'offline'
-  const brands = [...new Set((d.lines || []).map(l => String(l.name || '').split(/\s+[—·-]\s+/)[0]).filter(Boolean))]
+  const brands = modern ? (d.client_name ? [d.client_name] : []) : [...new Set((d.lines || []).map(l => String(l.name || '').split(/\s+[—·-]\s+/)[0]).filter(Boolean))]
   // 12/11 restyle (Becky): the films' look — page title, a status pill and plain buttons. Same controls as before.
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
@@ -376,7 +377,8 @@ function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent, onMake
         </span>
         <span style={{ fontSize: 14, color: 'light-dark(#245866, #9fb4bb)' }}>{d.me?.name || ''}{brands.length ? ` · ${brands.join(', ')}` : d.me?.brand ? ` · ${d.me.brand}` : ''}</span>
       </div>
-      {loggedIn && (
+      {loggedIn && modern && <StateSwitch {...{ st, reasonList, busy, act, onCallNow, onMakeCall }} />}
+      {loggedIn && !modern && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {onMakeCall && !onCallNow && <button disabled={busy} onClick={onMakeCall} title="Stops new calls ringing to you while you dial" style={{ ...S.btn, minHeight: 44, fontWeight: 700 }}>Make a call</button>}
           {st !== 'ready' && !onCallNow && <button disabled={busy} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={{ ...S.btn, minHeight: 44, background: '#1F9D63', borderColor: '#1F9D63', color: '#fff', fontWeight: 700, padding: '0 20px' }}>Ready</button>}
@@ -388,6 +390,35 @@ function StatusBar({ d, look, since, dayLen, loggedIn, busy, act, accent, onMake
           <button disabled={busy} onClick={() => { if (window.confirm('Log out for the day? Calls will stop coming to you.')) act('csr_day_end') }} style={{ ...S.btn, minHeight: 44, border: '1px solid transparent', background: 'transparent', color: 'light-dark(#245866, #9fb4bb)' }}>Log out</button>
         </div>
       )}
+    </div>
+  )
+}
+// 12/17 (Becky: "I've dialed 3 people before I can figure out how to go not ready"): one clear switch —
+// Ready | Not ready, and Not ready opens the reasons right there.
+function StateSwitch({ st, reasonList, busy, act, onCallNow, onMakeCall }) {
+  const [menu, setMenu] = useState(false)
+  const seg = (on, bg) => ({ minHeight: 44, padding: '0 18px', fontWeight: 800, fontSize: 14.5, border: 0, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit',
+    background: on ? bg : 'transparent', color: on ? '#fff' : 'inherit' })
+  const nr = st === 'not_ready'
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', position: 'relative' }}>
+      <div role="group" aria-label="My status" style={{ display: 'inline-flex', borderRadius: 12, overflow: 'hidden', border: '1px solid light-dark(#cbd5e1, #2a3439)' }}>
+        <button disabled={busy || st === 'ready' || onCallNow} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={seg(st === 'ready' || onCallNow, onCallNow ? '#0e7490' : '#1F9D63')}>
+          {onCallNow ? '● On a call' : '● Ready'}</button>
+        <button disabled={busy || onCallNow} aria-haspopup="menu" aria-expanded={menu} title={onCallNow ? 'Use “Go Not ready after this call” next to the disposition' : 'Pick a reason'} onClick={() => setMenu(m => !m)} style={seg(nr, '#b45309')}>⏸ Not ready ▾</button>
+      </div>
+      {menu && (
+        <div role="menu" style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 50, minWidth: 240, background: 'light-dark(#fff, #11191d)', border: '1px solid light-dark(#e2e8f0, #2a3439)', borderRadius: 12, boxShadow: '0 12px 30px rgba(0,0,0,.18)', padding: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.7, padding: '6px 10px' }}>Why are you stepping away?</div>
+          {reasonList.map(r => (
+            <button key={r} role="menuitem" disabled={busy} onClick={() => { setMenu(false); act('csr_set_status', { p_state: 'not_ready', p_reason: r }) }}
+              style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, background: 'none', color: 'inherit', padding: '10px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 14.5, fontFamily: 'inherit' }}
+              onMouseEnter={e => { e.currentTarget.style.background = 'light-dark(#f1f5f9, #1b2327)' }} onMouseLeave={e => { e.currentTarget.style.background = 'none' }}>{r}</button>
+          ))}
+        </div>
+      )}
+      {onMakeCall && !onCallNow && <button disabled={busy} onClick={onMakeCall} title="Stops new calls ringing to you while you dial" style={{ ...S.btn, minHeight: 44, fontWeight: 700 }}>Make a call</button>}
+      <button disabled={busy} onClick={() => { if (window.confirm('Log out for the day? Calls will stop coming to you.')) act('csr_day_end') }} style={{ ...S.btn, minHeight: 44, border: '1px solid transparent', background: 'transparent', color: 'light-dark(#245866, #9fb4bb)' }}>Log out</button>
     </div>
   )
 }

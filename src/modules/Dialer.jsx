@@ -49,7 +49,7 @@ function scriptFor(campaign) {
 }
 
 // embedded (Becky 11/20): inside the CSR phone, which has its own status bar — one status control, not two.
-export default function Dialer({ embedded = false } = {}) {
+export default function Dialer({ embedded = false, inboundOnly = false } = {}) {
   const voice = useVoice()
   const [me, setMe] = useState({ name: '', first: '' })
   DCFG = usePageCfg('dialer_settings', DIALER_DEF)
@@ -75,6 +75,7 @@ export default function Dialer({ embedded = false } = {}) {
       </div>}
       {voice.inboundCall
         ? <InboundWork key={voice.inboundCall.id || voice.inboundCall.answeredAt} call={voice.inboundCall} me={me} />
+        : inboundOnly ? null   // 12/17: new portals are inbound — no outbound campaign screen
         : pbox('dialer.outbound') ? <OutboundWork me={me} embedded={embedded} />
           : <div className="card"><div className="page-sub" style={{ margin: 0 }}>Inbound calls ring you here when you're Ready. Outbound calling isn't turned on for you.</div></div>}
     </div>

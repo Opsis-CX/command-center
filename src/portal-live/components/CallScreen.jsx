@@ -107,6 +107,9 @@ const TONES = {
 //   showVoicemail bool
 //   preview       bool — builder preview (no saving)
 // ---------------------------------------------------------------
+// 12/17 (Becky): new portals (body.portal-modern) — the disposition is a drop-down card at the bottom right
+const MODERN = () => typeof document !== 'undefined' && document.body.classList.contains('portal-modern')
+
 export default function CallScreen({
   script, ctx = {}, context = [], contact, contactNote = 'Shows once you are on the call.',
   callBar, extra, dispositions = [], canSave = false, onSave, saving = false, error = '', saveLabel = 'Save disposition',
@@ -370,11 +373,16 @@ export default function CallScreen({
             </div>
           )}
           {!preview && canSave && dispositions.length > 0 && (
-            <div ref={el => { dispoRef.current = el; if (el && !el.dataset.seen) { el.dataset.seen = '1'; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) } }} style={{ ...S.card, order: -1, scrollMarginTop: 80, borderColor: canSave ? 'rgba(14,116,144,0.5)' : undefined }}>
+            <div ref={el => { dispoRef.current = el; if (el && !el.dataset.seen) { el.dataset.seen = '1'; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) } }} style={{ ...S.card, order: MODERN() ? 99 : -1, scrollMarginTop: 80, borderColor: canSave ? 'rgba(14,116,144,0.5)' : undefined, ...(MODERN() ? { alignSelf: 'flex-end', width: '100%', maxWidth: 460, marginLeft: 'auto' } : {}) }}>
               <div style={S.cardTitle}>Disposition {!canSave && <span style={S.cardHint}>{saveHint || 'pick now, save after the call'}</span>}</div>
               {/* Grouped (2026-11-10): GarageCo dispositions carry a group — sales / service / none —
                   so one tap records both what the caller wanted and how it ended (intent → booking rates). */}
-              {(dispositions.some(d => d.group) ? DISPO_GROUPS.filter(g => dispositions.some(d => (d.group || 'none') === g.key)) : [{ key: null }]).map(g => (
+              {MODERN() ? (
+                <select aria-label="Disposition" value={code || ''} onChange={e => setCode(e.target.value)} style={{ ...S.input, fontSize: 15, minHeight: 44, fontWeight: 700 }}>
+                  <option value="">Pick what happened…</option>
+                  {dispositions.map(d => <option key={d.code} value={d.code}>{d.label}</option>)}
+                </select>
+              ) : (dispositions.some(d => d.group) ? DISPO_GROUPS.filter(g => dispositions.some(d => (d.group || 'none') === g.key)) : [{ key: null }]).map(g => (
                 <div key={g.key || 'all'} style={{ marginBottom: g.key ? 8 : 0 }}>
                   {g.key && <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase', color: g.color, margin: '2px 0 5px' }}>{(dispositions.find(d => (d.group || 'none') === g.key && d.group_label) || {}).group_label || g.label}</div>}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -387,6 +395,7 @@ export default function CallScreen({
                   </div>
                 </div>
               ))}
+              {MODERN() && dispo?.definition && <div style={{ fontSize: 12.5, opacity: 0.75, marginTop: 6 }}>{dispo.definition}</div>}
               {dispo?.outcome === 'callback' && (
                 <label style={{ ...S.fieldLbl, marginTop: 10 }}>Callback date & time (your time)
                   <input type="datetime-local" value={callbackAt} onChange={e => setCallbackAt(e.target.value)} style={S.input} />
