@@ -40,6 +40,9 @@ export const ST_CSS = `
 .st-comfy .st-grid td.who { font-size: 14px; }
 .st-chip { display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 8px; padding: 5px 6px; margin: 0 auto 4px; font-size: 11.5px; font-weight: 700; cursor: pointer; border: 1px solid transparent; white-space: nowrap; width: 100%; max-width: 150px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
 .st-chip.stack { flex-direction: column; gap: 1px; line-height: 1.25; padding: 5px 4px; }
+.st-chip.titled { flex-wrap: wrap; row-gap: 1px; line-height: 1.2; }
+.st-chip .ttl { flex-basis: 100%; font-size: 10.5px; font-weight: 600; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-hrs { margin-left: 8px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--canvas); color: var(--ink-soft); }
 .st-chip .cnt { font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; }
 .st-chip.past { background: color-mix(in srgb, var(--st-past, #94A3B8) 16%, var(--surface)); color: color-mix(in srgb, var(--st-past, #94A3B8) 72%, #0F172A); border-color: color-mix(in srgb, var(--st-past, #94A3B8) 45%, transparent); }
 .st-chip.current { background: color-mix(in srgb, var(--st-current, #3B82F6) 16%, var(--surface)); color: color-mix(in srgb, var(--st-current, #3B82F6) 72%, #0F172A); border-color: color-mix(in srgb, var(--st-current, #3B82F6) 45%, transparent); }
@@ -300,6 +303,11 @@ export default function ScheduleTeam({ mode: modeProp = 'team', view = null }) {
 }
 
 // ---------- the calendar for one project ----------
+// 12/17 (Brittney): interval titles on the chips ("LSA Chat", "Appointment Setter"); the client name before ":" is
+// dropped because the chip already sits under that client. Hours next to each name = total for the range viewed.
+function shortRole(role) { const s = String(role || '').trim(); const i = s.indexOf(':'); return i > 0 && i < 40 ? s.slice(i + 1).trim() || s : s }
+function fmtHrs(mins) { const h = Math.round((mins || 0) / 6) / 10; return `${Number.isInteger(h) ? h : h.toFixed(1)} hrs` }
+
 function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openRow = 'top', sort = 'name', limit = 8 }) {
   const compact = days.length > 7
   // people rows (named) — anyone without a visible name is grouped as "Assigned"
@@ -313,6 +321,7 @@ function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openR
     const mins = (t) => { const [h, mm] = String(t).split(':').map(Number); return h * 60 + mm }
     const hours = (r) => r.items.reduce((n, x) => n + (mins(x.b.end) - mins(x.b.start)), 0)
     const first = (r) => r.items.map(x => x.b.date + x.b.start).sort()[0] || ''
+    for (const r of m.values()) r.mins = hours(r)   // 12/17 (Brittney): total scheduled time for the range being viewed
     return [...m.values()].sort((a, z) => (a.hidden - z.hidden)
       || (sort === 'hours' ? hours(z) - hours(a) : sort === 'first' ? first(a).localeCompare(first(z)) : 0) || a.name.localeCompare(z.name))
   }, [blocks, sort])
@@ -348,10 +357,11 @@ function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openR
   const Chip = ({ b, p }) => {
     const done = p?.checked_out || p?.status === 'completed'
     return (
-      <div className={'st-chip ' + (p?.status === 'no_show' ? 'noshow' : b.locked && b.state !== 'past' ? 'locked' : b.state)} onClick={() => onOpen(b.id)} title={`${fmtTT(b.start)} – ${fmtTT(b.end)}${b.role ? ' · ' + b.role : ''}${b.locked ? ' · locked' : ''}`}>
+      <div className={'st-chip ' + (p?.status === 'no_show' ? 'noshow' : b.locked && b.state !== 'past' ? 'locked' : b.state) + (!compact && b.role ? ' titled' : '')} onClick={() => onOpen(b.id)} title={`${fmtTT(b.start)} – ${fmtTT(b.end)}${b.role ? ' · ' + b.role : ''}${b.locked ? ' · locked' : ''}`}>
         {b.locked && <Ico d={ICO.lock} size={11} />}{compact ? `${fmtT(b.start)}` : `${fmtTT(b.start)} – ${fmtTT(b.end)}`}
         {p?.checked_in && !done && <span className="st-dot" />}
         {done && <Ico d={ICO.check} size={11} />}
+        {!compact && b.role && <span className="ttl">{shortRole(b.role)}</span>}
       </div>
     )
   }
@@ -364,7 +374,8 @@ function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openR
           {openRow === 'top' && openRowEl}
           {visible.map(r => (
             <tr key={r.key}>
-              <td className="who">{!r.hidden && <span className="st-av">{initials(r.name)}</span>}{r.name}</td>
+              <td className="who">{!r.hidden && <span className="st-av">{initials(r.name)}</span>}{r.name}
+                <span className="st-hrs" title={`${fmtHrs(r.mins)} scheduled ${compact ? 'this month' : 'this week'}`}>{fmtHrs(r.mins)}</span></td>
               {days.map(d => { const its = r.items.filter(x => x.b.date === d).sort((a, z) => a.b.start.localeCompare(z.b.start))
                 return <td key={d}>{its.length ? its.map(x => <Chip key={x.b.id + (x.p.claim_id || '')} b={x.b} p={x.p} />) : <span className="page-sub">—</span>}</td> })}
             </tr>
