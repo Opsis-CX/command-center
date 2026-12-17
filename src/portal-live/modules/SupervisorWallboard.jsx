@@ -105,7 +105,7 @@ function Leaderboard({ data, failed, tv }) {
 // section (Becky 11/20): 'board' = the wallboard (top metrics, leaderboard, lines, latest calls — what the TV shows);
 // 'supervisor' = the CSR table with Not ready / Log out actions, plus phone lines + latest calls, on the Supervisor page
 // (Becky 11/20: the wallboard is just stats and calls in queue).
-export default function SupervisorWallboard({ clientId = null, brands = null, locations = null, section = 'board' }) {
+export default function SupervisorWallboard({ clientId = null, brands = null, locations = null, section = 'board', tvLinks = false }) {
   // brand / location picks from the GarageCo portal's top bar (Becky 11/20); empty = everything this login can see
   const pickB = (brands || []).join('|'), pickL = (locations || []).join('|')
   const [range, setRange] = useState('today')
@@ -310,7 +310,7 @@ export default function SupervisorWallboard({ clientId = null, brands = null, lo
       )}
 
       {/* Advanced engine: live calls, monitoring, service level, TV links (2026-11-13) */}
-      {!tv && <CxLiveBoard clientId={clientId} controls={false} />}
+      {!tv && <CxLiveBoard clientId={clientId} controls={false} links={tvLinks} />}
 
       {/* widgets (left) + leaderboard (right) */}
       <style>{'@media (max-width: 1000px){.wb-split{grid-template-columns:minmax(0,1fr) !important}}'}</style>

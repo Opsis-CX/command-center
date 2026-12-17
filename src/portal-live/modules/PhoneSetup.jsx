@@ -7,7 +7,7 @@
 import Scripts from '../../modules/Scripts'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import CxEngineSetup, { StormSwitch, LINE_DEFAULTS, ScreenRecSetting } from '../components/CxEngineSetup'
+import CxEngineSetup, { StormSwitch, LINE_DEFAULTS, ScreenRecSetting, SpamBlocks } from '../components/CxEngineSetup'
 import ExtensionsAdmin from '../components/ExtensionsAdmin'
 import { AgentsPage, AgentProfilesPage, SkillsPage, DispositionsPage, ReasonCodesPage } from '../components/AgentAdmin'
 
@@ -1090,6 +1090,7 @@ export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, 
             </Fragment>
           )
         })}
+        {d.lines.length > 0 && <SpamBlocks clientId={clientId} />}
       </>
     ),
     agents: () => <AgentsPage d={d} args={args} can={can} clientId={clientId} onChanged={load} />,

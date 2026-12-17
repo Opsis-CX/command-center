@@ -10,8 +10,12 @@ import CxLiveBoard from '../components/CxLiveBoard'
 import SupervisorWallboard from './SupervisorWallboard'
 import { StormSwitch, SpamBlocks } from '../components/CxEngineSetup'
 import ScreenRecordings from '../components/ScreenRecordings'
+import SupervisorLive from '../components/SupervisorLive'
 
-export default function SupervisorDashboard({ clientId = null, brands = null, locations = null, start = null, end = null }) {
+// modern (12/17, Becky): new portals get the right-now Supervisor (SupervisorLive). Storm closure lives in Phone setup,
+// TV links on the Wallboard, blocked numbers in Phone setup → Routing, screen recordings in their own module.
+export default function SupervisorDashboard({ clientId = null, brands = null, locations = null, start = null, end = null, modern = false }) {
+  if (modern) return <SupervisorLive clientId={clientId} brands={brands} locations={locations} />
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <StormSwitch clientId={clientId} collapsible />

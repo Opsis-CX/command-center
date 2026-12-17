@@ -34,7 +34,8 @@ const soundPref = () => { try { return localStorage.getItem('cx_alert_sound') !=
 
 // controls=false (Becky 11/20): the wallboard is informational only — no Listen / Whisper / Barge or TV-link controls.
 // Those live on the Supervisor page.
-export default function CxLiveBoard({ clientId = null, controls = true }) {
+// links (12/17, Becky): TV wallboard links — defaults to controls (GarageCo unchanged). New portals: on the Wallboard, not Supervisor.
+export default function CxLiveBoard({ clientId = null, controls = true, links: tvLinks = controls }) {
   const voice = useVoice()
   const [m, setM] = useState(null)
   const [calls, setCalls] = useState([])
@@ -118,7 +119,7 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
     return (
       <div style={{ ...S.card, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div style={S.mut}>Live call monitoring, service level and TV links show here once a line or campaign is on the Advanced engine (Phone setup → Advanced engine).</div>
-        {controls && <button style={S.btn} onClick={() => { setShowLinks(true); loadLinks() }}>TV links</button>}
+        {tvLinks && <button style={S.btn} onClick={() => { setShowLinks(true); loadLinks() }}>TV links</button>}
       </div>
     )
   }
@@ -143,7 +144,7 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
           <div style={{ display: 'flex', gap: 6 }}>
             {controls && mon && <button style={{ ...S.btn, background: 'light-dark(#fee2e2, #391313)', borderColor: 'light-dark(#fecaca, #642b2b)' }} onClick={leave}>Leave the call</button>}
             <button style={S.btn} title="Play a chime when a new alert appears (a caller waiting too long, a CSR asking for help)" onClick={() => { const v = !sound; setSound(v); try { localStorage.setItem('cx_alert_sound', v ? 'on' : 'off') } catch { /* ignore */ } if (v) chime() }}>{sound ? '🔔 Alert sound on' : '🔕 Alert sound off'}</button>
-            {controls && <button style={S.btn} onClick={() => { setShowLinks(s => !s); loadLinks() }}>{showLinks ? 'Hide TV links' : 'TV links'}</button>}
+            {tvLinks && <button style={S.btn} onClick={() => { setShowLinks(s => !s); loadLinks() }}>{showLinks ? 'Hide TV links' : 'TV links'}</button>}
           </div>
         </div>
         <div style={S.tiles}>
@@ -244,7 +245,7 @@ export default function CxLiveBoard({ clientId = null, controls = true }) {
           monitoring={mon} onJoin={join} onLeave={leave} onClose={() => setOpenId(null)} />
       )}
 
-      {controls && showLinks && (
+      {tvLinks && showLinks && (
         <div style={S.card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <div style={{ fontWeight: 800, color: GT }}>TV wallboard links</div>
