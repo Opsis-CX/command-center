@@ -2568,6 +2568,7 @@ export function mountOpsisQA(ROOT, cfg) {
       (flags ? '<div style="flex:1.3 1 300px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#FBFAF7;"><div class="cap" style="margin-bottom:2px;padding-bottom:4px">How the call was handled</div>' + flags + '</div>' : '') + '</div></div>';
   }
   function vInsights(tok) {
+    if (CFG.modulesOn && CFG.mountExt) { vExt('insights2'); return; }  // 12/17 (Becky): new portals — what customers did and said; no hours section
     setMain(crumb([['Insights']]) + '<style>#ins{grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:980px){#ins{grid-template-columns:minmax(0,1fr)}}</style><div class="grid" style="align-items:start" id="ins">' + ('<div class="oq-card">' + skel(20, 8) + '</div>').repeat(4) + '</div>');
     Promise.all([loadReport(), loadFocus(null, null), loadExtras().catch(function () { return {}; })]).then(function (r) {
       if (tok !== T) return; var rep = r[0], f = r[1], X = r[2] || {}, B = X.base || {}; noteKnown(rep);
@@ -4603,7 +4604,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var EXT = null;
   // Workforce (Erlang C) + AI Speed to Lead (2026-11-09): Command Center pages mounted inside this shell (CFG.mountExt).
   function vExt(kind) {
-    setMain(crumb([[({ overview: 'Overview', agents2: W_CSRS, coach2: 'Coach view', review2: 'Business review', wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
+    setMain(crumb([[({ overview: 'Overview', insights2: 'Insights', agents2: W_CSRS, coach2: 'Coach view', review2: 'Business review', wfm: 'Workforce', supervisor: 'Supervisor', screenrec: 'Screen recordings', wallboard: 'Wallboard', myphone: 'Phone', field: 'Dispatch Hub', confirm: 'Appointment confirmations', phonesetup: 'Phone setup', privacy: 'Privacy requests', trends: 'Call trends', coachclips: 'Coaching clips', mycoach: 'My coaching', intraday: 'Intraday', callflow: 'Call flow' })[kind] || 'AI Speed to Lead']]) + '<div id="extmount" style="min-height:300px"></div>');
     // the top bar's brand / location picks go along (Becky 11/20: Apple picked, wallboard still showed every brand)
     if (CFG.mountExt) EXT = CFG.mountExt(kind, $('extmount'), { brands: LOCK ? [LOCK] : (S.brands || []).slice(), locations: (S.locs || []).slice(), start: S.start, end: S.end });
   }
