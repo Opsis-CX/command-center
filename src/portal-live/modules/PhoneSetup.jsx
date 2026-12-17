@@ -90,14 +90,14 @@ export default function PhoneSetup({ clientId = null }) {
           <div style={S.mut}>{can ? 'Build the lines your customers call and the lists your CSRs call out to.' : 'View only. Ask an admin or your RM to make changes.'}</div>
         </div>
         <div style={S.seg}>
-          {[['in', `Inbound lines (${d.lines.length})`], ['out', `Outbound campaigns (${d.campaigns.filter(c => !c.is_manual).length})`], ['blend', 'Blending']].concat([['access', 'CSR access']]).concat(!d.scope.brand && can ? [['people', 'People & extensions']] : []).concat(!d.scope.brand && can ? [['central', 'Central team']] : []).concat([['cx', 'Advanced engine']]).map(([k, l]) => (
+          {[['in', `Inbound lines (${d.lines.length})`], ['out', `Outbound campaigns (${d.campaigns.filter(c => !c.is_manual).length})`], ['blend', 'Blending']].concat([['access', 'CSR access']]).concat(!d.scope.brand && can ? [['people', 'People & extensions']] : []).concat(!d.scope.brand && can ? [['central', 'Central team']] : []).concat([['cx', 'Advanced engine']]).concat(!(d.brands || []).length ? [['fields', 'Script fields']] : []).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} style={{ ...S.segBtn, ...(tab === k ? S.segOn : {}) }}>{l}</button>
           ))}
         </div>
       </div>
       {msg && <div style={S.ok}>{msg}</div>}
 
-      {tab === 'people' ? <ExtensionsAdmin args={args} can={can} /> : tab === 'access' ? <CsrAccess d={d} args={args} /> : tab === 'cx' ? <CxEngineSetup args={args} people={d.people || []} can={can} /> : tab === 'central' ? <CentralTeam args={args} onChange={load} /> : tab === 'blend' ? <Blending d={d} args={args} /> : tab === 'in' ? (
+      {tab === 'fields' ? <ScriptFields /> : tab === 'people' ? <ExtensionsAdmin args={args} can={can} /> : tab === 'access' ? <CsrAccess d={d} args={args} /> : tab === 'cx' ? <CxEngineSetup args={args} people={d.people || []} can={can} /> : tab === 'central' ? <CentralTeam args={args} onChange={load} /> : tab === 'blend' ? <Blending d={d} args={args} /> : tab === 'in' ? (
         <>
           {/* Storm / emergency closure — moved here from the Wallboard (Becky 11/20: the wallboard is informational only) */}
           {/* Becky 12/16: for new (brandless) portals it's a small pill that opens the closure box only when an admin needs it */}
@@ -278,6 +278,39 @@ function People({ people, selected, onChange, disabled, filter, brand, location,
       {allowAll && !disabled && !brandless && <label style={{ fontSize: 12.5, color: 'light-dark(#5F6763, #b3c1c7)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
         <input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Show every CSR (all brands)</label>}
     </div>
+  )
+}
+// Script fields directory (Becky 12/16): every placeholder a call script can use, with Copy buttons.
+const SCRIPT_FIELDS = [
+  ['The agent', [['{{agent.Name}}', "Agent's full name", 'Jordan Lee'], ['{{agent.FirstName}}', "Agent's first name", 'Jordan']]],
+  ['The customer', [['{{customer.Name}}', "Customer's full name", 'Dana Whitfield'], ['{{customer.FirstName}}', "Customer's first name", 'Dana'], ['{{customer.LastName}}', "Customer's last name", 'Whitfield'],
+    ['{{customer.Phone}}', 'Number they called from', '(555) 010-4477'], ['{{customer.Email}}', 'Email on their record', 'dana@example.com'], ['{{customer.Address}}', 'Address on their record', '12 Elm St'],
+    ['{{company}}', "Customer's company, if they have one", 'Whitfield Design']]],
+  ['The call', [['{{reason}}', 'Why they called (menu, AI assistant or the lead)', 'Where is my order'], ['{{menu_option}}', 'Menu option they picked', 'Orders & delivery'],
+    ['{{callback_number}}', 'Best number to call them back', '(555) 010-9921'], ['{{lead_source}}', 'Where the contact came from (outbound lists)', 'Website form']]],
+  ['Your own fields', [['{{order_number}}', 'Any field on the customer’s record or contact list works the same way: put its name in double braces', 'LK-48213']]],
+]
+function ScriptFields() {
+  const [copied, setCopied] = useState('')
+  const copy = (t) => { try { navigator.clipboard.writeText(t).then(() => { setCopied(t); setTimeout(() => setCopied(''), 1500) }) } catch { /* copy blocked */ } }
+  return (
+    <Section title="Script fields" hint="Put these in a call script and the agent's screen fills them in on every call. Anything with no value shows highlighted, like [customer name], so the agent knows to ask. Capital letters don't matter.">
+      {SCRIPT_FIELDS.map(([group, rows]) => (
+        <div key={group} style={{ marginBottom: 14 }}>
+          <div style={S.cap}>{group}</div>
+          <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            {rows.map(([tag, what, ex]) => (
+              <div key={tag} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: '8px 10px', border: '1px solid light-dark(#EEEAE2, #2a3439)', borderRadius: 10 }}>
+                <code style={{ fontWeight: 700, minWidth: 190 }}>{tag}</code>
+                <span style={{ flex: '1 1 220px', minWidth: 0 }}>{what}<span style={S.mut}> · e.g. {ex}</span></span>
+                <button type="button" style={S.btn} onClick={() => copy(tag)}>{copied === tag ? 'Copied' : 'Copy'}</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div style={S.mut}>Example: “Thanks for calling, this is {'{{agent.FirstName}}'}. Am I speaking with {'{{customer.FirstName}}'}?”</div>
+    </Section>
   )
 }
 function StormPill({ clientId }) {
