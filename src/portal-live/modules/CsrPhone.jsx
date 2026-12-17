@@ -273,7 +273,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
       {/* 12/15 (Becky): people with an extension (GM, sales, techs, billing) — status, where calls ring, call a customer, voicemail */}
-      <ExtensionCard accent={accent} />
+      {!modern && <ExtensionCard accent={accent} />}
       {loggedIn && <ScreenRecording />}
       {resume && (
         <div role="status" style={{ ...S.card, marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: 'rgba(180,83,9,0.45)', background: 'light-dark(#fff7ed, #2a1d10)' }}>
@@ -341,7 +341,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
             </div>
           )}
           {d.inbound_only && <div style={{ fontSize: 13, color: 'light-dark(#56605B, #9fb4bb)', textAlign: 'center' }}>Your manager has you on incoming calls only right now.</div>}
-          <CardExport />
+          {!modern && <CardExport />}
         </div>
       )}
     </div>
