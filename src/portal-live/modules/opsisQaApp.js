@@ -1132,7 +1132,7 @@ export function mountOpsisQA(ROOT, cfg) {
   var XSORT = { k: 'rev', dir: -1 }, XDRAW = null;
   function xTile(label, val, sub, to, linkLbl, dark, tip) {
     var at = to ? (to.charAt(0) === '#' ? ' data-ddrill="' + to.slice(1) + '" role="button" aria-expanded="false"' : ' data-tgo="' + to + '" role="link"') + ' tabindex="0"' : '';
-    return '<div class="oq-card' + (to ? ' click' : '') + '"' + at + ' style="padding:16px 18px 14px;min-width:0;' + (dark ? 'background:#14302A;border-color:#14302A;color:#fff' : '') + '"' + (linkLbl ? ' title="' + esc(String(linkLbl).replace(/[›▾]/g, '').trim()) + '"' : '') + '>' +
+    return '<div class="oq-card' + (to ? ' click' : '') + '"' + at + ' style="padding:16px 18px 14px;min-width:0;' + (dark ? 'background:var(--tile,#14302A);border-color:var(--tile,#14302A);color:#fff' : '') + '"' + (linkLbl ? ' title="' + esc(String(linkLbl).replace(/[›▾]/g, '').trim()) + '"' : '') + '>' +
       '<div class="cap" style="' + (dark ? 'color:#9DBBAE' : '') + '">' + label + (tip ? itip(tip) : '') + '</div><div class="num" style="font-size:' + (dark ? 30 : 26) + 'px;font-weight:600;letter-spacing:-0.03em;margin-top:8px;line-height:1.1">' + val + '</div>' +
       '<div style="font-size:12px;margin-top:6px;line-height:1.4;color:' + (dark ? '#BFD1C8' : 'var(--mut)') + '">' + sub + '</div>' + (to ? '<span class="go" aria-hidden="true"' + (dark ? ' style="color:#9CC6B2"' : '') + '>' + (to.charAt(0) === '#' ? '▾' : '↗') + '</span>' : '') + '</div>';
   }
@@ -2615,6 +2615,9 @@ export function mountOpsisQA(ROOT, cfg) {
     var hl = b.highlight || (b.sidebar ? shade(side, 0.18) : BR_DEF.highlight);
     R0.style.setProperty('--side', side); R0.style.setProperty('--hl', hl); R0.style.setProperty('--g', acc); R0.style.setProperty('--gd', shade(acc, -0.25)); R0.style.setProperty('--gl', shade(acc, 0.85));
     G = acc;
+    // Becky 12/16: new (module-picked) portals color their dark headline tiles from their own sidebar color.
+    // GarageCo and other existing portals keep the original dark green.
+    if (CFG.modulesOn) { var hx = String(side).replace('#', ''), lum = hx.length === 6 ? (0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16)) / 255 : 0; R0.style.setProperty('--tile', lum > 0.45 ? shade(side, -0.6) : side); }
     if (b.name) { CLIENT = OPSIS && !b.logo ? CLIENT : b.name; }
     var lg = $('oqlogo'), lt = $('oqlogotxt');
     if (b.logo && !lg && lt) { lt.insertAdjacentHTML('afterend', '<img id="oqlogo" alt="">'); lt.remove(); lg = $('oqlogo'); }
