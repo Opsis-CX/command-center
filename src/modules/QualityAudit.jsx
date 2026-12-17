@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { openRecording } from '../lib/recordingLink'
 import { useAuth } from '../lib/auth'
 import ExternalQA, { ClientRecaps } from './ExternalQA'
 import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
@@ -476,7 +477,7 @@ export function NewAudit({ prefill, editAudit, onDone, onSaved }) {
               style={{ ...inputStyle, padding: '6px 8px' }} />
             {uploadingRec && <div className="page-sub" style={{ fontSize: 12, marginTop: 4 }}>Uploading…</div>}
             {recError && <div style={{ fontSize: 12, marginTop: 4, color: 'var(--failed)' }}>{recError}</div>}
-            {recording && !uploadingRec && <div className="page-sub" style={{ fontSize: 12, marginTop: 4 }}>✓ Recording attached — <a href={recording} target="_blank" rel="noreferrer">preview</a></div>}
+            {recording && !uploadingRec && <div className="page-sub" style={{ fontSize: 12, marginTop: 4 }}>✓ Recording attached — <a href={recording} onClick={(e) => openRecording(e, recording)} target="_blank" rel="noreferrer">preview</a></div>}
           </Field>}
         </div>
       </div>

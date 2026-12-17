@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { openRecording } from '../lib/recordingLink'
 
 // ============================================================
 // BOOKED, NOT IN ACUMATICA (Becky 12/8/2026)
@@ -124,7 +125,7 @@ export default function BookingMissing({ refreshKey }) {
                     {(r.summary || r.recording_url) && (
                       <div style={{ fontSize: 12, marginTop: 2 }}>
                         {r.summary && <button className="btn btn-ghost" style={{ padding: '0 6px', fontSize: 12 }} onClick={() => setExpanded(x => ({ ...x, [r.call_id]: !x[r.call_id] }))}>{expanded[r.call_id] ? 'Hide details' : 'Details'}</button>}
-                        {r.recording_url && <a href={r.recording_url} target="_blank" rel="noreferrer" style={{ marginLeft: 6 }}>Recording</a>}
+                        {r.recording_url && <a href={r.recording_url} onClick={(e) => openRecording(e, r.recording_url)} target="_blank" rel="noreferrer" style={{ marginLeft: 6 }}>Recording</a>}
                       </div>
                     )}
                   </td>

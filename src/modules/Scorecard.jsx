@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { openRecording } from '../lib/recordingLink'
 import { useAuth } from '../lib/auth'
 import { can, hasPerm, opsPerm, usingNewPermissions } from '../lib/permissions'
 import { TIERED_RELEASE } from '../lib/releasePolicy'
@@ -654,7 +655,7 @@ function AgentScorecard({ row, canCoach, canSeeNotes, isOwn, onBack }) {
                   </div>
                 )}
                 {m.recording_link && (
-                  <a href={m.recording_link} target="_blank" rel="noreferrer" className="btn btn-ghost"
+                  <a href={m.recording_link} onClick={(e) => openRecording(e, m.recording_link)} target="_blank" rel="noreferrer" className="btn btn-ghost"
                     style={{ marginTop: 10, fontSize: 12.5, padding: '5px 12px', textDecoration: 'none', display: 'inline-block' }}>
                     ▶ Watch recording
                   </a>
