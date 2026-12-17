@@ -3870,29 +3870,49 @@ function ReplyAffordance({ count, unseen = 0, onOpen }) {
 function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel, members = [], canModerate = false, onClose, onSeen, highlightId }) {
   const cpw = useChatPowers()
   const allow = (k) => !cpw || cpw[k] !== false
-  // Drag the panel's left edge to resize; the width sticks (localStorage)
-  // so it opens the way you like it next time.
+  // Resizable thread panel (Becky 12/17: "too narrow to read responses"). Drag the grip on the left edge,
+  // or use Expand / Shrink in the header. The width sticks (localStorage) so it opens the way you like it next time.
+  const MIN_W = 320
+  const maxW = () => Math.max(MIN_W, Math.round((typeof window !== 'undefined' ? window.innerWidth : 1200) * 0.85))
+  const clampW = (w) => Math.min(Math.max(w, MIN_W), maxW())
+  const WIDE_W = () => clampW(Math.min(900, maxW()))
   const [panelW, setPanelW] = useState(() => {
-    const saved = parseInt(localStorage.getItem('threadPanelW') || '', 10)
-    return Number.isFinite(saved) ? Math.min(Math.max(saved, 320), 720) : 380
+    let saved = NaN
+    try { saved = parseInt(localStorage.getItem('threadPanelW') || '', 10) } catch { /* private mode */ }
+    return Number.isFinite(saved) ? clampW(saved) : 380
   })
+  const saveW = (w) => { try { localStorage.setItem('threadPanelW', String(w)) } catch { /* private mode */ } }
+  const setW = (w) => { const v = clampW(w); setPanelW(v); saveW(v) }
+  const isWide = panelW >= WIDE_W() - 20
+  const [dragging, setDragging] = useState(false)
   const dragRef = useRef(null)
+  useEffect(() => {   // keep it on screen if the window gets smaller
+    const onResize = () => setPanelW(w => clampW(w))
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   function startDrag(e) {
     e.preventDefault()
     const startX = e.clientX
     const startW = panelW
+    setDragging(true)
     const move = (ev) => {
-      const w = Math.min(Math.max(startW + (startX - ev.clientX), 320), 720)
+      const w = clampW(startW + (startX - ev.clientX))
       setPanelW(w)
       dragRef.current = w
     }
     const up = () => {
-      window.removeEventListener('mousemove', move)
-      window.removeEventListener('mouseup', up)
-      if (dragRef.current) localStorage.setItem('threadPanelW', String(dragRef.current))
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setDragging(false)
+      if (dragRef.current) saveW(dragRef.current)
     }
-    window.addEventListener('mousemove', move)
-    window.addEventListener('mouseup', up)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  function gripKey(e) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); setW(panelW + 40) }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); setW(panelW - 40) }
   }
   const [parent, setParent] = useState(null)
   const [replies, setReplies] = useState([])
@@ -4121,13 +4141,24 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
   }
 
   return (
-    <div data-cc-thread="" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: panelW, maxWidth: '90%', background: 'var(--surface)', borderLeft: '1px solid var(--line)', display: 'flex', flexDirection: 'column', boxShadow: '-8px 0 24px rgba(0,0,0,.08)', zIndex: 20 }}>
-      {/* drag handle on the left edge */}
-      <div onMouseDown={startDrag} title="Drag to resize"
-        style={{ position: 'absolute', left: -4, top: 0, bottom: 0, width: 9, cursor: 'col-resize', zIndex: 21 }} />
+    <div data-cc-thread="" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: panelW, maxWidth: '100%', userSelect: dragging ? 'none' : undefined, background: 'var(--surface)', borderLeft: '1px solid var(--line)', display: 'flex', flexDirection: 'column', boxShadow: '-8px 0 24px rgba(0,0,0,.08)', zIndex: 20 }}>
+      {/* drag grip on the left edge (mouse, touch, or arrow keys) */}
+      <div onPointerDown={startDrag} onKeyDown={gripKey} tabIndex={0} role="separator" aria-orientation="vertical"
+        aria-label="Resize thread panel" aria-valuenow={panelW} aria-valuemin={MIN_W} aria-valuemax={maxW()} title="Drag to make the thread wider or narrower"
+        className="cc-thread-grip"
+        style={{ position: 'absolute', left: -6, top: 0, bottom: 0, width: 12, cursor: 'col-resize', zIndex: 21, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }}>
+        <div style={{ width: 4, height: 44, borderRadius: 4, background: dragging ? 'var(--accent, #0f766e)' : 'var(--line)', boxShadow: '0 0 0 1px var(--surface)' }} />
+      </div>
       <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flex: 'none' }}>
         <b style={{ fontSize: 14 }}>Thread</b>
-        <button className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 9px' }} onClick={onClose}>Close</button>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 9px' }}
+            onClick={() => setW(isWide ? 380 : WIDE_W())}
+            title={isWide ? 'Make the thread narrower' : 'Make the thread wider so replies are easier to read'}>
+            {isWide ? 'Shrink' : 'Expand'}
+          </button>
+          <button className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 9px' }} onClick={onClose}>Close</button>
+        </div>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 16, minHeight: 0 }}>
         {loading ? <span className="page-sub">Loading…</span> : (
