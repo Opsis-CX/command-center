@@ -24,6 +24,16 @@ import { supabase } from '../lib/supabase'
 
 export const MERGE_TAGS = ['first_name', 'last_name', 'customer_name', 'agent_name', 'agent_first', 'brand', 'callback_number', 'reason', 'lead_source', 'menu_option', 'company', 'address', 'email', 'phone', 'slot_1', 'slot_2', 'appointment']
 
+// {{agent.Name}} → agent_name, {{agent.FirstName}} → agent_first, {{customer.Name}} → customer_name,
+// {{customer.FirstName}} → first_name, {{caller.phone}} → phone … (Becky 12/16)
+export function tagAlias(k) {
+  const s = String(k || '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()
+  const m = s.match(/^(agent|customer|caller|contact)[._](.+)$/)
+  if (!m) return s
+  const r = m[2]
+  if (m[1] === 'agent') return r === 'name' || r === 'full_name' ? 'agent_name' : r === 'first' || r === 'first_name' ? 'agent_first' : 'agent_' + r
+  return r === 'name' || r === 'full_name' ? 'customer_name' : r === 'first' ? 'first_name' : r === 'last' ? 'last_name' : r
+}
 // Splits text into plain + merged parts so merged values can be highlighted.
 export function mergeParts(text, ctx) {
   const out = []
@@ -32,8 +42,10 @@ export function mergeParts(text, ctx) {
   const s = String(text || '')
   while ((m = re.exec(s))) {
     if (m.index > last) out.push({ t: s.slice(last, m.index) })
-    const key = m[1] || (m[2] ? m[2] : m[3] === 'full_name' ? 'agent_name' : m[3] ? `agent_${m[3]}` : '')
-    const val = ctx?.[key] ?? ctx?.[key.replace(/^data\./, '')]
+    const raw = m[1] || (m[2] ? m[2] : m[3] === 'full_name' ? 'agent_name' : m[3] ? `agent_${m[3]}` : '')
+    // Becky 12/16: {{agent.Name}}, {{customer.FirstName}}… also work (any case, dots or underscores).
+    const key = tagAlias(raw)
+    const val = ctx?.[raw] ?? ctx?.[key] ?? ctx?.[key.replace(/^data\./, '')]
     out.push(val != null && val !== '' ? { t: String(val), merged: true } : { t: `[${key.replace(/_/g, ' ')}]`, missing: true })
     last = re.lastIndex
   }
