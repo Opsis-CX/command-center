@@ -19,6 +19,7 @@
 //  {{menu_option}} {{company}} … and {{any_key}} from the contact's data or qualifiers.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import BestTimes, { slotText } from './BestTimes'
 import { supabase } from '../lib/supabase'
 
@@ -121,6 +122,9 @@ export default function CallScreen({
   const [step, setStep] = useState(0)
   const [fields, setFields] = useState({})
   const [code, setCode] = useState('')
+  // 12/17 (Becky): new portals put the disposition card in the right column, under the caller info, all call long
+  const [slot, setSlot] = useState(null)
+  useEffect(() => { if (!MODERN()) return; const find = () => setSlot(document.getElementById('csr-dispo-slot')); find(); const t = setInterval(find, 1000); return () => clearInterval(t) }, [])
   const [notes, setNotes] = useState('')
   const [callbackAt, setCallbackAt] = useState('')
   const [zip, setZip] = useState('')
@@ -372,7 +376,9 @@ export default function CallScreen({
               </div>
             </div>
           )}
-          {!preview && canSave && dispositions.length > 0 && (
+          {(() => {
+            if (preview || !dispositions.length || !(canSave || MODERN())) return null
+            const card = (
             <div ref={el => { dispoRef.current = el; if (el && !el.dataset.seen) { el.dataset.seen = '1'; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) } }} style={{ ...S.card, order: MODERN() ? 99 : -1, scrollMarginTop: 80, borderColor: canSave ? 'rgba(14,116,144,0.5)' : undefined, ...(MODERN() ? { alignSelf: 'flex-end', width: '100%', maxWidth: 460, marginLeft: 'auto' } : {}) }}>
               <div style={S.cardTitle}>Disposition {!canSave && <span style={S.cardHint}>{saveHint || 'pick now, save after the call'}</span>}</div>
               {/* Grouped (2026-11-10): GarageCo dispositions carry a group — sales / service / none —
@@ -419,7 +425,9 @@ export default function CallScreen({
                 {saving ? 'Saving…' : saveLabel}
               </button>
             </div>
-          )}
+            )
+            return MODERN() && slot ? createPortal(card, slot) : card
+          })()}
 
           {/* tip cards (principles) are for training — Scripts preview only, not the live call */}
           {preview && (sc.principles || []).length > 0 && (

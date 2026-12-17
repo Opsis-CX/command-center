@@ -157,7 +157,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
     if (voice?.busy || voice?.incoming || voice?.inboundCall) { setErr('Finish the current call first.'); return }
     if (!(await holdForManual())) return
     setBusy(true); setErr('')
-    const { data, error } = await supabase.rpc('csr_manual_dial', { p_phone: num, p_name: name || null })
+    const { data, error } = await (modern && clientId ? supabase.rpc('csr_manual_dial_for', { p_client: clientId, p_phone: num, p_name: name || null }) : supabase.rpc('csr_manual_dial', { p_phone: num, p_name: name || null }))
     setBusy(false)
     if (error) { setErr(error.message); return }
     setCall(data); setPhase('calling'); started.current = true
@@ -353,7 +353,7 @@ function callRow(main) {
   return (
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 }}>
       <div style={{ flex: '999 1 560px', minWidth: 0 }}>{main}</div>
-      <div className="csr-cxcol" style={{ flex: '1 1 420px', minWidth: 300, maxWidth: 520 }}><CxCallPanel inline /></div>
+      <div className="csr-cxcol" style={{ flex: '1 1 420px', minWidth: 300, maxWidth: 520 }}><CxCallPanel inline /><div id="csr-dispo-slot" style={{ marginTop: 12 }} /></div>
     </div>
   )
 }
