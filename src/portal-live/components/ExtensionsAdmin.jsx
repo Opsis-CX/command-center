@@ -45,7 +45,7 @@ function toRows(text) {
   })
 }
 
-export default function ExtensionsAdmin({ args, can }) {
+export default function ExtensionsAdmin({ args, can, plain = false }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [msg, setMsg] = useState('')
@@ -97,8 +97,8 @@ export default function ExtensionsAdmin({ args, can }) {
       <div style={S.card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>People & extensions</div>
-            <div style={S.mut}>GMs, sales, technicians, billing and office staff. CSRs transfer to them (or their groups) from the call screen. Calls ring their computer, their cell, or both.</div>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{plain ? 'Transfer directory' : 'People & extensions'}</div>
+            <div style={S.mut}>{plain ? 'Managers and other staff your agents can transfer a call to. Their calls ring their computer, their cell, or both. Customer calls themselves go through your queues to the first available agent.' : 'GMs, sales, technicians, billing and office staff. CSRs transfer to them (or their groups) from the call screen. Calls ring their computer, their cell, or both.'}</div>
           </div>
           {can && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button style={S.btn} onClick={template}>Download template</button>
@@ -114,7 +114,7 @@ export default function ExtensionsAdmin({ args, can }) {
       {preview && (
         <div style={S.card}>
           <div style={{ fontWeight: 700 }}>Check before importing · {preview.name} · {preview.rows.length} people</div>
-          <div style={S.mut}>Matched on extension: existing extensions are updated, new ones added. Group lists replace each person’s groups.</div>
+          <div style={S.mut}>Matched on extension: existing extensions are updated, new ones added.{plain ? '' : ' Group lists replace each person’s groups.'}</div>
           <div style={{ overflowX: 'auto', marginTop: 10, maxHeight: 320 }}>
             <table style={S.tbl}><thead><tr>{COLS.map(c => <th key={c} style={S.th}>{c.replace('_', ' ')}</th>)}</tr></thead>
               <tbody>{preview.rows.slice(0, 50).map((r, n) => <tr key={n}>{COLS.map(c => <td key={c} style={{ ...S.td, ...((c === 'name' || c === 'ext') && !r[c] ? { background: '#FBE3E1' } : {}) }}>{r[c] || ''}</td>)}</tr>)}</tbody></table>
@@ -131,13 +131,13 @@ export default function ExtensionsAdmin({ args, can }) {
         <div style={S.card}>
           <div style={{ fontWeight: 700, marginBottom: 8 }}>{add.id ? 'Edit' : 'Add'} a person</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }}>
-            {[['name', 'Name'], ['role', 'Role (GM, Sales, Technician…)'], ['ext', 'Extension'], ['brand', 'Brand'], ['location', 'Location'], ['email', 'Portal login email (optional)'], ['cell', 'Cell'], ['direct_number', 'Direct number (optional)'], ['groups', 'Groups (separate with ;)']].map(([k, l]) => (
+            {(plain ? [['name', 'Name'], ['role', 'Role (Store manager, Billing…)'], ['ext', 'Extension'], ['location', 'Location (optional)'], ['email', 'Portal login email (optional)'], ['cell', 'Cell'], ['direct_number', 'Direct number (optional)']] : [['name', 'Name'], ['role', 'Role (GM, Sales, Technician…)'], ['ext', 'Extension'], ['brand', 'Brand'], ['location', 'Location'], ['email', 'Portal login email (optional)'], ['cell', 'Cell'], ['direct_number', 'Direct number (optional)'], ['groups', 'Groups (separate with ;)']]).map(([k, l]) => (
               <label key={k} style={S.fl}>{l}<input value={add[k] || ''} onChange={e => setAdd(a => ({ ...a, [k]: e.target.value }))} style={S.input} /></label>
             ))}
             <label style={S.fl}>Rings on<select value={add.ring_on || 'both'} onChange={e => setAdd(a => ({ ...a, ring_on: e.target.value }))} style={S.input}><option value="both">Computer + cell</option><option value="web">Computer</option><option value="cell">Cell</option></select></label>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button disabled={busy || !add.name || !add.ext} style={{ ...S.btn, background: '#14302A', color: '#fff', borderColor: '#14302A' }} onClick={() => { const r = {}; COLS.forEach(c => { if (add[c] !== undefined && add[c] !== null) r[c] = String(add[c]) }); runImport([r]) }}>Save</button>
+            <button disabled={busy || !add.name || !add.ext} style={{ ...S.btn, background: '#14302A', color: '#fff', borderColor: '#14302A' }} onClick={() => { const r = {}; COLS.forEach(c => { if ((!plain || c !== 'groups') && add[c] !== undefined && add[c] !== null) r[c] = String(add[c]) }); runImport([r], !plain) }}>Save</button>
             <button style={S.btn} onClick={() => setAdd(null)}>Cancel</button>
           </div>
           <div style={{ ...S.mut, marginTop: 6 }}>Without a portal login, calls ring their cell only.</div>
@@ -146,13 +146,13 @@ export default function ExtensionsAdmin({ args, can }) {
 
       <div style={S.card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ fontWeight: 700 }}>{(d.people || []).filter(p => p.active).length} people · {(d.groups || []).filter(g => g.active).length} groups</div>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, role, location, group" aria-label="Search people" style={{ ...S.input, width: 260 }} />
+          <div style={{ fontWeight: 700 }}>{(d.people || []).filter(p => p.active).length} people{plain ? '' : ` · ${(d.groups || []).filter(g => g.active).length} groups`}</div>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={plain ? 'Search name, role, location' : 'Search name, role, location, group'} aria-label="Search people" style={{ ...S.input, width: 260 }} />
         </div>
         {(d.people || []).length === 0 ? <p style={S.mut}>Nobody yet. Download the template, fill it in, and import it.</p> : (
           <div style={{ overflowX: 'auto', marginTop: 10 }}>
             <table style={S.tbl}>
-              <thead><tr>{['Name', 'Role', 'Ext', 'Location', 'Rings', 'Cell', 'Groups', 'Status', ''].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Name', 'Role', 'Ext', 'Location', 'Rings', 'Cell', ...(plain ? [] : ['Groups']), 'Status', ''].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
               <tbody>{people.map(p => (
                 <tr key={p.id} style={p.active ? null : { opacity: 0.5 }}>
                   <td style={S.td}><b>{p.name}</b>{!p.has_login && <div style={S.mut}>no portal login</div>}</td>
@@ -161,7 +161,7 @@ export default function ExtensionsAdmin({ args, can }) {
                   <td style={S.td}>{[p.brand, p.location].filter(Boolean).join(' · ')}</td>
                   <td style={S.td}>{RINGS[p.rings] || ''}</td>
                   <td style={S.td}>{fmtPhone(p.cell)}</td>
-                  <td style={S.td}>{(p.groups || []).join(', ')}</td>
+                  {!plain && <td style={S.td}>{(p.groups || []).join(', ')}</td>}
                   <td style={S.td}>{p.active ? <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: DOT[p.state], marginRight: 6 }} />{STL[p.state]}</span> : 'Turned off'}</td>
                   <td style={{ ...S.td, whiteSpace: 'nowrap' }}>{can && <>
                     <button style={S.btnSm} onClick={() => setAdd({ ...p, ring_on: p.ring_on, groups: (p.groups || []).join('; ') })}>Edit</button>

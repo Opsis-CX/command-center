@@ -1088,7 +1088,7 @@ export function PhoneSetupV2({ d, setD, load, args, can, msg, onEdit, clientId, 
         <div style={V.hd}><div><h2 style={V.h2}>Agents & skills</h2><p style={V.sub}>Who takes calls, and the skills that decide which calls reach them.</p></div></div>
         <SkillsCard agents={agents} skills={skills} names={skillNames} can={can} args={args} onDone={() => { flash('Saved.'); loadCx() }} onErr={setErr} />
         <CsrAccess d={d} args={args} />
-        {can && <ExtensionsAdmin args={args} can={can} />}
+        {can && <ExtensionsAdmin args={args} can={can} plain />}
       </>
     ),
     scripts: () => (
