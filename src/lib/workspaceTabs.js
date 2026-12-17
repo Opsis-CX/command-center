@@ -4,6 +4,15 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useWorkspace, OPSIS_CX } from './workspace'
+import { NAV_CATALOG } from '../components/Sidebar'
+
+// Becky 12/16: new client workspaces start as a bare skeleton (clients.tools_default_off). There, every tab is off
+// except the ones turned on in Tools & plans. Existing workspaces keep the old rule (on unless turned off).
+function norm(data) {
+  const on = data?.on || []
+  const off = data?.default_off ? Object.keys(NAV_CATALOG).filter(p => !on.includes(p)) : (data?.off || [])
+  return { off, locked: data?.locked || [], changes: data?.changes || [], defaultOff: !!data?.default_off }
+}
 
 const cache = new Map()   // workspace id → { off: [], locked: [], changes: [] }
 const EVT = 'cc-workspace-tabs'
@@ -11,12 +20,12 @@ const EVT = 'cc-workspace-tabs'
 export async function loadWorkspaceTabs(ws, force) {
   if (!force && cache.has(ws)) return cache.get(ws)
   const { data, error } = await supabase.rpc('workspace_tabs_get', { p_ws: ws })
-  const v = error ? { off: [], locked: [], changes: [] } : { off: data?.off || [], locked: data?.locked || [], changes: data?.changes || [] }
+  const v = error ? { off: [], locked: [], changes: [] } : norm(data)
   cache.set(ws, v)
   return v
 }
 export function setWorkspaceTabsCache(ws, v) {
-  cache.set(ws, { off: v?.off || [], locked: v?.locked || [], changes: v?.changes || [] })
+  cache.set(ws, norm(v))
   window.dispatchEvent(new CustomEvent(EVT, { detail: ws }))
 }
 

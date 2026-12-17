@@ -21,7 +21,7 @@ export default function WorkspaceSwitcher({ onNavigate }) {
     if (cid) {
       supabase.rpc('workspace_tabs_get', { p_ws: cid }).then(({ data, error }) => {
         if (error || !data) return
-        const fresh = !(data.off || []).length && !(data.changes || []).length
+        const fresh = !(data.off || []).length && !(data.on || []).length && !(data.changes || []).length
         if (fresh && location.pathname !== '/tools') { navigate('/tools'); onNavigate && onNavigate() }
       })
     }
