@@ -2630,14 +2630,15 @@ export function mountOpsisQA(ROOT, cfg) {
         var st = el.getAttribute && el.getAttribute('style');
         if (st && (GRE.test(st) || GRL.test(st))) { GRE.lastIndex = 0; GRL.lastIndex = 0; el.setAttribute('style', st.replace(GRE, 'var(--g)').replace(GRL, 'var(--gl)')); }
         GRE.lastIndex = 0; GRL.lastIndex = 0;
-        ['fill', 'stroke'].forEach(function (k) { var v = el.getAttribute && el.getAttribute(k); if (v && /^#/.test(v) && (GRE.test(v) || GRL.test(v))) { el.style[k] = GRL.test(v) ? 'var(--gl)' : 'var(--g)'; } GRE.lastIndex = 0; GRL.lastIndex = 0; });
+        // SVG fill/stroke: move the color into style once and drop the attribute, so it never re-triggers
+        ['fill', 'stroke'].forEach(function (k) { var v = el.getAttribute && el.getAttribute(k); GRE.lastIndex = 0; GRL.lastIndex = 0; if (!v || !/^#/.test(v)) return; var isL = GRL.test(v); GRL.lastIndex = 0; var isG = !isL && GRE.test(v); GRE.lastIndex = 0; if (!isL && !isG) return; el.removeAttribute(k); el.style.setProperty(k, isL ? 'var(--gl)' : 'var(--g)'); });
       };
       var sweep = function (n) { if (n.nodeType !== 1) return; fixEl(n); n.querySelectorAll('[style],[fill],[stroke]').forEach(fixEl); };
       sweep(R0);
       var cs = document.createElement('style');
       cs.textContent = '#oqa .av{background:var(--gl);color:var(--gd)}#oqa .more{color:var(--gd)}#oqa .ttl{color:var(--ink)}#oqa .lnk,#oqa button.lnk{border-bottom-color:var(--g)}#oqa .ai{border-color:var(--gl)}#oqa .ai .md .mdh2{color:var(--g);border-top-color:var(--gl)}#oqa .ai .md .mdh3,#oqa .ai .md > p:first-child,#oqa .ai .md .mdtbl th{color:var(--ink)}#oqa .oq-card.click:hover{border-color:var(--g)}#oqa .nav button:focus-visible,#oqa .click:focus-visible,#oqa button:focus-visible{outline-color:var(--g)}#oqa .obp{border-color:var(--gl)}#oqa .obrow.cur{background:var(--gl)}';
       document.head.appendChild(cs);
-      new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'attributes') fixEl(m.target); else m.addedNodes.forEach(sweep); }); }).observe(R0, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'fill', 'stroke'] });
+      new MutationObserver(function (ms) { if (R0.__fixing) return; R0.__fixing = true; try { ms.forEach(function (m) { if (m.type === 'attributes') fixEl(m.target); else m.addedNodes.forEach(sweep); }); } finally { R0.__fixing = false; } }).observe(R0, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'fill', 'stroke'] });
     }
     // Becky 12/16: new (module-picked) portals color their dark headline tiles from their own sidebar color.
     // GarageCo and other existing portals keep the original dark green.
