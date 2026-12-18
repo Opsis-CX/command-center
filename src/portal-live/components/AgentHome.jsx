@@ -131,7 +131,18 @@ export default function AgentHome({ clientId, status, registered, meName }) {
         {err && <div style={{ color: 'light-dark(#b42318, #ff9b8f)', marginBottom: 10 }}>{err}</div>}
         {!d ? <div style={{ color: MUT, padding: 30 }}>Loading…</div> : (<>
           <div className="tiles" style={{ display: 'grid', gap: 12 }}>
-            {scope === 'team' ? (<>
+            {scope !== 'team' && !d.handled ? (
+              <div style={{ gridColumn: '1 / -1', background: SOFT, borderRadius: 14, padding: '28px 20px', textAlign: 'center' }}>
+                <div style={{ fontSize: 18, fontWeight: 800 }}>No calls of your own {days === 1 ? 'yet today' : 'in the last 7 days'}</div>
+                <div style={{ fontSize: 14, color: MUT, marginTop: 4 }}>Your numbers fill in here as you take calls. Today’s team averages to aim for:</div>
+                <div style={{ display: 'flex', gap: 28, justifyContent: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+                  {[['Calls per agent', d.cmp?.handled ?? '—'], ['Avg handle time', mmss(d.cmp?.aht)], ['Quality score', d.cmp_qa != null ? `${d.cmp_qa}%` : '—'], ['Customer satisfaction', d.cmp?.csat ?? '—']].map(([l, v]) => (
+                    <div key={l}><div style={{ fontSize: 30, fontWeight: 300, color: ACC }}>{v}</div><div style={{ fontSize: 12.5, color: MUT }}>{l}</div></div>
+                  ))}
+                </div>
+                {d.can_team && <button onClick={() => { setScope('team'); load('team', days) }} style={{ marginTop: 16, border: `1px solid ${LINE}`, background: CARD, color: INK, borderRadius: 999, padding: '7px 14px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the team view</button>}
+              </div>
+            ) : scope === 'team' ? (<>
               <Tile title="Team Calls" def="Calls the team answered in this period." foot={`Answered ${range}`}><Big v={d.handled} /></Tile>
               <Tile title="Service Level" def="Share of answered calls picked up within 20 seconds of joining the queue."><Gauge v={d.sl} target={80} /></Tile>
               <Tile title="Avg Handle Time" def="Talk time plus after-call work, averaged per answered call." foot={`Hold avg ${mmss(d.hold)} · wrap-up avg ${mmss(d.acw)}`}><Big v={mmss(d.aht)} /></Tile>
