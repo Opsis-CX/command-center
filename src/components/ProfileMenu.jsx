@@ -51,6 +51,11 @@ export default function ProfileMenu() {
   const showUpdates = usingNewPermissions() ? (hasPerm('updates.view') || hasPerm('updates.create')) : true
   const showDirectory = profSetup.directory?.on !== false && (usingNewPermissions() ? hasPerm('people.view') : !['client', 'csr', 'agent', 'trainee'].includes(String(appRole || '').toLowerCase()))   // agents don't get the Directory
   const [me, setMe] = useState({ full_name: '', avatar_url: '' })
+  const [copiedId, setCopiedId] = useState(null)      // workspace whose link was just copied
+  const copyPortalLink = (p) => {
+    const link = window.location.origin + (p.url || `/opsis-qa?client=${p.client_id}`)
+    navigator.clipboard?.writeText(link).then(() => { setCopiedId(p.client_id); setTimeout(() => setCopiedId(null), 1800) }, () => window.prompt('Copy this link:', link))
+  }
   const [sub, setSub] = useState(null)                // 'viewas' | 'portals' | 'tools' | 'reports' | 'settings' | null
   const [accounts, setAccounts] = useState(null)
   // Workspace (11/27, Brittney): replaces "Portals". Pick a company to switch Command Center over to it,
@@ -215,7 +220,7 @@ export default function ProfileMenu() {
               </button>
               {sub === 'portals' && (
                 <div className="hd-sub" role="group" aria-label="Workspace">
-                  <div className="hd-sub-note">Open a company's workspace in a pop-up (⤢) or in a new tab (↗). Changes you make there are real.</div>
+                  <div className="hd-sub-note">Open a company's workspace in a pop-up (⤢) or a new tab (↗), or copy a link straight to it (Link). Changes you make there are real.</div>
                   {portals === null && <div className="hd-sub-note">Loading…</div>}
                   {portals && portals.length === 0 && desks && desks.length === 0 && <div className="hd-sub-note">No client workspaces you can open yet.</div>}
                   {[...(portals || []), ...(desks || [])].map(p => (
@@ -229,6 +234,9 @@ export default function ProfileMenu() {
                       </span>
                       <button type="button" className="hd-popbtn" onClick={() => openPortalPop(p)} title={`Open ${p.name} in a pop-up`} aria-label={`Open ${p.name} in a pop-up`}>⤢</button>
                       <a className="hd-popbtn" href={p.url || `/opsis-qa?client=${p.client_id}`} target="_blank" rel="noopener noreferrer" onClick={() => close()} title={`Open ${p.name} in a new tab`} aria-label={`Open ${p.name} in a new tab`} style={{ textDecoration: 'none' }}>↗</a>
+                      {/* 12/18 (Becky): copy a link that opens this workspace directly (staff who can open it) */}
+                      <button type="button" className="hd-popbtn" onClick={() => copyPortalLink(p)} title={`Copy a link straight to ${p.name}`} aria-label={`Copy link to ${p.name}`}
+                        style={copiedId === p.client_id ? { background: 'var(--passed-bg)', color: 'var(--passed)', fontSize: 12 } : { fontSize: 12 }}>{copiedId === p.client_id ? 'Copied' : 'Link'}</button>
                     </div>
                   ))}
                 </div>
