@@ -222,7 +222,10 @@ export default function CxCallPanel({ inline = false } = {}) {
   // 12/15: the staff app and the GarageCo portal each load their own copy of this panel; the CSR phone page marks
   // the page with body.csr-phone, so every floating copy hides there, not only the one from the same bundle
   const phonePage = PHONE_PAGE.on || (typeof document !== 'undefined' && document.body.classList.contains('csr-phone'))
-  if (!voice || !iid || !i || (phonePage && !inline)) return null
+  // 12/18 (Becky): new client portals show caller details inside the phone console — no floating panel anywhere.
+  // (The panel stays mounted so a saved disposition still files the caller details.)
+  const modernPortal = typeof document !== 'undefined' && document.body.classList.contains('portal-modern')
+  if (!voice || !iid || !i || (phonePage && !inline) || (modernPortal && !inline)) return null
   if (!liveNow && !ended) return null
 
   async function act(action, extra = {}, label = action) {

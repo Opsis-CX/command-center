@@ -80,7 +80,10 @@ export default function CxConsole({ main }) {
   const lastId = useRef(0)
   const trBox = useRef(null)
 
-  const reset = id => { setIid(id); setLines([]); lastId.current = 0; setLive(null); setCust(null); setEnded(null); setPushed(null); setStreaming(null); setPartial(null); setRebuttal(null); setTab('conv') }
+  // 12/18 (Becky): caller details fill in as they're said — built into the console (no second floating panel).
+  // Same data as the old panel (cx_call_details), only the fields that fit customer support.
+  const [det, setDet] = useState(null)
+  const reset = id => { setDet(null); setIid(id); setLines([]); lastId.current = 0; setLive(null); setCust(null); setEnded(null); setPushed(null); setStreaming(null); setPartial(null); setRebuttal(null); setTab('conv') }
   const active = !!(voice && (voice.busy || voice.inboundCall || voice.incoming))
   useEffect(() => {
     let alive = true
@@ -125,11 +128,18 @@ export default function CxConsole({ main }) {
         .on('broadcast', { event: 'assist' }, ({ payload }) => { setPushed(payload); setStreaming(null) })
         .on('broadcast', { event: 'rebuttal' }, ({ payload }) => setRebuttal({ ...payload, at: Date.now() }))
         .on('broadcast', { event: 'wrap' }, () => load())
+        .on('broadcast', { event: 'details' }, ({ payload }) => setDet(d => ({ ...(d || {}), ...payload })))
         .subscribe()
     })()
     return () => { dead = true; if (ch) supabase.removeChannel(ch) }
   }, [iid, load])
   useEffect(() => { if (iid) supabase.rpc('csr_cx_customer', { p_interaction: iid }).then(({ data }) => setCust(data || null)) }, [iid])
+  useEffect(() => {
+    if (!iid) return
+    const seed = () => supabase.rpc('cx_details_seed', { p_interaction: iid }).then(({ data }) => { if (data) setDet(d => ({ ...(d || {}), ...data })) })
+    seed(); if (ended) return
+    const t = setInterval(seed, 3000); return () => clearInterval(t)
+  }, [iid, ended])
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t) }, [])
   useEffect(() => { const b = trBox.current; if (b) b.scrollTop = b.scrollHeight }, [lines, partial, tab])
 
@@ -169,7 +179,7 @@ export default function CxConsole({ main }) {
     try { await cxControl(action, iid, extra); await load() } catch (e) { setErr(e.message) } finally { setBusy('') }
   }
   const talk = i?.answered_at ? Math.round((Date.now() - new Date(i.answered_at).getTime()) / 1000) : 0
-  const name = i?.customer_name || cust?.name || 'Caller'
+  const name = i?.customer_name || cust?.name || det?.fields?.name?.value || 'Caller'
   const sentiment = Number(assist?.sentiment)
 
   // ---------- left: phone, contact, past contacts ----------
@@ -213,12 +223,11 @@ export default function CxConsole({ main }) {
         {err && <div style={{ marginTop: 8, fontSize: 13, color: /notified|blocked/.test(err) ? 'var(--gd, #00728A)' : RED }}>{err}</div>}
         {iid && <ScreenRecording iid={iid} paused={!!i?.recording_paused} ended={!!ended} />}
       </Card>
-      {i && <Card icon="contact" color="#7c3aed" title="Contact Details">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <Field label="Name">{name}</Field>
-          <Field label="Phone">{fmtPhone(i.customer_phone)}</Field>
-          <Field label="Past contacts">{(cust?.history || []).length}</Field>
-          <Field label="Last contact">{cust?.history?.[0]?.at ? ago(cust.history[0].at) : 'First call'}</Field>
+      {i && <Card icon="contact" color="#7c3aed" title="Caller Details">
+        <CallerCapture iid={iid} det={det} setDet={setDet} fallbackName={name} fallbackPhone={fmtPhone(i.customer_phone)} locked={!!det?.finalized_at} />
+        <div style={{ display: 'flex', gap: 16, marginTop: 10, fontSize: 12.5, color: MUT }}>
+          <span>Past contacts: <b style={{ color: INK }}>{(cust?.history || []).length}</b></span>
+          <span>Last contact: <b style={{ color: INK }}>{cust?.history?.[0]?.at ? ago(cust.history[0].at) : 'First call'}</b></span>
         </div>
       </Card>}
       {i && (cust?.history || []).length > 0 && <Card icon="clock" color="#db2777" title="Case History">
@@ -421,5 +430,57 @@ function TurriPanel({ iid, live, ended, assist, streaming, rebuttal, aiWrap, has
         {(rec?.follow_ups || []).length > 0 && <div style={{ marginTop: 8, fontSize: 13 }}><b>Follow-ups</b>{rec.follow_ups.map((f, n) => <div key={n}>• {f}</div>)}</div>}
       </Card>
     </>
+  )
+}
+
+// ---------- caller details: fill in as they're said, read back, tap ✓ ----------
+const CAP_ROWS = [['name', 'Name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address'], ['issue', 'Reason for call']]
+function CallerCapture({ iid, det, setDet, fallbackName, fallbackPhone, locked }) {
+  const [edit, setEdit] = useState(null)
+  const [val, setVal] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const f = det?.fields || {}
+  async function save(field, value) {
+    setBusy(true); setMsg('')
+    const { data, error } = await supabase.rpc('cx_details_set', { p_interaction: iid, p_field: field, p_value: value, p_doors: null })
+    setBusy(false)
+    if (error) { setMsg(error.message); return }
+    setDet(d => ({ ...(d || {}), ...data })); setEdit(null)
+  }
+  const dot = st => st === 'confirmed' || st === 'edited'
+    ? <span style={{ color: 'var(--gd, #00728A)', fontWeight: 800 }} aria-label="Confirmed">✓</span>
+    : st === 'heard' ? <span style={{ color: '#b45309', fontWeight: 800 }} aria-label="Heard, read it back">●</span>
+    : <span style={{ color: '#94a3b8' }} aria-label="Not heard yet">○</span>
+  return (
+    <div style={{ display: 'grid', gap: 2 }}>
+      <div style={{ fontSize: 12, color: MUT, marginBottom: 4 }}>Fills in as the caller says it. Read it back, then tap ✓.</div>
+      {CAP_ROWS.map(([k, label]) => {
+        const r = f[k]
+        const shown = r?.value || (k === 'name' && fallbackName !== 'Caller' ? fallbackName : k === 'phone' ? fallbackPhone : '')
+        return (
+          <div key={k} style={{ display: 'grid', gridTemplateColumns: '16px 74px minmax(0,1fr) auto', gap: 8, alignItems: 'center', padding: '6px 4px', borderBottom: `1px solid ${LINE}`, borderRadius: 6, background: r?.status === 'heard' ? 'light-dark(#fffbeb, #2a2213)' : 'transparent' }}>
+            {dot(r?.status || (k === 'phone' && shown ? 'confirmed' : null))}
+            <span style={{ fontSize: 12, color: MUT }}>{label}</span>
+            {edit === k ? (
+              <form onSubmit={e => { e.preventDefault(); if (val.trim()) save(k, val.trim()) }} style={{ display: 'flex', gap: 4, gridColumn: 'span 2' }}>
+                <input autoFocus value={val} onChange={e => setVal(e.target.value)} aria-label={label} style={{ flex: 1, minWidth: 0, border: `1px solid ${LINE}`, borderRadius: 6, padding: '4px 6px', font: 'inherit', fontSize: 13, background: CARD, color: INK }} />
+                <button type="submit" disabled={busy || !val.trim()} style={smallBtn}>Save</button>
+                <button type="button" onClick={() => setEdit(null)} style={smallBtn}>×</button>
+              </form>
+            ) : (
+              <>
+                <span style={{ fontSize: 13.5, fontWeight: shown ? 600 : 400, color: shown ? INK : MUT, overflowWrap: 'anywhere' }}>{shown || 'Not heard yet'}</span>
+                <span style={{ display: 'flex', gap: 4 }}>
+                  {r?.status === 'heard' && !locked && <button disabled={busy} onClick={() => save(k, null)} aria-label={`Confirm ${label}`} style={{ ...smallBtn, background: 'var(--gd, #00728A)', borderColor: 'var(--gd, #00728A)', color: '#fff' }}>✓</button>}
+                  {!locked && <button disabled={busy} onClick={() => { setEdit(k); setVal(r?.value || shown || '') }} style={smallBtn}>{shown ? 'Edit' : 'Add'}</button>}
+                </span>
+              </>
+            )}
+          </div>
+        )
+      })}
+      {msg && <div style={{ fontSize: 12.5, color: RED, marginTop: 4 }}>{msg}</div>}
+    </div>
   )
 }
