@@ -92,7 +92,7 @@ export default function AgentHome({ clientId, status, registered, meName }) {
     if (error) { setErr(error.message); return }
     setErr('')
     // no calls of your own this week yet: start on the team view so the screen isn't empty
-    if (!sc && data?.can_team && Number(data?.mine_7d || 0) === 0) { setScope('team'); return }
+    
     if (!sc) setScope('me')
     setD(data); setAt(new Date())
   }, [clientId, scope, days])
@@ -118,7 +118,7 @@ export default function AgentHome({ clientId, status, registered, meName }) {
           </div>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, padding: '7px 12px', borderRadius: 999, background: CARD, border: `1px solid ${LINE}`, color: status === 'ready' ? 'light-dark(#0f7b5c, #3dd6a3)' : MUT }}>
             <span style={{ width: 8, height: 8, borderRadius: 99, background: status === 'ready' ? '#1F9D63' : '#94a3b8' }} />{status === 'ready' ? (registered ? 'Waiting for your next call' : 'Connecting your phone…') : 'Not Ready — switch to Ready to take calls'}</span>
-          {d?.can_team && <div style={{ display: 'inline-flex', border: `1px solid ${LINE}`, borderRadius: 999, overflow: 'hidden', background: CARD }}>
+          {false && <div style={{ display: 'inline-flex', border: `1px solid ${LINE}`, borderRadius: 999, overflow: 'hidden', background: CARD }}>
             <button style={seg(scope !== 'team')} onClick={() => { setScope('me'); load('me', days) }}>Me</button>
             <button style={seg(scope === 'team')} onClick={() => { setScope('team'); load('team', days) }}>Team</button>
           </div>}
@@ -140,7 +140,7 @@ export default function AgentHome({ clientId, status, registered, meName }) {
                     <div key={l}><div style={{ fontSize: 30, fontWeight: 300, color: ACC }}>{v}</div><div style={{ fontSize: 12.5, color: MUT }}>{l}</div></div>
                   ))}
                 </div>
-                {d.can_team && <button onClick={() => { setScope('team'); load('team', days) }} style={{ marginTop: 16, border: `1px solid ${LINE}`, background: CARD, color: INK, borderRadius: 999, padding: '7px 14px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the team view</button>}
+                {false && <button onClick={() => { setScope('team'); load('team', days) }} style={{ marginTop: 16, border: `1px solid ${LINE}`, background: CARD, color: INK, borderRadius: 999, padding: '7px 14px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the team view</button>}
               </div>
             ) : scope === 'team' ? (<>
               <Tile title="Team Calls" def="Calls the team answered in this period." foot={`Answered ${range}`}><Big v={d.handled} /></Tile>
