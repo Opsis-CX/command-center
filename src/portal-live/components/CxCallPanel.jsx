@@ -643,7 +643,7 @@ function CallerDetails({ iid, details, setDetails, onErr, ended, wrap, onSaved }
   )
 }
 
-function TransferBox({ iid, onDone, onErr, inbound, perms = null }) {
+export function TransferBox({ iid, onDone, onErr, inbound, perms = null }) {
   const may = k => !perms || perms[k] !== false
   const [dir, setDir] = useState(null)
   const [type, setType] = useState(() => (['transfer_agents', 'transfer_queues', 'transfer_directory', 'transfer_external'].some(k => !perms || perms[k] !== false) ? 'warm' : 'conference'))

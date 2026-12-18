@@ -21,6 +21,7 @@ import CallScreen from '../components/CallScreen'
 import Dialer from './Dialer'
 import CxCallPanel, { PHONE_PAGE } from '../components/CxCallPanel'
 import ScreenRecording from '../components/ScreenRecording'
+import CxConsole from '../components/CxConsole'
 import ExtensionCard from '../components/ExtensionCard'
 
 const REASONS = ['Break', 'Lunch', 'Meeting', 'Training', 'Coaching', 'Other']
@@ -225,7 +226,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
     )
   }
   if (onInbound && phase === 'idle') {
-    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />{callRow(<Dialer embedded />)}</div>
+    return <div className="csr-wrap" style={{ ...S.wrap, maxWidth: modern ? 1760 : 1440 }}>{CSS}<StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />{callRow(modern, <Dialer embedded />)}</div>
   }
 
   // ---------- a manual call in progress / wrapping up ----------
@@ -247,9 +248,9 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
       </div>
     )
     return (
-      <div className="csr-wrap" style={{ ...S.wrap, maxWidth: 1440 }}>{CSS}
+      <div className="csr-wrap" style={{ ...S.wrap, maxWidth: modern ? 1760 : 1440 }}>{CSS}
         <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
-        {callRow(<>
+        {callRow(modern, <>
           <CallScreen script={call.script} ctx={{ first_name: (call.name || '').split(' ')[0] || '', customer_name: call.name || '', brand: call.brand || '' }}
             context={[{ label: 'Calling', value: `${call.name || 'Customer'} · …${call.last4}` }, { label: 'Brand', value: call.brand }]}
             contact={null} contactNote="You typed this number." callBar={callBar}
@@ -271,7 +272,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
     ['Logged in', hhmm(dayLen)],
   ]
   return (
-    <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
+    <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? (modern ? 1760 : 1440) : S.wrap.maxWidth }}>{CSS}
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
       {/* 12/15 (Becky): people with an extension (GM, sales, techs, billing) — status, where calls ring, call a customer, voicemail */}
@@ -294,7 +295,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
           </div>
         </div>
       ) : onCall ? (
-        callRow(<Dialer embedded inboundOnly={modern} />)
+        callRow(modern, <Dialer embedded inboundOnly={modern} />)
       ) : (
         <div style={{ marginTop: 20, display: 'grid', gap: 16 }}>
           {(d.queue_campaigns || 0) > 0 ? <Dialer embedded inboundOnly={modern} /> : null}
@@ -351,7 +352,8 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
 }
 
 // 12/9 phone v2: on a call, the call screen and the live call panel sit side by side on the page (no overlay)
-function callRow(main) {
+function callRow(modern, main) {
+  if (modern) return <CxConsole main={main} />
   return (
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 12 }}>
       <div style={{ flex: '999 1 560px', minWidth: 0 }}>{main}</div>

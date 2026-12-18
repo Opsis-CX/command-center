@@ -126,6 +126,18 @@ export default function CallScreen({
   const [slot, setSlot] = useState(null)
   useEffect(() => { if (!MODERN()) return; const find = () => setSlot(document.getElementById('csr-dispo-slot')); find(); const t = setInterval(find, 1000); return () => clearInterval(t) }, [])
   const [notes, setNotes] = useState('')
+  // 12/17 (Becky, Turri): new portals — Turri's wrap-up pre-picks the disposition and fills empty notes; the agent still saves
+  useEffect(() => {
+    if (!MODERN()) return
+    const on = e => {
+      const lbl = String(e.detail?.label || '').toLowerCase()
+      const m = (dispositions || []).find(x => String(x.label || x.code).toLowerCase() === lbl)
+      if (m) setCode(c => c || m.code)
+      if (e.detail?.notes) setNotes(n => n || e.detail.notes)
+    }
+    window.addEventListener('turri-dispo', on)
+    return () => window.removeEventListener('turri-dispo', on)
+  }, [dispositions])
   const [callbackAt, setCallbackAt] = useState('')
   const [zip, setZip] = useState('')
   const [openObj, setOpenObj] = useState(-1)
