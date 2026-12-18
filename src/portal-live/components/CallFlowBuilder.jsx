@@ -256,7 +256,7 @@ export default function CallFlowBuilder({ clientId = null, modern = false }) {
               {modern && <label style={{ ...S.small, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showTraffic} onChange={e => setShowTraffic(e.target.checked)} /> Today’s traffic</label>}
             </div>
             {modern && stats && <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, margin: '2px 0 8px', color: 'light-dark(#334155, #c6d3d8)' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, color: GT }}><span style={{ width: 8, height: 8, borderRadius: 4, background: '#22c55e', boxShadow: '0 0 0 3px rgba(34,197,94,.25)' }} />Live</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, color: GT }}><span style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--gd, #00728A)', boxShadow: '0 0 0 3px color-mix(in srgb, var(--gd, #00728A) 25%, transparent)' }} />Live</span>
               <span><b>{Number(stats.total || 0).toLocaleString()}</b> calls today</span>
               <span><b>{stats.waiting ?? 0}</b> waiting now</span>
               <span><b>{stats.agents_ready ?? 0}</b> agents ready</span>
@@ -273,7 +273,7 @@ export default function CallFlowBuilder({ clientId = null, modern = false }) {
                   const a = port(id, k), b = { x: nodes[to].x, y: nodes[to].y + 16 }, mx = (a.x + b.x) / 2
                   const ev = tr.edge[id + '|' + p], simHot = sim && sim.log.length && (sim.at === to)
                   return <g key={id + p}>
-                    <path d={`M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x - 2},${b.y}`} fill="none" stroke={simHot ? '#22c55e' : ev ? 'light-dark(#0e7490, #5fd0e4)' : '#64748b'} strokeOpacity={ev ? 0.75 : 1} strokeWidth={ev ? 1.6 + 5 * (ev / maxEdge) : 1.6} markerEnd="url(#cfb-arrow)" />
+                    <path d={`M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x - 2},${b.y}`} fill="none" stroke={simHot ? 'var(--gd, #00728A)' : ev ? 'light-dark(#0e7490, #5fd0e4)' : '#64748b'} strokeOpacity={ev ? 0.75 : 1} strokeWidth={ev ? 1.6 + 5 * (ev / maxEdge) : 1.6} markerEnd="url(#cfb-arrow)" />
                     {ev > 0 && <text x={mx} y={(a.y + b.y) / 2 - 4} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="light-dark(#0e7490, #7fdcec)" style={{ paintOrder: 'stroke', stroke: 'light-dark(#fff, #0b1418)', strokeWidth: 3 }}>{ev.toLocaleString()}</text>}
                   </g>
                 }))}
@@ -283,7 +283,7 @@ export default function CallFlowBuilder({ clientId = null, modern = false }) {
                 const T = TYPES[m.type]
                 return (
                   <div key={id} onPointerUp={() => dropOn(id)} onClick={() => setSel(id)}
-                    style={{ position: 'absolute', left: m.x, top: m.y, width: W, background: 'light-dark(#fff, #161d21)', borderRadius: 10, boxShadow: sim && sim.at === id ? '0 0 0 3px #22c55e, 0 0 18px rgba(34,197,94,.45)' : sel === id ? `0 0 0 2px ${T.color}` : '0 1px 3px rgba(0,0,0,0.15)', border: `1px solid ${link && link.from !== id ? T.color : '#e2e8f0'}`, userSelect: 'none' }}>
+                    style={{ position: 'absolute', left: m.x, top: m.y, width: W, background: 'light-dark(#fff, #161d21)', borderRadius: 10, boxShadow: sim && sim.at === id ? '0 0 0 3px var(--gd, #00728A), 0 0 18px color-mix(in srgb, var(--gd, #00728A) 45%, transparent)' : sel === id ? `0 0 0 2px ${T.color}` : '0 1px 3px rgba(0,0,0,0.15)', border: `1px solid ${link && link.from !== id ? T.color : '#e2e8f0'}`, userSelect: 'none' }}>
                     <div onPointerDown={e => { const p = pt(e); drag.current = { id, dx: p.x - m.x, dy: p.y - m.y }; e.preventDefault() }}
                       style={{ background: T.color, color: '#fff', borderRadius: '9px 9px 0 0', height: 28, boxSizing: 'border-box', padding: '6px 8px', fontSize: 12, fontWeight: 800, cursor: 'grab', display: 'flex', justifyContent: 'space-between' }}>
                       <span>{flow.start === id ? '▶ ' : ''}{T.label}</span><span style={{ opacity: 0.8 }}>⠿</span>

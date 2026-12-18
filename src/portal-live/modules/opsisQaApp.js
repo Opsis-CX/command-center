@@ -2621,6 +2621,24 @@ export function mountOpsisQA(ROOT, cfg) {
     var hl = b.highlight || (b.sidebar ? shade(side, 0.18) : BR_DEF.highlight);
     R0.style.setProperty('--side', side); R0.style.setProperty('--hl', hl); R0.style.setProperty('--g', acc); R0.style.setProperty('--gd', shade(acc, -0.25)); R0.style.setProperty('--gl', shade(acc, 0.85));
     G = acc;
+    // 12/17 (Becky: "any green needs to be replaced with a color chosen in the settings"): on new portals, every
+    // built-in green on the page (inline styles, SVG fills) follows the accent color from Portal settings.
+    if (CFG.modulesOn && !R0.__greenFix) {
+      R0.__greenFix = true
+      var GRE = /#(1F5A41|2F7D5B|0F7B5C|3DD6A3|16a34a|1F9D63|22c55e|15803d|166534|1F9D63|2E7D5B|2F5E4E|14532d)\b/gi, GRL = /#(E6F0EA|E3F6EF|E3F4EC|dcfce7|d1fae5|CFE3D8|EEF6F2|E9F1ED)\b/gi;
+      var fixEl = function (el) {
+        var st = el.getAttribute && el.getAttribute('style');
+        if (st && (GRE.test(st) || GRL.test(st))) { GRE.lastIndex = 0; GRL.lastIndex = 0; el.setAttribute('style', st.replace(GRE, 'var(--g)').replace(GRL, 'var(--gl)')); }
+        GRE.lastIndex = 0; GRL.lastIndex = 0;
+        ['fill', 'stroke'].forEach(function (k) { var v = el.getAttribute && el.getAttribute(k); if (v && /^#/.test(v) && (GRE.test(v) || GRL.test(v))) { el.style[k] = GRL.test(v) ? 'var(--gl)' : 'var(--g)'; } GRE.lastIndex = 0; GRL.lastIndex = 0; });
+      };
+      var sweep = function (n) { if (n.nodeType !== 1) return; fixEl(n); n.querySelectorAll('[style],[fill],[stroke]').forEach(fixEl); };
+      sweep(R0);
+      var cs = document.createElement('style');
+      cs.textContent = '#oqa .av{background:var(--gl);color:var(--gd)}#oqa .more{color:var(--gd)}#oqa .ttl{color:var(--ink)}#oqa .lnk,#oqa button.lnk{border-bottom-color:var(--g)}#oqa .ai{border-color:var(--gl)}#oqa .ai .md .mdh2{color:var(--g);border-top-color:var(--gl)}#oqa .ai .md .mdh3,#oqa .ai .md > p:first-child,#oqa .ai .md .mdtbl th{color:var(--ink)}#oqa .oq-card.click:hover{border-color:var(--g)}#oqa .nav button:focus-visible,#oqa .click:focus-visible,#oqa button:focus-visible{outline-color:var(--g)}#oqa .obp{border-color:var(--gl)}#oqa .obrow.cur{background:var(--gl)}';
+      document.head.appendChild(cs);
+      new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'attributes') fixEl(m.target); else m.addedNodes.forEach(sweep); }); }).observe(R0, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'fill', 'stroke'] });
+    }
     // Becky 12/16: new (module-picked) portals color their dark headline tiles from their own sidebar color.
     // GarageCo and other existing portals keep the original dark green.
     if (CFG.modulesOn) { var hx = String(side).replace('#', ''), lum = hx.length === 6 ? (0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16)) / 255 : 0; R0.style.setProperty('--tile', lum > 0.45 ? shade(side, -0.6) : side); }
@@ -5468,6 +5486,20 @@ export function mountOpsisQA(ROOT, cfg) {
   // Same 10 badges (and order) as the coaching-hub server's BADGES list.
   var BLIST = [['closer', 'Closer', 'Ask to book on 10 booking chances in a row'], ['hot5', 'Hot streak', '80 or better 5 days in a row'], ['framer', 'Price framer', 'Get the details before the price on 10 calls'], ['discovery', 'Detective', 'Collect the full details on 15 calls'], ['card', 'Card on file', 'Ask for a card on 10 card-eligible bookings in a row'], ['save', 'Save artist', 'Book a caller who pushed back'], ['calm', 'Calm in the storm', 'Turn an upset caller around'], ['perfect', 'Perfect call', 'Score 100 on a call'], ['machine', 'Booking machine', 'Book 5 calls in one day'], ['cotw', 'Call of the week', 'Have your call picked as your brand\u2019s best']];
   var BLIST_CS = [['closer', 'Fixer', 'Resolve 10 calls in a row on the first contact'], ['hot5', 'Hot streak', '80 or better 5 days in a row'], ['framer', 'Verifier', 'Verify the customer and order on 10 calls in a row'], ['discovery', 'Detective', 'Ask the right questions on 15 calls'], ['card', 'Clear close', 'Recap next steps on 10 calls in a row'], ['save', 'Save artist', 'Keep a customer who wanted to cancel or return'], ['calm', 'Calm in the storm', 'Turn an upset caller around'], ['perfect', 'Perfect call', 'Score 100 on a call'], ['machine', 'Workhorse', 'Handle 40 calls in one day'], ['cotw', 'Call of the week', 'Have your call picked as the team\u2019s best']];
+  // 12/17: new (customer support) portals — the hub's booking badges, streaks and bests read as support ones
+  function hubCS(d) {
+    if (!CFG.modulesOn || !d) return d;
+    var M = {}; BLIST_CS.forEach(function (b) { M[b[0]] = b; });
+    var fixB = function (b) { var m = b && M[b.key]; return m ? Object.assign({}, b, { name: m[1], how: m[2] }) : b; };
+    var drop = { card: 1, machine: 1, closer: 1 };
+    var walk = function (x) { return Array.isArray(x) ? x.filter(function (b) { return !(b && b.key && drop[b.key]); }).map(fixB) : x; };
+    if (Array.isArray(d.badges)) d.badges = walk(d.badges);
+    if (d.badges && typeof d.badges === 'object' && !Array.isArray(d.badges)) { ['earned', 'past'].forEach(function (k) { if (Array.isArray(d.badges[k])) d.badges[k] = walk(d.badges[k]); }); if (d.badges.next) { d.badges.next = drop[d.badges.next.key] ? null : fixB(d.badges.next); } if (Array.isArray(d.badges.earned)) d.badges.total = d.badges.earned.length; }
+    if (Array.isArray(d.streaks)) d.streaks = d.streaks.filter(function (x) { return x.key !== 'askbook'; });
+    if (Array.isArray(d.bests)) d.bests = d.bests.filter(function (x) { return x.key !== 'day' && x.key !== 'rate'; });
+    if (typeof d.earned === 'number' && Array.isArray(d.badges)) d.earned = d.badges.filter(function (b) { return b.earned; }).length;
+    return d;
+  }
   function blist() { return CFG.modulesOn ? BLIST_CS : BLIST; }
   var BID = 0;
   function bshape(shape, cx, cy, r) {
@@ -5573,7 +5605,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function loadHome(force) {
     var id = hubCsrId();
     if (!force && HUB.home[id] && HUB.home[id].data) return Promise.resolve(HUB.home[id].data);
-    return api(Object.assign({ action: 'hubhome' }, hubBody())).then(function (d) { HUB.home[id] = { data: d }; return d; });
+    return api(Object.assign({ action: 'hubhome' }, hubBody())).then(function (d) { d = hubCS(d); HUB.home[id] = { data: d }; return d; });
   }
   function hubHome(tok) {
     var id = hubCsrId(), cached = HUB.home[id] && HUB.home[id].data;
@@ -5706,7 +5738,7 @@ export function mountOpsisQA(ROOT, cfg) {
       el.innerHTML = h;
     };
     if (cached) paint(cached);
-    api(Object.assign({ action: 'hubwins' }, hubBody())).then(function (d) { HUB.wins[id] = d; paint(d); }).catch(function (e) { var el = $('hubw'); if (el && !cached) el.innerHTML = errBox(e); });
+    api(Object.assign({ action: 'hubwins' }, hubBody())).then(function (d) { d = hubCS(d); HUB.wins[id] = d; paint(d); }).catch(function (e) { var el = $('hubw'); if (el && !cached) el.innerHTML = errBox(e); });
   }
 
   // ----- What CSRs are asking (managers) -----

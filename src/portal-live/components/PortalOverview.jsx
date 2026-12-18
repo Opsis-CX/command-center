@@ -13,7 +13,7 @@ const MUTED = 'light-dark(#5B6B73, #9DB2BA)'
 const SOFT = 'light-dark(#F3F6F8, #0E1E24)'
 const INK = 'light-dark(#0B1A20, #E6F1F5)'
 const CARD = 'light-dark(#fff, #0A181D)'
-const GREEN = 'light-dark(#0F7B5C, #3DD6A3)'
+const GREEN = 'var(--gd, #00728A)'
 const RED = 'light-dark(#B42318, #ff9b8f)'
 const AMBER = 'light-dark(#8A5A00, #e5b04a)'
 const S = {
@@ -32,6 +32,14 @@ const mmss = s => (s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.roun
 const num = v => (v == null ? '—' : Number(v).toLocaleString())
 const pct = v => (v == null ? '—' : `${v}%`)
 const dec = v => (v == null ? '—' : Number(v).toFixed(1))
+// Business review periods: [start, end, label, compared-with label] — whole weeks (Mon–Sun), months, quarters
+function reviewRange(kind) {
+  const iso = d => d.toLocaleDateString('en-CA'), now = new Date(), t = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (kind === 'month') { const a = new Date(t.getFullYear(), t.getMonth() - 1, 1), b = new Date(t.getFullYear(), t.getMonth(), 0); return [iso(a), iso(b), a.toLocaleDateString([], { month: 'long', year: 'numeric' }), 'the month before'] }
+  if (kind === 'quarter') { const q = Math.floor(t.getMonth() / 3), a = new Date(t.getFullYear(), (q - 1) * 3, 1), b = new Date(t.getFullYear(), q * 3, 0); return [iso(a), iso(b), `Q${((q + 3) % 4) + 1} ${a.getFullYear()}`, 'the quarter before'] }
+  const dow = (t.getDay() + 6) % 7, a = new Date(t.getFullYear(), t.getMonth(), t.getDate() - dow - 7), b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6)
+  return [iso(a), iso(b), `Week of ${a.toLocaleDateString([], { month: 'short', day: 'numeric' })}`, 'the week before']
+}
 const queueName = q => ({ main: 'Main', english: 'English', spanish: 'Spanish' }[q] || (q ? q[0].toUpperCase() + q.slice(1) : 'Main'))
 
 // ---------------- the tiles ----------------
@@ -270,7 +278,7 @@ function PanelBody({ id, d, onDrill }) {
     { k: 'fcr', l: 'FCR', n: 1, def: KPIS.fcr.def, f: r => pct(r.fcr) }, { k: 'csat', l: 'CSAT', n: 1, def: KPIS.csat.def, v: r => (r.csat == null ? null : Number(r.csat)), f: r => (r.csat == null ? '—' : Number(r.csat).toFixed(2)) },
     { k: 'sentiment', l: 'Sentiment', n: 1, def: KPIS.sentiment.def, v: r => (r.sentiment == null ? null : Number(r.sentiment)), f: r => dec(r.sentiment) }]} />
   if (id === 'steps') return <Bars rows={d.steps || []} value={r => Number(r.pct || 0)} max={100} label={r => r.label.split(':')[0]} fmt={v => `${v}%`}
-    color={r => (r.pct >= 90 ? 'light-dark(#0F7B5C, #3DD6A3)' : r.pct >= 75 ? 'light-dark(#B7791F, #e5b04a)' : 'light-dark(#B42318, #ff9b8f)')}
+    color={r => (r.pct >= 90 ? 'var(--gd, #00728A)' : r.pct >= 75 ? 'light-dark(#B7791F, #e5b04a)' : 'light-dark(#B42318, #ff9b8f)')}
     onPick={r => go({ step: r.key }, `Calls that missed: ${r.label.split(':')[0]}`, 'qa', true)} />
   if (id === 'coaching') return <Table rows={d.coaching || []} onRow={r => r.iid && onDrill({ call: r.iid, title: `Coaching for ${r.agent}` })} sort="at" empty="No coaching sent in this period." cols={[
     { k: 'at', l: 'Sent', f: r => new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) }, { k: 'agent', l: 'Agent' },
@@ -434,7 +442,10 @@ export default function PortalOverview({ clientId, start, end, title, preset = n
   const [note, setNote] = useState('')
   const [drill, setDrill] = useState(null)
   const today = new Date().toLocaleDateString('en-CA')
-  const s = start || new Date(Date.now() - 13 * 864e5).toLocaleDateString('en-CA'), e = end || today
+  // 12/17 (Becky): business reviews run on whole periods — last week (Mon–Sun), last month, last quarter
+  const [period, setPeriod] = useState('week')
+  const rp = review ? reviewRange(period) : null
+  const s = rp ? rp[0] : start || new Date(Date.now() - 13 * 864e5).toLocaleDateString('en-CA'), e = rp ? rp[1] : end || today
 
   useEffect(() => {
     let off = false
@@ -467,16 +478,23 @@ export default function PortalOverview({ clientId, start, end, title, preset = n
   const pickLayout = async key => { await save(key, [], false) }
   const shown = editing ? draft : tiles
   const kpis = shown.filter(k => KPIS[k]), panels = shown.filter(k => PANELS[k])
-  const wide = new Set(['volume_trend', 'agents', 'quality_trend', 'coaching'])
+  const wide = new Set(['volume_trend', 'agents', 'quality_trend', 'coaching', 'queues'])
 
   return (
     <div style={{ display: 'grid', gap: 16, color: INK }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div>
           {title && <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>{title}</h1>}
-          <p style={S.sub}>{new Date(s + 'T12:00').toLocaleDateString()} – {new Date(e + 'T12:00').toLocaleDateString()} · compared with the {Math.round((new Date(e) - new Date(s)) / 864e5) + 1} days before</p>
+          <p style={S.sub}>{rp ? `${rp[2]} · ` : ''}{new Date(s + 'T12:00').toLocaleDateString()} – {new Date(e + 'T12:00').toLocaleDateString()} · compared with {rp ? rp[3] : `the ${Math.round((new Date(e) - new Date(s)) / 864e5) + 1} days before`}</p>
         </div>
-        {preset ? (review && <button style={S.btn} onClick={() => window.print()}>Print / save as PDF</button>) : <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        {preset ? (review && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div role="group" aria-label="Review period" style={{ display: 'inline-flex', border: `1px solid ${LINE}`, borderRadius: 999, overflow: 'hidden', background: CARD }}>
+            {[['week', 'Weekly'], ['month', 'Monthly'], ['quarter', 'Quarterly']].map(([k, l]) => (
+              <button key={k} onClick={() => setPeriod(k)} style={{ border: 0, padding: '8px 16px', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit', background: period === k ? TEAL : 'transparent', color: period === k ? '#fff' : INK }}>{l}</button>
+            ))}
+          </div>
+          <button style={S.btn} onClick={() => window.print()}>Print / save as PDF</button>
+        </div>) : <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700, color: MUTED }}>Layout
             <select value={active.layout} disabled={editing || saving} onChange={ev => (ev.target.value === 'custom' ? (setDraft(tiles), setEditing(true)) : pickLayout(ev.target.value))}
               style={{ border: `1px solid ${LINE}`, background: CARD, color: INK, borderRadius: 10, padding: '7px 10px', minHeight: 36, fontFamily: 'inherit', fontSize: 14 }}>

@@ -409,7 +409,7 @@ function StateSwitch({ st, reasonList, busy, act, onCallNow, onMakeCall }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', position: 'relative' }}>
       <div role="group" aria-label="My status" style={{ display: 'inline-flex', borderRadius: 12, overflow: 'hidden', border: '1px solid light-dark(#cbd5e1, #2a3439)' }}>
-        <button disabled={busy || st === 'ready' || onCallNow} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={seg(st === 'ready' || onCallNow, onCallNow ? '#0e7490' : '#1F9D63')}>
+        <button disabled={busy || st === 'ready' || onCallNow} onClick={() => act('csr_set_status', { p_state: 'ready' })} style={seg(st === 'ready' || onCallNow, 'var(--gd, #00728A)')}>
           {onCallNow ? '● On a call' : '● Ready'}</button>
         <button disabled={busy || onCallNow} aria-haspopup="menu" aria-expanded={menu} title={onCallNow ? 'Use “Go Not ready after this call” next to the disposition' : 'Pick a reason'} onClick={() => setMenu(m => !m)} style={seg(nr, '#b45309')}>⏸ Not ready ▾</button>
       </div>

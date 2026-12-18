@@ -22,7 +22,7 @@ const S = {
   mut: { fontSize: 12.5, color: 'light-dark(#64748b, #9fb4bb)' },
 }
 
-export default function ScreenRecordings({ clientId = null, brands = null, start = null, end = null }) {
+export default function ScreenRecordings({ clientId = null, brands = null, start = null, end = null , modern = false }) {
   const today = iso(new Date())
   const [from, setFrom] = useState(start || today)
   const [to, setTo] = useState(end || today)
@@ -78,7 +78,7 @@ export default function ScreenRecordings({ clientId = null, brands = null, start
                   {r.customer || (r.last4 ? `…${r.last4}` : 'Caller')}
                   <div style={S.mut}>{[r.brand, r.location].filter(Boolean).join(' · ')}{r.qa_call_id ? ' · in Call review' : ''}</div>
                 </td>
-                <td style={S.td}>{mmss(r.talk)}</td>
+                <td style={S.td}>{mmss(r.talk)}{modern && r.audio ? <div style={S.mut}>🎧 with call audio</div> : null}</td>
                 <td style={S.td}>{mmss(r.secs)}{(r.pauses || []).length ? <div style={S.mut}>{r.pauses.length} payment pause{r.pauses.length > 1 ? 's' : ''}</div> : null}</td>
                 <td style={{ ...S.td, textAlign: 'right' }}><button style={S.btn} disabled={opening === r.interaction_id} onClick={() => open(r)}>{opening === r.interaction_id ? 'Opening…' : '▶ Watch'}</button></td>
               </tr>
@@ -86,13 +86,15 @@ export default function ScreenRecordings({ clientId = null, brands = null, start
           </table>
         </div>
       )}
-      {play && <Player play={play} setPlay={setPlay} />}
+      {play && <Player play={play} setPlay={setPlay} modern={modern} />}
     </div>
   )
 }
 
-function Player({ play, setPlay }) {
-  const v = useRef(null)
+function Player({ play, setPlay, modern = false }) {
+  const v = useRef(null), au = useRef(null)
+  // 12/17 (Becky: "where are the recordings?"): new portals play the call audio in step with the screen video
+  const sync = () => { const a = au.current, x = v.current; if (!a || !x) return; if (Math.abs(a.currentTime - x.currentTime) > 0.4) a.currentTime = x.currentTime; if (x.paused) a.pause(); else a.play().catch(() => {}) }
   const { row, urls, idx } = play
   useEffect(() => { const k = e => { if (e.key === 'Escape') setPlay(null) }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [setPlay])
   return (
@@ -106,7 +108,9 @@ function Player({ play, setPlay }) {
           <button style={S.btn} onClick={() => setPlay(null)}>Close</button>
         </div>
         <video ref={v} key={urls[idx]} src={urls[idx]} controls autoPlay style={{ width: '100%', borderRadius: 8, background: '#000' }}
-          onEnded={() => { if (idx + 1 < urls.length) setPlay({ ...play, idx: idx + 1 }) }} />
+          onEnded={() => { if (idx + 1 < urls.length) setPlay({ ...play, idx: idx + 1 }) }}
+          onPlay={sync} onPause={sync} onSeeked={sync} onTimeUpdate={sync} />
+        {modern && row.audio && <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, fontSize: 13 }}><b>Call audio</b><span style={S.mut}>plays with the video</span><audio ref={au} src={row.audio} preload="auto" style={{ flex: 1 }} controls /></div>}
       </div>
     </div>
   )

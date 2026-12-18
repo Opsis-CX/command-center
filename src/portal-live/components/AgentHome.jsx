@@ -14,7 +14,7 @@ const LINE = 'light-dark(#e5eaee, #263238)'
 const CARD = 'light-dark(#fff, #12191c)'
 const SOFT = 'light-dark(#f5f7f9, #1a2327)'
 const BLUE = '#0b72d9'
-const PAL = ['#0b72d9', '#14b8a6', '#1e3a8a', '#5eead4', '#7c3aed', '#f59e0b', '#ec4899']
+const PAL = ['#0b72d9', '#64748b', '#1e3a8a', '#94a3b8', '#7c3aed', '#f59e0b', '#ec4899']
 const mmss = s => (s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`)
 const tm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const when = t => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? tm(t) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + tm(t) }
@@ -78,7 +78,7 @@ function Donut({ rows }) {
 function Gauge({ v, target, unit = '%', good = 'up' }) {
   if (v == null) return <Big v="—" />
   const ok = good === 'up' ? v >= target : v <= target
-  return <Big v={`${v}${unit}`} sub={`Target ${good === 'up' ? '≥' : '≤'} ${target}${unit}`} color={ok ? 'light-dark(#0f7b5c, #3dd6a3)' : 'light-dark(#b45309, #e5b04a)'} />
+  return <Big v={`${v}${unit}`} sub={`Target ${good === 'up' ? '≥' : '≤'} ${target}${unit}`} color={ok ? 'var(--gd, #00728A)' : 'light-dark(#b45309, #e5b04a)'} />
 }
 
 export default function AgentHome({ clientId, status, registered, meName }) {
@@ -116,8 +116,8 @@ export default function AgentHome({ clientId, status, registered, meName }) {
             <div style={{ fontSize: 24, fontWeight: 700 }}>{scope === 'team' ? 'Team Dashboard' : 'Agent’s Dashboard'}</div>
             <div style={{ fontSize: 12.5, color: MUT }}>As of {at ? at.toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '…'} · Viewing as {meName || 'you'}</div>
           </div>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, padding: '7px 12px', borderRadius: 999, background: CARD, border: `1px solid ${LINE}`, color: status === 'ready' ? 'light-dark(#0f7b5c, #3dd6a3)' : MUT }}>
-            <span style={{ width: 8, height: 8, borderRadius: 99, background: status === 'ready' ? '#1F9D63' : '#94a3b8' }} />{status === 'ready' ? (registered ? 'Waiting for your next call' : 'Connecting your phone…') : 'Not Ready — switch to Ready to take calls'}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, padding: '7px 12px', borderRadius: 999, background: CARD, border: `1px solid ${LINE}`, color: status === 'ready' ? 'var(--gd, #00728A)' : MUT }}>
+            <span style={{ width: 8, height: 8, borderRadius: 99, background: status === 'ready' ? 'var(--gd, #00728A)' : '#94a3b8' }} />{status === 'ready' ? (registered ? 'Waiting for your next call' : 'Connecting your phone…') : 'Not Ready — switch to Ready to take calls'}</span>
           {false && <div style={{ display: 'inline-flex', border: `1px solid ${LINE}`, borderRadius: 999, overflow: 'hidden', background: CARD }}>
             <button style={seg(scope !== 'team')} onClick={() => { setScope('me'); load('me', days) }}>Me</button>
             <button style={seg(scope === 'team')} onClick={() => { setScope('team'); load('team', days) }}>Team</button>

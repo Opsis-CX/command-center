@@ -162,14 +162,14 @@ export default function CxConsole({ main }) {
   // ---------- left: phone, contact, past contacts ----------
   const left = (
     <div style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
-      <Card icon="phone" color="#16a34a" title="Phone" right={i?.recording_sid || i?.recording_paused
+      <Card icon="phone" color="var(--gd, #00728A)" title="Phone" right={i?.recording_sid || i?.recording_paused
         ? <span style={{ fontSize: 12.5, color: MUT, display: 'inline-flex', alignItems: 'center', gap: 6 }}>Recording
-            <span style={{ width: 34, height: 20, borderRadius: 999, background: i.recording_paused ? 'light-dark(#cbd5e1, #3a464c)' : '#16a34a', position: 'relative' }}>
+            <span style={{ width: 34, height: 20, borderRadius: 999, background: i.recording_paused ? 'light-dark(#cbd5e1, #3a464c)' : 'var(--gd, #00728A)', position: 'relative' }}>
               <span style={{ position: 'absolute', top: 2, left: i.recording_paused ? 2 : 16, width: 16, height: 16, borderRadius: 999, background: '#fff', transition: 'left .15s' }} /></span></span> : null}>
         {!i ? <div style={{ color: MUT, fontSize: 14 }}>{active ? 'Connecting the call…' : 'Waiting for the next call…'}</div> : (
           <div style={{ border: `1px solid ${LINE}`, borderRadius: 12, padding: 12, display: 'grid', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, padding: '3px 9px', borderRadius: 6, background: liveNow ? (i.status === 'held' ? 'light-dark(#fef3c7, #393213)' : 'light-dark(#d1fae5, #133920)') : SOFT, color: liveNow ? (i.status === 'held' ? 'light-dark(#92400e, #e5b04a)' : 'light-dark(#065f46, #3dd6a3)') : MUT }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, padding: '3px 9px', borderRadius: 6, background: liveNow ? (i.status === 'held' ? 'light-dark(#fef3c7, #393213)' : 'color-mix(in srgb, var(--gd, #00728A) 14%, transparent)') : SOFT, color: liveNow ? (i.status === 'held' ? 'light-dark(#92400e, #e5b04a)' : 'var(--gd, #00728A)') : MUT }}>
                 {liveNow ? (i.status === 'held' ? 'On hold' : 'Connected') : 'Ended'}</span>
               <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 800, fontSize: 15, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {liveNow && <span style={{ width: 8, height: 8, borderRadius: 99, background: '#e11d48' }} />}{hms(liveNow ? talk : (i.talk_secs || talk))}</span>
@@ -197,7 +197,7 @@ export default function CxConsole({ main }) {
           </div>
         )}
         {xfer && liveNow && <div style={{ marginTop: 10 }}><TransferBox iid={iid} perms={perms} onDone={() => { setXfer(false); load() }} onErr={setErr} inbound={i.direction === 'in'} /></div>}
-        {err && <div style={{ marginTop: 8, fontSize: 13, color: /notified|blocked/.test(err) ? 'light-dark(#166534, #29bc61)' : RED }}>{err}</div>}
+        {err && <div style={{ marginTop: 8, fontSize: 13, color: /notified|blocked/.test(err) ? 'var(--gd, #00728A)' : RED }}>{err}</div>}
         {iid && <ScreenRecording iid={iid} paused={!!i?.recording_paused} ended={!!ended} />}
       </Card>
       {i && <Card icon="contact" color="#7c3aed" title="Contact Details">
@@ -228,7 +228,7 @@ export default function CxConsole({ main }) {
     <div style={{ display: 'grid', gap: 14, alignContent: 'start', minWidth: 0 }}>
       {i && <Card>
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-          <Icon d={IC.phone} bg="#16a34a" />
+          <Icon d={IC.phone} bg="var(--gd, #00728A)" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, color: MUT }}>Voice Call</div>
             <h2 style={{ margin: '2px 0 0', fontSize: 24, fontWeight: 700, letterSpacing: '-.01em' }}>{wrapReason(i) || assist?.topic || (i.direction === 'in' ? 'Customer support call' : 'Outbound call')}</h2>

@@ -14,7 +14,7 @@ const LINE = 'light-dark(#e5eaee, #263238)'
 const CARD = 'light-dark(#fff, #12191c)'
 const SOFT = 'light-dark(#f5f7f9, #1a2327)'
 const RED = 'light-dark(#b42318, #ff9b8f)'
-const OUT = { resolved: ['Resolved by AI', 'light-dark(#E3F6EF, #0D2A22)', 'light-dark(#0F7B5C, #3DD6A3)'], ticket: ['Ticket for the team', 'light-dark(#FFF4DE, #2b2210)', 'light-dark(#8A5A00, #e5b04a)'], transferred: ['Sent to an agent', 'light-dark(#EEF2FB, #18213a)', 'light-dark(#2B3A67, #9db1f0)'] }
+const OUT = { resolved: ['Resolved by AI', 'color-mix(in srgb, var(--gd, #00728A) 14%, transparent)', 'var(--gd, #00728A)'], ticket: ['Ticket for the team', 'light-dark(#FFF4DE, #2b2210)', 'light-dark(#8A5A00, #e5b04a)'], transferred: ['Sent to an agent', 'light-dark(#EEF2FB, #18213a)', 'light-dark(#2B3A67, #9db1f0)'] }
 const mmss = s => (s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`)
 const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const phone = p => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : '—' }
@@ -114,9 +114,9 @@ export default function AiCsrSupport({ clientId }) {
                       <div><div style={{ color: MUT, fontSize: 12 }}>Reason</div>{c.lead?.issue || '—'}</div>
                       {c.to && <div><div style={{ color: MUT, fontSize: 12 }}>Transferred to</div>{c.to}</div>}
                     </div>
-                    <div style={{ background: 'light-dark(#E6F0EA, #102a22)', borderRadius: 10, padding: '10px 12px', fontSize: 13.5 }}><b>Next step for the team:</b> {c.lead?.next_step || '—'}</div>
+                    <div style={{ background: 'color-mix(in srgb, var(--gd, #00728A) 14%, transparent)', borderRadius: 10, padding: '10px 12px', fontSize: 13.5 }}><b>Next step for the team:</b> {c.lead?.next_step || '—'}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 13.5 }}>
-                      <div><b style={{ color: 'light-dark(#0F7B5C, #3DD6A3)' }}>Handled well</b><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{(c.review?.handled_well || []).map((x, n) => <li key={n}>{x}</li>)}</ul></div>
+                      <div><b style={{ color: 'var(--gd, #00728A)' }}>Handled well</b><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{(c.review?.handled_well || []).map((x, n) => <li key={n}>{x}</li>)}</ul></div>
                       <div><b style={{ color: 'light-dark(#8A5A00, #e5b04a)' }}>To fix</b><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{(c.review?.to_fix || []).length ? c.review.to_fix.map((x, n) => <li key={n}>{x}</li>) : <li>Nothing — a clean call.</li>}</ul></div>
                     </div>
                     <details><summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13.5 }}>Transcript</summary>

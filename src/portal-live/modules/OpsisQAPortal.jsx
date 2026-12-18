@@ -520,7 +520,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'intraday' ? <WfmIntraday clientId={clientId} />
               : kind === 'callflow' ? <CallFlowBuilder clientId={clientId} modern={!!mods} />
               : kind === 'field' ? <FieldService clientId={clientId || me.client} />
-              : kind === 'screenrec' ? <ScreenRecordings clientId={clientId} brands={pick.brands} start={pick.start} end={pick.end} />
+              : kind === 'screenrec' ? <ScreenRecordings clientId={clientId} brands={pick.brands} start={pick.start} end={pick.end} modern={!!mods} />
               : kind === 'confirm' ? <ApptConfirmations clientId={clientId || me.client} brands={pick.brands} />
               : kind === 'myphone' ? (
                 <MemoryRouter>
