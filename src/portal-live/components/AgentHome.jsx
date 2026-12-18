@@ -92,7 +92,7 @@ export default function AgentHome({ clientId, status, registered, meName }) {
     if (error) { setErr(error.message); return }
     setErr('')
     // no calls of your own this week yet: start on the team view so the screen isn't empty
-    if (!sc && Number(data?.mine_7d || 0) === 0) { setScope('team'); return }
+    if (!sc && data?.can_team && Number(data?.mine_7d || 0) === 0) { setScope('team'); return }
     if (!sc) setScope('me')
     setD(data); setAt(new Date())
   }, [clientId, scope, days])
@@ -105,8 +105,8 @@ export default function AgentHome({ clientId, status, registered, meName }) {
   const moodRows = [['Positive', mood.positive], ['Neutral', mood.neutral], ['Negative', mood.negative]].filter(([, n]) => n > 0).map(([k, n]) => ({ k, n }))
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(300px, 380px)', gap: 16, marginTop: 16, alignItems: 'start', color: INK }} className="agent-home">
-      <style>{'@media (max-width: 1100px){.agent-home{grid-template-columns:minmax(0,1fr) !important}} .agent-home .tiles{grid-template-columns:repeat(3,minmax(0,1fr))} @media (max-width: 820px){.agent-home .tiles{grid-template-columns:minmax(0,1fr)}}'}</style>
+    <div style={{ marginTop: 16, color: INK }} className="agent-home">
+      <style>{'.agent-home .tiles{grid-template-columns:repeat(3,minmax(0,1fr))} @media (max-width: 820px){.agent-home .tiles{grid-template-columns:minmax(0,1fr)}}'}</style>
       <section style={{ background: CARD, border: `1px solid ${LINE}`, borderRadius: 16, padding: 16, minWidth: 0 }}>
         <div style={{ borderBottom: `1px solid ${LINE}`, marginBottom: 14 }}><span style={{ display: 'inline-block', padding: '4px 2px 10px', borderBottom: `3px solid ${ACC}`, fontWeight: 800, fontSize: 15 }}>Performance</span></div>
         <div style={{ background: SOFT, borderRadius: 12, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -116,10 +116,12 @@ export default function AgentHome({ clientId, status, registered, meName }) {
             <div style={{ fontSize: 24, fontWeight: 700 }}>{scope === 'team' ? 'Team Dashboard' : 'Agent’s Dashboard'}</div>
             <div style={{ fontSize: 12.5, color: MUT }}>As of {at ? at.toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '…'} · Viewing as {meName || 'you'}</div>
           </div>
-          <div style={{ display: 'inline-flex', border: `1px solid ${LINE}`, borderRadius: 999, overflow: 'hidden', background: CARD }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, padding: '7px 12px', borderRadius: 999, background: CARD, border: `1px solid ${LINE}`, color: status === 'ready' ? 'light-dark(#0f7b5c, #3dd6a3)' : MUT }}>
+            <span style={{ width: 8, height: 8, borderRadius: 99, background: status === 'ready' ? '#1F9D63' : '#94a3b8' }} />{status === 'ready' ? (registered ? 'Waiting for your next call' : 'Connecting your phone…') : 'Not Ready — switch to Ready to take calls'}</span>
+          {d?.can_team && <div style={{ display: 'inline-flex', border: `1px solid ${LINE}`, borderRadius: 999, overflow: 'hidden', background: CARD }}>
             <button style={seg(scope !== 'team')} onClick={() => { setScope('me'); load('me', days) }}>Me</button>
             <button style={seg(scope === 'team')} onClick={() => { setScope('team'); load('team', days) }}>Team</button>
-          </div>
+          </div>}
           <div style={{ display: 'inline-flex', border: `1px solid ${LINE}`, borderRadius: 999, overflow: 'hidden', background: CARD }}>
             <button style={seg(days === 1)} onClick={() => { setDays(1); load(scope, 1) }}>Today</button>
             <button style={seg(days === 7)} onClick={() => { setDays(7); load(scope, 7) }}>7 days</button>
@@ -129,15 +131,21 @@ export default function AgentHome({ clientId, status, registered, meName }) {
         {err && <div style={{ color: 'light-dark(#b42318, #ff9b8f)', marginBottom: 10 }}>{err}</div>}
         {!d ? <div style={{ color: MUT, padding: 30 }}>Loading…</div> : (<>
           <div className="tiles" style={{ display: 'grid', gap: 12 }}>
-            <Tile title={`${my} Calls`} def="Calls answered in this period." foot={`Answered ${range}`}><Big v={d.handled} /></Tile>
-            <Tile title="Why Customers Called" def="Calls by the disposition saved at the end of each call.">{<HBars rows={d.by_reason || []} />}</Tile>
-            <Tile title="Calls by Queue" def="Answered calls split by the queue the caller came through.">{<Donut rows={d.by_queue || []} />}</Tile>
-            <Tile title="Avg Handle Time" def="Talk time plus after-call work, averaged per answered call. Lower is faster, but not at the cost of fixing the issue." foot={`Talk + wrap-up · hold avg ${mmss(d.hold)} · wrap-up avg ${mmss(d.acw)}`}><Big v={mmss(d.aht)} /></Tile>
-            <Tile title="Service Level" def="Share of answered calls picked up within 20 seconds of joining the queue."><Gauge v={d.sl} target={80} /></Tile>
-            <Tile title="Speed of Answer" def="Average time callers waited in the queue before someone answered."><Big v={mmss(d.asa)} sub="Avg wait before answer" /></Tile>
-            <Tile title="Customer Satisfaction" def="Average post-call survey score, 1 to 5, from customers who answered the survey."><Gauge v={d.csat} target={4.5} unit="" /></Tile>
-            <Tile title="Quality Score" def="Average AI QA score on scored calls: how many checklist steps were done well."><Gauge v={d.qa} target={85} /></Tile>
-            <Tile title="Customer Mood" def="How customers sounded by the end of the call, from the AI summary.">{moodRows.length ? <HBars rows={moodRows} /> : <div style={{ color: MUT, textAlign: 'center' }}>No mood readings yet.</div>}</Tile>
+            {scope === 'team' ? (<>
+              <Tile title="Team Calls" def="Calls the team answered in this period." foot={`Answered ${range}`}><Big v={d.handled} /></Tile>
+              <Tile title="Service Level" def="Share of answered calls picked up within 20 seconds of joining the queue."><Gauge v={d.sl} target={80} /></Tile>
+              <Tile title="Avg Handle Time" def="Talk time plus after-call work, averaged per answered call." foot={`Hold avg ${mmss(d.hold)} · wrap-up avg ${mmss(d.acw)}`}><Big v={mmss(d.aht)} /></Tile>
+              <Tile title="Why Customers Called" def="Calls by the disposition saved at the end of each call."><HBars rows={(d.by_reason || []).slice(0, 5)} /></Tile>
+              <Tile title="Quality Score" def="Average AI QA score on scored calls: how many checklist steps were done well."><Gauge v={d.qa} target={85} /></Tile>
+              <Tile title="Customer Satisfaction" def="Average post-call survey score, 1 to 5."><Gauge v={d.csat} target={4.5} unit="" /></Tile>
+            </>) : (<>
+              <Tile title="My Calls" def="Calls you answered in this period." foot={d.cmp?.handled != null ? `Team average ${d.cmp.handled} per agent` : `Answered ${range}`}><Big v={d.handled} /></Tile>
+              <Tile title="My Avg Handle Time" def="Your talk time plus after-call work, averaged per answered call." foot={`Team average ${mmss(d.cmp?.aht)}`}><Big v={mmss(d.aht)} /></Tile>
+              <Tile title="My Quality Score" def="Your average AI QA score on scored calls: how many checklist steps you did well." foot={`Team average ${d.cmp_qa ?? '—'}%`}><Gauge v={d.qa} target={85} /></Tile>
+              <Tile title="Why My Customers Called" def="Your calls by the disposition you saved at the end of each call."><HBars rows={(d.by_reason || []).slice(0, 5)} /></Tile>
+              <Tile title="My Customer Satisfaction" def="Your average post-call survey score, 1 to 5." foot={`Team average ${d.cmp?.csat ?? '—'}`}><Gauge v={d.csat} target={4.5} unit="" /></Tile>
+              <Tile title="How My Customers Felt" def="How your customers sounded by the end of the call, from the AI summary.">{moodRows.length ? <HBars rows={moodRows} /> : <div style={{ color: MUT, textAlign: 'center' }}>No calls yet.</div>}</Tile>
+            </>)}
           </div>
           <div style={{ marginTop: 14, border: `1px solid ${LINE}`, borderRadius: 14, overflow: 'hidden' }}>
             <div style={{ padding: '12px 16px', fontWeight: 700, fontSize: 15.5, display: 'flex', gap: 8, alignItems: 'center' }}>Recent Calls <Info text="The latest answered calls in this view." /></div>
@@ -158,34 +166,6 @@ export default function AgentHome({ clientId, status, registered, meName }) {
         </>)}
       </section>
 
-      <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-        <section style={{ background: CARD, border: `1px solid ${LINE}`, borderRadius: 16, padding: 18, textAlign: 'center' }}>
-          <span aria-hidden="true" style={{ width: 56, height: 56, borderRadius: 999, display: 'inline-grid', placeItems: 'center', background: status === 'ready' ? 'light-dark(#E3F4EC, #133920)' : SOFT, boxShadow: status === 'ready' ? '0 0 0 9px rgba(31,157,99,.10)' : 'none' }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={status === 'ready' ? '#1F9D63' : '#94a3b8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
-          </span>
-          <div style={{ fontSize: 18, fontWeight: 800, marginTop: 10 }}>{status === 'ready' ? (registered ? 'Waiting for your next call…' : 'Connecting your phone…') : 'You’re not Ready'}</div>
-          <div style={{ fontSize: 13.5, color: MUT }}>{status === 'ready' ? 'Calls open the console on their own.' : 'Switch to Ready at the top to take calls.'}</div>
-        </section>
-        <section style={{ background: CARD, border: `1px solid ${LINE}`, borderRadius: 16, overflow: 'hidden' }}>
-          <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 8 }}><b style={{ fontSize: 17, flex: 1 }}>Open Follow-ups</b><Info text="Calls from the last 7 days that still need something: follow-ups, escalations, complaints, callback requests, and callers who hung up after waiting 30 seconds or more." /></div>
-          <div style={{ background: SOFT, padding: '12px 16px', display: 'flex', gap: 12, alignItems: 'center' }}>
-            <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 999, background: '#ec4899', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 18 }}>▣</span>
-            <div><div style={{ fontWeight: 800 }}>{scope === 'team' ? 'All Open Follow-ups' : 'My Open Follow-ups'}</div><div style={{ fontSize: 12.5, color: MUT }}>{d?.open_count ?? 0} item{d?.open_count === 1 ? '' : 's'} · newest first</div></div>
-          </div>
-          <div style={{ maxHeight: 'calc(100vh - 360px)', overflowY: 'auto' }}>
-            {(d?.open || []).map(o => (
-              <div key={o.id} style={{ padding: '12px 16px', borderTop: `1px solid ${LINE}`, display: 'grid', gridTemplateColumns: '96px 1fr', rowGap: 3, fontSize: 13.5 }}>
-                <span style={{ color: MUT }}>Customer:</span><span>{o.customer || `Caller …${o.last4 || ''}`}</span>
-                <span style={{ color: MUT }}>Subject:</span><span style={{ color: ACC, fontWeight: 600 }}>{o.subject}</span>
-                <span style={{ color: MUT }}>Priority:</span><span style={{ color: o.priority === 'High' ? 'light-dark(#b42318, #ff9b8f)' : INK, fontWeight: o.priority === 'High' ? 700 : 400 }}>{o.priority}</span>
-                <span style={{ color: MUT }}>Owner:</span><span>{o.owner || 'Unassigned'}</span>
-                <span style={{ color: MUT }}>Opened:</span><span>{when(o.at)}</span>
-              </div>
-            ))}
-            {d && !(d.open || []).length && <div style={{ padding: 16, color: MUT }}>Nothing open. Nice work.</div>}
-          </div>
-        </section>
-      </div>
     </div>
   )
 }
