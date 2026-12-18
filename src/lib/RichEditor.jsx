@@ -13,6 +13,7 @@ import Highlight from '@tiptap/extension-highlight'
 import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
 import Image from '@tiptap/extension-image'
+import TextAlign from '@tiptap/extension-text-align' // Team Drive docs: left/center/right/justify (2026-12-18)
 
 import { sanitizeHtml, htmlToText, isEmptyHtml } from './sanitize'
 import { mentionSuggestion } from './mentionSuggestion'
@@ -42,6 +43,9 @@ const TOOLBARS = {
   // My Notes (2026-10-27): the full set plus undo/redo, paragraph style, underline, image,
   // code block and divider. Other editors keep their toolbars unchanged.
   notes: ['undo', 'redo', '|', 'para', 'fontsize', '|', 'bold', 'italic', 'underline', 'strike', '|', 'h1', 'h2', 'h3', '|',
+          'bullet', 'ordered', 'quote', '|', 'image', 'table', 'codeblock', 'hr', '|', 'link', 'color', 'highlight', '|', 'spell'],
+  // Team Drive docs (2026-12-18): My Notes set plus text alignment.
+  drive: ['undo', 'redo', '|', 'para', 'fontsize', '|', 'bold', 'italic', 'underline', 'strike', '|', 'alignL', 'alignC', 'alignR', 'alignJ', '|', 'h1', 'h2', 'h3', '|',
           'bullet', 'ordered', 'quote', '|', 'image', 'table', 'codeblock', 'hr', '|', 'link', 'color', 'highlight', '|', 'spell'],
 }
 
@@ -534,6 +538,10 @@ function Toolbar({ editor, items, onSpellCheck }) {
       case 'underline':return <Btn key={i} title="Underline (Ctrl+U)" active={editor.isActive('underline')} onClick={() => c().toggleUnderline().run()}><u>U</u></Btn>
       case 'codeblock':return <Btn key={i} title="Code block" active={editor.isActive('codeBlock')} onClick={() => c().toggleCodeBlock().run()}>{'{ }'}</Btn>
       case 'hr':       return <Btn key={i} title="Divider line" onClick={() => c().setHorizontalRule().run()}>―</Btn>
+      case 'alignL': return <Btn key={i} title="Align left" active={editor.isActive({ textAlign: 'left' })} onClick={() => c().setTextAlign('left').run()}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14" /></svg></Btn>
+      case 'alignC': return <Btn key={i} title="Center" active={editor.isActive({ textAlign: 'center' })} onClick={() => c().setTextAlign('center').run()}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M4 6h16M7 12h10M5 18h14" /></svg></Btn>
+      case 'alignR': return <Btn key={i} title="Align right" active={editor.isActive({ textAlign: 'right' })} onClick={() => c().setTextAlign('right').run()}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M4 6h16M10 12h10M6 18h14" /></svg></Btn>
+      case 'alignJ': return <Btn key={i} title="Justify" active={editor.isActive({ textAlign: 'justify' })} onClick={() => c().setTextAlign('justify').run()}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></Btn>
       case 'image':    return <Btn key={i} title="Insert image (or paste one)" onClick={() => {
           const url = window.prompt('Image web address (https://…). Tip: you can also paste or drag an image in.')
           if (url && /^https?:\/\//i.test(url)) c().setImage({ src: url }).run()
@@ -660,6 +668,7 @@ export function RichEditor({
       // Images: full documents (KB, certifications) can hold pasted/dropped
       // images. Chat keeps files as uploaded attachments, so it skips this.
       ...(variant !== 'chat' ? [Image.configure({ allowBase64: true })] : []),
+      ...(variant === 'drive' ? [TextAlign.configure({ types: ['heading', 'paragraph'] })] : []),
       Placeholder.configure({ placeholder }),
       // Only when a profiles list is supplied. Certification has no @mentions.
       ...(profiles ? [Mention.configure({

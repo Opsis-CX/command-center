@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { RichEditor, sanitizeHtml } from '../lib/RichEditor'
 import { signedUrl } from '../lib/signedUrls'
+import DriveSheet from './DriveSheet'
+import DriveComments from './DriveComments'
 
 // ============================================================
 // TEAM DRIVE (2026-12-18) — Google-Drive-style sharing for the Opsis CX team.
@@ -28,7 +30,7 @@ const css = `
 .td-navbtn:hover{background:var(--line-soft)}
 .td-navbtn.on{background:var(--accent-bg);color:var(--accent);font-weight:600}
 .td-main{flex:999 1 560px;min-width:0;padding:22px 26px 40px;display:flex;flex-direction:column;gap:18px;position:relative}
-.td-side{flex:1 1 300px;max-width:350px;background:var(--surface);border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:16px;font-size:13px;overflow:auto}
+.td-side{position:fixed;top:0;right:0;bottom:0;width:min(380px,100vw);z-index:120;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.08);padding:20px;display:flex;flex-direction:column;gap:16px;font-size:13px;overflow:auto}
 .td-search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--surface);flex:0 1 420px}
 .td-search input{border:0;outline:0;flex:1;font-size:13px;background:transparent;color:var(--ink)}
 .td-h{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:0 0 10px}
@@ -39,7 +41,10 @@ const css = `
 .td-table{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
 .td-tr{display:grid;grid-template-columns:${COLS};gap:12px;align-items:center;padding:11px 18px;min-width:720px;border-bottom:1px solid var(--line-soft);font-size:13px;color:var(--ink)}
 .td-tr.head{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);border-bottom:1px solid var(--line)}
-.td-tr.row{cursor:pointer;width:100%;border-left:0;border-right:0;border-top:0;background:transparent;text-align:left;font-family:inherit}
+.td-tr.row{cursor:pointer;width:100%;background:transparent;text-align:left;font-family:inherit}
+.td-open{border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.td-open:hover{color:var(--accent);text-decoration:underline}
+.td-dropon{outline:2px dashed var(--accent);outline-offset:2px;background:var(--accent-bg)!important}
 .td-tr.row:hover{background:var(--line-soft)}
 .td-tr.row.sel{background:var(--accent-bg)}
 .td-chip{font-size:10px;font-weight:700;padding:3px 6px;border-radius:5px;min-width:40px;text-align:center;flex:none}
@@ -59,7 +64,7 @@ const css = `
 .td-modal-bg{position:fixed;inset:0;background:rgba(13,21,24,.45);z-index:200;display:grid;place-items:center;padding:20px}
 .td-modal{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:22px;width:min(460px,100%);max-height:90vh;overflow:auto;color:var(--ink)}
 .td-input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:14px;background:var(--surface);color:var(--ink);box-sizing:border-box}
-.td-full{position:fixed;inset:0;z-index:150;background:var(--canvas);display:flex;flex-direction:column}
+.td-full{position:fixed;inset:0;z-index:1000;background:var(--canvas);display:flex;flex-direction:column}
 .td-full-top{height:60px;display:flex;align-items:center;gap:12px;padding:0 22px;background:var(--surface);border-bottom:1px solid var(--line)}
 .td-drop{position:absolute;inset:8px;border:2px dashed var(--accent);border-radius:14px;background:rgba(0,119,182,.06);display:grid;place-items:center;font-weight:600;color:var(--accent);z-index:20;pointer-events:none}
 .td-empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:36px;text-align:center;color:var(--ink-soft);font-size:13.5px}
@@ -72,6 +77,7 @@ const KIND_CHIP = {
 }
 function kindOf(it) {
   if (it.kind === 'doc') return 'DOC'
+  if (it.kind === 'sheet') return 'SHEET'
   const m = (it.mime || '').toLowerCase(), n = (it.name || '').toLowerCase()
   if (m.includes('pdf') || n.endsWith('.pdf')) return 'PDF'
   if (m.startsWith('image/')) return 'IMAGE'
@@ -192,8 +198,13 @@ function MoveModal({ item, onMove, onClose }) {
 }
 
 // Full-screen doc editor. Viewers get a read-only page.
-function DocEditor({ item, canEdit, people, onClose, onSaved }) {
+function DocEditor({ item, access, canManage, me, people, peopleById, onClose, onSaved, toast }) {
+  const canEdit = access === 'edit'
+  const canComment = access === 'edit' || access === 'comment'
   const [name, setName] = useState(item.name)
+  const [showComments, setShowComments] = useState(false)
+  const [openCount, setOpenCount] = useState(0)
+  const docRef = useRef(null)
   const [status, setStatus] = useState('Saved')
   const timer = useRef(null)
   const pending = useRef({})
@@ -221,14 +232,23 @@ function DocEditor({ item, canEdit, people, onClose, onSaved }) {
         <button className="td-btn" onClick={() => { clearTimeout(timer.current); flush(); onClose() }}>← Back to Team Drive</button>
         <input className="td-input" style={{ maxWidth: 460, fontWeight: 600 }} value={name} disabled={!canEdit} aria-label="Doc name"
           onChange={(e) => { setName(e.target.value); if (e.target.value.trim()) queue({ name: e.target.value.trim() }) }} />
-        <span style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginLeft: 'auto' }}>{canEdit ? status : 'View only'}</span>
+        <span style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginLeft: 'auto' }}>{canEdit ? status : access === 'comment' ? 'Can comment' : 'View only'}</span>
+        <button className={'td-btn' + (showComments ? ' pri' : '')} onClick={() => setShowComments(v => !v)}>Comments{openCount ? ` (${openCount})` : ''}</button>
       </div>
-      <div style={{ flex: 1, overflow: 'auto', padding: '26px 20px' }}>
-        <div style={{ maxWidth: 860, margin: '0 auto', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: '28px 34px', minHeight: 600 }}>
-          {canEdit
-            ? <RichEditor variant="notes" value={item.doc_html || ''} profiles={people} onChange={(html) => queue({ doc_html: sanitizeHtml(html) })} placeholder="Start writing…" minHeight={520} maxHeight={100000} autofocus />
-            : <div className="re-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.doc_html || '<p style="color:#7f9299">This doc is empty.</p>') }} />}
+      <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+        <div style={{ flex: 1, overflow: 'auto', padding: '18px 20px' }}>
+          <div ref={docRef} style={{ maxWidth: 1240, margin: '0 auto', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: canEdit ? '10px 12px' : '28px 36px', minHeight: 600 }}>
+            {canEdit
+              ? <RichEditor variant="drive" value={item.doc_html || ''} profiles={people} onChange={(html) => queue({ doc_html: sanitizeHtml(html) })} placeholder="Start writing…" minHeight={620} maxHeight={100000} autofocus />
+              : <div className="re-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.doc_html || '<p style="color:#7f9299">This doc is empty.</p>') }} />}
+          </div>
         </div>
+        <aside className="ds-side" style={{ display: showComments ? 'block' : 'none', width: 340, flex: 'none', borderLeft: '1px solid var(--line)', background: 'var(--surface)', overflow: 'auto', padding: 14 }} aria-label="Comments">
+          <div style={{ fontWeight: 700, marginBottom: 10, display: 'flex', justifyContent: 'space-between' }}>Comments <button className="td-btn" style={{ padding: '2px 8px' }} onClick={() => setShowComments(false)} aria-label="Close comments">✕</button></div>
+          <DriveComments itemId={item.id} me={me} canComment={canComment} canManage={canManage} peopleById={peopleById} toast={toast} onCount={(l) => setOpenCount(l.length)}
+            anchorLabel="selected text"
+            getAnchor={() => { const sel = window.getSelection(); const t = sel && docRef.current && docRef.current.contains(sel.anchorNode) ? sel.toString().trim() : ''; return t ? '“' + t.slice(0, 140) + (t.length > 140 ? '…' : '') + '”' : '' }} />
+        </aside>
       </div>
     </div>
   )
@@ -256,7 +276,7 @@ function FilePreview({ item, url, onClose }) {
 }
 
 // Details + sharing + versions + activity for the selected item.
-function Details({ item, access, canManage, people, peopleById, shares, starred, onStar, onOpen, onDownload, onCopyLink, onRename, onMove, onTrash, onRestore, onDeleteForever, onNewVersion, onChanged, toast, inTrash }) {
+function Details({ item, access, canManage, me, people, peopleById, shares, starred, onStar, onOpen, onDownload, onCopyLink, onRename, onMove, onTrash, onRestore, onDeleteForever, onNewVersion, onChanged, onClose, toast, inTrash }) {
   const [thumb, setThumb] = useState(null)
   const [activity, setActivity] = useState([])
   const [versions, setVersions] = useState([])
@@ -305,6 +325,7 @@ function Details({ item, access, canManage, people, peopleById, shares, starred,
 
   return (
     <aside className="td-side" aria-label="Details">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ fontSize: 13, color: 'var(--ink-soft)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Details</b><button className="td-btn" style={{ padding: '3px 9px' }} onClick={onClose} aria-label="Close details">✕</button></div>
       <div style={{ height: 150, borderRadius: 12, background: 'var(--accent-bg)', display: 'grid', placeItems: 'center', color: 'var(--ink-soft)', fontSize: 12, fontWeight: 600, overflow: 'hidden' }}>
         {thumb ? <img src={thumb} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : item.kind === 'folder' ? <FolderIcon /> : <Chip item={item} />}
       </div>
@@ -315,7 +336,7 @@ function Details({ item, access, canManage, people, peopleById, shares, starred,
         </div>
         <div style={{ color: 'var(--ink-soft)', marginTop: 3 }}>{k}{item.size_bytes != null ? ' · ' + fmtSize(item.size_bytes) : ''} · Owner {peopleById[item.owner_id]?.full_name || '—'}</div>
         <div style={{ color: 'var(--ink-soft)' }}>Last edited {fmtWhen(item.updated_at)}{item.updated_by && peopleById[item.updated_by] ? ' by ' + first(peopleById[item.updated_by].full_name) : ''}</div>
-        <div style={{ color: 'var(--ink-soft)' }}>You can {canEdit ? 'edit' : 'view'}</div>
+        <div style={{ color: 'var(--ink-soft)' }}>You can {canEdit ? 'edit' : access === 'comment' ? 'comment' : 'view'}</div>
       </div>
 
       {inTrash ? (
@@ -347,6 +368,7 @@ function Details({ item, access, canManage, people, peopleById, shares, starred,
             {item.visibility === 'everyone' && (
               <select className="td-input" value={item.everyone_role} aria-label="Everyone can" onChange={(e) => setVis({ everyone_role: e.target.value })}>
                 <option value="edit">Everyone can edit</option>
+                <option value="comment">Everyone can comment</option>
                 <option value="view">Everyone can view only</option>
               </select>
             )}
@@ -360,12 +382,12 @@ function Details({ item, access, canManage, people, peopleById, shares, starred,
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{peopleById[s.profile_id]?.full_name || 'Former teammate'}</span>
               {canManage && !inTrash ? (
                 <>
-                  <select className="td-input" style={{ width: 96, padding: '5px 6px', fontSize: 12.5 }} value={s.role} aria-label="Access" onChange={(e) => setShareRole(s.profile_id, e.target.value)}>
-                    <option value="view">Can view</option><option value="edit">Can edit</option>
+                  <select className="td-input" style={{ width: 118, padding: '5px 6px', fontSize: 12.5 }} value={s.role} aria-label="Access" onChange={(e) => setShareRole(s.profile_id, e.target.value)}>
+                    <option value="view">Can view</option><option value="comment">Can comment</option><option value="edit">Can edit</option>
                   </select>
                   <button className="td-btn" style={{ padding: '4px 8px' }} aria-label={'Remove ' + (peopleById[s.profile_id]?.full_name || '')} onClick={() => removeShare(s.profile_id)}>✕</button>
                 </>
-              ) : <span style={{ color: 'var(--ink-soft)' }}>{s.role === 'edit' ? 'Can edit' : 'Can view'}</span>}
+              ) : <span style={{ color: 'var(--ink-soft)' }}>{s.role === 'edit' ? 'Can edit' : s.role === 'comment' ? 'Can comment' : 'Can view'}</span>}
             </div>
           ))}
         </div>
@@ -375,8 +397,8 @@ function Details({ item, access, canManage, people, peopleById, shares, starred,
               <option value="">Add a person…</option>
               {shareable.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
             </select>
-            <select className="td-input" style={{ width: 88, fontSize: 12.5, padding: '7px 6px' }} value={addRole} aria-label="Their access" onChange={(e) => setAddRole(e.target.value)}>
-              <option value="view">View</option><option value="edit">Edit</option>
+            <select className="td-input" style={{ width: 100, fontSize: 12.5, padding: '7px 6px' }} value={addRole} aria-label="Their access" onChange={(e) => setAddRole(e.target.value)}>
+              <option value="view">View</option><option value="comment">Comment</option><option value="edit">Edit</option>
             </select>
             <button className="td-btn pri" disabled={!addId} onClick={addShare}>Add</button>
           </div>
@@ -404,6 +426,13 @@ function Details({ item, access, canManage, people, peopleById, shares, starred,
         </div>
       )}
 
+      {item.kind !== 'folder' && !inTrash && (
+        <div>
+          <div style={{ fontWeight: 600, marginBottom: 8 }}><Tip label="Comments" text="Anyone with Can comment or Can edit can add comments, reply and resolve them. Viewers can read them." /></div>
+          <DriveComments itemId={item.id} me={me} canComment={access === 'edit' || access === 'comment'} canManage={canManage} peopleById={peopleById} toast={toast} />
+        </div>
+      )}
+
       <div>
         <div style={{ fontWeight: 600, marginBottom: 8 }}><Tip label="Activity" text="Every create, rename, move, share, edit, new version, trash and restore — newest first." /></div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, color: 'var(--ink-soft)' }}>
@@ -421,7 +450,7 @@ function audienceLabel(item, shares, peopleById) {
   const names = shares.map(s => first(peopleById[s.profile_id]?.full_name))
   switch (item.visibility) {
     case 'inherit': return names.length ? 'Same as folder + ' + names.join(', ') : 'Same as folder'
-    case 'everyone': return 'Everyone at Opsis CX' + (item.everyone_role === 'view' ? ' (view)' : '')
+    case 'everyone': return 'Everyone at Opsis CX' + (item.everyone_role === 'view' ? ' (view)' : item.everyone_role === 'comment' ? ' (comment)' : '')
     case 'admins': return 'Admins' + (names.length ? ' + ' + names.join(', ') : '')
     default: return names.length ? first(peopleById[item.owner_id]?.full_name) + ', ' + names.join(', ') : 'Only ' + first(peopleById[item.owner_id]?.full_name)
   }
@@ -454,6 +483,7 @@ export default function TeamDrive() {
   const [menu, setMenu] = useState(false)
   const [modal, setModal] = useState(null)              // {type, item?}
   const [openDoc, setOpenDoc] = useState(null)
+  const [openSheet, setOpenSheet] = useState(null)
   const [preview, setPreview] = useState(null)          // {item, url}
   const [uploads, setUploads] = useState([])            // [{name, pct, done, err}]
   const [drag, setDrag] = useState(false)
@@ -494,7 +524,7 @@ export default function TeamDrive() {
       qb = qb.is('trashed_at', null).in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000'])
     } else if (view === 'search') {
       const t = term.trim().replace(/[%,()*\\]/g, ' ')
-      qb = qb.is('trashed_at', null).or(`name.ilike.%${t}%,doc_html.ilike.%${t}%`).limit(100)
+      qb = qb.is('trashed_at', null).or(`name.ilike.%${t}%,doc_html.ilike.%${t}%,content_text.ilike.%${t}%`).limit(100)
     }
     const { data, error } = await qb
     if (error) { toast(error.message); setLoading(false); return }
@@ -525,7 +555,20 @@ export default function TeamDrive() {
       if (!data) { toast('That item doesn’t exist or isn’t shared with you.'); return }
       setView(data.trashed_at ? 'trash' : 'drive')
       if (data.kind === 'folder' && !data.trashed_at) { setFolderId(data.id); loadCrumbs(data.id); setSelId(null) }
-      else { setFolderId(data.parent_id); loadCrumbs(data.parent_id); setSelId(data.id) }
+      else {
+        setFolderId(data.parent_id); loadCrumbs(data.parent_id); setSelId(data.id)
+        // links to a doc, sheet or file open it straight away
+        if (!data.trashed_at) {
+          supabase.rpc('drive_access_many', { p_ids: [data.id] }).then(async ({ data: am }) => {
+            const a = am?.[0]; if (!a) return
+            const { data: full } = await supabase.from('drive_items').select('*').eq('id', data.id).single()
+            if (!full) return
+            if (full.kind === 'doc') setOpenDoc({ item: full, access: a.access, canManage: !!a.can_manage })
+            else if (full.kind === 'sheet') setOpenSheet({ item: full, access: a.access, canManage: !!a.can_manage })
+            else if (full.kind === 'file') { setPreview({ item: full, url: null }); const u = await signedUrl(BUCKET, full.storage_path); setPreview({ item: full, url: u }) }
+          })
+        }
+      }
       navigate('/drive', { replace: true })
     })
   }, [location.search, loadCrumbs, navigate, toast])
@@ -561,16 +604,48 @@ export default function TeamDrive() {
     setMenu(false)
     const { data, error } = await supabase.from('drive_items').insert({ kind: 'doc', name: 'Untitled doc', parent_id: folderId, doc_html: '' }).select().single()
     if (error) return toast(error.message)
-    load(); setOpenDoc({ item: data, canEdit: true })
+    load(); setOpenDoc({ item: data, access: 'edit' })
   }
-  const uploadFiles = async (list) => {
+  const newSheet = async () => {
+    setMenu(false)
+    const tab = { id: 't' + Math.random().toString(36).slice(2, 9), name: 'Sheet1', rows: 100, cols: 26, colW: {}, freeze: 0 }
+    const { data, error } = await supabase.from('drive_items').insert({ kind: 'sheet', name: 'Untitled sheet', parent_id: folderId, sheet_data: { tabs: [tab], cells: {} } }).select().single()
+    if (error) return toast(error.message)
+    load(); setOpenSheet({ item: data, access: 'edit', canManage: true })
+  }
+  // Drag and drop: move items onto folders / breadcrumbs, or drop computer files onto a folder to upload there.
+  const DRAG_TYPE = 'application/x-drive-item'
+  const [dropId, setDropId] = useState(null)
+  const dragStart = (e, it) => { e.dataTransfer.setData(DRAG_TYPE, it.id); e.dataTransfer.setData('text/plain', it.name); e.dataTransfer.effectAllowed = 'move' }
+  const dropProps = (targetId, canDrop = true) => ({
+    onDragOver: (e) => {
+      const types = e.dataTransfer?.types || []
+      if (!canDrop || !(types.includes(DRAG_TYPE) || types.includes('Files'))) return
+      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = types.includes('Files') ? 'copy' : 'move'
+      if (dropId !== (targetId || 'root')) setDropId(targetId || 'root')
+      setDrag(false)
+    },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropId(null) },
+    onDrop: (e) => {
+      e.preventDefault(); e.stopPropagation(); setDropId(null); setDrag(false)
+      const id = e.dataTransfer.getData(DRAG_TYPE)
+      if (id) {
+        if (id === targetId) return
+        const it = items.find(i => i.id === id) || { id, parent_id: undefined, name: e.dataTransfer.getData('text/plain') }
+        if ((it.parent_id || null) === (targetId || null)) return
+        if (access[id] && access[id] !== 'edit') return toast('You can only move things you can edit.')
+        move(it, targetId || null)
+      } else if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files, targetId || null)
+    },
+  })
+  const uploadFiles = async (list, target = folderId) => {
     const arr = [...list]
     if (!arr.length) return
-    if (!canAddHere) { toast('Open a folder you can edit to upload.'); return }
+    if (target === folderId ? !canAddHere : (target && access[target] !== 'edit')) { toast('You need edit access to that folder to upload.'); return }
     for (const f of arr) {
       if (f.size > MAX_BYTES) { toast(`${f.name} is over 100 MB.`); continue }
       setUploads(u => [...u, { name: f.name, done: false }])
-      const { data: row, error } = await supabase.from('drive_items').insert({ kind: 'file', name: f.name, parent_id: folderId, mime: f.type || null, size_bytes: f.size }).select().single()
+      const { data: row, error } = await supabase.from('drive_items').insert({ kind: 'file', name: f.name, parent_id: target, mime: f.type || null, size_bytes: f.size }).select().single()
       if (error) { setUploads(u => u.map(x => x.name === f.name ? { ...x, done: true, err: error.message } : x)); continue }
       const path = `${row.id}/${crypto.randomUUID()}-${safeName(f.name)}`
       const up = await supabase.storage.from(BUCKET).upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false })
@@ -583,6 +658,7 @@ export default function TeamDrive() {
       setUsed(n => n + f.size)
     }
     load()
+    if (target !== folderId) toast(`Uploaded to ${items.find(i => i.id === target)?.name || 'Team Drive'}.`)
     setTimeout(() => setUploads(u => u.filter(x => !x.done || x.err)), 2500)
   }
   const newVersion = async (item, f) => {
@@ -600,7 +676,11 @@ export default function TeamDrive() {
     if (item.kind === 'folder') return goFolder(item.id)
     if (item.kind === 'doc') {
       const { data } = await supabase.from('drive_items').select('*').eq('id', item.id).single()
-      return setOpenDoc({ item: data, canEdit: access[item.id] === 'edit' })
+      return setOpenDoc({ item: data, access: access[item.id] || 'view', canManage: !!manage[item.id] })
+    }
+    if (item.kind === 'sheet') {
+      const { data } = await supabase.from('drive_items').select('*').eq('id', item.id).single()
+      return setOpenSheet({ item: data, access: access[item.id] || 'view', canManage: !!manage[item.id] })
     }
     setPreview({ item, url: null })
     const u = await signedUrl(BUCKET, item.storage_path)
@@ -688,6 +768,7 @@ export default function TeamDrive() {
               <button onClick={() => { setMenu(false); setModal({ type: 'folder' }) }}>New folder</button>
               <button onClick={() => { setMenu(false); fileRef.current?.click() }}>Upload files</button>
               <button onClick={newDoc}>New doc</button>
+              <button onClick={newSheet}>New sheet</button>
             </div>
           )}
           <input ref={fileRef} type="file" multiple hidden onChange={(e) => { const f = e.target.files; uploadFiles(f); e.target.value = '' }} />
@@ -710,16 +791,16 @@ export default function TeamDrive() {
           <div style={{ fontSize: 13.5, color: 'var(--ink-soft)', display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
             {view === 'drive' ? (
               <>
-                <button className="td-navbtn" style={{ padding: '2px 4px' }} onClick={() => goFolder(null)}>Team Drive</button>
+                <button className={'td-navbtn' + (dropId === 'root' ? ' td-dropon' : '')} style={{ padding: '2px 4px' }} onClick={() => goFolder(null)} {...dropProps(null)} title="Drop here to move to the top level">Team Drive</button>
                 {crumbs.map((c, i) => (
-                  <React.Fragment key={c.id}>›{i === crumbs.length - 1 ? <b style={{ color: 'var(--ink)', padding: '2px 4px' }}>{c.name}</b> : <button className="td-navbtn" style={{ padding: '2px 4px' }} onClick={() => goFolder(c.id)}>{c.name}</button>}</React.Fragment>
+                  <React.Fragment key={c.id}>›{i === crumbs.length - 1 ? <b style={{ color: 'var(--ink)', padding: '2px 4px' }}>{c.name}</b> : <button className={'td-navbtn' + (dropId === c.id ? ' td-dropon' : '')} style={{ padding: '2px 4px' }} onClick={() => goFolder(c.id)} {...dropProps(c.id)}>{c.name}</button>}</React.Fragment>
                 ))}
               </>
             ) : <span>Team Drive › <b style={{ color: 'var(--ink)' }}>{view === 'search' ? 'Search' : title}</b></span>}
           </div>
           <form className="td-search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) { setSelId(null); setFolderId(null); setCrumbs([]); setTerm(q.trim()); setView('search') } }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input aria-label="Search Team Drive" placeholder="Search names and doc text — press Enter" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input aria-label="Search Team Drive" placeholder="Search names, docs and sheets — press Enter" value={q} onChange={(e) => setQ(e.target.value)} />
           </form>
         </div>
 
@@ -736,6 +817,7 @@ export default function TeamDrive() {
                 if (data) { setItems(list => list.some(i => i.id === data.id) ? list : [...list, data]); setSelId(data.id); refreshItem(data); const [a, m] = await Promise.all([supabase.rpc('drive_access', { p_item: data.id }), supabase.rpc('drive_can_manage', { p_item: data.id })]); setAccess(x => ({ ...x, [data.id]: a.data })); setManage(x => ({ ...x, [data.id]: !!m.data })) }
               }}>Folder details &amp; sharing</button>
             )}
+            {view === 'drive' && curFolder && <button className="td-btn" onClick={() => copyLink({ id: curFolder.id })} title="Link straight to this folder — works for teammates who have access">Copy folder link</button>}
             {canAddHere && <button className="td-btn pri" onClick={() => fileRef.current?.click()}>Upload</button>}
           </div>
         </div>
@@ -753,7 +835,8 @@ export default function TeamDrive() {
                 <div className="td-h">Folders</div>
                 <div className="td-folders">
                   {folders.filter(f => f.id !== folderId).map(f => (
-                    <button key={f.id} className={'td-folder' + (selId === f.id ? ' sel' : '')} onClick={() => setSelId(f.id)} onDoubleClick={() => open(f)} title="Double-click to open">
+                    <button key={f.id} className={'td-folder' + (selId === f.id ? ' sel' : '') + (dropId === f.id ? ' td-dropon' : '')} onClick={() => setSelId(f.id)} onDoubleClick={() => open(f)} title="Double-click to open · drag things here to move them in"
+                      draggable={access[f.id] === 'edit'} onDragStart={(e) => dragStart(e, f)} {...dropProps(f.id, access[f.id] === 'edit')}>
                       <FolderIcon />
                       <span style={{ minWidth: 0, overflow: 'hidden' }}>
                         <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
@@ -772,20 +855,25 @@ export default function TeamDrive() {
                 ) : (
                   <div className="td-table" role="table" aria-label="Files">
                     <div className="td-tr head" role="row">
-                      <Tip label="Name" text="File, doc or folder name. Docs open and edit right here. Double-click to open." />
+                      <Tip label="Name" text="Click a name to open it. Docs and sheets open and edit right here. Drag a row onto a folder to move it." />
                       <Tip label="Owner" text="Who added it. The owner (or an admin) controls sharing and can delete forever." />
                       <Tip label="Who can see it" text="Everyone at Opsis CX, Admins, or only the owner plus people added by name. “Same as folder” follows the folder it’s in." />
                       <Tip label="Last edited" text="When it last changed, and by whom." />
                       <Tip label="Size" text="File size. Docs made here and folders show —." />
                     </div>
                     {files.map(it => (
-                      <button key={it.id} className={'td-tr row' + (selId === it.id ? ' sel' : '')} role="row" onClick={() => setSelId(it.id)} onDoubleClick={() => view !== 'trash' && open(it)}>
-                        <span className="td-name">{it.kind === 'folder' ? <FolderIcon /> : <Chip item={it} />}<span className="t">{it.name}</span>{stars.has(it.id) && <Star on />}</span>
+                      <div key={it.id} className={'td-tr row' + (selId === it.id ? ' sel' : '') + (dropId === it.id ? ' td-dropon' : '')} role="row" tabIndex={0}
+                        onClick={() => setSelId(it.id)} onDoubleClick={() => view !== 'trash' && open(it)} onKeyDown={(e) => { if (e.key === 'Enter' && view !== 'trash') open(it) }}
+                        draggable={view !== 'trash' && access[it.id] === 'edit'} onDragStart={(e) => dragStart(e, it)}
+                        {...(it.kind === 'folder' ? dropProps(it.id, access[it.id] === 'edit') : {})}>
+                        <span className="td-name">{it.kind === 'folder' ? <FolderIcon /> : <Chip item={it} />}
+                          {view === 'trash' ? <span className="t">{it.name}</span> : <button className="td-open" title={'Open ' + it.name} onClick={(e) => { e.stopPropagation(); setSelId(it.id); open(it) }}>{it.name}</button>}
+                          {stars.has(it.id) && <Star on />}</span>
                         <span>{first(peopleById[it.owner_id]?.full_name)}</span>
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{audienceLabel(it, shares[it.id] || [], peopleById)}</span>
                         <span>{fmtWhen(it.updated_at)}{it.updated_by && peopleById[it.updated_by] ? ' · ' + first(peopleById[it.updated_by].full_name) : ''}</span>
                         <span>{it.kind === 'file' ? fmtSize(it.size_bytes) : '—'}</span>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -793,7 +881,7 @@ export default function TeamDrive() {
             )}
             {showFolderGrid && folders.length === 0 && files.length === 0 && (
               <div className="td-empty">
-                {canAddHere ? <>This {folderId ? 'folder' : 'drive'} is empty. Drag files here, or use <b>+ New</b> to add a folder, upload files or start a doc.</> : 'This folder is empty.'}
+                {canAddHere ? <>This {folderId ? 'folder' : 'drive'} is empty. Drag files here, or use <b>+ New</b> to add a folder, upload files, or start a doc or sheet.</> : 'This folder is empty.'}
               </div>
             )}
           </>
@@ -807,7 +895,7 @@ export default function TeamDrive() {
           onStar={() => toggleStar(sel)} onOpen={() => open(sel)} onDownload={() => download(sel)} onCopyLink={() => copyLink(sel)}
           onRename={() => setModal({ type: 'rename', item: sel })} onMove={() => setModal({ type: 'move', item: sel })}
           onTrash={() => trash(sel)} onRestore={() => restore(sel)} onDeleteForever={() => setModal({ type: 'delete', item: sel })}
-          onNewVersion={(f) => newVersion(sel, f)} onChanged={refreshItem} toast={toast}
+          onNewVersion={(f) => newVersion(sel, f)} onChanged={refreshItem} toast={toast} me={uid} onClose={() => setSelId(null)}
         />
       )}
 
@@ -823,7 +911,8 @@ export default function TeamDrive() {
           </div>
         </Modal>
       )}
-      {openDoc && <DocEditor item={openDoc.item} canEdit={openDoc.canEdit} people={people} onClose={() => { setOpenDoc(null); load() }} onSaved={patchLocal} />}
+      {openDoc && <DocEditor item={openDoc.item} access={openDoc.access} canManage={openDoc.canManage} me={uid} people={people} peopleById={peopleById} toast={toast} onClose={() => { setOpenDoc(null); load() }} onSaved={patchLocal} />}
+      {openSheet && <DriveSheet item={openSheet.item} access={openSheet.access} canManage={openSheet.canManage} me={uid} people={people} peopleById={peopleById} toast={toast} onRenamed={patchLocal} onClose={() => { setOpenSheet(null); load() }} />}
       {preview && <FilePreview item={preview.item} url={preview.url} onClose={() => setPreview(null)} />}
       {toastMsg && <div className="td-toast" role="status">{toastMsg}</div>}
     </div>
