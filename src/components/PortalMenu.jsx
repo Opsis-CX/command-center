@@ -119,6 +119,8 @@ export function StaffPortal({ OpsisQAPortal, defaultLogo, hasCsrs, onSignOut }) 
       if (!pick) return setState({ error: wanted ? "You don't have access to this client's portal, or it doesn't exist." : 'No client portals are available to you yet.' })
       document.title = `${pick.name} portal · Opsis QA`
       setState({ portal: pick })
+      // Staff access log (12/18): record that Opsis staff opened this customer's portal (repeat opens within 30 min are skipped).
+      supabase.rpc('log_staff_access', { p_client: pick.client_id, p_kind: 'portal_opened', p_ref: null, p_detail: { portal: pick.name } }).then(() => {}, () => {})
     })
     return () => { alive = false }
   }, [wanted])
