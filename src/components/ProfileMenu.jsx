@@ -8,6 +8,7 @@ import { isPortalStaff, PortalPopup } from './PortalMenu'
 import { useWorkspace } from '../lib/workspace'
 import { formatRole } from './Sidebar'
 import ChangePassword from './ChangePassword'
+import { TwoStepSettings } from './TwoStep'
 import { useAdminNav } from './AdminSettings'
 import { canAny, hasPerm, usingNewPermissions, isAccessOwner } from '../lib/permissions'
 import { AssistantCard } from '../modules/OwnerSettings'
@@ -72,6 +73,7 @@ export default function ProfileMenu() {
   // Settings moved here from the bottom of the sidebar (11/27): theme, menu style, page labels, password.
   const [theme, setThemeState] = useState(getTheme())
   const [pwOpen, setPwOpen] = useState(false)
+  const [twoStepOpen, setTwoStepOpen] = useState(false)
   const location = useLocation()
   const portals = ws.list
   // Executive Desks (Becky 12/10) are workspaces too: each opens full-screen at /desk/<sub> (their own address once DNS is set).
@@ -269,6 +271,7 @@ export default function ProfileMenu() {
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/settings')}>Timezone &amp; notifications</button>
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => { const t = nextTheme(theme); setTheme(t); setThemeState(t) }}>{themeLabel(theme)}</button>
               <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => { close(); setPwOpen(true) }}>Change password</button>
+              <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => { close(); setTwoStepOpen(true) }}>Two-step sign-in</button>
             </div>
           )}
           {holidayPick && holidayPick.options.length > 1 && (<>
@@ -304,6 +307,7 @@ export default function ProfileMenu() {
       )}
       {viewing && <PortalPopup portal={viewing} onClose={() => setViewing(null)} />}
       {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} onDone={() => setPwOpen(false)} />}
+      {twoStepOpen && <TwoStepSettings onClose={() => setTwoStepOpen(false)} />}
     </div>
   )
 }

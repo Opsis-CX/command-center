@@ -323,7 +323,7 @@ const isQaStaff = isAdmin || ['owner', 'admin', 'asc', 'certification', 'quality
   // New hires in the pipeline are locked to a Certification-only view until an
   // admin marks them Hired (which clears in_training). No sidebar, no other modules.
   if (inTraining) return <TraineePortal session={session} />
-  // Two-step login (12/18): owners must pass an authenticator-app code; everyone else passes straight through.
+  // Two-step login (12/18, optional): only people who turned it on are asked for their authenticator-app code.
   return <TwoStepGate session={session}><AuthedApp session={session} isAdmin={isAdmin} appRole={appRole} navOpen={navOpen} setNavOpen={setNavOpen} location={location} /></TwoStepGate>
 }
 // CSR portal — branded, single-page shell with the CSR's own coaching scorecard.
