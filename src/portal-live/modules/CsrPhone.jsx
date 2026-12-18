@@ -22,6 +22,7 @@ import Dialer from './Dialer'
 import CxCallPanel, { PHONE_PAGE } from '../components/CxCallPanel'
 import ScreenRecording from '../components/ScreenRecording'
 import CxConsole from '../components/CxConsole'
+import AgentHome from '../components/AgentHome'
 import ExtensionCard from '../components/ExtensionCard'
 
 const REASONS = ['Break', 'Lunch', 'Meeting', 'Training', 'Coaching', 'Other']
@@ -272,7 +273,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
     ['Logged in', hhmm(dayLen)],
   ]
   return (
-    <div className="csr-wrap" style={{ ...S.wrap, maxWidth: onCall ? (modern ? 1760 : 1440) : S.wrap.maxWidth }}>{CSS}
+    <div className="csr-wrap" style={{ ...S.wrap, maxWidth: modern ? 1760 : onCall ? 1440 : S.wrap.maxWidth }}>{CSS}
       <StatusBar {...{ d, look, since, dayLen, loggedIn, busy, act, accent, modern }} onMakeCall={phase === 'idle' && d.manual && d.can_dial !== false && !d.inbound_only ? startManual : null} />
       {err && <div style={{ ...S.error, marginTop: 10 }}>{err}</div>}
       {/* 12/15 (Becky): people with an extension (GM, sales, techs, billing) — status, where calls ring, call a customer, voicemail */}
@@ -299,6 +300,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
       ) : (
         <div style={{ marginTop: 20, display: 'grid', gap: 16 }}>
           {(d.queue_campaigns || 0) > 0 ? <Dialer embedded inboundOnly={modern} /> : null}
+          {modern ? <AgentHome clientId={clientId} status={st} registered={!!voice?.registered} meName={d.me?.name} /> : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' }}>
             {(d.queue_campaigns || 0) > 0 ? null : (
               <div style={{ ...S.card, flex: '2 1 520px', minHeight: 240, alignItems: 'center', justifyContent: 'center', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -321,7 +323,7 @@ export default function CsrPhone({ accent = '#14302A', clientId = null, modern =
                 ))}
               </div>
             </div>
-          </div>
+          </div>)}
           {d.manual && d.can_dial !== false && !d.inbound_only && (
             <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
               <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 10 }}>
