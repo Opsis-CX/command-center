@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import TwoStepGate from './components/TwoStep'
 import { useWorkspaceTabs, offMatch } from './lib/workspaceTabs'
 import ToolsOnOff, { TabOff } from './modules/ToolsOnOff'
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
@@ -312,7 +313,7 @@ const isQaStaff = isAdmin || ['owner', 'admin', 'asc', 'certification', 'quality
   if (location.pathname === '/opsis-qa' && isQaStaff && !inTraining) {
     // ?client=<id> picks the portal (Portals ▾ menu); no param = GarageCo, as before.
     // the Thanksgiving banner shows here too, so staff can see exactly what the client portal shows
-    return <><StaffPortal OpsisQAPortal={OpsisQAPortal} defaultLogo={OPSIS_CX_PORTAL_LOGO} hasCsrs={canAny(appRole, 'quality_audit.call_reviews')} onSignOut={() => signOut()} /><PortalThanksgiving /></>
+    return <TwoStepGate session={session}><StaffPortal OpsisQAPortal={OpsisQAPortal} defaultLogo={OPSIS_CX_PORTAL_LOGO} hasCsrs={canAny(appRole, 'quality_audit.call_reviews')} onSignOut={() => signOut()} /><PortalThanksgiving /></TwoStepGate>
   }
   // External client-portal login: a branded, single-purpose shell that shows ONLY
   // Call QA (their own data, RLS-enforced — CallRail/LightSpeed only, never Five9)
@@ -322,7 +323,8 @@ const isQaStaff = isAdmin || ['owner', 'admin', 'asc', 'certification', 'quality
   // New hires in the pipeline are locked to a Certification-only view until an
   // admin marks them Hired (which clears in_training). No sidebar, no other modules.
   if (inTraining) return <TraineePortal session={session} />
-  return <AuthedApp session={session} isAdmin={isAdmin} appRole={appRole} navOpen={navOpen} setNavOpen={setNavOpen} location={location} />
+  // Two-step login (12/18): owners must pass an authenticator-app code; everyone else passes straight through.
+  return <TwoStepGate session={session}><AuthedApp session={session} isAdmin={isAdmin} appRole={appRole} navOpen={navOpen} setNavOpen={setNavOpen} location={location} /></TwoStepGate>
 }
 // CSR portal — branded, single-page shell with the CSR's own coaching scorecard.
 function CsrPortal({ session }) {
