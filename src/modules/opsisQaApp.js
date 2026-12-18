@@ -259,7 +259,7 @@ export function mountOpsisQA(ROOT, cfg) {
       overview: 'M4 5h16v14H4zM4 9h16M9 9v10', screenrec: 'M3 5h18v12H3zM8 21h8M12 17v4M10 8.5l5 2.5-5 2.5z', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01', reviews: 'M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3M12 17v-6M16 17v-4', coach: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21v-1a6 6 0 0 1 9-5.2M16 15l2 2 4-4', leadtime: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3', broccoli: 'M12 21v-6M9 21h6M12 15c-4.4 0-8-2.2-8-5.2A3.6 3.6 0 0 1 8.6 6.4 4 4 0 0 1 15.4 6.4 3.6 3.6 0 0 1 20 9.8c0 3-3.6 5.2-8 5.2z', dash: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z', wallboard: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12V9M11 12V7M15 12v-2', trends: 'M3 17l5-5 4 4 8-8M15 8h5v5', coachclips: 'M4 5h16v11H8l-4 4zM10 8.5v4l3.5-2z', phonesetup: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', myphone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', aistl: 'M13 2L4 14h7l-1 8 9-12h-7z', field: 'M3 7h18v11H3zM3 11h18M8 7V4h8v3M7 18v2M17 18v2', confirm: 'M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 14l2 2 4-4', wfm: 'M4 20V10M10 20V4M16 20v-7M22 20H2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z', brands: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6', csrs: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6',
       cardcap: 'M2 6h20v12H2zM2 10h20M6 15h4', supervisor: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', receptionist: 'M12 2a4 4 0 0 1 4 4v1a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zM4 21v-1a8 8 0 0 1 16 0v1M19 9h2M3 9h2', redo: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', practice: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2', pricetalk: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01', calib: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01', calls: 'M12 21a9 9 0 1 0-9-9c0 1.6.4 3 1.1 4.3L3 21l4.7-1.1A9 9 0 0 0 12 21zM10 9v6l5-3z', insights: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
       connect: 'M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-12 0V8z', kb: 'M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 1 2 2z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
-      hub: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z', hubask: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z', hubwins: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',
+      hub: 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z', hubask: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z', hubwins: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3', hubsessions: 'M6 3h11a2 2 0 0 1 2 2v16l-4-2-4 2-4-2-3 2V5a2 2 0 0 1 2-2zM9 8h7M9 12h7M9 16h4',
       scorecards: 'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8 11h8M8 15h8M8 19h5', reporting: 'M12 3v12M7 10l5 5 5-5M4 17v3h16v-3', money: 'M12 2v20M17 6.5c0-1.9-2.2-3.5-5-3.5s-5 1.6-5 3.5 2.2 3.2 5 3.5 5 1.6 5 3.5-2.2 3.5-5 3.5-5-1.6-5-3.5', team: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20v-1a5 5 0 0 1 10 0v1M17 11a3 3 0 1 0 0-6M22 20v-1a5 5 0 0 0-4-4.9', qasettings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h12M20 18h0M15 4v4M9 10v4M18 16v4'
     }[k] || (k === 'funnel' ? 'M3 4h18l-7 8v6l-4 2v-8z' : '') || (k === 'callbacks' ? 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM15 3v6h6M21 3l-6 6' : '');
   }
@@ -270,7 +270,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // Wallboard + Phone sit under AI Speed to Lead until the CCaaS phone system is finished and ready for use.
   // Practice + AI CSR are added after the pilot check (see vPractice access below).
   // CSR view (Becky 11/30): one left menu, only what the company pays for: Phone (if on), Coaching Hub, Practice.
-  var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && bzNav() ? [['reviews', BZ_NAME]] : [])
+  var NAV = CFG.csrSelf ? (CFG.csrPhone ? [['', [['myphone', 'Phone']]]] : []).concat(CFG.csrHub === false ? [] : [['Coaching Hub', [['hub', 'Home'], ['hubsessions', 'My sessions'], ['hubask', 'Ask my coach'], ['hubwins', 'My wins']]]]) : [['', [['overview', 'Overview']].concat(!OPSIS && CFG.bizReview && bzNav() ? [['reviews', BZ_NAME]] : [])
     .concat([['insights', 'Insights']]).concat(CFG.mountExt ? [['trends', 'Call trends']] : []).concat(CFG.phone === false ? [] : [['phone', 'Phone stats']]).concat(LOCK && !(CFG.portalRole === 'rm' || CFG.portalRole === 'gm') ? [] : [['brands', W_BRANDS]])
     .concat([['csrs', W_CSRS], ['calls', 'Call reviews']]).concat(CFG.callbacks && ROLE !== 'viewer' ? [['callbacks', 'Callbacks']] : []).concat(OPSIS ? [] : [['cardcap', 'Card capture'], ['pricetalk', 'Price talk'], ['money', 'Revenue']].concat(CFG.leadTime ? [['leadtime', 'Booking lead time']] : []).concat(CFG.broccoli && ROLE !== 'viewer' && CFG.portalRole !== 'coach' ? [['broccoli', 'AI & Online Booking']].concat(CFG.funnel ? [['funnel', 'Sales funnel']] : []) : []))
     .concat(!OPSIS && (!LOCK || CFG.supervisor) && ROLE !== 'viewer' ? [['calib', 'Calibration']] : [])
@@ -5590,10 +5590,11 @@ export function mountOpsisQA(ROOT, cfg) {
 
   // ----- views -----
   function vHub(tok) {
-    if (SELF) { HUB.tab = S.view === 'hubask' ? 'ask' : S.view === 'hubwins' ? 'wins' : 'home'; }
+    if (SELF) { HUB.tab = S.view === 'hubask' ? 'ask' : S.view === 'hubwins' ? 'wins' : S.view === 'hubsessions' ? 'sessions' : 'home'; }
     if (!SELF && !S.hubCsr) return hubRoster(tok);
     if (HUB.tab === 'ask') return hubAsk();
     if (HUB.tab === 'wins') return hubWins(tok);
+    if (HUB.tab === 'sessions' && SELF) return hubSessions(tok);
     return hubHome(tok);
   }
   // Practice + redo use per CSR, last 7 days (Clement 11/25: who's actually using it, and is it working?)
@@ -5781,6 +5782,40 @@ export function mountOpsisQA(ROOT, cfg) {
     };
     if (cached) paint(cached);
     api(Object.assign({ action: 'hubwins' }, hubBody())).then(function (d) { HUB.wins[id] = d; paint(d); }).catch(function (e) { var el = $('hubw'); if (el && !cached) el.innerHTML = errBox(e); });
+  }
+
+  // ----- My sessions (CSR logins, Becky 12/18): the CSR's own coaching sessions, rewritten for them -----
+  // Data: edge fn csr-my-sessions (1:1 notes + group trainings, AI rewrite cached server-side). Managers keep the
+  // original notes on the CSR's page; CSRs never see the coach's raw notes.
+  var MYS = { d: null };
+  function hubSessions(tok) {
+    var fmt = function (d) { var p = String(d || '').split('-'); return p.length === 3 ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0] : esc(d); };
+    setHub('<div id="hubs" style="display:flex;flex-direction:column;gap:16px">' + (MYS.d ? '' : skel(40) + skel(160, 2)) + '</div>');
+    var li = function (a, col) { return (a || []).map(function (x) { return '<li style="margin:0 0 6px;line-height:1.5">' + esc(x) + '</li>'; }).join(''); };
+    var paint = function (d) {
+      var el = $('hubs'); if (!el || tok !== T) return;
+      var L = d.sessions || [];
+      var h = hubHeader('My sessions', 'Notes from your coaching sessions');
+      if (!L.length) h += '<div class="oq-card"><p class="sub" style="margin:0">' + (d.pending ? 'Your session notes are being written up. Check back in a minute.' : 'No sessions yet. After you meet with your coach, your notes show up here.') + '</p></div>';
+      L.forEach(function (s) {
+        h += '<section class="oq-card" aria-label="' + esc(s.title) + '" style="display:flex;flex-direction:column;gap:12px">' +
+          '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><div><div class="cap">' + fmt(s.date) + ' · ' + esc(s.group ? 'Group training' : 'With ' + (s.coach || 'your coach')) + '</div>' +
+          '<h2 class="ttl" style="margin:4px 0 0">' + esc(s.title) + '</h2></div>' + (s.group ? '<span class="pill" style="background:#EEF2FB;color:#2B3A67">Group</span>' : '<span class="pill" style="background:#E6F0EA;color:#1F5A41">1:1</span>') + '</div>' +
+          (s.headline ? '<p style="margin:0;font-size:14.5px;line-height:1.55">' + esc(s.headline) + '</p>' : '') +
+          '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">' +
+          ((s.went_well || []).length ? '<div style="background:#F3F8F5;border:1px solid #D5E6DC;border-radius:14px;padding:14px"><div class="cap" style="color:#1F5A41;margin-bottom:6px">What’s going well</div><ul style="margin:0;padding-left:18px;font-size:13.5px">' + li(s.went_well) + '</ul></div>' : '') +
+          ((s.focus || []).length ? '<div style="background:#FFF8F1;border:1px solid #F6DCC4;border-radius:14px;padding:14px"><div class="cap" style="color:#8A3D0C;margin-bottom:6px">What to work on</div><ul style="margin:0;padding-left:18px;font-size:13.5px">' + li(s.focus) + '</ul></div>' : '') +
+          '</div>' +
+          ((s.try_saying || []).length ? '<div style="background:var(--side);color:#fff;border-radius:14px;padding:14px 16px"><div class="cap" style="color:#9DBBAE;margin-bottom:6px">Try saying</div>' + s.try_saying.map(function (x) { return '<div style="font-size:14px;line-height:1.5;margin:0 0 6px">“' + esc(x) + '”</div>'; }).join('') + '</div>' : '') +
+          '</section>';
+      });
+      el.innerHTML = h;
+    };
+    if (MYS.d) paint(MYS.d);
+    fetch('https://dqvuviyqrcrgapmxkoyx.supabase.co/functions/v1/csr-my-sessions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (vxTok() || '') }, body: '{}' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.error) { var e = new Error(j.error || 'Couldn’t load your sessions.'); e.status = r.status; throw e; } return j; }); })
+      .then(function (d) { MYS.d = d; paint(d); if (d.pending && tok === T && (MYS.tries = (MYS.tries || 0) + 1) <= 3) setTimeout(function () { if (tok === T && S.view === 'hubsessions') hubSessions(tok); }, 4000); })
+      .catch(function (e) { var el = $('hubs'); if (el && !MYS.d) el.innerHTML = errBox(e); });
   }
 
   // ----- What CSRs are asking (managers) -----
@@ -5976,7 +6011,7 @@ export function mountOpsisQA(ROOT, cfg) {
   // Rob (10/23) could click the Ask box but not type. Clicking anywhere on the Ask card focuses the input, and the
   // input never sits under another layer.
   on(document, 'mousedown', function (e) { var c = e.target.closest && e.target.closest('#hubqf,#hubchat'); if (!c) return; var i = c.querySelector('input'); if (i && e.target !== i && !e.target.closest('button')) { e.preventDefault(); i.focus(); } });
-  function hubGoTab(t) { HUB.tab = t; if (SELF) go(t === 'ask' ? 'hubask' : t === 'wins' ? 'hubwins' : 'hub'); else { window.scrollTo(0, 0); render(); } }
+  function hubGoTab(t) { HUB.tab = t; if (SELF) go(t === 'ask' ? 'hubask' : t === 'wins' ? 'hubwins' : t === 'sessions' ? 'hubsessions' : 'hub'); else { window.scrollTo(0, 0); render(); } }
   on(document, 'click', function (e) {
     var t = e.target, x;
     if (t.closest('[data-go="hub"]') && !SELF) { S.hubCsr = null; }
@@ -7361,7 +7396,7 @@ export function mountOpsisQA(ROOT, cfg) {
     }
     T++; var tok = T; if (EXT) { try { EXT(); } catch (x) {} EXT = null; } if (S.view === 'brands' && LOCK && !MGR) S.view = 'overview'; if (MGR && MGR_OK.indexOf(S.view) < 0) S.view = 'overview'; if (COACH_ROLE && COACH_NAV.concat(['csr', 'hubqs', 'kpi', 'repeat', 'redo']).indexOf(S.view) < 0) S.view = 'coach'; renderNav(); renderWho(); writeHash(); trackHist();
     if (CFG.onView) { try { CFG.onView(S.view); } catch (e) {} }
-    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, broccoli: vBroccoli, funnel: vFunnel, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, confirm: function () { vExt('confirm'); }, screenrec: function () { vExt('screenrec'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
+    var v = { overview: vOverview, dash: vDash, brands: vBrands, brand: function (t) { vFocus(t, 'brand'); }, csr: function (t) { vFocus(t, 'csr'); }, csrs: vCsrs, coach: vCoach, reviews: vReviews, phone: vPhone, leadtime: vLeadTime, broccoli: vBroccoli, funnel: vFunnel, repeat: vRepeat, calls: vCalls, callbacks: vCallbacks, insights: vInsights, kb: vKb, connect: vConnect, team: vTeam, brandset: vBrandSet, qasettings: vQaSettings, scorecards: vScorecards, aistl: function () { vExt('aistl'); }, wfm: function () { vExt('wfm'); }, wallboard: function () { vExt('wallboard'); }, supervisor: function () { vExt('supervisor'); }, myphone: function () { vExt('myphone'); }, field: function () { vExt('field'); }, confirm: function () { vExt('confirm'); }, screenrec: function () { vExt('screenrec'); }, phonesetup: function () { vExt('phonesetup'); }, trends: function () { vExt('trends'); }, coachclips: function () { vExt('coachclips'); }, mycoach: function () { vExt('mycoach'); }, intraday: function () { vExt('intraday'); }, callflow: function () { vExt('callflow'); }, reporting: vReporting, tasks: vTasks, money: vMoney, cardcap: vCard, pricetalk: vPrice, practice: vPractice, redo: vRedo, csrnone: vCsrNone, receptionist: vRecep, calib: vCalib, kpi: vKpi, hub: vHub, hubask: vHub, hubwins: vHub, hubsessions: vHub, hubqs: vHubQs, help: vHelp }[S.view] || vOverview;
     var gk = GATE[S.view];
     if (gk && CFG.features && !(FEAT && FEAT[gk])) {
       if (!FEAT) { setMain('<div class="oq-card">' + skel(30, 4) + '</div>'); featLoad().then(function () { if (tok === T) render(); }); return; }
