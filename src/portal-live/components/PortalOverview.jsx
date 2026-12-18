@@ -178,23 +178,29 @@ function Bars({ rows, value, label, color = TEAL, fmt = num, max, onPick }) {
 function VolumeChart({ daily, onPick }) {
   const days = daily.filter(x => x.offered > 0 || daily.length <= 14)
   if (!days.length) return <p style={S.sub}>No calls in this period yet.</p>
-  const W = 720, H = 220, P = 28, max = Math.max(1, ...days.map(x => x.offered)), bw = (W - P * 2) / days.length
+  const W = 720, H = 240, P = 34, max = Math.max(1, ...days.map(x => x.offered)), bw = (W - P * 2) / days.length
   const y = v => H - P - (v / max) * (H - P * 2), ys = v => H - P - (v / 100) * (H - P * 2)
+  const many = days.length > 16
   const line = days.map((x, i) => x.sl == null ? null : `${P + i * bw + bw / 2},${ys(x.sl)}`).filter(Boolean).join(' ')
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="Calls and service level by day">
-        {[0, 0.5, 1].map(f => <line key={f} x1={P} x2={W - P} y1={H - P - f * (H - P * 2)} y2={H - P - f * (H - P * 2)} stroke="currentColor" opacity=".08" />)}
+        {[0, 0.5, 1].map(f => <g key={f}><line x1={P} x2={W - P} y1={H - P - f * (H - P * 2)} y2={H - P - f * (H - P * 2)} stroke="currentColor" opacity=".08" />
+          <text x={P - 6} y={H - P - f * (H - P * 2) + 4} textAnchor="end" fontSize="10" fill="currentColor" opacity=".55">{Math.round(max * f).toLocaleString()}</text>
+          <text x={W - P + 6} y={H - P - f * (H - P * 2) + 4} fontSize="10" fill="light-dark(#C2410C, #fb923c)" opacity=".8">{Math.round(100 * f)}%</text></g>)}
         {days.map((x, i) => (
           <g key={x.d}>
             <rect x={P + i * bw} width={bw} y={P} height={H - P * 2} fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)} />
             <rect x={P + i * bw + bw * 0.15} width={bw * 0.7} y={y(x.offered)} height={H - P - y(x.offered)} rx="3" fill="var(--gd, #00728A)" opacity=".25" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)}><title>{`${x.d}: ${x.offered} offered, ${x.handled} handled, SL ${x.sl ?? '—'}%`}</title></rect>
             <rect x={P + i * bw + bw * 0.15} width={bw * 0.7} y={y(x.handled)} height={H - P - y(x.handled)} rx="3" fill="var(--gd, #00728A)" opacity=".85" pointerEvents="none" />
+            {!many && x.offered > 0 && <text x={P + i * bw + bw / 2} y={y(x.handled) + 15} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#fff" pointerEvents="none">{x.handled}</text>}
+            {!many && x.offered > x.handled && <text x={P + i * bw + bw / 2} y={y(x.offered) - 4} textAnchor="middle" fontSize="10" fill="currentColor" opacity=".6" pointerEvents="none">{x.offered} offered</text>}
+            {!many && x.sl != null && <text x={P + i * bw + bw / 2} y={ys(x.sl) - 8} textAnchor="middle" fontSize="11" fontWeight="700" fill="light-dark(#C2410C, #fb923c)" pointerEvents="none" style={{ paintOrder: 'stroke', stroke: 'light-dark(#fff, #0A181D)', strokeWidth: 3 }}>{x.sl}%</text>}
             {(days.length <= 16 || i % Math.ceil(days.length / 12) === 0) && <text x={P + i * bw + bw / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="currentColor" opacity=".6">{new Date(x.d + 'T12:00').toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })}</text>}
           </g>
         ))}
         {line && <polyline points={line} fill="none" stroke="light-dark(#C2410C, #fb923c)" strokeWidth="2.5" />}
-        <text x={W - P} y={14} textAnchor="end" fontSize="11" fill="currentColor" opacity=".6">service level 0–100%</text>
+        {line && days.map((x, i) => x.sl != null && <circle key={'s' + x.d} cx={P + i * bw + bw / 2} cy={ys(x.sl)} r="3.5" fill="light-dark(#C2410C, #fb923c)" pointerEvents="none" />)}
       </svg>
       <div style={{ display: 'flex', gap: 14, fontSize: 12.5, color: MUTED, marginTop: 4, flexWrap: 'wrap' }}>
         <span><b style={{ color: TEAL }}>■</b> handled</span><span><b style={{ color: TEAL, opacity: .35 }}>■</b> offered (not answered)</span><span><b style={{ color: 'light-dark(#C2410C, #fb923c)' }}>━</b> service level</span>
@@ -213,6 +219,8 @@ function QualityChart({ daily, onPick }) {
       {[50, 75, 100].map(v => <g key={v}><line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="currentColor" opacity=".08" /><text x={4} y={y(v) + 4} fontSize="10" fill="currentColor" opacity=".5">{v}</text></g>)}
       <polyline points={days.map((x, i) => `${P + i * bw},${y(Math.max(50, x.qa))}`).join(' ')} fill="none" stroke="var(--gd, #00728A)" strokeWidth="2.5" />
       {days.map((x, i) => <circle key={'q' + x.d} cx={P + i * bw} cy={y(Math.max(50, x.qa))} r="5" fill="var(--gd, #00728A)" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)}><title>{`${x.d}: QA ${x.qa}`}</title></circle>)}
+      {days.length <= 16 && days.map((x, i) => <text key={'ql' + x.d} x={P + i * bw} y={y(Math.max(50, x.qa)) - 9} textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--gd, #00728A)" pointerEvents="none">{Math.round(x.qa)}</text>)}
+      {days.length <= 16 && days.map((x, i) => x.csat != null && <text key={'cl' + x.d} x={P + i * bw} y={yc(x.csat) + 18} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="light-dark(#7C3AED, #b79cf5)" pointerEvents="none">{Number(x.csat).toFixed(1)}</text>)}
       {days.map((x, i) => x.csat != null && <circle key={x.d} cx={P + i * bw} cy={yc(x.csat)} r="6" fill="light-dark(#7C3AED, #b79cf5)" style={{ cursor: 'pointer' }} onClick={() => onPick && onPick(x)}><title>{`${x.d}: QA ${x.qa}, CSAT ${x.csat}`}</title></circle>)}
     </svg>
   )
@@ -317,7 +325,9 @@ function CallDetail({ clientId, id, onBack }) {
   useEffect(() => { supabase.rpc('ov_call', { p_client: clientId || null, p_id: id }).then(({ data, error }) => (error ? setErr(error.message) : setC(data))) }, [clientId, id])
   if (err) return <div><button style={S.sm} onClick={onBack}>← Back</button><p style={{ color: RED }}>{err}</p></div>
   if (!c) return <p style={S.sub}>Loading the call…</p>
-  const ans = Object.entries(c.answers || {}).filter(([, v]) => v && v.answer !== 'na')
+  // checklist in call order (greet → close), not alphabetical
+  const ORDER = ['greet', 'verify', 'listen', 'diagnose', 'resolve', 'save', 'recap', 'close'], rank = k => { const i = ORDER.indexOf(k); return i < 0 ? 99 : i }
+  const ans = Object.entries(c.answers || {}).filter(([, v]) => v && v.answer !== 'na').sort((a, b) => (a[1]?.order ?? rank(a[0])) - (b[1]?.order ?? rank(b[0])))
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div><button style={S.sm} onClick={onBack}>← Back to the list</button></div>

@@ -31,6 +31,7 @@ import PortalOverview from '../components/PortalOverview'
 import WallboardLive from '../components/WallboardLive'
 import PortalReports from '../components/PortalReports'
 import AiCsrSupport from '../components/AiCsrSupport'
+import RecordedCalls from '../components/RecordedCalls'
 import PortalInsights from '../components/PortalInsights'
 import PrivacyRequests from '../components/PrivacyRequests'
 import SupervisorWallboard from './SupervisorWallboard'
@@ -504,6 +505,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
         root.render(
           <div style={PORTAL_THEME}>
             {kind === 'overview' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} />
+              : kind === 'recorded' ? <RecordedCalls clientId={clientId} />
               : kind === 'aicsr2' ? <AiCsrSupport clientId={clientId} />
               : kind === 'reports2' ? <PortalReports clientId={clientId} start={pick.start} end={pick.end} />
               : kind === 'insights2' ? <PortalInsights clientId={clientId} start={pick.start} end={pick.end} />
