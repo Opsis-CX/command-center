@@ -64,6 +64,7 @@ const TABS = [
   ['calc', 'Erlang C calculator'],
   ['plans', 'Saved plans'],
 ]
+let MODERN = false  // 12/17 (Becky): new client portals — inbound only, no GarageCo wording
 const n0 = v => (v == null || !isFinite(v) ? '—' : Math.round(v).toLocaleString())
 const n1 = v => (v == null || !isFinite(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString())
 const num = (v, d = 0) => { const x = Number(v); return isFinite(x) ? x : d }
@@ -162,9 +163,10 @@ function DayChart({ rows, target }) {
 }
 
 // ============================================================
-export default function Workforce({ data = supabaseData, portal = false, pick = null }) {
+export default function Workforce({ data = supabaseData, portal = false, pick = null, modern = false }) {
+  MODERN = modern
   const { session } = useAuth() || {}
-  const [tab, setTab] = useState('target')
+  const [tab, setTab] = useState(modern ? 'inbound' : 'target')
   const [brands, setBrands] = useState([])
   const [clients, setClients] = useState([])
   const [err, setErr] = useState('')
@@ -193,11 +195,11 @@ export default function Workforce({ data = supabaseData, portal = false, pick = 
       <div className="page-head">
         <div>
           <h1 className="page-title">Workforce management</h1>
-          <p className="page-sub">Forecast volume, staff every interval with Erlang C, and check the schedule against it, for inbound, outbound and speed to lead.</p>
+          <p className="page-sub">Forecast volume, staff every interval with Erlang C, and check the schedule against it{modern ? '.' : ', for inbound, outbound and speed to lead.'}</p>
         </div>
       </div>
       <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
-        {TABS.filter(([k]) => portal || k !== 'actual').map(([k, l]) => <button key={k} style={S.tab(tab === k)} onClick={() => setTab(k)}>{l}</button>)}
+        {TABS.filter(([k]) => (portal || k !== 'actual') && !(modern && ['outbound', 's2l', 'target', 'actual'].includes(k))).map(([k, l]) => <button key={k} style={S.tab(tab === k)} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {err && <div className="card" style={{ padding: 12, color: 'var(--failed)', background: 'var(--failed-bg)' }}>{err}</div>}
       {toast && <div style={{ position: 'fixed', right: 24, bottom: 24, background: 'var(--ink)', color: 'var(--surface)', padding: '10px 16px', borderRadius: 10, zIndex: 50 }}>{toast}</div>}
@@ -255,7 +257,7 @@ const IN_DEFAULTS = { mode: 'history', brands: [], weeks: 6, tz: 'America/New_Yo
 
 function InboundPlanner({ brands, picks, clients, onSave, preset }) {
   const data = useContext(DataCtx)
-  const [p, setP] = useState(IN_DEFAULTS)
+  const [p, setP] = useState(() => (MODERN ? { ...IN_DEFAULTS, ahtMode: 'history' } : IN_DEFAULTS))
   const set = (k, v) => setP(x => ({ ...x, [k]: v }))
   const [hist, setHist] = useState([])
   const [loading, setLoading] = useState(false)
@@ -371,7 +373,7 @@ function InboundPlanner({ brands, picks, clients, onSave, preset }) {
               <Field label="History"><select style={S.input} value={p.weeks} onChange={e => set('weeks', Number(e.target.value))}>{[4, 6, 8, 12].map(w => <option key={w} value={w}>{w} weeks</option>)}</select></Field>
               <Field label="Time zone"><select style={{ ...S.input, width: 190 }} value={p.tz} onChange={e => set('tz', e.target.value)}>{TZS.map(t => <option key={t}>{t}</option>)}</select></Field>
               <Field label="Growth %" hint="Seasonal lift or a new program ramp"><NumIn value={p.growth} onChange={v => set('growth', v)} min={-90} /></Field>
-              <Field label="Talk time" hint="Enterprise = the average talk time across all 10 GarageCo brands for the latest full month (Switchboard perfect-world standard). Brand history = each interval's own talk time."><select style={{ ...S.input, width: 230 }} value={p.ahtMode} onChange={e => set('ahtMode', e.target.value)}><option value="enterprise">Enterprise{entTalk ? ` · ${entTalk}s (${entMonth})` : ''}</option><option value="history">Brand call history</option><option value="override">Enter a number</option></select></Field>
+              <Field label="Talk time" hint={MODERN ? "Call history = each interval's own talk time from this account's calls." : "Enterprise = the average talk time across all 10 GarageCo brands for the latest full month (Switchboard perfect-world standard). Brand history = each interval's own talk time."}><select style={{ ...S.input, width: 230 }} value={p.ahtMode} onChange={e => set('ahtMode', e.target.value)}>{!MODERN && <option value="enterprise">Enterprise{entTalk ? ` · ${entTalk}s (${entMonth})` : ''}</option>}<option value="history">{MODERN ? 'Call history' : 'Brand call history'}</option><option value="override">Enter a number</option></select></Field>
               {p.ahtMode === 'override' && <Field label="Talk time (s)"><NumIn value={p.ahtOverride} onChange={v => set('ahtOverride', v)} /></Field>}
               {loading && <span style={S.note}>Loading history…</span>}
             </div>
@@ -403,15 +405,15 @@ function InboundPlanner({ brands, picks, clients, onSave, preset }) {
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={S.note}>Open hours:</span>
-          {p.mode === 'history' && <button style={S.chip(p.hoursMode === 'brand')} onClick={() => set('hoursMode', 'brand')}>Brand's official hours</button>}
+          {p.mode === 'history' && <button style={S.chip(p.hoursMode === 'brand')} onClick={() => set('hoursMode', 'brand')}>{MODERN ? 'Queue hours' : 'Brand\'s official hours'}</button>}
           <button style={S.chip(!brandHrs)} onClick={() => set('hoursMode', 'custom')}>Custom</button>
           {brandHrs && <span style={S.note}>{hoursText(brandHrs)} ({p.tz.replace('America/', '').replace('_', ' ')} time) · closed Sunday</span>}
-          {p.hoursMode === 'brand' && p.mode === 'history' && p.brands.length > 0 && !brandHrs && <span style={S.note}>No official hours on file for this brand; using custom hours.</span>}
+          {p.hoursMode === 'brand' && p.mode === 'history' && p.brands.length > 0 && !brandHrs && <span style={S.note}>{MODERN ? 'No hours on file for this queue; using custom hours.' : 'No official hours on file for this brand; using custom hours.'}</span>}
           {!brandHrs && <>
             <span style={{ ...S.note, marginLeft: 8 }}>Days open:</span>
             {DAYS.map((d, i) => <button key={d} style={S.chip(p.days.includes(i))} onClick={() => toggleDay(i)}>{d}</button>)}
           </>}
-          <button style={{ ...S.chip(false), marginLeft: 'auto' }} onClick={() => setP(x => ({ ...x, slPct: 90, slSec: 15, wrap: 30, shrink: 25, maxOcc: 80, patience: 11, abandonMax: 3, minAgents: 1, ahtMode: 'enterprise', hoursMode: 'brand' }))} title="90% in 15s, 3% abandon, 30s wrap, 25% shrinkage, 80% occupancy, enterprise talk time, official hours">Reset to perfect-world standards</button>
+          <button style={{ ...S.chip(false), marginLeft: 'auto' }} onClick={() => setP(x => ({ ...x, slPct: 90, slSec: 15, wrap: 30, shrink: 25, maxOcc: 80, patience: 11, abandonMax: 3, minAgents: 1, ahtMode: MODERN ? 'history' : 'enterprise', hoursMode: 'brand' }))} title="90% in 15s, 3% abandon, 30s wrap, 25% shrinkage, 80% occupancy, enterprise talk time, official hours">Reset to perfect-world standards</button>
         </div>
       </Card>
 
