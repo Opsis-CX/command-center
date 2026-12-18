@@ -151,6 +151,19 @@ export default function CxConsole({ main }) {
   const showing = !!(iid && i && (liveNow || ended))
   useEffect(() => { document.body.classList.toggle('cx-docked', showing); if (showing) voice?.setOpen?.(false); return () => document.body.classList.remove('cx-docked') }, [showing]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 12/18 (Becky): End Call did nothing when the browser blocked its "End this call?" popup. Now: tap twice (no popup),
+  // hang up this browser's phone leg right away, then close the conference on the server.
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [confirmSpam, setConfirmSpam] = useState(false)
+  useEffect(() => { if (!confirmEnd) return; const t = setTimeout(() => setConfirmEnd(false), 4000); return () => clearTimeout(t) }, [confirmEnd])
+  async function endCall() {
+    if (!confirmEnd) { setConfirmEnd(true); return }
+    setConfirmEnd(false); setBusy('end'); setErr('')
+    try { voice?.hangUp?.() } catch { /* */ }
+    try { await cxControl('end', iid, {}) } catch (e) { if (!/ended/i.test(e.message)) setErr(e.message) }
+    try { await load() } catch { /* */ }
+    setBusy('')
+  }
   async function act(action, extra = {}, label = action) {
     setBusy(label); setErr('')
     try { await cxControl(action, iid, extra); await load() } catch (e) { setErr(e.message) } finally { setBusy('') }
@@ -182,12 +195,12 @@ export default function CxConsole({ main }) {
                 {mayXfer && <button title="Transfer" disabled={!!busy} onClick={() => setXfer(x => !x)} style={roundBtn(xfer)}>⇄</button>}
                 {(may('pause_recording') || i.recording_paused) && <button title={i.recording_paused ? 'Resume recording' : 'Pause recording (card details)'} disabled={!!busy || !i.recording_sid} onClick={() => act(i.recording_paused ? 'resume_recording' : 'pause_recording', {}, 'rec')} style={roundBtn(i.recording_paused)}>⏺</button>}
                 <span style={{ flex: 1 }} />
-                <button disabled={!!busy} onClick={() => { if (window.confirm('End this call?')) act('end', {}, 'end') }} style={{ border: 0, background: '#e11d48', color: '#fff', borderRadius: 999, padding: '9px 18px', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>End Call</button>
+                <button disabled={busy === 'end'} onClick={endCall} style={{ border: 0, background: '#e11d48', color: '#fff', borderRadius: 999, padding: '9px 18px', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>{busy === 'end' ? 'Ending…' : confirmEnd ? 'Tap again to end' : 'End Call'}</button>
               </div>
             )}
             {liveNow && <div style={{ display: 'flex', gap: 12, fontSize: 12.5 }}>
               <button disabled={!!busy || i.needs_help} onClick={async () => { const { error } = await supabase.rpc('csr_cx_raise_hand', { p_interaction: iid, p_note: null }); setErr(error ? error.message : 'Your supervisor was notified.') }} style={linkBtn}>{i.needs_help ? 'Help asked' : '✋ Need help'}</button>
-              {i.direction === 'in' && <button disabled={!!busy} onClick={async () => { if (!window.confirm('Block this number as spam and end the call?')) return; const { error } = await supabase.rpc('cx_block_from_call', { p_interaction: iid, p_reason: null }); if (error) { setErr(error.message); return } try { await cxControl('end', iid, {}) } catch { /* */ } setErr('Number blocked for 30 days.'); load() }} style={linkBtn}>⛔ Spam</button>}
+              {i.direction === 'in' && <button disabled={!!busy} onClick={async () => { if (!confirmSpam) { setConfirmSpam(true); setTimeout(() => setConfirmSpam(false), 4000); return } setConfirmSpam(false); const { error } = await supabase.rpc('cx_block_from_call', { p_interaction: iid, p_reason: null }); if (error) { setErr(error.message); return } try { await cxControl('end', iid, {}) } catch { /* */ } setErr('Number blocked for 30 days.'); load() }} style={linkBtn}>{confirmSpam ? '⛔ Tap again to block' : '⛔ Spam'}</button>}
             </div>}
             {pending.map(p => (
               <div key={p.id} style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><b>{p.label}</b> · {p.status === 'ringing' ? 'ringing…' : 'on the line'}
