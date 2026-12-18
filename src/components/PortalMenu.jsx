@@ -21,6 +21,7 @@ export default function PortalMenu() {
   const [list, setList] = useState(null)
   const [err, setErr] = useState('')
   const [viewing, setViewing] = useState(null)   // portal shown in the big pop-up
+  const [copied, setCopied] = useState(null)      // which portal's link was just copied
 
   useEffect(() => {
     if (!open || list) return
@@ -33,6 +34,10 @@ export default function PortalMenu() {
   // Click the portal = new tab (as before). The ⤢ button = big pop-up over Command Center.
   const go = (p) => { setOpen(false); window.open(`/opsis-qa?client=${p.client_id}`, '_blank', 'noopener') }
   const pop = (p) => { setOpen(false); setViewing(p) }
+  const copyLink = (p) => {
+    const link = `${window.location.origin}/opsis-qa?client=${p.client_id}`
+    navigator.clipboard?.writeText(link).then(() => { setCopied(p.client_id); setTimeout(() => setCopied(null), 1800) }, () => window.prompt('Copy this link:', link))
+  }
 
   return (
     <div style={{ position: 'relative' }}>
@@ -61,7 +66,10 @@ export default function PortalMenu() {
               <span aria-hidden="true" style={{ color: 'var(--ink-soft)' }}>↗</span>
             </button>
             <button onClick={() => pop(p)} title={`Open ${p.name} portal in a pop-up`} aria-label={`Open ${p.name} portal in a pop-up`}
-              style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 7, padding: '4px 8px', marginRight: 10, fontSize: 13, cursor: 'pointer', color: 'var(--ink-soft)', fontFamily: 'inherit' }}>⤢</button>
+              style={{ border: '1px solid var(--line)', background: 'var(--surface)', borderRadius: 7, padding: '4px 8px', marginRight: 6, fontSize: 13, cursor: 'pointer', color: 'var(--ink-soft)', fontFamily: 'inherit' }}>⤢</button>
+            {/* 12/18 (Becky): copy a link that opens this workspace directly — works for staff who can open it */}
+            <button onClick={() => copyLink(p)} title={`Copy a link straight to the ${p.name} portal`} aria-label={`Copy link to ${p.name} portal`}
+              style={{ border: '1px solid var(--line)', background: copied === p.client_id ? 'var(--passed-bg)' : 'var(--surface)', borderRadius: 7, padding: '4px 8px', marginRight: 10, fontSize: 12, cursor: 'pointer', color: copied === p.client_id ? 'var(--passed)' : 'var(--ink-soft)', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{copied === p.client_id ? 'Copied' : 'Link'}</button>
             </div>
           ))}
         </div>
