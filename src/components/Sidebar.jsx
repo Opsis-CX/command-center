@@ -8,6 +8,7 @@ import { useUnread } from '../lib/unread'
 import { supabase } from '../lib/supabase'
 import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
 import { useSocialAccess } from '../lib/socialAccess'
+import { useDriveAccess } from '../lib/driveAccess'
 import { useBroccoliAccess } from '../lib/broccoliAccess'
 import { useTurriApprover } from '../lib/turriAccess'
 import { useRsnAccess } from '../lib/rsnAccess'
@@ -82,6 +83,7 @@ const NAV_MAIN = [
         ],
       },
       { type: 'link', to: '/projects', label: 'Project Management', ic: '🗂️', perm: 'project_management' },
+      { type: 'link', to: '/drive', label: 'Team Drive', ic: '📁', perm: '__drive' }, // 2026-12-18 — internal file + doc sharing, staff only
       { type: 'link', to: '/scorecard', label: 'Scorecard', ic: '🎯', perm: 'service_performance_scorecard' },
       { type: 'link', to: '/knowledge', label: 'Knowledge Base', ic: '📚', perm: null },
       { type: 'link', to: '/forms', label: 'Polls & Surveys', ic: '🗳️', perm: 'forms' }, // 2026-12-03 — everyone answers; staff build
@@ -226,6 +228,7 @@ const NAV_ONE = [
     { type: 'link', to: '/forms', label: 'Polls & Surveys', ic: '🗳️', perm: 'forms', tag: 'cc' }, // from live 12/3
     { type: 'link', to: '/social', label: 'Social', ic: '📣', perm: '__social', tag: 'cc' }, // from live 12/3 — admins + social_users
     { type: 'link', to: '/projects', label: 'Projects', ic: '🗂️', perm: 'project_management', tag: 'cc' },
+    { type: 'link', to: '/drive', label: 'Team Drive', ic: '📁', perm: '__drive', tag: 'cc' }, // 2026-12-18 — staff only
     { type: 'link', to: '/w/tasks', label: 'Client follow-up tasks', ic: '✅', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/hiring', label: 'Hiring', ic: '🧲', perm: 'hiring', tag: 'cc' },
     { type: 'link', to: '/meetings', label: 'Meetings', ic: '🎙️', perm: 'meetings', tag: 'cc' },
@@ -377,6 +380,7 @@ export default function Sidebar({ open, onNavigate }) {
   // RSN pipeline is gated by a DB check (not the role matrix); null = still loading → hidden.
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // '__social' = admins + social_users
+  const driveOk = useDriveAccess() // '__drive' = staff only (no agents/clients)
   const broccoliOk = useBroccoliAccess() // '__broccoli' = admins + broccoli_users
   const turriOk = useTurriApprover() // '__turri' = Turri's approvers only
   // Finance links are gated by the database too: '__finance' = Admins/Owners, '__finance_submit' = roles allowed to submit purchases.
@@ -412,6 +416,7 @@ export default function Sidebar({ open, onNavigate }) {
   const permOkOld = (p) =>
     p === '__rsn' ? rsnOk === true
     : p === '__social' ? socialOk === true
+    : p === '__drive' ? driveOk === true
     : p === '__broccoli' ? broccoliOk === true
     : p === '__turri' ? turriOk === true
     : p === '__finance' ? fin?.manager === true

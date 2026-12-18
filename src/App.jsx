@@ -211,6 +211,8 @@ function MaybeVoice({ enabled, canCallPeople, canDialNumbers, children }) {
 import { useParams } from 'react-router-dom'
 import TechDay from './modules/TechDay'
 import { useSocialAccess } from './lib/socialAccess'
+import { useDriveAccess } from './lib/driveAccess'
+import TeamDrive from './modules/TeamDrive' // Team Drive: internal file + doc sharing (2026-12-18, staff only — no agents/clients)
 import { useBroccoliAccess } from './lib/broccoliAccess'
 import Social from './modules/Social' // Social posting: Facebook + Instagram scheduler (2026-12-03, admins only)
 import VersionNotice from './components/VersionNotice'
@@ -547,6 +549,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // admins + social_users
+  const driveOk = useDriveAccess() // Team Drive: staff only (DB: is_staff())
   const broccoliOk = useBroccoliAccess() // admins + broccoli_users (Sarah, Kerri)
   const fin = useFinanceAccess()   // null while checking, then { manager, submitter }
   // Presence heartbeat — quietly marks this user online while the app is open
@@ -631,6 +634,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/turri" element={isAdmin ? <TurriSettings /> : <NoAccess />} />
               {/* @Turri change requests waiting for approval (12/4); RLS shows approvers everything, others only their own */}
               <Route path="/turri-requests" element={<TurriRequests />} />
+              {/* Team Drive — staff only, no agents or clients (DB: is_staff() + drive_access()) */}
+              <Route path="/drive" element={driveOk === null ? <p className="page-sub">Loading…</p> : driveOk ? <TeamDrive /> : <NoAccess />} />
               {/* Social — admins + people in social_users (DB: can_use_social()) */}
               <Route path="/social" element={socialOk === null ? <p className="page-sub">Loading…</p> : socialOk ? <Social /> : <NoAccess />} />
               {/* SMS Consent report — admin only. Also enforced server-side:
@@ -811,7 +816,7 @@ function titleFor(path) {
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Notifications', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/chat-words': 'Chat word rules', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/intake': 'Client Intake Hub', '/exec-desk': 'Executive Desk',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/drive': 'Team Drive', '/intake': 'Client Intake Hub', '/exec-desk': 'Executive Desk',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so
