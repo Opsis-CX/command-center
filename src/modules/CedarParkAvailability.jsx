@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 
 // ============================================================
 // CEDAR PARK AVAILABILITY (Admin settings › Configuration), Becky 12/22. Admin-only for now; agents come later.
-// Macy Loyd's dispatch sheet as a lookup: zip + job type + day/time → can we book it, and at what fee.
+// Macy Loyd's dispatch sheet as a lookup for SAME-DAY appointments only (Becky 12/22): zip + job type + AM/PM → can we book it today, and at what fee.
 // Rules come in on the "Update rules" tab (pasted from her "Dispatch -- ZIP Control" tab) until the automatic feed exists.
 // A day/time with no rule means OPEN, so statuses are hidden whenever today's rules haven't been loaded.
 // Boxes: cpavail.setup / cpavail.setup_load / cpavail.setup_activity. DB: cp_avail_* functions.
@@ -23,7 +23,7 @@ const STATUS = {
   'LIMITED': { name: 'Limited', bg: '#FFEFC2', fg: '#664600', answer: 'Yes, but no minor jobs', detail: 'Please do not schedule tune ups or programming jobs.', bookable: true },
   'CLOSED': { name: 'Closed', ...RED, answer: 'Emergencies only', detail: 'Closed for regular jobs. Emergencies can be scheduled for an added fee.', emergency: true },
   'END OF DAY': { name: 'End of day', ...RED, answer: 'Emergencies only', detail: 'Some techs have left for the day. Emergencies can be scheduled for an added fee.', emergency: true },
-  'OVERBOOKED': { name: 'Overbooked', bg: '#33454C', fg: '#FFFFFF', answer: 'No, offer another day', detail: 'This timeframe is overbooked. Schedule for the next available date.' },
+  'OVERBOOKED': { name: 'Overbooked', bg: '#33454C', fg: '#FFFFFF', answer: 'No, not this time today', detail: 'This timeframe is overbooked for today. Offer the next available date.' },
 }
 const statusOf = (s) => STATUS[s] || { name: s || 'Unknown', bg: '#E6E9EB', fg: '#26343A', answer: 'Check with dispatch', detail: `Dispatch marked this “${s}”, which isn't one of the usual statuses. Check with dispatch before booking.` }
 const OUTCOMES = [['booked', 'Booked'], ['not_booked', 'Not booked'], ['transferred', 'Transferred']]
@@ -34,7 +34,6 @@ const dayLabel = (d) => dayDate(d).toLocaleDateString('en-US', { weekday: 'short
 const etTime = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET'
 const etToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
 const ctToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })
-const addDays = (d, n) => { const x = dayDate(d); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA') }
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} hr ago` : etTime(t) }
 const chip = (on) => ({ minHeight: 44, padding: '0 16px', borderRadius: 10, font: 'inherit', fontSize: 14.5, fontWeight: 600, cursor: 'pointer', background: on ? '#00677D' : 'var(--surface)', color: on ? '#fff' : 'var(--ink)', border: '2px solid ' + (on ? '#00677D' : 'var(--line)') })
 
@@ -63,7 +62,6 @@ function OldData({ info }) {
 function Lookup({ info, setInfo }) {
   const [zip, setZip] = useState('')
   const [type, setType] = useState('Residential')
-  const [from, setFrom] = useState(null)          // first day shown; null = today
   const [res, setRes] = useState(null)
   const [sel, setSel] = useState(null)            // { day, slot }
   const [log, setLog] = useState({})              // { id, outcome, err }
@@ -81,12 +79,12 @@ function Lookup({ info, setInfo }) {
   const load = useCallback(async () => {
     const n = ++req.current
     const full = zip.length === 5
-    const { data, error } = await supabase.rpc('cp_avail_lookup', { p_zip: full ? zip : null, p_type: type, p_from: from })
+    const { data, error } = await supabase.rpc('cp_avail_lookup', { p_zip: full ? zip : null, p_type: type })
     if (n !== req.current) return
     if (error) { setErr("Couldn't load availability: " + error.message); setRes(null); return }
     setErr(''); setInfo(data); setRes(full ? { ...data, zip } : null)
     if (full && !data.found && missLogged.current !== zip) { missLogged.current = zip; saveLookup({ p_zip: zip }) }
-  }, [zip, type, from, saveLookup, setInfo])
+  }, [zip, type, saveLookup, setInfo])
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
@@ -104,7 +102,8 @@ function Lookup({ info, setInfo }) {
 
   const ready = res && res.zip === zip            // never show one zip's answer under another
   const found = ready && res.found
-  const days = found ? res.days : []
+  const days = found ? res.days.filter(d => d.day === res.today) : []   // same-day only
+  const sunday = found && res.days.length > 0 && !days.length             // their calendar runs Monday to Saturday
   const cell = sel && days.find(d => d.day === sel.day)?.[sel.slot]
   const st = cell && statusOf(cell.status)
   const next = useMemo(() => {
@@ -116,7 +115,7 @@ function Lookup({ info, setInfo }) {
 
   const missing = ready && !res.found
   const tone = st || (missing ? { bg: '#33454C', fg: '#fff' } : { bg: 'var(--canvas)', fg: 'var(--ink)' })
-  const title = err ? 'Check with dispatch' : st ? st.answer : missing ? 'Transfer the call' : zip.length < 5 ? 'Enter a zip code' : !ready ? 'Checking…' : days.length ? 'Pick a day and time' : 'Check with dispatch'
+  const title = err ? 'Check with dispatch' : st ? st.answer : missing ? 'Transfer the call' : zip.length < 5 ? 'Enter a zip code' : !ready ? 'Checking…' : days.length ? 'Pick AM or PM' : 'Check with dispatch'
 
   return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
     <section style={{ ...box, flex: '5 1 480px', minWidth: 0, display: 'grid', gap: 22 }}>
@@ -124,7 +123,7 @@ function Lookup({ info, setInfo }) {
         <div style={{ display: 'grid', gap: 7 }}>
           <label htmlFor="cpz" style={{ fontSize: 14.5, fontWeight: 600 }}>1. Service zip code</label>
           <input id="cpz" inputMode="numeric" autoComplete="off" value={zip} autoFocus
-            onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 5); setZip(v); setFrom(null); missLogged.current = ''; clearPick() }}
+            onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 5); setZip(v); missLogged.current = ''; clearPick() }}
             style={{ ...inp, width: 150, height: 50, fontSize: 23, fontWeight: 600, border: '2px solid #0089A6' }} />
           <div style={{ ...muted, minHeight: 18 }}>{found ? 'Territory: ' + (res.territory === 'MARBLE FALLS' ? 'Marble Falls' : 'Main') : missing ? 'Zip not found' : zip.length < 5 ? 'Enter 5 digits' : ''}</div>
         </div>
@@ -136,47 +135,36 @@ function Lookup({ info, setInfo }) {
         </div>
       </div>
       {days.length > 0 && <div style={{ display: 'grid', gap: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 600 }}>3. Day and time the caller wants</div>
-          <label style={{ ...muted, display: 'flex', alignItems: 'center', gap: 8 }}>Starting
-            <input type="date" value={from || res.from} min={res.today} onChange={e => { setFrom(e.target.value || null); clearPick() }} style={{ ...inp, height: 36, fontSize: 13 }} />
-          </label>
-        </div>
-        <div style={{ overflowX: 'auto', padding: 3 }}>
-          <div style={{ minWidth: 540, display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8 }}>
-            {days.map(d => <div key={d.day} style={{ display: 'grid', gap: 8 }}>
-              <div style={{ textAlign: 'center', fontSize: 13.5, fontWeight: 600 }}>{dayLabel(d.day)}</div>
-              {['AM', 'PM'].map(s => {
-                const c = statusOf(d[s].status), on = sel?.day === d.day && sel.slot === s
-                return <button key={s} type="button" aria-pressed={on} aria-label={`${dayLabel(d.day)} ${s}, ${c.name}`} onClick={() => pick(d.day, s)}
-                  style={{ font: 'inherit', cursor: 'pointer', minHeight: 64, padding: '6px 2px', borderRadius: 10, background: c.bg, color: c.fg, border: '3px solid ' + (on ? '#0089A6' : 'transparent'), boxShadow: on ? '0 0 0 2px #fff inset' : 'none' }}>
-                  <span style={{ display: 'block', fontSize: 12.5 }}>{s}</span><span style={{ display: 'block', fontSize: 11.5, fontWeight: 700 }}>{c.name}</span>
-                </button>
-              })}
-            </div>)}
-          </div>
+        <div style={{ fontSize: 14.5, fontWeight: 600 }}>3. Time today, {dayLabel(res.today)}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 220px))', gap: 12 }}>
+          {['AM', 'PM'].map(s => {
+            const d = days[0], c = statusOf(d[s].status), on = sel?.day === d.day && sel.slot === s
+            return <button key={s} type="button" aria-pressed={on} aria-label={`Today ${s}, ${c.name}`} onClick={() => pick(d.day, s)}
+              style={{ font: 'inherit', cursor: 'pointer', minHeight: 84, padding: 8, borderRadius: 12, background: c.bg, color: c.fg, border: '3px solid ' + (on ? '#0089A6' : 'transparent'), boxShadow: on ? '0 0 0 2px #fff inset' : 'none' }}>
+              <span style={{ display: 'block', fontSize: 15 }}>{s}</span><span style={{ display: 'block', fontSize: 17, fontWeight: 700 }}>{c.name}</span>
+            </button>
+          })}
         </div>
       </div>}
     </section>
 
     <section aria-live="polite" style={{ ...box, padding: 0, overflow: 'hidden', flex: '2 1 300px', minWidth: 0 }}>
       <div style={{ background: tone.bg, color: tone.fg, padding: '20px 22px' }}>
-        {(st || missing) && <div style={{ fontSize: 13.5, fontWeight: 600 }}>{st ? `${dayLabel(sel.day)}, ${sel.slot} ${type.toLowerCase()}, ${zip}` : `Zip ${zip}`}</div>}
+        {(st || missing) && <div style={{ fontSize: 13.5, fontWeight: 600 }}>{st ? `Today, ${sel.slot} ${type.toLowerCase()}, ${zip}` : `Zip ${zip}`}</div>}
         <div style={{ fontSize: 25, fontWeight: 700, lineHeight: 1.2, marginTop: 3 }}>{title}</div>
       </div>
       <div style={{ padding: '18px 22px 22px', display: 'grid', gap: 16, fontSize: 14.5, lineHeight: 1.5 }}>
         {err && <div role="alert" style={{ color: 'var(--failed)' }}>{err}</div>}
         {st && <div>{st.detail}</div>}
         {missing && <div>This zip is not on the Cedar Park list and may be out of area. Transfer to the rep on site.</div>}
-        {!st && !missing && !err && <div style={muted}>{found && !days.length ? 'Statuses are hidden because the dispatch rules are not current.' : 'The answer shows here.'}</div>}
+        {!st && !missing && !err && <div style={muted}>{sunday ? "Cedar Park's calendar has no Sunday times." : found && !days.length ? 'Statuses are hidden because the dispatch rules are not current.' : 'The answer shows here.'}</div>}
         {st?.emergency && <div><b>What counts as an emergency</b><ul style={{ margin: '5px 0 0', paddingLeft: 20 }}>{EMERGENCY.map(e => <li key={e}>{e}</li>)}</ul></div>}
         {found && <div style={{ background: 'var(--canvas)', borderRadius: 10, padding: '12px 15px', display: 'grid', gap: 5 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>Trip charge ({res.trip_zone})</span><b>${res.trip_charge}</b></div>
           {st?.emergency && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>Emergency fee, added</span><b>$75</b></div>}
         </div>}
         {cell?.note && <div><b>Dispatch note:</b> {cell.note}</div>}
-        {next && <button type="button" className="btn btn-primary" style={{ minHeight: 46, textAlign: 'left' }} onClick={() => pick(next.day, next.slot)}>Next opening: {dayLabel(next.day)}, {next.slot}</button>}
-        {st && !st.bookable && !next && <div style={muted}>No openings in the days shown. Pick a later starting date.</div>}
+        {next && <button type="button" className="btn btn-primary" style={{ minHeight: 46, textAlign: 'left' }} onClick={() => pick(next.day, next.slot)}>{next.slot} today is {statusOf(days[0][next.slot].status).name.toLowerCase()}. Check it</button>}
         {(st || missing) && <div style={{ borderTop: '1px solid var(--line)', paddingTop: 14, display: 'grid', gap: 9 }}>
           <b>How did the call end?</b>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{OUTCOMES.map(([k, l]) => <button key={k} type="button" disabled={!log.id} aria-pressed={log.outcome === k} style={{ ...chip(log.outcome === k), opacity: log.id ? 1 : .55 }} onClick={() => setOutcome(k)}>{l}</button>)}</div>
@@ -230,7 +218,7 @@ function Activity() {
     {!d && !err && <div style={muted}>Loading…</div>}
     {d && <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-        <Tile label="Lookups" value={d.lookups} tip="Times someone picked a day and time for a Cedar Park zip, or entered a zip that isn't on the list." />
+        <Tile label="Lookups" value={d.lookups} tip="Times someone picked AM or PM for a Cedar Park zip, or entered a zip that isn't on the list." />
         <Tile label="People using it" value={d.people} tip="Different people with at least one lookup in these dates." />
         <Tile label="Marked booked" value={d.booked} tip="Lookups marked Booked. This is the person's own entry, not checked against Cedar Park's system." />
         <Tile label="Needs a look" value={d.flagged} bad tip="Marked Booked for a time that showed Overbooked." />
@@ -323,15 +311,16 @@ function UpdateRules({ info, setInfo }) {
     <div style={{ fontSize: 14, lineHeight: 1.55 }}>This is the manual way until the automatic update from Macy's sheet is connected.
       <ol style={{ margin: '6px 0 0', paddingLeft: 22 }}>
         <li>Open Macy's Availability Calendar and go to the <b>Dispatch -- ZIP Control</b> tab.</li>
-        <li>Select columns <b>A through G</b> (Date to Dispatch Notes) for every row from today on, and copy.</li>
+        <li>Select columns <b>A through G</b> (Date to Dispatch Notes) for <b>today's</b> rows, and copy.</li>
         <li>Paste below, check the counts, then press Update.</li>
       </ol></div>
-    <div style={muted}>Paste all of the rows each time. An update replaces every rule from the last one, and any time without a rule shows as Open.</div>
+    <div style={muted}>Paste all of today's rows each time. Rows for later days are fine to include, but the lookup only shows today. An update replaces every rule from the last one, and any time without a rule shows as Open.</div>
     <textarea aria-label="Rows from the ZIP Control tab" value={text} onChange={e => { setText(e.target.value); setMsg(null) }} rows={9} spellCheck={false} placeholder={'12/22/2026\tAM Residential\tZIP\tMAIN\t78735\tCLOSED'}
       style={{ ...inp, height: 'auto', padding: 12, fontFamily: 'ui-monospace, monospace', fontSize: 12.5, whiteSpace: 'pre', resize: 'vertical', width: '100%', boxSizing: 'border-box' }} />
     {p && <div style={{ display: 'grid', gap: 7, fontSize: 14 }}>
       <div><b>{p.rows.length}</b> rule{p.rows.length === 1 ? '' : 's'} from today on{p.past ? ` (${p.past} from past days left out)` : ''}</div>
       {byDay.length > 0 && <div style={muted}>{byDay.map(([d, n]) => `${dayLabel(d)}: ${n}`).join(' · ')}</div>}
+      {p.rows.length > 0 && !p.rows.some(r => r.d === ctToday()) && <div style={{ color: '#92400E' }}><b>None of these rules are for today.</b> If you update now, every zip will show Open today.</div>}
       {p.other.length > 0 && <div style={{ color: '#92400E' }}>Rules for {p.other.join(' and ')} won't change any lookup. The zip list only uses Main and Marble Falls.</div>}
       {p.odd.length > 0 && <div style={{ color: '#92400E' }}>Unfamiliar status: {p.odd.join(', ')}. Those times will say “Check with dispatch”.</div>}
       {p.bad.length > 0 && <div role="alert" style={{ color: 'var(--failed)' }}><b>{p.bad.length} row{p.bad.length === 1 ? '' : 's'} can't be read.</b> Fix {p.bad.length === 1 ? 'it' : 'them'} above before updating, because a missing rule would show as Open.
