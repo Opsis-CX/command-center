@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { hasPerm, usingNewPermissions } from '../lib/permissions'
 import { useAuth } from '../lib/auth'
+import CedarParkRequest, { CedarParkRequests } from './CedarParkRequest'
 
 // ============================================================
 // CEDAR PARK AVAILABILITY (Admin settings › Configuration), Becky 12/22. Admin-only for now; agents come later.
@@ -288,7 +289,7 @@ export default function CedarParkAvailability() {
   const can = (k) => usingNewPermissions() ? hasPerm(k) : !!isAdmin
   const [tab, setTab] = useState('lookup')
   const [info, setInfo] = useState(null)
-  const tabs = [['lookup', 'Lookup'], can('cpavail.setup_activity') && ['activity', 'Activity'], can('cpavail.setup_load') && ['rules', 'Update rules']].filter(Boolean)
+  const tabs = [['lookup', 'Lookup'], ['form', 'Request form'], can('cpavail.setup_activity') && ['requests', 'Requests'], can('cpavail.setup_activity') && ['activity', 'Activity'], can('cpavail.setup_load') && ['rules', 'Update rules']].filter(Boolean)
   return <div style={{ display: 'grid', gap: 16 }}>
     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
       <div><div className="page-sub" style={{ fontSize: 12.5 }}>Admin settings › Configuration</div><h1 style={{ margin: '2px 0 0', fontSize: 24 }}>Cedar Park availability</h1></div>
@@ -296,6 +297,8 @@ export default function CedarParkAvailability() {
     </div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} style={{ ...chip(tab === k), minHeight: 38, fontSize: 13.5 }} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === 'lookup' && <><OldData info={info} onLoad={can('cpavail.setup_load') ? () => setTab('rules') : null} /><Lookup setInfo={setInfo} /></>}
+    <div hidden={tab !== 'form'}><CedarParkRequest /></div>{/* stays mounted, so checking the Lookup tab doesn't clear a half-filled form */}
+    {tab === 'requests' && <CedarParkRequests />}
     {tab === 'activity' && <Activity />}
     {tab === 'rules' && <UpdateRules info={info} setInfo={setInfo} />}
   </div>
