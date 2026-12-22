@@ -5,7 +5,8 @@ import { useAuth } from '../lib/auth'
 
 // ============================================================
 // CEDAR PARK AVAILABILITY (Admin settings › Configuration), Becky 12/22. Admin-only for now; agents come later.
-// Macy Loyd's dispatch sheet as a lookup for SAME-DAY appointments only (Becky 12/22): zip + job type + AM/PM → can we book it today, and at what fee.
+// Macy Loyd's dispatch sheet as a lookup for SAME-DAY appointments only (Becky 12/22): type a zip, see today's AM and PM
+// (residential). Nothing else to enter; each zip looked up is saved under the person's name.
 // Rules come in on the "Update rules" tab (pasted from her "Dispatch -- ZIP Control" tab) until the automatic feed exists.
 // A day/time with no rule means OPEN, so statuses are hidden whenever today's rules haven't been loaded.
 // Boxes: cpavail.setup / cpavail.setup_load / cpavail.setup_activity. DB: cp_avail_* functions.
@@ -18,17 +19,14 @@ const muted = { color: 'var(--ink-soft)', fontSize: 13 }
 const EMERGENCY = ['Broken spring', 'Car trapped inside the garage', "Door struck open, or the location can't be secured"]
 const RED = { bg: '#FFD9D2', fg: '#86200F' }
 const STATUS = {
-  'OPEN': { name: 'Open', bg: '#D9F2E6', fg: '#0B5A3C', answer: 'Yes, book it', detail: 'All jobs can be scheduled.', bookable: true },
-  'NEED MORE CALLS': { name: 'Need calls', bg: '#CDEEF5', fg: '#00505F', answer: 'Yes, book it', detail: 'Dispatch has gaps and wants more calls in this timeframe.', bookable: true },
-  'LIMITED': { name: 'Limited', bg: '#FFEFC2', fg: '#664600', answer: 'Yes, but no minor jobs', detail: 'Please do not schedule tune ups or programming jobs.', bookable: true },
+  'OPEN': { name: 'Open', bg: '#D9F2E6', fg: '#0B5A3C', answer: 'Yes, book it', detail: 'All jobs can be scheduled.' },
+  'NEED MORE CALLS': { name: 'Need calls', bg: '#CDEEF5', fg: '#00505F', answer: 'Yes, book it', detail: 'Dispatch has gaps and wants more calls in this timeframe.' },
+  'LIMITED': { name: 'Limited', bg: '#FFEFC2', fg: '#664600', answer: 'Yes, but no minor jobs', detail: 'Please do not schedule tune ups or programming jobs.' },
   'CLOSED': { name: 'Closed', ...RED, answer: 'Emergencies only', detail: 'Closed for regular jobs. Emergencies can be scheduled for an added fee.', emergency: true },
   'END OF DAY': { name: 'End of day', ...RED, answer: 'Emergencies only', detail: 'Some techs have left for the day. Emergencies can be scheduled for an added fee.', emergency: true },
-  'OVERBOOKED': { name: 'Overbooked', bg: '#33454C', fg: '#FFFFFF', answer: 'No, not this time today', detail: 'This timeframe is overbooked for today. Offer the next available date.' },
+  'OVERBOOKED': { name: 'Overbooked', bg: '#33454C', fg: '#FFFFFF', answer: 'No, overbooked', detail: 'This timeframe is overbooked for today. Offer the next available date.' },
 }
 const statusOf = (s) => STATUS[s] || { name: s || 'Unknown', bg: '#E6E9EB', fg: '#26343A', answer: 'Check with dispatch', detail: `Dispatch marked this “${s}”, which isn't one of the usual statuses. Check with dispatch before booking.` }
-const OUTCOMES = [['booked', 'Booked'], ['not_booked', 'Not booked'], ['transferred', 'Transferred']]
-const outcomeName = (o) => (OUTCOMES.find(x => x[0] === o) || [])[1]
-
 const dayDate = (d) => new Date(d + 'T12:00:00')
 const dayLabel = (d) => dayDate(d).toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }).replace(',', '')
 const etTime = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET'
@@ -58,32 +56,27 @@ function OldData({ info, onLoad }) {
   </div>
 }
 
-function Lookup({ info, setInfo }) {
+function Lookup({ setInfo }) {
   const [zip, setZip] = useState('')
-  const [type, setType] = useState('Residential')
   const [res, setRes] = useState(null)
-  const [sel, setSel] = useState(null)            // { day, slot }
-  const [log, setLog] = useState({})              // { id, outcome, err }
+  const [saved, setSaved] = useState('')          // '' | 'ok' | error text
   const [err, setErr] = useState('')
-  const req = useRef(0), logReq = useRef(0), missLogged = useRef('')
-
-  const saveLookup = useCallback(async (args) => {
-    const n = ++logReq.current
-    setLog({})
-    const { data, error } = await supabase.rpc('cp_avail_log', args)
-    if (n !== logReq.current) return
-    setLog(error ? { err: 'This lookup did not save: ' + error.message } : { id: data })
-  }, [])
+  const req = useRef(0), logged = useRef('')
 
   const load = useCallback(async () => {
     const n = ++req.current
     const full = zip.length === 5
-    const { data, error } = await supabase.rpc('cp_avail_lookup', { p_zip: full ? zip : null, p_type: type })
+    const { data, error } = await supabase.rpc('cp_avail_lookup', { p_zip: full ? zip : null })
     if (n !== req.current) return
     if (error) { setErr("Couldn't load availability: " + error.message); setRes(null); return }
     setErr(''); setInfo(data); setRes(full ? { ...data, zip } : null)
-    if (full && !data.found && missLogged.current !== zip) { missLogged.current = zip; saveLookup({ p_zip: zip }) }
-  }, [zip, type, saveLookup, setInfo])
+    const answered = full && (!data.found || data.days.some(d => d.day === data.today))
+    if (answered && logged.current !== zip) {
+      logged.current = zip
+      const { error: e } = await supabase.rpc('cp_avail_log', { p_zip: zip })
+      if (logged.current === zip) setSaved(e ? 'This lookup did not save: ' + e.message : 'ok')
+    }
+  }, [zip, setInfo])
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
@@ -91,90 +84,54 @@ function Lookup({ info, setInfo }) {
     return () => clearInterval(t)
   }, [load])
 
-  const clearPick = () => { logReq.current++; setSel(null); setLog({}) }
-  const pick = (day, slot) => { setSel({ day, slot }); saveLookup({ p_zip: zip, p_type: type, p_day: day, p_slot: slot }) }
-  const setOutcome = async (o) => {
-    const id = log.id
-    const { error } = await supabase.rpc('cp_avail_outcome', { p_id: id, p_outcome: o })
-    setLog(l => l.id !== id ? l : error ? { ...l, err: 'That did not save: ' + error.message } : { id, outcome: o })
-  }
-
   const ready = res && res.zip === zip            // never show one zip's answer under another
-  const found = ready && res.found
-  const days = found ? res.days.filter(d => d.day === res.today) : []   // same-day only
-  const sunday = found && res.days.length > 0 && !days.length             // their calendar runs Monday to Saturday
-  const cell = sel && days.find(d => d.day === sel.day)?.[sel.slot]
-  const st = cell && statusOf(cell.status)
-  const next = useMemo(() => {
-    if (!sel || !st || st.bookable) return null
-    const flat = days.flatMap(d => ['AM', 'PM'].map(s => ({ day: d.day, slot: s, ok: statusOf(d[s].status).bookable })))
-    const i = flat.findIndex(x => x.day === sel.day && x.slot === sel.slot)
-    return flat.slice(i + 1).find(x => x.ok) || null
-  }, [sel, st, days])
+  const found = ready && res.found, missing = ready && !res.found
+  const today = found ? res.days.find(d => d.day === res.today) : null
+  const sunday = found && res.days.length > 0 && !today    // their calendar runs Monday to Saturday
+  const slots = today ? ['AM', 'PM'].map(s => ({ s, st: statusOf(today[s].status), note: today[s].note })) : []
+  const emergency = slots.some(x => x.st.emergency)
 
-  const missing = ready && !res.found
-  const tone = st || (missing ? { bg: '#33454C', fg: '#fff' } : { bg: 'var(--canvas)', fg: 'var(--ink)' })
-  const title = err ? 'Check with dispatch' : st ? st.answer : missing ? 'Transfer the call' : zip.length < 5 ? 'Enter a zip code' : !ready ? 'Checking…' : days.length ? 'Pick AM or PM' : sunday ? 'Check with dispatch' : 'Rules not loaded'
-
-  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
-    <section style={{ ...box, flex: '5 1 480px', minWidth: 0, display: 'grid', gap: 22 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 26 }}>
-        <div style={{ display: 'grid', gap: 7 }}>
-          <label htmlFor="cpz" style={{ fontSize: 14.5, fontWeight: 600 }}>1. Service zip code</label>
-          <input id="cpz" inputMode="numeric" autoComplete="off" value={zip} autoFocus
-            onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 5); setZip(v); missLogged.current = ''; clearPick() }}
-            style={{ ...inp, width: 150, height: 50, fontSize: 23, fontWeight: 600, border: '2px solid #0089A6' }} />
-          <div style={{ ...muted, minHeight: 18 }}>{found ? 'Territory: ' + (res.territory === 'MARBLE FALLS' ? 'Marble Falls' : 'Main') : missing ? 'Zip not found' : zip.length < 5 ? 'Enter 5 digits' : ''}</div>
-        </div>
-        <div style={{ display: 'grid', gap: 7, alignContent: 'start' }}>
-          <div style={{ fontSize: 14.5, fontWeight: 600 }}>2. Type of job</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {['Residential', 'Commercial'].map(t => <button key={t} type="button" aria-pressed={type === t} style={chip(type === t)} onClick={() => { if (t !== type) { setType(t); clearPick() } }}>{t}</button>)}
-          </div>
-        </div>
+  return <section style={{ ...box, display: 'grid', gap: 20, maxWidth: 860 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: 20 }}>
+      <div style={{ display: 'grid', gap: 7 }}>
+        <label htmlFor="cpz" style={{ fontSize: 14.5, fontWeight: 600 }}>Service zip code</label>
+        <input id="cpz" inputMode="numeric" autoComplete="off" value={zip} autoFocus
+          onChange={e => { setZip(e.target.value.replace(/\D/g, '').slice(0, 5)); logged.current = ''; setSaved('') }}
+          style={{ ...inp, width: 170, height: 54, fontSize: 25, fontWeight: 600, border: '2px solid #0089A6' }} />
       </div>
-      {days.length > 0 && <div style={{ display: 'grid', gap: 12 }}>
-        <div style={{ fontSize: 14.5, fontWeight: 600 }}>3. Time today, {dayLabel(res.today)}</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 220px))', gap: 12 }}>
-          {['AM', 'PM'].map(s => {
-            const d = days[0], c = statusOf(d[s].status), on = sel?.day === d.day && sel.slot === s
-            return <button key={s} type="button" aria-pressed={on} aria-label={`Today ${s}, ${c.name}`} onClick={() => pick(d.day, s)}
-              style={{ font: 'inherit', cursor: 'pointer', minHeight: 84, padding: 8, borderRadius: 12, background: c.bg, color: c.fg, border: '3px solid ' + (on ? '#0089A6' : 'transparent'), boxShadow: on ? '0 0 0 2px #fff inset' : 'none' }}>
-              <span style={{ display: 'block', fontSize: 15 }}>{s}</span><span style={{ display: 'block', fontSize: 17, fontWeight: 700 }}>{c.name}</span>
-            </button>
-          })}
-        </div>
+      <div style={{ ...muted, paddingBottom: 8, fontSize: 14 }}>
+        {found ? <>Territory: <b>{res.territory === 'MARBLE FALLS' ? 'Marble Falls' : 'Main'}</b> · Trip charge: <b>${res.trip_charge}</b></> : zip.length < 5 ? "Type the zip to see today's availability." : ready || err ? '' : 'Checking…'}
+      </div>
+    </div>
+    <div aria-live="polite" style={{ display: 'grid', gap: 16 }}>
+      {err && <div role="alert" style={{ color: 'var(--failed)' }}>{err} Check with dispatch.</div>}
+      {missing && <div style={{ background: '#33454C', color: '#fff', borderRadius: 12, padding: '18px 20px' }}>
+        <div style={{ fontSize: 22, fontWeight: 700 }}>Zip not found: transfer the call</div>
+        <div style={{ fontSize: 14.5, marginTop: 4 }}>{zip} is not on the Cedar Park list and may be out of area. Transfer to the rep on site.</div>
       </div>}
-    </section>
-
-    <section aria-live="polite" style={{ ...box, padding: 0, overflow: 'hidden', flex: '2 1 300px', minWidth: 0 }}>
-      <div style={{ background: tone.bg, color: tone.fg, padding: '20px 22px' }}>
-        {(st || missing) && <div style={{ fontSize: 13.5, fontWeight: 600 }}>{st ? `Today, ${sel.slot} ${type.toLowerCase()}, ${zip}` : `Zip ${zip}`}</div>}
-        <div style={{ fontSize: 25, fontWeight: 700, lineHeight: 1.2, marginTop: 3 }}>{title}</div>
-      </div>
-      <div style={{ padding: '18px 22px 22px', display: 'grid', gap: 16, fontSize: 14.5, lineHeight: 1.5 }}>
-        {err && <div role="alert" style={{ color: 'var(--failed)' }}>{err}</div>}
-        {st && <div>{st.detail}</div>}
-        {missing && <div>This zip is not on the Cedar Park list and may be out of area. Transfer to the rep on site.</div>}
-        {!st && !missing && !err && <div style={muted}>{sunday ? "Cedar Park's calendar has no Sunday times." : found && !days.length ? "There's no answer for this zip because today's rules haven't been loaded. Check with dispatch." : 'The answer shows here.'}</div>}
-        {st?.emergency && <div><b>What counts as an emergency</b><ul style={{ margin: '5px 0 0', paddingLeft: 20 }}>{EMERGENCY.map(e => <li key={e}>{e}</li>)}</ul></div>}
-        {found && <div style={{ background: 'var(--canvas)', borderRadius: 10, padding: '12px 15px', display: 'grid', gap: 5 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>Trip charge ({res.trip_zone})</span><b>${res.trip_charge}</b></div>
-          {st?.emergency && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>Emergency fee, added</span><b>$75</b></div>}
-        </div>}
-        {cell?.note && <div><b>Dispatch note:</b> {cell.note}</div>}
-        {next && <button type="button" className="btn btn-primary" style={{ minHeight: 46, textAlign: 'left' }} onClick={() => pick(next.day, next.slot)}>{next.slot} today is {statusOf(days[0][next.slot].status).name.toLowerCase()}. Check it</button>}
-        {(st || missing) && <div style={{ borderTop: '1px solid var(--line)', paddingTop: 14, display: 'grid', gap: 9 }}>
-          <b>How did the call end?</b>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{OUTCOMES.map(([k, l]) => <button key={k} type="button" disabled={!log.id} aria-pressed={log.outcome === k} style={{ ...chip(log.outcome === k), opacity: log.id ? 1 : .55 }} onClick={() => setOutcome(k)}>{l}</button>)}</div>
-          <div style={{ ...muted, color: log.err ? 'var(--failed)' : muted.color }}>{log.err || (log.outcome ? `Saved under your name: ${outcomeName(log.outcome).toLowerCase()}.` : log.id ? 'Lookup saved under your name. This part is optional.' : 'Saving…')}</div>
-        </div>}
-      </div>
-    </section>
-  </div>
+      {found && !today && <div style={{ background: 'var(--canvas)', borderRadius: 12, padding: '18px 20px' }}>
+        <div style={{ fontSize: 22, fontWeight: 700 }}>Check with dispatch</div>
+        <div style={{ fontSize: 14.5, marginTop: 4 }}>{sunday ? "Cedar Park's calendar has no Sunday times." : "Today's rules haven't been loaded, so there's no answer for this zip."}</div>
+      </div>}
+      {today && <>
+        <div style={{ fontSize: 14.5, fontWeight: 600 }}>Today, {dayLabel(res.today)} · residential</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+          {slots.map(({ s, st, note }) => <div key={s} style={{ background: st.bg, color: st.fg, borderRadius: 12, padding: '18px 20px' }}>
+            <div style={{ fontSize: 14.5, fontWeight: 600 }}>{s} · {st.name}</div>
+            <div style={{ fontSize: 23, fontWeight: 700, lineHeight: 1.2, margin: '3px 0 6px' }}>{st.answer}</div>
+            <div style={{ fontSize: 14.5, lineHeight: 1.45 }}>{st.detail}</div>
+            {note && <div style={{ fontSize: 14.5, marginTop: 8 }}><b>Dispatch note:</b> {note}</div>}
+          </div>)}
+        </div>
+        {emergency && <div style={{ fontSize: 14.5, lineHeight: 1.5 }}><b>Emergencies are ${res.trip_charge} trip charge plus a $75 emergency fee.</b> What counts:
+          <ul style={{ margin: '5px 0 0', paddingLeft: 20 }}>{EMERGENCY.map(e => <li key={e}>{e}</li>)}</ul></div>}
+      </>}
+      {saved && saved !== 'ok' && <div style={{ color: 'var(--failed)', fontSize: 13 }}>{saved}</div>}
+    </div>
+  </section>
 }
 
-function Tile({ label, tip, value, bad }) {
+function Tile({ label, tip, value }) {
   const [show, setShow] = useState(false)
   return <div style={{ ...box, padding: '15px 18px' }}>
     <div style={{ position: 'relative', fontSize: 13.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>{label}
@@ -182,7 +139,7 @@ function Tile({ label, tip, value, bad }) {
         style={{ all: 'unset', cursor: 'help', color: 'var(--accent)', padding: '0 4px' }}>ⓘ</button>
       {show && <div role="tooltip" style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 5, zIndex: 20, background: '#021116', color: '#fff', borderRadius: 8, padding: '9px 11px', fontSize: 12.5, fontWeight: 400, lineHeight: 1.45 }}>{tip}</div>}
     </div>
-    <div style={{ fontSize: 28, fontWeight: 700, color: bad && value ? 'var(--failed)' : 'var(--ink)' }}>{value}</div>
+    <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--ink)' }}>{value}</div>
   </div>
 }
 
@@ -217,21 +174,14 @@ function Activity() {
     {!d && !err && <div style={muted}>Loading…</div>}
     {d && <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-        <Tile label="Lookups" value={d.lookups} tip="Times someone picked AM or PM for a Cedar Park zip, or entered a zip that isn't on the list." />
+        <Tile label="Lookups" value={d.lookups} tip="Zip codes entered on the Lookup tab, including zips that aren't on Cedar Park's list." />
         <Tile label="People using it" value={d.people} tip="Different people with at least one lookup in these dates." />
-        <Tile label="Marked booked" value={d.booked} tip="Lookups marked Booked. This is the person's own entry, not checked against Cedar Park's system." />
-        <Tile label="Needs a look" value={d.flagged} bad tip="Marked Booked for a time that showed Overbooked." />
       </div>
       <div style={{ ...box, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
-          <thead><tr>{['Time', 'Person', 'Zip', 'Caller wanted', 'Status shown', 'How it ended'].map(h => <th key={h} scope="col" style={th}>{h}</th>)}</tr></thead>
-          <tbody>{d.rows.map(r => {
-            const flag = r.outcome === 'booked' && r.status === 'OVERBOOKED'
-            return <tr key={r.id}><td style={td}>{etTime(r.at)}</td><td style={{ ...td, fontWeight: 600 }}>{r.name}</td><td style={td}>{r.zip}</td>
-              <td style={td}>{r.day ? `${dayLabel(r.day)}, ${r.slot} ${r.job_type.toLowerCase()}` : 'Not picked'}</td>
-              <td style={td}>{r.status === 'ZIP NOT FOUND' ? 'Zip not found' : statusOf(r.status).name}</td>
-              <td style={{ ...td, color: flag ? 'var(--failed)' : r.outcome ? 'var(--ink)' : 'var(--ink-soft)', fontWeight: flag ? 700 : 400 }}>{r.outcome ? outcomeName(r.outcome) + (flag ? ', needs a look' : '') : 'Not entered'}</td></tr>
-          })}</tbody>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
+          <thead><tr>{['Time', 'Person', 'Zip', 'Status shown'].map(h => <th key={h} scope="col" style={th}>{h}</th>)}</tr></thead>
+          <tbody>{d.rows.map(r => <tr key={r.id}><td style={td}>{etTime(r.at)}</td><td style={{ ...td, fontWeight: 600 }}>{r.name}</td><td style={td}>{r.zip}</td>
+            <td style={td}>{r.status === 'ZIP NOT FOUND' ? 'Zip not found' : r.status.split(' / ').map(x => `${x.slice(0, 2)} ${statusOf(x.slice(3)).name.toLowerCase()}`).join(', ')}</td></tr>)}</tbody>
         </table>
         {!d.rows.length && <div style={{ ...muted, padding: 18 }}>No lookups in these dates.</div>}
       </div>
@@ -345,7 +295,7 @@ export default function CedarParkAvailability() {
       <Freshness info={info} />
     </div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} style={{ ...chip(tab === k), minHeight: 38, fontSize: 13.5 }} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === 'lookup' && <><OldData info={info} onLoad={can('cpavail.setup_load') ? () => setTab('rules') : null} /><Lookup info={info} setInfo={setInfo} /></>}
+    {tab === 'lookup' && <><OldData info={info} onLoad={can('cpavail.setup_load') ? () => setTab('rules') : null} /><Lookup setInfo={setInfo} /></>}
     {tab === 'activity' && <Activity />}
     {tab === 'rules' && <UpdateRules info={info} setInfo={setInfo} />}
   </div>
