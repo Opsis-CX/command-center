@@ -34,6 +34,8 @@ const ST = {
   'Overbooked': ['stop', 'No same-day appointments, including emergencies.', 'Offer the next available day on the regular booking form.'],
   'Zip not found': ['stop', 'Transfer the call to Cedar Park.', 'The zip may be wrong or out of area. Check it with the caller first.'],
 }
+// Opens Macy's workbook in Excel online. Plain address, not a sharing link: it only opens for people she has given access.
+const SHEET = 'https://garagecoholdings-my.sharepoint.com/personal/macy_loyd_garagecoholdings_com/Documents/2026%20CSR%20Things/NEW%20--%20Availability%20Calendar.xlsx?web=1'
 const SLOTS = ['This morning', 'This afternoon']
 const EMERGENCIES = ['Broken spring', 'Car trapped inside the garage', "Door stuck open, can't secure the home", "Door stuck closed, can't get it open"]
 const ISSUES = ['Backed into garage', 'Bottom seal issue', 'Broken spring', 'Door or motor is noisy', 'Door is off-track', 'Door opens slowly', "Won't close with motor", "Won't open with motor", 'Opener issue', 'Remote or keypad not working', 'Weather seal issue', 'Other issue']
@@ -120,6 +122,10 @@ export default function CedarParkRequest() {
     {same ? <section style={card}>
       <h2 style={h2}>Can we book it today?</h2>
       <div style={{ maxWidth: 260 }}>{input('zip', 'Service zip code *', { inputMode: 'numeric', onChange: e => { const z = e.target.value.replace(/\D/g, '').slice(0, 5); setF(x => ({ ...x, zip: z, status: '', emergency: '', fees_told: false })) } })}</div>
+      <div style={{ background: 'var(--canvas)', borderRadius: 10, padding: '13px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', fontSize: 14.5, lineHeight: 1.5 }}>
+        <span>Type the zip into the <b>OPSIS</b> tab on Macy's sheet, then pick what it shows below.</span>
+        <a href={SHEET} target="_blank" rel="noreferrer" style={{ ...btn(true), display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Open Macy's sheet</a>
+      </div>
       <Pick label="When do they want it? *" options={SLOTS} value={f.slot} onPick={v => setF(x => ({ ...x, slot: v, status: '', emergency: '', fees_told: false }))} bad={bad.slot} />
       <Pick label={f.slot ? `${f.slot === 'This morning' ? 'AM' : 'PM'} status on Macy's sheet *` : "Status on Macy's sheet *"} options={Object.keys(ST)} value={f.status} onPick={pickStatus} bad={bad.status} />
       <div aria-live="polite">{tone && <div style={{ background: TONE[tone][0], color: TONE[tone][1], borderRadius: 10, padding: '13px 16px', fontSize: 14.5, lineHeight: 1.5 }}><b>{title}</b> {text}</div>}</div>

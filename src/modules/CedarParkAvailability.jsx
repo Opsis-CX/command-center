@@ -40,7 +40,7 @@ function Freshness({ info }) {
   if (!info) return null
   const ok = info.state === 'ok'
   return <div style={{ fontSize: 13.5, fontWeight: 600, padding: '7px 14px', borderRadius: 999, background: ok ? '#D9F2E6' : '#FFD9D2', color: ok ? '#0B5A3C' : '#86200F' }}>
-    {info.loaded_at ? `Dispatch rules updated ${ago(info.loaded_at)}` : 'No dispatch rules loaded yet'}
+    {info.loaded_at ? `Dispatch statuses updated ${ago(info.loaded_at)}` : 'No statuses loaded yet'}
   </div>
 }
 
@@ -48,7 +48,7 @@ function OldData({ info, onLoad }) {
   if (!info || info.state === 'ok') return null
   const hide = info.state !== 'stale'
   return <div role="alert" style={{ background: '#86200F', color: '#fff', borderRadius: 12, padding: '16px 20px' }}>
-    <div style={{ fontSize: 17, fontWeight: 700 }}>{hide ? "Today's rules from Macy's sheet haven't been loaded" : 'Check with dispatch before you book'}</div>
+    <div style={{ fontSize: 17, fontWeight: 700 }}>{hide ? "Today's statuses from Macy's sheet haven't been loaded" : 'Check with dispatch before you book'}</div>
     <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 4 }}>
       {hide ? `This page can't show Open or Closed for any zip until they are.${info.loaded_at ? ` Last loaded ${etTime(info.loaded_at)}.` : ''} Check with dispatch before booking.`
         : `The rules were last updated ${etTime(info.loaded_at)}. Dispatch may have changed something since then.`}
@@ -257,8 +257,8 @@ function UpdateRules({ info, setInfo }) {
     setInfo(i => ({ ...i, ...data })); setText(''); setMsg({ text: `Updated. ${data.rules} rule${data.rules === 1 ? '' : 's'} now in use.` })
   }
   return <div style={{ ...box, display: 'grid', gap: 14, maxWidth: 860 }}>
-    <h2 style={{ margin: 0, fontSize: 17 }}>Update the dispatch rules</h2>
-    <div style={{ fontSize: 14, lineHeight: 1.55 }}>This is the manual way until the automatic update from Macy's sheet is connected.
+    <h2 style={{ margin: 0, fontSize: 17 }}>Load today's statuses</h2>
+    <div style={{ fontSize: 14, lineHeight: 1.55 }}>This turns on the Lookup tab for today. It's a copy, so it won't change when dispatch changes Macy's sheet. Load it again after a change.
       <ol style={{ margin: '6px 0 0', paddingLeft: 22 }}>
         <li>Open Macy's Availability Calendar and go to the <b>Dispatch -- ZIP Control</b> tab.</li>
         <li>Select columns <b>A through G</b> (Date to Dispatch Notes) for <b>today's</b> rows, and copy.</li>
@@ -287,13 +287,16 @@ function UpdateRules({ info, setInfo }) {
 export default function CedarParkAvailability() {
   const { isAdmin } = useAuth()
   const can = (k) => usingNewPermissions() ? hasPerm(k) : !!isAdmin
-  const [tab, setTab] = useState('lookup')
+  const [tab, setTab] = useState('form')
   const [info, setInfo] = useState(null)
-  const tabs = [['lookup', 'Lookup'], ['form', 'Request form'], can('cpavail.setup_activity') && ['requests', 'Requests'], can('cpavail.setup_activity') && ['activity', 'Activity'], can('cpavail.setup_load') && ['rules', 'Update rules']].filter(Boolean)
+  useEffect(() => { supabase.rpc('cp_avail_lookup', { p_zip: null }).then(({ data }) => { if (data) setInfo(i => i || data) }) }, [])
+  // The Lookup tab only answers when today's statuses are loaded, so it stays hidden until then (Becky hit the dead end twice, 12/22).
+  const loaded = info?.state === 'ok' || info?.state === 'stale'
+  const tabs = [['form', 'Request form'], (loaded || tab === 'lookup') && ['lookup', 'Lookup'], can('cpavail.setup_activity') && ['requests', 'Requests'], can('cpavail.setup_activity') && ['activity', 'Activity'], can('cpavail.setup_load') && ['rules', "Today's statuses"]].filter(Boolean)
   return <div style={{ display: 'grid', gap: 16 }}>
     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
       <div><div className="page-sub" style={{ fontSize: 12.5 }}>Admin settings › Configuration</div><h1 style={{ margin: '2px 0 0', fontSize: 24 }}>Cedar Park availability</h1></div>
-      <Freshness info={info} />
+      {loaded && <Freshness info={info} />}
     </div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} style={{ ...chip(tab === k), minHeight: 38, fontSize: 13.5 }} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === 'lookup' && <><OldData info={info} onLoad={can('cpavail.setup_load') ? () => setTab('rules') : null} /><Lookup setInfo={setInfo} /></>}
