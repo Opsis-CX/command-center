@@ -159,6 +159,7 @@ export default function CedarParkRequest() {
             <div style={{ fontSize: 20, fontWeight: 700 }}>{st || day.status}</div>
             {day.note && <div style={{ fontSize: 13.5, marginTop: 4 }}>Dispatch note: {day.note}</div>}
           </button> })}</div>
+        {answer.state === 'stale' && <div role="alert" style={{ background: '#FFEFC2', color: '#664600', borderRadius: 10, padding: '12px 15px', fontSize: 14.5, lineHeight: 1.5 }}><b>These statuses may be out of date.</b> Check with your supervisor before you book.</div>}
         <div style={muted}>Statuses as of {new Date(answer.loaded_at).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })} ET</div>
         {bad.slot && <span style={{ color: 'var(--failed)', fontSize: 13.5 }}>{bad.slot}</span>}
       </div>}

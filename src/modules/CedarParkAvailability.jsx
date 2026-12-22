@@ -258,8 +258,11 @@ function UpdateRules({ info, setInfo }) {
     setInfo(i => ({ ...i, ...data })); setText(''); setMsg({ text: `Updated. The request form now shows today’s statuses.` })
   }
   return <div style={{ ...box, display: 'grid', gap: 14, maxWidth: 860 }}>
-    <h2 style={{ margin: 0, fontSize: 17 }}>Load today's statuses</h2>
-    <div style={{ fontSize: 14, lineHeight: 1.55 }}>This fills in the statuses agents see on the request form today. It's a copy, so it won't change when dispatch changes Macy's sheet. Load it again after a change.
+    <h2 style={{ margin: 0, fontSize: 17 }}>Today's statuses</h2>
+    {info?.source === 'sheet' && <div role="status" style={{ background: info.state === 'ok' ? '#D9F2E6' : '#FFD9D2', color: info.state === 'ok' ? '#0B5A3C' : '#86200F', borderRadius: 10, padding: '13px 16px', fontSize: 14.5, lineHeight: 1.5 }}>
+      <b>{info.state === 'ok' ? "Updating by itself from Macy's sheet." : "The automatic update has stopped."}</b> Last checked {etTime(info.loaded_at)}.{info.state !== 'ok' && ' Use the steps below until it is fixed.'}
+      {info.skipped > 0 && <> {info.skipped} unfinished row{info.skipped === 1 ? ' was' : 's were'} skipped (a missing zip, status or timeframe).</>}</div>}
+    <div style={{ fontSize: 14, lineHeight: 1.55 }}><b>Backup only.</b> If the automatic update stops, you can paste today's rows here.
       <ol style={{ margin: '6px 0 0', paddingLeft: 22 }}>
         <li>Open Macy's Availability Calendar and go to the <b>Dispatch -- ZIP Control</b> tab.</li>
         <li>Select columns <b>A through G</b> (Date to Dispatch Notes) for <b>today's</b> rows, and copy.</li>
