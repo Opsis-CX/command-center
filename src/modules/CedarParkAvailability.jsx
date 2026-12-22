@@ -299,7 +299,7 @@ export default function CedarParkAvailability() {
   const tabs = [['form', 'Request form'], can('cpavail.setup') && (loaded || tab === 'lookup') && ['lookup', 'Lookup'], can('cpavail.setup_activity') && ['requests', 'Requests'], can('cpavail.setup_activity') && ['activity', 'Activity'], can('cpavail.setup_load') && ['rules', "Today's statuses"]].filter(Boolean)
   return <div style={{ display: 'grid', gap: 16 }}>
     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-      <div>{can('cpavail.setup') && <div className="page-sub" style={{ fontSize: 12.5 }}>Admin settings › Configuration</div>}<h1 style={{ margin: '2px 0 0', fontSize: 24 }}>Cedar Park availability</h1></div>
+      <div><h1 style={{ margin: '2px 0 0', fontSize: 24 }}>Cedar Park availability</h1></div>
       {loaded && <Freshness info={info} />}
     </div>
     {tabs.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} style={{ ...chip(tab === k), minHeight: 38, fontSize: 13.5 }} onClick={() => setTab(k)}>{l}</button>)}</div>}

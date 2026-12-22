@@ -368,7 +368,7 @@ export const NEW_PAGE_PERMS = {
   '/clients': ['clients.view', 'settings.clients'], '/positions': ['settings.positions', 'positions.edit'], '/meetings': ['meetings.view', 'meetings.view_all'],
   '/tokens': 'rewards.view', '/forms': ['forms.view', 'forms.manage'], '/intake': ['intake.view', 'intake.manage'], '/exec-desk': ['exec.view', 'exec.manage'], '/workforce': 'workforce.view', '/w/insights': 'insights.view',
   '/scorecard': ['scorecard.tab_mine', 'scorecard.tab_agents'], '/get-to-know-you': 'profile.gtky_view_all',
-  '/cedar-park-availability': 'cpavail.setup',
+  // '/cedar-park-availability' is left out on purpose: cp_form_ok() decides (team + certified agents), not a box
   '/business-reviews': 'biz_review.view', '/schedule-builder': 'schedule.create', '/call-qa': ['qa.view', 'callqa.view_all', 'callqa.tab_briefing', 'callqa.tab_dashboard', 'callqa.tab_overview', 'callqa.tab_scorecards', 'callqa.tab_humanai', 'callqa.tab_opportunities', 'callqa.tab_missed', 'callqa.tab_conversion', 'callqa.tab_bookings', 'callqa.tab_calls', 'callqa.tab_fails'],
 }
 
