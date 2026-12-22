@@ -5,8 +5,8 @@ import { useAuth } from '../lib/auth'
 
 // ============================================================
 // CEDAR PARK AVAILABILITY (Admin settings › Configuration), Becky 12/22. Admin-only for now; agents come later.
-// Macy Loyd's dispatch sheet as a lookup for SAME-DAY appointments only (Becky 12/22): type a zip, see today's AM and PM
-// (residential). Nothing else to enter; each zip looked up is saved under the person's name.
+// Macy Loyd's dispatch sheet as a lookup for SAME-DAY appointments only (Becky 12/22): type a zip, see today's PM status
+// (residential; PM only, Becky 12/22). Nothing else to enter; each zip looked up is saved under the person's name.
 // Rules come in on the "Update rules" tab (pasted from her "Dispatch -- ZIP Control" tab) until the automatic feed exists.
 // A day/time with no rule means OPEN, so statuses are hidden whenever today's rules haven't been loaded.
 // Boxes: cpavail.setup / cpavail.setup_load / cpavail.setup_activity. DB: cp_avail_* functions.
@@ -88,7 +88,7 @@ function Lookup({ setInfo }) {
   const found = ready && res.found, missing = ready && !res.found
   const today = found ? res.days.find(d => d.day === res.today) : null
   const sunday = found && res.days.length > 0 && !today    // their calendar runs Monday to Saturday
-  const slots = today ? ['AM', 'PM'].map(s => ({ s, st: statusOf(today[s].status), note: today[s].note })) : []
+  const slots = today ? ['PM'].map(s => ({ s, st: statusOf(today[s].status), note: today[s].note })) : []
   const emergency = slots.some(x => x.st.emergency)
 
   return <section style={{ ...box, display: 'grid', gap: 20, maxWidth: 860 }}>
@@ -114,7 +114,7 @@ function Lookup({ setInfo }) {
         <div style={{ fontSize: 14.5, marginTop: 4 }}>{sunday ? "Cedar Park's calendar has no Sunday times." : "Today's rules haven't been loaded, so there's no answer for this zip."}</div>
       </div>}
       {today && <>
-        <div style={{ fontSize: 14.5, fontWeight: 600 }}>Today, {dayLabel(res.today)} · residential</div>
+        <div style={{ fontSize: 14.5, fontWeight: 600 }}>This afternoon, {dayLabel(res.today)}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
           {slots.map(({ s, st, note }) => <div key={s} style={{ background: st.bg, color: st.fg, borderRadius: 12, padding: '18px 20px' }}>
             <div style={{ fontSize: 14.5, fontWeight: 600 }}>{s} · {st.name}</div>
@@ -179,9 +179,9 @@ function Activity() {
       </div>
       <div style={{ ...box, padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
-          <thead><tr>{['Time', 'Person', 'Zip', 'Status shown'].map(h => <th key={h} scope="col" style={th}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Time', 'Person', 'Zip', 'PM status shown'].map(h => <th key={h} scope="col" style={th}>{h}</th>)}</tr></thead>
           <tbody>{d.rows.map(r => <tr key={r.id}><td style={td}>{etTime(r.at)}</td><td style={{ ...td, fontWeight: 600 }}>{r.name}</td><td style={td}>{r.zip}</td>
-            <td style={td}>{r.status === 'ZIP NOT FOUND' ? 'Zip not found' : r.status.split(' / ').map(x => `${x.slice(0, 2)} ${statusOf(x.slice(3)).name.toLowerCase()}`).join(', ')}</td></tr>)}</tbody>
+            <td style={td}>{r.status === 'ZIP NOT FOUND' ? 'Zip not found' : statusOf(r.status.split('PM ').pop()).name}</td></tr>)}</tbody>
         </table>
         {!d.rows.length && <div style={{ ...muted, padding: 18 }}>No lookups in these dates.</div>}
       </div>
