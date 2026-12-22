@@ -166,7 +166,7 @@ import ChatSupportLines from './modules/ChatSupportLines'
 import ChatWordRules from './modules/ChatWordRules'
 import Integrations from './modules/Integrations'
 import TaskAreas from './modules/TaskAreas' // Configuration › Task areas (Brittney 12/8)
-import CedarParkAvailability from './modules/CedarParkAvailability' // Configuration › Cedar Park availability, admin-only for now (Becky 12/22)
+import CedarParkAvailability from './modules/CedarParkAvailability' // Cedar Park same-day + callback form: owners + certified agents (Becky 12/22)
 import TaskHoursCaps from './modules/TaskHoursCaps' // weekly task hours cap + overtime approvals (Brittney 12/8)
 import { EodPage } from './modules/EodReports'
 import { initBranding } from './lib/branding'
@@ -213,6 +213,7 @@ import { useParams } from 'react-router-dom'
 import TechDay from './modules/TechDay'
 import { useSocialAccess } from './lib/socialAccess'
 import { useDriveAccess } from './lib/driveAccess'
+import { useCedarParkAccess } from './lib/cedarParkAccess'
 import TeamDrive from './modules/TeamDrive' // Team Drive: internal file + doc sharing (2026-12-18, staff only — no agents/clients)
 import { useBroccoliAccess } from './lib/broccoliAccess'
 import Social from './modules/Social' // Social posting: Facebook + Instagram scheduler (2026-12-03, admins only)
@@ -550,6 +551,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // admins + social_users
+  const cedarOk = useCedarParkAccess() // Cedar Park form: owners + certified agents
   const driveOk = useDriveAccess() // Team Drive: staff only (DB: is_staff())
   const broccoliOk = useBroccoliAccess() // admins + broccoli_users (Sarah, Kerri)
   const fin = useFinanceAccess()   // null while checking, then { manager, submitter }
@@ -714,7 +716,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/social/setup" element={(usingNewPermissions() ? ['social.setup', 'social.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <PageSetup spec={SOCIAL_SPEC} /> : <NoAccess />} />
               <Route path="/account-automations/setup" element={(usingNewPermissions() ? ['accounts.setup', 'accounts.setup_edit', 'accounts.setup_history'].some(k => hasPerm(k)) : isAdmin) ? <AccountAutomations /> : <NoAccess />} />
               <Route path="/guide/setup" element={(usingNewPermissions() ? ['guide.setup', 'guide.setup_edit', 'guide.setup_progress'].some(k => hasPerm(k)) : isAdmin) ? <GuideSetup /> : <NoAccess />} />
-              <Route path="/cedar-park-availability" element={(usingNewPermissions() ? hasPerm('cpavail.setup') : isAdmin) ? <CedarParkAvailability /> : <NoAccess />} />
+              <Route path="/cedar-park-availability" element={cedarOk === null ? <p className="page-sub">Loading…</p> : cedarOk ? <CedarParkAvailability /> : <NoAccess />} />
               <Route path="/task-areas/setup" element={(usingNewPermissions() ? ['taskareas.setup', 'taskareas.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <TaskAreas /> : <NoAccess />} />
               <Route path="/task-hours/setup" element={(usingNewPermissions() ? ['taskcap.setup', 'taskcap.setup_edit', 'taskcap.approve'].some(k => hasPerm(k)) : isAdmin) ? <TaskHoursCaps /> : <NoAccess />} />
               <Route path="/callbacks/setup" element={(usingNewPermissions() ? ['callbacks.setup', 'callbacks.setup_edit'].some(k => hasPerm(k)) : isAdmin) ? <CallbacksSetup /> : <NoAccess />} />

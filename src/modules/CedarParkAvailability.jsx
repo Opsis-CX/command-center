@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import CedarParkRequest, { CedarParkRequests } from './CedarParkRequest'
 
 // ============================================================
-// CEDAR PARK AVAILABILITY (Admin settings › Configuration), Becky 12/22. Admin-only for now; agents come later.
+// CEDAR PARK AVAILABILITY (Admin settings › Configuration), Becky 12/22. Owners, plus agents who passed the Cedar Park certification (cp_form_ok); agents see only the form.
 // Macy Loyd's dispatch sheet as a lookup for SAME-DAY appointments only (Becky 12/22): type a zip, see today's PM status
 // (residential; PM only, Becky 12/22). Nothing else to enter; each zip looked up is saved under the person's name.
 // Rules come in on the "Update rules" tab (pasted from her "Dispatch -- ZIP Control" tab) until the automatic feed exists.
@@ -296,13 +296,13 @@ export default function CedarParkAvailability() {
   useEffect(() => { supabase.rpc('cp_avail_lookup', { p_zip: null }).then(({ data }) => { if (data) setInfo(i => i || data) }) }, [])
   // The Lookup tab only answers when today's statuses are loaded, so it stays hidden until then (Becky hit the dead end twice, 12/22).
   const loaded = info?.state === 'ok' || info?.state === 'stale'
-  const tabs = [['form', 'Request form'], (loaded || tab === 'lookup') && ['lookup', 'Lookup'], can('cpavail.setup_activity') && ['requests', 'Requests'], can('cpavail.setup_activity') && ['activity', 'Activity'], can('cpavail.setup_load') && ['rules', "Today's statuses"]].filter(Boolean)
+  const tabs = [['form', 'Request form'], can('cpavail.setup') && (loaded || tab === 'lookup') && ['lookup', 'Lookup'], can('cpavail.setup_activity') && ['requests', 'Requests'], can('cpavail.setup_activity') && ['activity', 'Activity'], can('cpavail.setup_load') && ['rules', "Today's statuses"]].filter(Boolean)
   return <div style={{ display: 'grid', gap: 16 }}>
     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-      <div><div className="page-sub" style={{ fontSize: 12.5 }}>Admin settings › Configuration</div><h1 style={{ margin: '2px 0 0', fontSize: 24 }}>Cedar Park availability</h1></div>
+      <div>{can('cpavail.setup') && <div className="page-sub" style={{ fontSize: 12.5 }}>Admin settings › Configuration</div>}<h1 style={{ margin: '2px 0 0', fontSize: 24 }}>Cedar Park availability</h1></div>
       {loaded && <Freshness info={info} />}
     </div>
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} style={{ ...chip(tab === k), minHeight: 38, fontSize: 13.5 }} onClick={() => setTab(k)}>{l}</button>)}</div>
+    {tabs.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} style={{ ...chip(tab === k), minHeight: 38, fontSize: 13.5 }} onClick={() => setTab(k)}>{l}</button>)}</div>}
     {tab === 'lookup' && <><OldData info={info} onLoad={can('cpavail.setup_load') ? () => setTab('rules') : null} /><Lookup setInfo={setInfo} /></>}
     <div hidden={tab !== 'form'}><CedarParkRequest /></div>{/* stays mounted, so checking the Lookup tab doesn't clear a half-filled form */}
     {tab === 'requests' && <CedarParkRequests />}
