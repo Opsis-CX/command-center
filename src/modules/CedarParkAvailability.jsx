@@ -224,7 +224,8 @@ export function readRules(text, today) {
   if (unclosed) bad.push({ line: rows.length, why: 'a quotation mark is never closed, so rows after it may be missing' })
   rows.forEach((r, i) => {
     const [date, tf, scope, terr, zip, status, note] = r
-    if (![date, tf, scope, terr, zip, status].some(x => String(x || '').trim())) return
+    // The sheet's empty rows still say ZIP in the third column, so that word alone doesn't make a row.
+    if (![date, tf, terr, zip, status].some(x => String(x || '').trim())) return
     if (norm(date) === 'DATE') return
     const no = (why) => bad.push({ line: i + 1, why })
     const d = toDay(date)
@@ -254,15 +255,15 @@ function UpdateRules({ info, setInfo }) {
     const { data, error } = await supabase.rpc('cp_avail_load', { p_rows: p.rows })
     setBusy(false)
     if (error) return setMsg({ err: true, text: 'Nothing was changed: ' + error.message })
-    setInfo(i => ({ ...i, ...data })); setText(''); setMsg({ text: `Updated. ${data.rules} rule${data.rules === 1 ? '' : 's'} now in use.` })
+    setInfo(i => ({ ...i, ...data })); setText(''); setMsg({ text: `Updated. The request form now shows today’s statuses.` })
   }
   return <div style={{ ...box, display: 'grid', gap: 14, maxWidth: 860 }}>
     <h2 style={{ margin: 0, fontSize: 17 }}>Load today's statuses</h2>
-    <div style={{ fontSize: 14, lineHeight: 1.55 }}>This turns on the Lookup tab for today. It's a copy, so it won't change when dispatch changes Macy's sheet. Load it again after a change.
+    <div style={{ fontSize: 14, lineHeight: 1.55 }}>This fills in the statuses agents see on the request form today. It's a copy, so it won't change when dispatch changes Macy's sheet. Load it again after a change.
       <ol style={{ margin: '6px 0 0', paddingLeft: 22 }}>
         <li>Open Macy's Availability Calendar and go to the <b>Dispatch -- ZIP Control</b> tab.</li>
         <li>Select columns <b>A through G</b> (Date to Dispatch Notes) for <b>today's</b> rows, and copy.</li>
-        <li>Paste below, check the counts, then press Update.</li>
+        <li>Paste below, check the counts, then press Update statuses.</li>
       </ol></div>
     <div style={muted}>Paste all of today's rows each time. Rows for later days are fine to include, but the lookup only shows today. An update replaces every rule from the last one, and any time without a rule shows as Open.</div>
     <textarea aria-label="Rows from the ZIP Control tab" value={text} onChange={e => { setText(e.target.value); setMsg(null) }} rows={9} spellCheck={false} placeholder={'12/22/2026\tAM Residential\tZIP\tMAIN\t78735\tCLOSED'}
@@ -277,7 +278,7 @@ function UpdateRules({ info, setInfo }) {
         <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>{p.bad.slice(0, 5).map((b, i) => <li key={i}>Row {b.line}: {b.why}</li>)}</ul></div>}
     </div>}
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-      <button className="btn btn-primary" disabled={busy || !p || !p.rows.length || p.bad.length > 0} onClick={save}>{busy ? 'Updating…' : 'Update rules'}</button>
+      <button className="btn btn-primary" disabled={busy || !p || !p.rows.length || p.bad.length > 0} onClick={save}>{busy ? 'Updating…' : 'Update statuses'}</button>
       {msg && <span role="status" style={{ fontSize: 14, color: msg.err ? 'var(--failed)' : 'var(--passed)' }}>{msg.text}</span>}
     </div>
     {info?.loaded_at && <div style={muted}>Last update: {etTime(info.loaded_at)}{info.by ? ` by ${info.by}` : ''}, {info.rules} rule{info.rules === 1 ? '' : 's'}.</div>}
