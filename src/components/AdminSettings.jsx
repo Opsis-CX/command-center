@@ -51,6 +51,7 @@ export const ADMIN_NAV = [
     { to: '/chat/setup', tab: '/chat', key: 'chat.setup', label: 'Chat', sub: 'Chat & Channels', perm: '__admin', edit: ['chat.setup_support', 'chat.setup_features', 'chat.setup_limits'] },
     { to: '/chat-support', key: 'settings.chat_support', label: 'Chat support lines', sub: 'Chat & Channels', perm: '__admin', edit: ['chat.support_manage'] },
     { to: '/chat-words', key: 'settings.chat_words', label: 'Chat word rules', sub: 'Chat & Channels', perm: '__admin', edit: ['chat.words_manage'] }, // words that don't post in channels (Becky 12/9)
+    { to: '/cedar-park-availability', key: 'cpavail.setup', label: 'Cedar Park availability', perm: '__admin' }, // Becky 12/22: admin-only while it's tested
     { to: '/help/setup', tab: '/help', key: 'help.setup', label: 'Help Center', perm: '__admin', edit: ['help.setup_rules', 'help.setup_categories', 'help.setup_sla'] },
     // 12/14 (Brittney): Coaching & Training sub-dropdown, same pages as the sidebar's Coaching & Training group.
     { to: '/coaching/setup', tab: '/coaching', key: 'coaching.setup', label: 'Coaching', sub: 'Coaching & Training', perm: '__admin', edit: ['coaching.setup_edit'] },
