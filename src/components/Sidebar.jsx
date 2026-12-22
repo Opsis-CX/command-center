@@ -210,6 +210,7 @@ const NAV_ONE = [
     { type: 'link', to: '/inbound', label: 'Inbound', ic: '📥', perm: '__caller', tag: 'cc' },
     { type: 'link', to: '/w/phone', label: 'Phone stats', ic: '☎️', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/callbacks', label: 'Callbacks', ic: '↩️', perm: '__portal', tag: 'p' },
+    { type: 'link', to: '/cedar-park-availability', label: 'Cedar Park availability', ic: '🚪', perm: '__admin', tag: 'cc' }, // Becky 12/22: owners only until agents get it
     { type: 'link', to: '/ai-speed-to-lead', label: 'AI Speed to Lead', ic: '⚡', perm: '__caller', tag: 'b' },
     { type: 'link', to: '/w/receptionist', label: 'AI CSR', ic: '🤖', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/web-chat', label: 'Web Chat', ic: '🌐', perm: 'web_chat', tag: 'cc' },
@@ -366,6 +367,7 @@ export const NEW_PAGE_PERMS = {
   '/clients': ['clients.view', 'settings.clients'], '/positions': ['settings.positions', 'positions.edit'], '/meetings': ['meetings.view', 'meetings.view_all'],
   '/tokens': 'rewards.view', '/forms': ['forms.view', 'forms.manage'], '/intake': ['intake.view', 'intake.manage'], '/exec-desk': ['exec.view', 'exec.manage'], '/workforce': 'workforce.view', '/w/insights': 'insights.view',
   '/scorecard': ['scorecard.tab_mine', 'scorecard.tab_agents'], '/get-to-know-you': 'profile.gtky_view_all',
+  '/cedar-park-availability': 'cpavail.setup',
   '/business-reviews': 'biz_review.view', '/schedule-builder': 'schedule.create', '/call-qa': ['qa.view', 'callqa.view_all', 'callqa.tab_briefing', 'callqa.tab_dashboard', 'callqa.tab_overview', 'callqa.tab_scorecards', 'callqa.tab_humanai', 'callqa.tab_opportunities', 'callqa.tab_missed', 'callqa.tab_conversion', 'callqa.tab_bookings', 'callqa.tab_calls', 'callqa.tab_fails'],
 }
 

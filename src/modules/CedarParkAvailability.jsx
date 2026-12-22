@@ -45,17 +45,16 @@ function Freshness({ info }) {
   </div>
 }
 
-function OldData({ info }) {
+function OldData({ info, onLoad }) {
   if (!info || info.state === 'ok') return null
   const hide = info.state !== 'stale'
   return <div role="alert" style={{ background: '#86200F', color: '#fff', borderRadius: 12, padding: '16px 20px' }}>
-    <div style={{ fontSize: 17, fontWeight: 700 }}>Check with dispatch before you book</div>
+    <div style={{ fontSize: 17, fontWeight: 700 }}>{hide ? "Today's rules from Macy's sheet haven't been loaded" : 'Check with dispatch before you book'}</div>
     <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 4 }}>
-      {info.state === 'none' ? "Cedar Park's dispatch rules haven't been loaded yet, so statuses are hidden."
-        : hide ? `The rules were last updated ${etTime(info.loaded_at)}, not today, so statuses are hidden.`
+      {hide ? `This page can't show Open or Closed for any zip until they are.${info.loaded_at ? ` Last loaded ${etTime(info.loaded_at)}.` : ''} Check with dispatch before booking.`
         : `The rules were last updated ${etTime(info.loaded_at)}. Dispatch may have changed something since then.`}
-      {hide ? ' Territory and trip charge still show.' : ''}
     </div>
+    {onLoad && <button type="button" onClick={onLoad} style={{ font: 'inherit', fontSize: 14, fontWeight: 700, marginTop: 12, minHeight: 42, padding: '0 16px', borderRadius: 9, border: 0, cursor: 'pointer', background: '#fff', color: '#86200F' }}>{hide ? "Load today's rules" : 'Update the rules'}</button>}
   </div>
 }
 
@@ -115,7 +114,7 @@ function Lookup({ info, setInfo }) {
 
   const missing = ready && !res.found
   const tone = st || (missing ? { bg: '#33454C', fg: '#fff' } : { bg: 'var(--canvas)', fg: 'var(--ink)' })
-  const title = err ? 'Check with dispatch' : st ? st.answer : missing ? 'Transfer the call' : zip.length < 5 ? 'Enter a zip code' : !ready ? 'Checking…' : days.length ? 'Pick AM or PM' : 'Check with dispatch'
+  const title = err ? 'Check with dispatch' : st ? st.answer : missing ? 'Transfer the call' : zip.length < 5 ? 'Enter a zip code' : !ready ? 'Checking…' : days.length ? 'Pick AM or PM' : sunday ? 'Check with dispatch' : 'Rules not loaded'
 
   return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
     <section style={{ ...box, flex: '5 1 480px', minWidth: 0, display: 'grid', gap: 22 }}>
@@ -157,7 +156,7 @@ function Lookup({ info, setInfo }) {
         {err && <div role="alert" style={{ color: 'var(--failed)' }}>{err}</div>}
         {st && <div>{st.detail}</div>}
         {missing && <div>This zip is not on the Cedar Park list and may be out of area. Transfer to the rep on site.</div>}
-        {!st && !missing && !err && <div style={muted}>{sunday ? "Cedar Park's calendar has no Sunday times." : found && !days.length ? 'Statuses are hidden because the dispatch rules are not current.' : 'The answer shows here.'}</div>}
+        {!st && !missing && !err && <div style={muted}>{sunday ? "Cedar Park's calendar has no Sunday times." : found && !days.length ? "There's no answer for this zip because today's rules haven't been loaded. Check with dispatch." : 'The answer shows here.'}</div>}
         {st?.emergency && <div><b>What counts as an emergency</b><ul style={{ margin: '5px 0 0', paddingLeft: 20 }}>{EMERGENCY.map(e => <li key={e}>{e}</li>)}</ul></div>}
         {found && <div style={{ background: 'var(--canvas)', borderRadius: 10, padding: '12px 15px', display: 'grid', gap: 5 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>Trip charge ({res.trip_zone})</span><b>${res.trip_charge}</b></div>
@@ -346,7 +345,7 @@ export default function CedarParkAvailability() {
       <Freshness info={info} />
     </div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} style={{ ...chip(tab === k), minHeight: 38, fontSize: 13.5 }} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === 'lookup' && <><OldData info={info} /><Lookup info={info} setInfo={setInfo} /></>}
+    {tab === 'lookup' && <><OldData info={info} onLoad={can('cpavail.setup_load') ? () => setTab('rules') : null} /><Lookup info={info} setInfo={setInfo} /></>}
     {tab === 'activity' && <Activity />}
     {tab === 'rules' && <UpdateRules info={info} setInfo={setInfo} />}
   </div>
