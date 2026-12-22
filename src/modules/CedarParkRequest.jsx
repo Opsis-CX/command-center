@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 // ============================================================
 // CEDAR PARK REQUEST FORM (Becky 12/22): same-day service and callbacks, one form. Any other day stays on the regular booking form.
-// Same-day statuses come from Macy's OPSIS tab; the agent picks the one it shows. Overbooked = no same-day, emergencies included.
+// The agent types a zip and sees today's morning and afternoon status (cp_avail_lookup); agents have no access to Macy's sheet. Overbooked = no same-day, emergencies included.
 // Each request saves, then edge function cp-request-send emails it: same-day to Residential Service + dispatch, callbacks to Residential Service.
 // Recipients and the test/live switch: qa_program_settings.cedar_park_requests. In test mode every email goes to Becky only.
 // DB: cp_request_save / cp_request_list / cp_request_live. Boxes: cpavail.setup (fill out), cpavail.setup_activity (see requests).
@@ -34,8 +34,9 @@ const ST = {
   'Overbooked': ['stop', 'No same-day appointments, including emergencies.', 'Offer the next available day on the regular booking form.'],
   'Zip not found': ['stop', 'Transfer the call to Cedar Park.', 'The zip may be wrong or out of area. Check it with the caller first.'],
 }
-// Opens Macy's workbook in Excel online. Plain address, not a sharing link: it only opens for people she has given access.
-const SHEET = 'https://garagecoholdings-my.sharepoint.com/personal/macy_loyd_garagecoholdings_com/Documents/2026%20CSR%20Things/NEW%20--%20Availability%20Calendar.xlsx?web=1'
+// What dispatch calls each status -> the status on this form.
+const FROM_SHEET = { 'OPEN': 'Open', 'NEED MORE CALLS': 'Need more calls', 'LIMITED': 'Limited', 'CLOSED': 'Emergency only', 'END OF DAY': 'End of day', 'OVERBOOKED': 'Overbooked' }
+const HALF = { 'This morning': 'AM', 'This afternoon': 'PM' }
 const SLOTS = ['This morning', 'This afternoon']
 const EMERGENCIES = ['Broken spring', 'Car trapped inside the garage', "Door stuck open, can't secure the home", "Door stuck closed, can't get it open"]
 const ISSUES = ['Backed into garage', 'Bottom seal issue', 'Broken spring', 'Door or motor is noisy', 'Door is off-track', 'Door opens slowly', "Won't close with motor", "Won't open with motor", 'Opener issue', 'Remote or keypad not working', 'Weather seal issue', 'Other issue']
@@ -61,7 +62,7 @@ function problems(f) {
   if (same) {
     if (!/^\d{5}$/.test(f.zip)) b.zip = 'Enter a 5-digit zip.'
     if (!f.slot) b.slot = 'Pick morning or afternoon.'
-    if (!f.status) b.status = "Pick the status showing on Macy's sheet."
+    if (!f.status) b.status = 'Pick the status.'
     if (ST[f.status]?.[0] === 'em' && !f.emergency) b.emergency = 'Choose the emergency.'
     need('street', 'Enter the street address.'); need('city', 'Enter the city.'); need('state', 'Enter the state.')
     if (!f.issues.length) b.issues = 'Pick at least one.'
@@ -71,7 +72,35 @@ function problems(f) {
 }
 
 export default function CedarParkRequest() {
-  const [f, setF] = useState(blank)
+  const [f0, setF] = useState(blank)
+  const [answer, setAnswer] = useState(null)      // today's statuses for one zip
+  const [lookErr, setLookErr] = useState(false)
+  const logged = useRef('')
+  // Type a zip and today's morning and afternoon statuses come back. Rechecked every 2 minutes while the form is open.
+  useEffect(() => {
+    let on = true
+    setAnswer(null); setLookErr(false)
+    if (f0.kind !== 'same_day' || f0.zip.length !== 5) return
+    const zip = f0.zip
+    const check = async () => {
+      const { data, error } = await supabase.rpc('cp_avail_lookup', { p_zip: zip })
+      if (!on) return
+      setLookErr(!!error); setAnswer(error ? null : data)
+      if (!error && logged.current !== zip && (!data.found || data.days.some(d => d.day === data.today))) { logged.current = zip; supabase.rpc('cp_avail_log', { p_zip: zip }).then(() => {}) }
+    }
+    check()
+    const t = setInterval(() => { if (document.visibilityState === 'visible') check() }, 120000)
+    return () => { on = false; clearInterval(t) }
+  }, [f0.zip, f0.kind])
+  const zipOk = f0.zip.length === 5
+  const today = answer?.found ? answer.days.find(d => d.day === answer.today) : null
+  const missing = !!answer && !answer.found
+  const sheetStatus = today && f0.slot ? today[HALF[f0.slot]].status : ''
+  const manual = zipOk && (lookErr || (!!answer && !missing && !today) || (!!sheetStatus && !FROM_SHEET[sheetStatus]))
+  const status = missing ? 'Zip not found' : manual ? f0.status : FROM_SHEET[sheetStatus] || ''
+  const f = { ...f0, status }
+  // A different status can mean a different fee, so the agent confirms it again.
+  useEffect(() => { setF(x => ({ ...x, fees_told: false, emergency: ST[status]?.[0] === 'em' ? x.emergency : '' })) }, [status])
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -85,8 +114,6 @@ export default function CedarParkRequest() {
   const stop = same && tone === 'stop', em = same && tone === 'em'
   const all = problems(f), bad = tried ? all : {}
   const input = (k, label, more = {}) => <Field label={label} bad={bad[k]}><input value={f[k]} onChange={e => set(k, e.target.value)} autoComplete="off" aria-invalid={!!bad[k]} style={{ ...inp, ...(bad[k] ? { border: '1px solid var(--failed)' } : {}) }} {...more} /></Field>
-  // A new status can change the fee, so the agent confirms it again.
-  const pickStatus = (s) => setF(x => ({ ...x, status: s, fees_told: false, emergency: ST[s][0] === 'em' ? x.emergency : '' }))
   const pickIssue = (i) => set('issues', f.issues.includes(i) ? f.issues.filter(x => x !== i) : [...f.issues, i])
   const again = () => { setF(blank()); setKey(crypto.randomUUID()); setTried(false); setErr(''); setDone(null) }
   const send = async () => {
@@ -121,13 +148,25 @@ export default function CedarParkRequest() {
     </div>
     {same ? <section style={card}>
       <h2 style={h2}>Can we book it today?</h2>
-      <div style={{ maxWidth: 260 }}>{input('zip', 'Service zip code *', { inputMode: 'numeric', onChange: e => { const z = e.target.value.replace(/\D/g, '').slice(0, 5); setF(x => ({ ...x, zip: z, status: '', emergency: '', fees_told: false })) } })}</div>
-      <div style={{ background: 'var(--canvas)', borderRadius: 10, padding: '13px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', fontSize: 14.5, lineHeight: 1.5 }}>
-        <span>Type the zip into the <b>OPSIS</b> tab on Macy's sheet, then pick what it shows below.</span>
-        <a href={SHEET} target="_blank" rel="noreferrer" style={{ ...btn(true), display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Open Macy's sheet</a>
-      </div>
-      <Pick label="When do they want it? *" options={SLOTS} value={f.slot} onPick={v => setF(x => ({ ...x, slot: v, status: '', emergency: '', fees_told: false }))} bad={bad.slot} />
-      <Pick label={f.slot ? `${f.slot === 'This morning' ? 'AM' : 'PM'} status on Macy's sheet *` : "Status on Macy's sheet *"} options={Object.keys(ST)} value={f.status} onPick={pickStatus} bad={bad.status} />
+      <div style={{ maxWidth: 260 }}>{input('zip', 'Service zip code *', { inputMode: 'numeric', onChange: e => { const z = e.target.value.replace(/\D/g, '').slice(0, 5); setF(x => ({ ...x, zip: z, slot: '', status: '', emergency: '', fees_told: false })) } })}</div>
+      {zipOk && !answer && !lookErr && <div style={muted}>Checking…</div>}
+      {today && <div role="group" aria-label="Pick a time" style={{ display: 'grid', gap: 8 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 600 }}>When do they want it? *</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>{SLOTS.map(sl => {
+          const day = today[HALF[sl]], st = FROM_SHEET[day.status], c = TONE[ST[st]?.[0]] || ['#E6E9EB', '#26343A'], on = f.slot === sl
+          return <button key={sl} type="button" aria-pressed={on} onClick={() => set('slot', sl)} style={{ textAlign: 'left', font: 'inherit', cursor: 'pointer', background: c[0], color: c[1], borderRadius: 12, padding: '14px 16px', border: '3px solid ' + (on ? '#00677D' : 'transparent') }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600 }}>{on ? '✓ ' : ''}{sl}</div>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{st || day.status}</div>
+            {day.note && <div style={{ fontSize: 13.5, marginTop: 4 }}>Dispatch note: {day.note}</div>}
+          </button> })}</div>
+        <div style={muted}>Statuses as of {new Date(answer.loaded_at).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })} ET</div>
+        {bad.slot && <span style={{ color: 'var(--failed)', fontSize: 13.5 }}>{bad.slot}</span>}
+      </div>}
+      {manual && <>
+        <div role="alert" style={{ background: '#FFEFC2', color: '#664600', borderRadius: 10, padding: '13px 16px', fontSize: 14.5, lineHeight: 1.5 }}><b>{lookErr ? "Couldn't check this zip." : "Today's status isn't available for this zip."}</b> Check with your supervisor before you book, then pick the status they give you.</div>
+        <Pick label="When do they want it? *" options={SLOTS} value={f.slot} onPick={v => setF(x => ({ ...x, slot: v, status: '' }))} bad={bad.slot} />
+        <Pick label="Status *" options={Object.keys(ST)} value={f.status} onPick={v => set('status', v)} bad={bad.status} />
+      </>}
       <div aria-live="polite">{tone && <div style={{ background: TONE[tone][0], color: TONE[tone][1], borderRadius: 10, padding: '13px 16px', fontSize: 14.5, lineHeight: 1.5 }}><b>{title}</b> {text}</div>}</div>
       {em && <Field label="What makes it an emergency? *" bad={bad.emergency}><select value={f.emergency} onChange={e => set('emergency', e.target.value)} style={inp}><option value="">Choose one</option>{EMERGENCIES.map(x => <option key={x}>{x}</option>)}</select></Field>}
     </section> : <section style={card}>
