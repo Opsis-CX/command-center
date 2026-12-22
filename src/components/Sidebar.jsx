@@ -211,7 +211,7 @@ const NAV_ONE = [
     { type: 'link', to: '/inbound', label: 'Inbound', ic: '📥', perm: '__caller', tag: 'cc' },
     { type: 'link', to: '/w/phone', label: 'Phone stats', ic: '☎️', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/callbacks', label: 'Callbacks', ic: '↩️', perm: '__portal', tag: 'p' },
-    { type: 'link', to: '/cedar-park-availability', label: 'Cedar Park availability', ic: '🚪', perm: '__admin', tag: 'cc' }, // Becky 12/22: owners + agents who passed the Cedar Park certification (cedarOk)
+    { type: 'link', to: '/cedar-park-availability', label: 'Cedar Park availability', ic: '🚪', perm: '__admin', tag: 'cc' }, // Becky 12/22: team + agents who passed the Cedar Park certification (cedarOk)
     { type: 'link', to: '/ai-speed-to-lead', label: 'AI Speed to Lead', ic: '⚡', perm: '__caller', tag: 'b' },
     { type: 'link', to: '/w/receptionist', label: 'AI CSR', ic: '🤖', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/web-chat', label: 'Web Chat', ic: '🌐', perm: 'web_chat', tag: 'cc' },
@@ -384,7 +384,7 @@ export default function Sidebar({ open, onNavigate }) {
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // '__social' = admins + social_users
   const driveOk = useDriveAccess() // '__drive' = staff only (no agents/clients)
-  const cedarOk = useCedarParkAccess() // Cedar Park form: owners + agents who passed its certification
+  const cedarOk = useCedarParkAccess() // Cedar Park form: team + agents who passed its certification
   const broccoliOk = useBroccoliAccess() // '__broccoli' = admins + broccoli_users
   const turriOk = useTurriApprover() // '__turri' = Turri's approvers only
   // Finance links are gated by the database too: '__finance' = Admins/Owners, '__finance_submit' = roles allowed to submit purchases.

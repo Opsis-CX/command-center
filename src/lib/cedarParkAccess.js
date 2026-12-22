@@ -1,4 +1,4 @@
-// Cedar Park form access (Becky 12/22): owners, plus each agent once they pass the Cedar Park certification.
+// Cedar Park form access (Becky 12/22): the whole team except agents, plus each agent once they pass the Cedar Park certification.
 // Asks the database (cp_form_ok), which checks the same rule on every save and lookup.
 // Someone who isn't in yet is checked again when they come back to the tab, so passing the quiz opens the page.
 import { useEffect, useState } from 'react'

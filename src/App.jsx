@@ -166,7 +166,7 @@ import ChatSupportLines from './modules/ChatSupportLines'
 import ChatWordRules from './modules/ChatWordRules'
 import Integrations from './modules/Integrations'
 import TaskAreas from './modules/TaskAreas' // Configuration › Task areas (Brittney 12/8)
-import CedarParkAvailability from './modules/CedarParkAvailability' // Cedar Park same-day + callback form: owners + certified agents (Becky 12/22)
+import CedarParkAvailability from './modules/CedarParkAvailability' // Cedar Park same-day + callback form: team + certified agents (Becky 12/22)
 import TaskHoursCaps from './modules/TaskHoursCaps' // weekly task hours cap + overtime approvals (Brittney 12/8)
 import { EodPage } from './modules/EodReports'
 import { initBranding } from './lib/branding'
@@ -551,7 +551,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
   // RSN pipeline visibility — DB-gated (admins, marketing role, or 'access/rsn' tag).
   const rsnOk = useRsnAccess()
   const socialOk = useSocialAccess() // admins + social_users
-  const cedarOk = useCedarParkAccess() // Cedar Park form: owners + certified agents
+  const cedarOk = useCedarParkAccess() // Cedar Park form: team + certified agents
   const driveOk = useDriveAccess() // Team Drive: staff only (DB: is_staff())
   const broccoliOk = useBroccoliAccess() // admins + broccoli_users (Sarah, Kerri)
   const fin = useFinanceAccess()   // null while checking, then { manager, submitter }
