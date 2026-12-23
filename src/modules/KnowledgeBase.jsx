@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -283,15 +284,33 @@ function FavFollow({ type, id, compact = false }) {
   </>
 }
 // a small "⋯" or "+ New" dropdown that closes on outside click
+// 12/23 (Bre): the menu is drawn on top of the page (portal, fixed position) so boxes with
+// hidden overflow — the folder header and the files table — no longer cut it off.
 function Drop({ label, className = 'btn btn-ghost', style, children, align = 'right', onOpen }) {
   const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => { if (!open) return; const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h) }, [open])
+  const [pos, setPos] = useState(null)
+  const ref = useRef(null), menuRef = useRef(null)
+  const place = useCallback(() => {
+    const r = ref.current?.getBoundingClientRect(); if (!r) return
+    const below = window.innerHeight - r.bottom, h = menuRef.current?.offsetHeight || 0
+    const up = h && below < h + 12 && r.top > below
+    setPos({ top: up ? undefined : r.bottom + 4, bottom: up ? window.innerHeight - r.top + 4 : undefined,
+      left: align === 'left' ? r.left : undefined, right: align === 'left' ? undefined : window.innerWidth - r.right })
+  }, [align])
+  useEffect(() => {
+    if (!open) return
+    place(); const raf = requestAnimationFrame(place)
+    const h = (e) => { if (ref.current?.contains(e.target) || menuRef.current?.contains(e.target)) return; setOpen(false) }
+    const close = (e) => { if (menuRef.current?.contains(e.target)) return; setOpen(false) }
+    document.addEventListener('mousedown', h); window.addEventListener('resize', close); window.addEventListener('scroll', close, true)
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('mousedown', h); window.removeEventListener('resize', close); window.removeEventListener('scroll', close, true) }
+  }, [open, place])
   return (
     <span ref={ref} style={{ position: 'relative', display: 'inline-block' }} onClick={e => e.stopPropagation()}>
       <button className={className} style={style} aria-haspopup="menu" aria-expanded={open} onClick={() => { if (!open && onOpen) onOpen(); setOpen(o => !o) }}>{label}</button>
-      {open && <div className="kb-menu" role="menu" style={align === 'left' ? { left: 0, right: 'auto' } : undefined} onClick={() => setOpen(false)}>{children}</div>}
+      {open && createPortal(
+        <div ref={menuRef} className="kb-menu" role="menu" style={{ position: 'fixed', top: pos?.top, bottom: pos?.bottom, left: pos?.left ?? 'auto', right: pos?.right ?? 'auto', zIndex: 3000, maxHeight: '70vh', overflowY: 'auto', visibility: pos ? 'visible' : 'hidden' }}
+          onClick={e => { e.stopPropagation(); setOpen(false) }}>{children}</div>, document.body)}
     </span>
   )
 }
