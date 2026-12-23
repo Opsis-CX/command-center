@@ -633,10 +633,9 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
   const [newLen, setNewLen] = useState('')
 
   // All 7 days of the week as columns (empty days can still be clicked to add),
-  // and every start time the schedule uses as rows, so the grid keeps the same
-  // shape from week to week.
+  // and every start time the schedule uses as rows (startKeys, below), so the
+  // grid keeps the same shape from week to week.
   const dayKeys = [0, 1, 2, 3, 4, 5, 6].map(i => addDaysISO(week, i))
-  const startKeys = [...new Set(allBlocks.map(b => b.start_time.slice(0, 5)))].sort()
 
   // index blocks by day+start for quick lookup
   const byCell = {}
@@ -649,6 +648,18 @@ function ScheduleGrid({ blocks: allBlocks, claims, onEdit, onAdd, onDeleteDay, o
     for (const b of allBlocks) { const m = toMins(b.end_time) - toMins(b.start_time); if (m > 0) counts[m] = (counts[m] || 0) + 1 }
     const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
     return best ? Number(best[0]) : 30
+  })()
+
+  // Short-interval schedules also get empty rows for all of 7:30 AM to 9 PM ET
+  // (Becky 12/22), so times nobody has used yet can be clicked and filled.
+  const startKeys = (() => {
+    const keys = new Set(allBlocks.map(b => b.start_time.slice(0, 5)))
+    if (keys.size && typicalMins <= 60) {
+      let t = toMins([...keys].sort()[0])
+      while (t - typicalMins >= 450) t -= typicalMins
+      for (; t + typicalMins <= 1260; t += typicalMins) if (t >= 450) keys.add(addMinsHM('00:00', t))
+    }
+    return [...keys].sort()
   })()
 
   // Most common role on this schedule — new intervals added from empty slots get it.
