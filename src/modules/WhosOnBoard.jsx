@@ -91,7 +91,7 @@ export default function WhosOnBoard() {
       .map(s => ({ pid: s.pid, name: s.name, photo: s.photo, st: s, k: stateOf(s.state), extra: true, agent: true, cert: cert(s.pid) }))
     const later = runs.filter(r => r.s > m).sort((a, b) => a.s - b.s)
     // half-hour outlook
-    const first = Math.min(480, ...runs.filter(r => r.kind === PHONES || r.kind === LSA).map(r => r.s)), end = 1260
+    const first = Math.min(overflowOpen(day, 450) ? 450 : 480, ...runs.filter(r => r.kind === PHONES || r.kind === LSA).map(r => r.s)), end = 1260
     const slots = []
     for (let t = Math.max(first, m >= 0 ? Math.floor(m / 30) * 30 : first); t < end; t += 30) {
       const at = k => runs.filter(r => r.kind === k && r.s <= t && t < r.e)
