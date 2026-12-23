@@ -40,9 +40,41 @@ const Face = ({ name, photo }) => photo ? <img src={photo} alt="" style={{ width
 const th = { textAlign: 'left', fontSize: 11.5, fontWeight: 700, color: 'var(--ink-soft)', padding: '8px 12px', whiteSpace: 'nowrap' }
 const td = { padding: '10px 12px', fontSize: 13.5, borderTop: '1px solid var(--line)', verticalAlign: 'middle' }
 
+// Live call counts from Five9, one count per call (transfers aren't counted again).
+const add = l => l.reduce((a, x) => { Object.keys(x).forEach(k => { if (typeof x[k] === 'number') a[k] = (a[k] || 0) + x[k] }); return a }, {})
+const campName = n => String(n).replace(/^Web Leads - /, '').replace(/ - Inbound$/, '').replace(/^Lavin - All Leads$/, 'All Leads (Lavin)')
+function LiveCalls({ tot, now }) {
+  if (!tot?.totals) return <div className="card" style={{ padding: 16, color: 'var(--ink-soft)' }}>Getting today's calls from Five9…</div>
+  const { out = [], inb = [], queue = [] } = tot.totals
+  const lead = /^(web leads|lavin)/i, over = /^cedar park - overflow/i
+  const groups = [
+    { t: 'Web leads: calls we made', kind: 'out', l: out.filter(x => lead.test(x.name)) },
+    { t: 'Cedar Park Overflow: calls in', kind: 'over', l: inb.filter(x => over.test(x.name)), always: true },
+    { t: 'Web leads: calls in', kind: 'in', l: inb.filter(x => lead.test(x.name)) },
+    { t: 'Other calls we made', kind: 'out', l: out.filter(x => !lead.test(x.name)) },
+    { t: 'Other calls in', kind: 'in', l: inb.filter(x => !lead.test(x.name) && !over.test(x.name)) },
+  ].filter(g => g.l.length || g.always)
+  const waiting = queue.reduce((a, q) => a + q.n, 0), old = now - new Date(tot.at) > 180000
+  const cols = { out: [['Calls made', x => x.calls], ['Talked to someone', x => x.live], ['Voicemail', x => x.vm], ['Booked', x => x.booked]],
+    in: [['Calls in', x => x.calls], ['Answered', x => x.calls - x.abandon], ['Hung up waiting', x => x.abandon], ['Booked', x => x.booked]],
+    over: [['Calls in', x => x.calls], ['Answered by us', x => x.calls - x.abandon - x.third], ['Went to Broccoli', x => x.third], ['Hung up waiting', x => x.abandon], ['Sent to Andy or Cedar Park', x => x.brand], ['Booked', x => x.bookedOnly]] }
+  return <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+    <div style={{ padding: '12px 16px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><span style={{ fontWeight: 700 }}>Calls today, live</span>
+      <Pill tone={waiting ? 'bad' : 'ready'}>{waiting ? `${waiting} waiting now: ${queue.map(q => `${q.skill} (${q.n})`).join(', ')}` : 'No one waiting'}</Pill>
+      <span style={{ marginLeft: 'auto', fontSize: 12.5, color: old ? 'var(--failed)' : 'var(--ink-soft)' }}>Updated {ago(tot.at, now)} ago</span></div>
+    {groups.map(g => { const c = cols[g.kind], sum = { calls: 0, live: 0, booked: 0, bookedOnly: 0, vm: 0, abandon: 0, third: 0, brand: 0, test: 0, ...add(g.l) }
+      return <table key={g.t} style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 620 }}><thead><tr style={{ background: 'var(--canvas)' }}><th style={{ ...th, width: '28%', color: 'var(--ink)', fontSize: 13 }}>{g.t}</th>{c.map(([h]) => <th key={h} style={{ ...th, whiteSpace: 'normal' }}>{h}</th>)}</tr></thead><tbody>
+        {g.l.length > 1 && [...g.l].sort((a, b) => b.calls - a.calls).map(x => <tr key={x.name}><td style={{ ...td, padding: '7px 12px' }}>{campName(x.name)}</td>{c.map(([h, f]) => <td key={h} style={{ ...td, padding: '7px 12px' }}>{f(x)}</td>)}</tr>)}
+        <tr style={{ fontWeight: 700 }}><td style={{ ...td, padding: '8px 12px' }}>{g.l.length > 1 ? 'Total' : g.l[0] && g.kind !== 'over' ? campName(g.l[0].name) : 'Today'}{sum.test > 0 && <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--ink-soft)' }}> (includes {sum.test} test call{sum.test > 1 ? 's' : ''})</span>}</td>{c.map(([h, f]) => <td key={h} style={{ ...td, padding: '8px 12px' }}>{f(sum)}</td>)}</tr>
+      </tbody></table> })}
+    <div style={{ padding: '8px 16px 12px', fontSize: 12.5, color: 'var(--ink-soft)' }}>A call shows up once it ends and the agent picks an outcome.</div>
+  </div>
+}
+
 export default function WhosOnBoard() {
   const [which, setWhich] = useState('today')
   const [d, setD] = useState(null)
+  const [tot, setTot] = useState(null)   // live Five9 call totals
   const [err, setErr] = useState('')
   const [now, setNow] = useState(Date.now())
   const [open, setOpen] = useState(null)   // person whose status history is showing
@@ -54,7 +86,8 @@ export default function WhosOnBoard() {
     busy.current = true
     try {
       if (withFive9) await supabase.functions.invoke('five9-status', { body: {} }).catch(() => {})
-      const { data, error } = await supabase.rpc('whos_on_board', { p_day: day })
+      const [{ data, error }, t] = await Promise.all([supabase.rpc('whos_on_board', { p_day: day }), supabase.rpc('whos_on_totals')])
+      if (!t.error) setTot(t.data)
       if (error) setErr(error.message); else { setErr(''); setD(data) }
     } finally { busy.current = false }
   }, [day])
@@ -127,6 +160,7 @@ export default function WhosOnBoard() {
     return <button onClick={() => setOpen(open && open.name === r.name ? null : r)} title="See today's Five9 status changes" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', font: 'inherit' }}>
       <Pill tone={r.k}>{r.st.state}{r.st.reason ? ` · ${r.st.reason}` : ''}</Pill> <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{ago(r.st.since, now)}</span></button>
   }
+  const callsOf = r => { const a = tot?.totals?.agents?.find(x => x.username === r.st?.username); return a ? <>{a.calls}{a.booked > 0 && <span style={{ color: 'var(--passed)', fontWeight: 600 }}> · {a.booked} booked</span>}</> : <span style={{ color: 'var(--ink-soft)' }}>{r.st && tot ? 0 : '—'}</span> }
   const CP = { full: ['Covered', 'ready'], one: ['1 person', 'ready'], lsa: ['LSA only', 'not'], none: ['No one', 'bad'], closed: ['Closed', 'out'] }
 
   return (
@@ -150,18 +184,21 @@ export default function WhosOnBoard() {
         </div>
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
           <div style={{ padding: '12px 16px', fontWeight: 700 }}>Right now</div>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr>{['Person', 'Scheduled', 'Checked in', 'Five9', 'Cedar Park Overflow'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead><tbody>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr>{['Person', 'Scheduled', 'Checked in', 'Five9', 'Calls today', 'Cedar Park Overflow'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead><tbody>
             {v.rows.concat(v.extra).sort((a, b) => (b.agent ? 1 : 0) - (a.agent ? 1 : 0)).map((r, i) => <React.Fragment key={i}><tr>
               <td style={td}><span style={{ display: 'flex', gap: 9, alignItems: 'center', fontWeight: 600 }}><Face {...r} />{r.name}</span></td>
               <td style={td}>{r.extra ? <span style={{ color: 'var(--ink-soft)' }}>Not scheduled now</span> : <>{shortTitle(r.title)}<div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>until {clock(r.e)}</div></>}</td>
               <td style={td}>{r.extra ? '—' : r.c?.brk ? <Pill tone="not">On break</Pill> : r.c?.status === 'checked_in' ? <Pill tone="ready">Yes, {etClock(r.c.in)}</Pill> : r.c?.status === 'completed' ? 'Checked out' : <Pill tone="bad">No</Pill>}</td>
               <td style={td}>{five9Cell(r)}</td>
+              <td style={td}>{callsOf(r)}</td>
               <td style={td}>{r.agent ? <Certified v={r.cert} /> : <span style={{ color: 'var(--ink-soft)' }}>—</span>}</td></tr>
-              {open && open.name === r.name && <tr><td colSpan={5} style={{ ...td, background: 'var(--canvas)', fontSize: 12.5 }}><b>Five9 today:</b> {history.length ? history.map(h => `${etClock(h.at)} ${h.state}${h.reason ? ` (${h.reason})` : ''}`).join('  →  ') : 'No changes recorded yet.'}</td></tr>}
+              {open && open.name === r.name && <tr><td colSpan={6} style={{ ...td, background: 'var(--canvas)', fontSize: 12.5 }}><b>Five9 today:</b> {history.length ? history.map(h => `${etClock(h.at)} ${h.state}${h.reason ? ` (${h.reason})` : ''}`).join('  →  ') : 'No changes recorded yet.'}</td></tr>}
             </React.Fragment>)}
-            {!v.rows.length && !v.extra.length && <tr><td style={td} colSpan={5}>No one is scheduled or signed into Five9 right now.</td></tr>}
+            {!v.rows.length && !v.extra.length && <tr><td style={td} colSpan={6}>No one is scheduled or signed into Five9 right now.</td></tr>}
           </tbody></table></div>
       </>}
+
+      {which === 'today' && <LiveCalls tot={tot} now={now} />}
 
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <div style={{ padding: '12px 16px', fontWeight: 700 }}>{which === 'today' ? 'Coming up today' : 'Scheduled tomorrow'}</div>
@@ -181,13 +218,6 @@ export default function WhosOnBoard() {
               <td style={{ ...td, padding: '7px 12px' }}><Pill tone={CP[s.cp][1]} title={s.cpWho.join(', ')}>{CP[s.cp][0]}</Pill></td><td style={{ ...td, padding: '7px 12px' }}>{hr ? (d.usual[Math.floor(s.t / 60)] ?? 0) : ''}</td></tr> })}
         </tbody></table></div>}
 
-      {which === 'today' && <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-        <div style={{ padding: '12px 16px 4px', fontWeight: 700 }}>Inbound calls so far today</div>
-        <div style={{ padding: '0 16px 8px', fontSize: 12.5, color: 'var(--ink-soft)' }}>Updates once an hour. Last update {etClock(d.calls_at)}. Includes test calls.</div>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr>{['Campaign', 'Calls', 'Answered by us', 'Sent on (no agent)', 'Hung up waiting'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead><tbody>
-          {d.calls.map(c => <tr key={c.campaign}><td style={td}>{c.campaign}</td><td style={td}>{c.n}</td><td style={td}>{c.answered}</td><td style={td}>{c.sent_on}</td><td style={td}>{c.n - c.answered - c.sent_on}</td></tr>)}
-          {!d.calls.length && <tr><td style={td} colSpan={5}>No inbound calls yet today.</td></tr>}
-        </tbody></table></div>}
     </div>
   )
 }
