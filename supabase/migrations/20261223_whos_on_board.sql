@@ -50,7 +50,6 @@ begin
     on conflict (username) do update set name = excluded.name, profile_id = excluded.profile_id, state = excluded.state,
       reason = excluded.reason, since = excluded.since, seen_at = now();
   update public.five9_status_meta set refreshed_at = now(), error = null, own_login = p_own where id;
-  drop table _s;
 end $$;
 revoke all on function public.five9_status_claim(int), public.five9_status_ingest(jsonb, boolean) from public, anon, authenticated;
 grant execute on function public.five9_status_claim(int), public.five9_status_ingest(jsonb, boolean) to service_role;
