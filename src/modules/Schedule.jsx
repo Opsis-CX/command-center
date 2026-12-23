@@ -909,7 +909,7 @@ function ClaimView(props) {
 
       {teamMode
         ? <AdminGrid days={days} todayStr={todayStr} weekBlocks={weekBlocks} claims={claims} profiles={profiles} me={me} onPop={setPopBlock} />
-        : <AgentGrid days={days} todayStr={todayStr} weekBlocks={weekBlocks} claims={claims} me={me} hasIntervalStarted={hasIntervalStarted} showAll={!!releaseStatus?.showAll} horizonDays={releaseStatus.horizonDays} onPop={setPopBlock} trades={trades} />}
+        : <AgentGrid schedules={schedules} days={days} todayStr={todayStr} weekBlocks={weekBlocks} claims={claims} me={me} hasIntervalStarted={hasIntervalStarted} showAll={!!releaseStatus?.showAll} horizonDays={releaseStatus.horizonDays} onPop={setPopBlock} trades={trades} />}
 
       {popBlock && <IntervalPopover
         block={popBlock} claims={claims} profiles={profiles} me={me} canClaim={!teamMode} isAdmin={isAdmin}
@@ -996,7 +996,7 @@ function ReleaseBanner({ status }) {
 }
 
 // ---------- AGENT GRID ----------
-function AgentGrid({ days, todayStr, weekBlocks, claims, me, hasIntervalStarted, horizonDays, onPop, trades, showAll }) {
+function AgentGrid({ schedules, days, todayStr, weekBlocks, claims, me, hasIntervalStarted, horizonDays, onPop, trades, showAll }) {
   // Rolling-window cutoff: open intervals are visible only through today + horizonDays.
   const horizonStr = (() => {
     const d = etNow(); d.setDate(d.getDate() + (horizonDays ?? 13)); return isoDate(d)
@@ -1039,6 +1039,8 @@ function AgentGrid({ days, todayStr, weekBlocks, claims, me, hasIntervalStarted,
   }
   const mineFor = (ds) => weekBlocks.filter(b => b.block_date === ds && claims.some(c => c.shift_block_id === b.id && c.profile_id === me.id))
     .sort((a, b) => a.start_time.localeCompare(b.start_time))
+  // 12/23: name the schedule on each open interval — LSA chats and phones looked identical (Jessica Coss)
+  const titleOf = (b) => (schedules || []).find(s => s.id === b.schedule_id)?.title || b.role || ''
   const totalOpen = days.reduce((n, d) => n + openFor(isoDate(d)).reduce((s, g) => s + g.open, 0), 0)
   const allAssigned = weekBlocks.length > 0 && weekBlocks.every(b => !canSelfPick(b.schedule_id))
 
@@ -1062,7 +1064,7 @@ function AgentGrid({ days, todayStr, weekBlocks, claims, me, hasIntervalStarted,
               {days.map(d => { const ds = isoDate(d); const gs = openFor(ds)
                 return <td key={ds}>{gs.length === 0 ? <span className="page-sub">—</span> : gs.map((g, i) => (
                   <div key={i} className="st-chip stack open" onClick={() => onPop(g.b)} title={`${tm(g.b)}${g.b.role ? ' · ' + g.b.role : ''}`}>
-                    <span>{tm(g.b)}</span><span className="cnt">{g.trade ? '🔁 up for trade' : `${g.open} open`}</span>
+                    <span>{tm(g.b)}</span>{titleOf(g.b) && <span style={{ fontSize: 10.5, fontWeight: 600, whiteSpace: 'normal', lineHeight: 1.25 }}>{titleOf(g.b)}</span>}<span className="cnt">{g.trade ? '🔁 up for trade' : `${g.open} open`}</span>
                   </div>
                 ))}</td> })}
             </tr>
