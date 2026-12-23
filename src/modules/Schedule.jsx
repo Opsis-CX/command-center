@@ -369,6 +369,13 @@ export default function Schedule() {
         setBlocks([...older, ...fresh])
         setClaims(pc => [...pc.filter(c => oldIds.has(c.shift_block_id)), ...freshClaims])
       } else {
+        // 12/23 (Jessica Coss): if intervals, claims, audience or certs don't finish loading, say so —
+        // before, a failed load silently showed "no open intervals".
+        const loadErr = blkRes.error || clmRes.error || schRes.error || audRes.error || recRes.error || certRes.error
+        if (loadErr) {
+          console.error('Schedule load failed', loadErr)
+          throw new Error("The schedule didn't finish loading, so some open intervals may be missing. Please refresh the page (Ctrl + Shift + R). If this keeps happening, let a manager know.")
+        }
         setBlocks(blkRes.data || [])
         setClaims(clmRes.data || [])
         fullLoaded.current = true
