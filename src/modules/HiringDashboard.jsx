@@ -4,6 +4,7 @@ import { signedUrl } from '../lib/signedUrls'
 import { usePageCfg, pbox } from '../lib/pageCfg'
 import { useAuth } from '../lib/auth'
 import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
+import HiringStats from './HiringStats'
 // ============================================================
 //  ADMIN HIRING DASHBOARD  (Stage 3)
 //  Kanban pipeline board. Screened-out applicants (out_of_area,
@@ -124,6 +125,7 @@ export default function HiringDashboard() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [showScreened, setShowScreened] = useState(false)
+  const [view, setView] = useState('board')   // board | dashboard (Brittney 12/23)
   const [holdFilter, setHoldFilter] = useState('all')   // all | hold | active
   const [selected, setSelected] = useState(null)  // application being viewed
   const [busy, setBusy] = useState(false)
@@ -593,12 +595,20 @@ export default function HiringDashboard() {
     <div style={{ padding: '20px 20px 40px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>Hiring pipeline</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>{view === 'dashboard' ? 'Hiring dashboard' : 'Hiring pipeline'}</h1>
+            <div style={{ display: 'inline-flex', border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden' }}>
+              {[['board', '🗂 Pipeline'], ['dashboard', '📊 Dashboard']].map(([k, l]) => (
+                <button key={k} onClick={() => setView(k)} aria-pressed={view === k}
+                  style={{ border: 0, padding: '6px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: view === k ? 'var(--accent)' : 'var(--surface)', color: view === k ? '#fff' : 'var(--ink)' }}>{l}</button>
+              ))}
+            </div>
+          </div>
           <p className="page-sub" style={{ margin: '4px 0 0', fontSize: 13.5 }}>
             {activeCount} active{canScreened ? ` · ${screenedCount} screened out` : ''}{holdCount > 0 ? ` · ⏸ ${holdCount} on hold` : ''}
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        {view === 'board' && <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           {HCFG.show.hold_filter !== false && <select value={holdFilter} onChange={e => setHoldFilter(e.target.value)}
             style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontFamily: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)' }}>
             <option value="all">All applicants</option>
@@ -609,7 +619,7 @@ export default function HiringDashboard() {
             <input type="checkbox" checked={showScreened} onChange={e => setShowScreened(e.target.checked)} />
             Show screened-out ({screenedCount})
           </label>}
-        </div>
+        </div>}
       </div>
 
       {err && <div style={{ background: 'light-dark(#FEF2F2, #391313)', border: '1px solid light-dark(#FECACA, #642b2b)', color: 'light-dark(#B91C1C, #e86464)', borderRadius: 8, padding: '10px 14px', fontSize: 13, marginBottom: 14 }}>{err}</div>}
@@ -634,8 +644,11 @@ export default function HiringDashboard() {
         </div>
       )}
 
+      {view === 'dashboard' && <HiringStats apps={apps} columns={COLS} statusToColumn={STATUS_TO_COLUMN} statusLabel={STATUS_LABEL}
+        screenedOut={SCREENED_OUT} canScreened={canScreened} onOpen={setSelected} />}
+
       {/* Kanban board */}
-      <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 12, alignItems: 'flex-start' }}>
+      {view === 'board' && <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 12, alignItems: 'flex-start' }}>
         {COLS.map(col => (
           <div key={col.key} style={{ flex: 'none', width: 260, background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 12, display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 220px)' }}>
             <div style={{ padding: '12px 14px 8px', borderBottom: '1px solid var(--line)' }}>
@@ -656,10 +669,10 @@ export default function HiringDashboard() {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* Screened-out list */}
-      {showScreened && canScreened && screenedOut.length > 0 && (
+      {view === 'board' && showScreened && canScreened && screenedOut.length > 0 && (
         <div style={{ marginTop: 24 }}>
           <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>Screened out</h2>
           <div style={{ display: 'grid', gap: 6 }}>
