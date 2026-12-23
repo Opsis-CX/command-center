@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 //   Words or phrases that don't post in team channels. When someone types one,
 //   the message is held back (nothing posts), they're told why, and they get
 //   buttons to send it to the Help Center or a support chat instead.
-//   Channels only — DMs and support chats are never checked.
+//   Only channels with an active agent in them (12/23) — staff-only channels, DMs and support chats are never checked.
 //   Server: chat_word_rules / chat_word_rules_get / chat_word_rules_save,
 //   enforced by trigger chat_word_rule_check on messages (so it can't be skipped).
 // ============================================================
@@ -57,8 +57,8 @@ export default function ChatWordRules() {
     <div style={{ maxWidth: 920 }}>
       <h1 className="page-title">💬 Chat word rules</h1>
       <p className="page-sub" style={{ marginBottom: 16 }}>
-        Words that shouldn’t be posted in team channels. If someone types one, the message doesn’t post. They see why,
-        and they can send it to the Help Center or a support chat instead. Direct messages and support chats are never checked.
+        Words that shouldn’t be posted in channels that agents are in. If someone types one, the message doesn’t post. They see why,
+        and they can send it to the Help Center or a support chat instead. Staff-only channels, direct messages and support chats are never checked.
       </p>
       {msg && <div style={{ ...box, padding: '10px 14px', marginBottom: 14, color: msg.kind === 'err' ? 'var(--failed)' : 'var(--passed, #15803D)' }}>{msg.text}</div>}
 
@@ -79,7 +79,7 @@ export default function ChatWordRules() {
                 </select>
               </div>
               <div>
-                <div style={lbl}>Who it applies to <Tip text="“Agents only”: agents and anyone who isn’t on the Opsis CX staff list. “Everyone”: every person, admins included." /></div>
+                <div style={lbl}>Who it applies to <Tip text="“Agents only”: agents and anyone who isn’t on the Opsis CX staff list. “Everyone”: every person, admins included. Either way, only in channels that agents are in." /></div>
                 <select style={{ ...inp, width: '100%' }} value={r.applies_to} disabled={!canEdit} onChange={e => set(i, { applies_to: e.target.value })}>
                   <option value="agents">Agents only</option>
                   <option value="everyone">Everyone</option>
@@ -121,7 +121,7 @@ export default function ChatWordRules() {
         <div style={{ fontWeight: 700, marginBottom: 6 }}>Try a message <Tip text="Type a sentence to see whether it would post. Uses the rules above, including unsaved changes." /></div>
         <input style={{ ...inp, width: '100%' }} value={test} placeholder="Can someone swap my interval Friday?" onChange={e => setTest(e.target.value)} />
         {test.trim() && <div style={{ fontSize: 13, marginTop: 8, color: hits.length ? 'var(--failed)' : 'var(--ink-soft)' }}>
-          {hits.length ? `Wouldn’t post: matches “${hits[0].phrase}”` : 'Would post (unless the sender is staff and every match is “Agents only”).'}
+          {hits.length ? `Wouldn’t post in a channel with agents: matches “${hits[0].phrase}”` : 'Would post.'}
         </div>}
       </div>
 
