@@ -15,9 +15,11 @@ import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 async function sendHiringEmail(kind, to, data) {
   try {
     const { error } = await supabase.functions.invoke('send-hiring-email', { body: { kind, to, data } })
-    if (error) console.error('email send failed:', error)
-  } catch (e) { console.error('email send failed:', e) }
+    if (error) { console.error('email send failed:', error); return false }
+    return true
+  } catch (e) { console.error('email send failed:', e); return false }
 }
+const emailFailedMsg = (app) => `The email to ${app.full_name} (${app.email}) did NOT send. Their stage was still updated, so please contact them another way.`
 
 // The board columns, in pipeline order. Each maps to one status.
 const COLUMNS = [
@@ -425,7 +427,10 @@ export default function HiringDashboard() {
     await supabase.from('hiring_stage_events').insert({
       application_id: app.id, from_status: from, to_status: toStatus, actor_id: user?.id, note: note || null,
     })
-    if (email) await sendHiringEmail(email, app.email, { name: app.full_name, appId: app.id, state: app.state })
+    if (email) {
+      const sent = await sendHiringEmail(email, app.email, { name: app.full_name, appId: app.id, state: app.state })
+      setErr(sent ? '' : emailFailedMsg(app))
+    }
     if (onboardResult) setLastOnboard({ name: app.full_name, ...onboardResult })
     setApps(prev => prev.map(a => a.id === app.id ? { ...a, ...applied } : a))
     setSelected(prev => prev && prev.id === app.id ? { ...prev, ...applied } : prev)
@@ -555,10 +560,12 @@ export default function HiringDashboard() {
       }
       await supabase.from('hiring_applications').update(resume).eq('id', app.id)
     }
+    let sent = true
     if (app.email) {
-      await sendHiringEmail(hold ? 'capacity_hold' : 'capacity_release', app.email, { name: app.full_name })
+      sent = await sendHiringEmail(hold ? 'capacity_hold' : 'capacity_release', app.email, { name: app.full_name })
     }
     await load()
+    if (!sent) setErr(emailFailedMsg(app)) // after load(), which clears the error
     setSelected(prev => (prev && prev.id === app.id ? { ...prev, on_hold: hold, on_hold_reason: hold ? (reason || null) : null } : prev))
     setBusy(false)
   }
