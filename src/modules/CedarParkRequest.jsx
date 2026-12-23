@@ -144,7 +144,7 @@ export default function CedarParkRequest() {
     <div style={{ display: 'grid', gap: 9 }}>
       <div style={{ fontSize: 15, fontWeight: 600 }}>What does the caller need?</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>{[['same_day', 'Same-day service'], ['callback', 'Callback']].map(([k, l]) => <button key={k} type="button" aria-pressed={f.kind === k} style={btn(f.kind === k, true)} onClick={() => { set('kind', k); setTried(false); setErr('') }}>{l}</button>)}</div>
-      <div style={muted}>Any other day: use the regular booking form. Gate or commercial door: transfer to Andy.</div>
+      <div style={muted}>Any other day: use the regular booking form. Gate or commercial door: transfer to Andy at (512) 957-9005.</div>
     </div>
     {same ? <section style={card}>
       <h2 style={h2}>Can we book it today?</h2>
