@@ -3,10 +3,10 @@ import { supabase } from '../lib/supabase'
 import { buildStory, buildEmail, focusFact, reasonText, hesText, STEP, GOAL, p0, p1 } from '../lib/qualityStory'
 
 // Weekly quality: the landing page for GMs and brand leaders (Rob, AI QA Sync 12/23). Quality, not volume.
-// PREVIEW 12/24: only Becky and Rob Acheatel can open it (quality_page_ok in the database; keep QUALITY_PREVIEW in step). Cunningham first; add brands to LEADERS.
+// PREVIEW 12/24: only Becky, Rob Acheatel and Marc Lupinacci can open it (quality_page_ok in the database; keep QUALITY_PREVIEW in step). Cunningham first; add brands to LEADERS.
 // Used by both portal copies (src/modules and src/portal-live).
 const BECKY = '2825c623-847e-4747-9234-ee5579f1afcb'
-export const QUALITY_PREVIEW = [BECKY, '998fb347-4c51-483a-93ba-63ca29ce2d88']
+export const QUALITY_PREVIEW = [BECKY, '998fb347-4c51-483a-93ba-63ca29ce2d88', 'b31cf834-22a6-414c-b70d-ad4b7f6e6caa']
 const LEADERS = {
   'Cunningham Door': { greeting: 'Chris, Shawn, Tammy and April', to: 'Chris.Cunningham@cunninghamdoor.com; Shawn.Zirnheld@cunninghamdoor.com; tammy.vreeland@garagecoholdings.com; April.Henley@garagecoholdings.com', cc: 'Robert.Acheatel@garagecoholdings.com; Marc.Lupinacci@garagecoholdings.com' },
 }
