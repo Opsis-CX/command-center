@@ -70,9 +70,9 @@ function LiveCalls({ tot, now }) {
     {groups.map(g => { const c = cols[g.kind], sum = { calls: 0, live: 0, booked: 0, bookedOnly: 0, vm: 0, abandon: 0, third: 0, brand: 0, test: 0, wn: 0, ws: 0, ...add(g.l) }
       return <table key={g.t} style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 620 }}><thead><tr style={{ background: 'var(--canvas)' }}><th style={{ ...th, width: '28%', color: 'var(--ink)', fontSize: 13 }}>{g.t}</th>{c.map(([h]) => <th key={h} style={{ ...th, whiteSpace: 'normal' }}>{h}</th>)}</tr></thead><tbody>
         {g.l.length > 1 && [...g.l].sort((a, b) => b.calls - a.calls).map(x => <tr key={x.name}><td style={{ ...td, padding: '7px 12px' }}>{campName(x.name)}</td>{c.map(([h, f]) => <td key={h} style={{ ...td, padding: '7px 12px' }}>{f(x, [x])}</td>)}</tr>)}
-        <tr style={{ fontWeight: 700 }}><td style={{ ...td, padding: '8px 12px' }}>{g.l.length > 1 ? 'Total' : g.l[0] && g.kind !== 'over' ? campName(g.l[0].name) : 'Today'}{sum.test > 0 && <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--ink-soft)' }}> (includes {sum.test} test call{sum.test > 1 ? 's' : ''})</span>}</td>{c.map(([h, f]) => <td key={h} style={{ ...td, padding: '8px 12px' }}>{f(sum, g.l)}</td>)}</tr>
+        <tr style={{ fontWeight: 700 }}><td style={{ ...td, padding: '8px 12px' }}>{g.l.length > 1 ? 'Total' : g.l[0] && g.kind !== 'over' ? campName(g.l[0].name) : 'Today'}</td>{c.map(([h, f]) => <td key={h} style={{ ...td, padding: '8px 12px' }}>{f(sum, g.l)}</td>)}</tr>
       </tbody></table> })}
-    <div style={{ padding: '8px 16px 12px', fontSize: 12.5, color: 'var(--ink-soft)' }}>A call shows up once it ends and the agent picks an outcome. Time to abandon is how long callers waited before hanging up; it updates hourly{tot.waits_at ? ` (last at ${new Date(tot.waits_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })})` : ''}.</div>
+    <div style={{ padding: '8px 16px 12px', fontSize: 12.5, color: 'var(--ink-soft)' }}>A call shows up once it ends and the agent picks an outcome. Test calls are left out. Time to abandon is how long callers waited before hanging up; it updates hourly{tot.waits_at ? ` (last at ${new Date(tot.waits_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })})` : ''}.</div>
   </div>
 }
 
@@ -155,7 +155,7 @@ export default function WhosOnBoard() {
     return { m, rows, extra, later, slots, alerts, ready, onCall: rows.concat(extra).filter(r => r.k === 'busy'), not: rows.concat(extra).filter(r => r.k === 'not') }
   }, [d, day, which, now])
 
-  if (err && !d) return <div className="card" style={{ padding: 16, color: 'var(--failed)' }}>Who's On couldn't load: {err}</div>
+  if (err && !d) return <div className="card" style={{ padding: 16, color: 'var(--failed)' }}>The Live Dashboard couldn't load: {err}</div>
   if (!v) return <div className="card" style={{ padding: 16 }}>Loading who's on…</div>
   const fresh = d.five9?.at ? now - new Date(d.five9.at) : Infinity
   const history = open ? d.log.filter(l => (open.pid && l.pid === open.pid) || l.name === open.name) : []

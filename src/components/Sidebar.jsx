@@ -62,7 +62,7 @@ const NAV_MAIN = [
           { to: '/schedule-builder', label: 'Schedule builder', perm: 'schedule.create_schedules' },
           { to: '/insights', label: 'Schedule insights', perm: 'schedule.view_insights_assigned' },
           { to: '/workforce', label: 'Workforce (WFM)', perm: '__caller' }, // Erlang C forecasting + capacity planning (2026-11-09); data gated by is_staff()
-          { to: '/whos-on', label: "Who's On", perm: 'live_status' },
+          { to: '/whos-on', label: 'Live Dashboard', perm: 'live_status' },
           { to: '/time', label: 'Time', perm: '__admin' }, // TimeAdmin is admin-only (it renders "This page is for admins" otherwise)
         ],
       },
@@ -217,7 +217,7 @@ const NAV_ONE = [
     { type: 'link', to: '/web-chat', label: 'Web Chat', ic: '🌐', perm: 'web_chat', tag: 'cc' },
   ] },
   { group: 'Workforce', items: [
-    { type: 'link', to: '/whos-on', label: "Who's On", ic: '🟢', perm: 'live_status', tag: 'cc' }, // 12/23 schedule + Five9 status + Overflow certified
+    { type: 'link', to: '/whos-on', label: 'Live Dashboard', ic: '🟢', perm: 'live_status', tag: 'cc' }, // 12/23 schedule + Five9 status + Overflow certified
     { type: 'link', to: '/schedule', label: 'Schedule', ic: '◷', perm: 'schedule.view_my_schedule', tag: 'cc' },
     { type: 'link', to: '/schedule-builder', label: 'Schedule builder', ic: '🧱', perm: 'schedule.create_schedules', tag: 'cc' },
     { type: 'link', to: '/workforce', label: 'Workforce (WFM)', ic: '📐', perm: '__wfm', tag: 'b' },
