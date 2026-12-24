@@ -126,7 +126,14 @@ export default function WhosOnBoard() {
       return { ...r, c, st, k, needs, agent: r.kind === PHONES || r.kind === LSA, cert: cert(r.pid) }
     })
     const extra = d.status.filter(s => stateOf(s.state) !== 'out' && !onNow.some(r => r.pid && r.pid === s.pid))
-      .map(s => ({ pid: s.pid, name: s.name, photo: s.photo, st: s, k: stateOf(s.state), extra: true, agent: true, cert: cert(s.pid) }))
+      .map(s => ({ pid: s.pid, name: s.name, photo: s.photo, st: s, k: stateOf(s.state), extra: true, agent: !s.ops, cert: cert(s.pid) }))
+    // Ops = scheduled for something other than phones or chats, signed into Five9 as support, or running a task timer.
+    const task = {}; (d.tasks || []).forEach(t => { task[t.pid] = t })
+    const everyone = rows.concat(extra)
+    const agents = everyone.filter(r => r.agent)
+    const ops = everyone.filter(r => !r.agent)
+      .concat((d.tasks || []).filter(t => t.ops && !everyone.some(r => r.pid === t.pid)).map(t => ({ pid: t.pid, name: t.name, photo: t.photo, k: 'out', extra: true })))
+      .map(r => ({ ...r, task: task[r.pid] })).sort((a, b) => (a.extra ? 1 : 0) - (b.extra ? 1 : 0) || a.name.localeCompare(b.name))
     const later = runs.filter(r => r.s > m).sort((a, b) => a.s - b.s)
     // half-hour outlook
     const first = Math.min(overflowOpen(day, 450) ? 450 : 480, ...runs.filter(r => r.kind === PHONES || r.kind === LSA).map(r => r.s)), end = 1260
@@ -152,7 +159,7 @@ export default function WhosOnBoard() {
     }
     stretch(s => s.cp === 'none').forEach(g => alerts.push(`No one certified for Overflow is scheduled ${clock(g.s)}–${clock(g.e)}.`))
     stretch(s => s.ph.length === 0 && s.phOpen > 0).forEach(g => alerts.push(`No one is scheduled for phones ${clock(g.s)}–${clock(g.e)}.`))
-    return { m, rows, extra, later, slots, alerts, ready, onCall: rows.concat(extra).filter(r => r.k === 'busy'), not: rows.concat(extra).filter(r => r.k === 'not') }
+    return { m, rows, extra, agents, ops, later, slots, alerts, ready, onCall: rows.concat(extra).filter(r => r.k === 'busy'), not: rows.concat(extra).filter(r => r.k === 'not') }
   }, [d, day, which, now])
 
   if (err && !d) return <div className="card" style={{ padding: 16, color: 'var(--failed)' }}>The Live Dashboard couldn't load: {err}</div>
@@ -166,6 +173,11 @@ export default function WhosOnBoard() {
       <Pill tone={r.k}>{r.st.state}{r.st.reason ? ` · ${r.st.reason}` : ''}</Pill> <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{ago(r.st.since, now)}</span></button>
   }
   const callsOf = r => { const a = tot?.totals?.agents?.find(x => r.pid && tot.pids?.[x.username] === r.pid); return a ? <>{a.calls}{a.booked > 0 && <span style={{ color: 'var(--passed)', fontWeight: 600 }}> · {a.booked} booked</span>}</> : <span style={{ color: 'var(--ink-soft)' }}>{r.st && tot ? 0 : '—'}</span> }
+  const whoCells = r => <>
+    <td style={td}><span style={{ display: 'flex', gap: 9, alignItems: 'center', fontWeight: 600 }}><Face {...r} />{r.name}</span></td>
+    <td style={td}>{r.extra ? <span style={{ color: 'var(--ink-soft)' }}>Not scheduled now</span> : <>{shortTitle(r.title)}<div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>until {clock(r.e)}</div></>}</td>
+    <td style={td}>{r.extra ? '—' : r.c?.brk ? <Pill tone="not">On break</Pill> : r.c?.status === 'checked_in' ? <Pill tone="ready">Yes, {etClock(r.c.in)}</Pill> : r.c?.status === 'completed' ? 'Checked out' : <Pill tone="bad">No</Pill>}</td></>
+  const historyRow = r => open && open.name === r.name && <tr><td colSpan={6} style={{ ...td, background: 'var(--canvas)', fontSize: 12.5 }}><b>Five9 today:</b> {history.length ? history.map(h => `${etClock(h.at)} ${h.state}${h.reason ? ` (${h.reason})` : ''}`).join('  →  ') : 'No changes recorded yet.'}</td></tr>
   const CP = { full: ['Covered', 'ready'], one: ['1 person', 'ready'], lsa: ['LSA only', 'not'], none: ['No one', 'bad'], closed: ['Closed', 'out'] }
 
   return (
@@ -188,18 +200,28 @@ export default function WhosOnBoard() {
           {tile(v.rows.filter(r => r.agent).length, 'Agents scheduled now')}{tile(v.ready.filter(r => r.cert === 'passed').length, 'Ready and Overflow certified', 'ready')}
         </div>
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <div style={{ padding: '12px 16px', fontWeight: 700 }}>Right now</div>
+          <div style={{ padding: '12px 16px', fontWeight: 700 }}>Right now: Agents</div>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr>{['Person', 'Scheduled', 'Checked in', 'Five9', 'Calls today', 'Cedar Park Overflow'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead><tbody>
-            {v.rows.concat(v.extra).sort((a, b) => (b.agent ? 1 : 0) - (a.agent ? 1 : 0)).map((r, i) => <React.Fragment key={i}><tr>
-              <td style={td}><span style={{ display: 'flex', gap: 9, alignItems: 'center', fontWeight: 600 }}><Face {...r} />{r.name}</span></td>
-              <td style={td}>{r.extra ? <span style={{ color: 'var(--ink-soft)' }}>Not scheduled now</span> : <>{shortTitle(r.title)}<div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>until {clock(r.e)}</div></>}</td>
-              <td style={td}>{r.extra ? '—' : r.c?.brk ? <Pill tone="not">On break</Pill> : r.c?.status === 'checked_in' ? <Pill tone="ready">Yes, {etClock(r.c.in)}</Pill> : r.c?.status === 'completed' ? 'Checked out' : <Pill tone="bad">No</Pill>}</td>
+            {v.agents.map((r, i) => <React.Fragment key={i}><tr>
+              {whoCells(r)}
               <td style={td}>{five9Cell(r)}</td>
               <td style={td}>{callsOf(r)}</td>
-              <td style={td}>{r.agent ? <Certified v={r.cert} /> : <span style={{ color: 'var(--ink-soft)' }}>—</span>}</td></tr>
-              {open && open.name === r.name && <tr><td colSpan={6} style={{ ...td, background: 'var(--canvas)', fontSize: 12.5 }}><b>Five9 today:</b> {history.length ? history.map(h => `${etClock(h.at)} ${h.state}${h.reason ? ` (${h.reason})` : ''}`).join('  →  ') : 'No changes recorded yet.'}</td></tr>}
+              <td style={td}><Certified v={r.cert} /></td></tr>
+              {historyRow(r)}
             </React.Fragment>)}
-            {!v.rows.length && !v.extra.length && <tr><td style={td} colSpan={6}>No one is scheduled or signed into Five9 right now.</td></tr>}
+            {!v.agents.length && <tr><td style={td} colSpan={6}>No agents are scheduled or signed into Five9 right now.</td></tr>}
+          </tbody></table></div>
+        <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+          <div style={{ padding: '12px 16px', fontWeight: 700 }}>Right now: Ops</div>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr>{['Person', 'Scheduled', 'Checked in', 'Task', 'Time on task', 'Five9'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead><tbody>
+            {v.ops.map((r, i) => <React.Fragment key={i}><tr>
+              {whoCells(r)}
+              <td style={td}>{r.task ? <><span style={{ fontWeight: 600 }}>{r.task.task || 'On a task'}</span>{r.task.client && <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{r.task.client}</div>}</> : <span style={{ color: 'var(--ink-soft)' }}>No task running</span>}</td>
+              <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.task ? <span title={`Started ${etClock(r.task.at)}`}>{ago(r.task.at, now)}</span> : <span style={{ color: 'var(--ink-soft)' }}>—</span>}</td>
+              <td style={td}>{five9Cell(r)}</td></tr>
+              {historyRow(r)}
+            </React.Fragment>)}
+            {!v.ops.length && <tr><td style={td} colSpan={6}>No one in ops is scheduled or running a task right now.</td></tr>}
           </tbody></table></div>
       </>}
 
