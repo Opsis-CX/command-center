@@ -25,11 +25,15 @@ export default function MyScorecard({ embedded } = {}) {
     return () => { live = false }
   }, [days])
   useEffect(() => { supabase.rpc('my_csr_scorecard', { p_days: 30 }).then(({ data }) => setWeeks(data?.weeks || [])) }, [])
+  // Issue #135: the tier/rank next to "Schedule release" must be ranked against the whole team, as admins see it.
+  const [teamTier, setTeamTier] = useState(null)
+  useEffect(() => { supabase.rpc('my_scorecard_tier').then(({ data, error }) => { if (!error && Array.isArray(data) && data[0]) setTeamTier(data[0]) }) }, [])
 
   const cards = data?.scorecards || []
   const card = cards[Math.min(pick, Math.max(0, cards.length - 1))]
   const catBy = Object.fromEntries((data?.metrics || []).map(m => [m.key, m]))
-  const cfg = card?.config, me = card?.me, rel = data?.release
+  const cfg = card?.config, me = card?.me
+  const rel = data?.release && teamTier ? { ...data.release, tier: teamTier.performance_tier, rank: teamTier.agent_rank } : data?.release
 
   return (
     <div className={embedded ? '' : 'page'}>

@@ -68,8 +68,16 @@ export default function Scorecard() {
     if (!viewAll) query = query.eq('profile_id', user?.id)
     const { data, error } = await query
     if (error) { setErr(error.message); setLoading(false); return }
+    let list = data || []
+    // Issue #135: an agent's own row is ranked against just themselves (always #1 → Top Performer). Use their
+    // rank and tier against the whole team, the same as admins see. Keeps the old values if the function isn't there.
+    if (!viewAll) {
+      const { data: t, error: tErr } = await supabase.rpc('my_scorecard_tier')
+      const mine = !tErr && Array.isArray(t) ? t[0] : null
+      if (mine) list = list.map(r => (r.profile_id === user?.id ? { ...r, agent_rank: mine.agent_rank, performance_tier: mine.performance_tier } : r))
+    }
     // sort: active by rank, then others
-    const sorted = (data || []).slice().sort((a, b) => {
+    const sorted = list.slice().sort((a, b) => {
       if (a.agent_rank == null && b.agent_rank == null) return (a.agent_name || '').localeCompare(b.agent_name || '')
       if (a.agent_rank == null) return 1
       if (b.agent_rank == null) return -1
