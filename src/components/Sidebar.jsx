@@ -189,6 +189,7 @@ const NAV_ONE = [
   ] },
   { group: 'Quality & coaching', items: [
     { type: 'link', to: '/call-qa', label: 'Call QA (AI)', ic: '🤖', perm: 'quality_audit.call_reviews', tag: 'b' },
+    { type: 'link', to: '/w/quality', label: 'Weekly quality (preview)', ic: '⭐', perm: '__quality', tag: 'p' }, // 12/24 GM landing page: only Becky until Rob approves (quality_page_ok in the database)
     { type: 'link', to: '/w/trends', label: 'Call trends', ic: '📈', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/calib', label: 'Calibration', ic: '⚖️', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/w/hub', label: 'Coaching Hub', ic: '🏅', perm: '__portal', tag: 'b' },
@@ -423,6 +424,7 @@ export default function Sidebar({ open, onNavigate }) {
     p === '__rsn' ? rsnOk === true
     : p === '__social' ? socialOk === true
     : p === '__drive' ? driveOk === true
+    : p === '__quality' ? user?.id === '2825c623-847e-4747-9234-ee5579f1afcb'
     : p === '__broccoli' ? broccoliOk === true
     : p === '__turri' ? turriOk === true
     : p === '__finance' ? fin?.manager === true
@@ -505,7 +507,7 @@ export default function Sidebar({ open, onNavigate }) {
     const okLabels = new Set(_navIndex.map(x => x.label.toLowerCase()))
     const seen = new Set()
     _blockedIndex = NAV.flatMap(grp => (grp.items || []).flatMap(item => item.type === 'link'
-      ? [item, ...(item.subs || [])].filter(x => !permOk(x.perm, x.to)).map(x => ({ label: x.label, to: x.to }))
+      ? [item, ...(item.subs || [])].filter(x => x.perm !== '__quality' && !permOk(x.perm, x.to)).map(x => ({ label: x.label, to: x.to }))
       : (item.children || []).filter(c => !permOk(c.perm, c.to)).map(c => ({ label: c.label, to: c.to }))))
       .filter(x => x.label && !okLabels.has(x.label.toLowerCase()) && !seen.has(x.label.toLowerCase()) && seen.add(x.label.toLowerCase()))
   }

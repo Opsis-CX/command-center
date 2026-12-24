@@ -36,6 +36,7 @@ import ScreenRecordings from '../components/ScreenRecordings'
 import CsrPhone from './CsrPhone'
 // Call trends, coaching clips, intraday staffing and the call flow builder (2026-11-15)
 import CxTrends from '../components/CxTrends'
+import WeeklyQuality from './WeeklyQuality'
 import { CoachingDesk, CoachingInbox } from '../components/Coaching'
 import WfmIntraday from '../components/WfmIntraday'
 import CallFlowBuilder from '../components/CallFlowBuilder'
@@ -574,6 +575,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'wallboard' ? <SupervisorWallboard clientId={clientId} brands={pick.brands} locations={pick.locations} />
               : kind === 'phonesetup' ? <PhoneSetup clientId={clientId} />
               : kind === 'trends' ? <CxTrends clientId={clientId} cc={embedded} />
+              : kind === 'quality' ? <WeeklyQuality clientId={clientId || me.client} />
               : kind === 'coachclips' ? <CoachingDesk />
               : kind === 'mycoach' ? <CoachingInbox />
               : kind === 'intraday' ? <WfmIntraday clientId={clientId} />
