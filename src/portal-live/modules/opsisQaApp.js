@@ -223,7 +223,7 @@ export function mountOpsisQA(ROOT, cfg) {
     ['YOUR SETUP', [['qasettings', 'QA settings'], ['kb', 'Knowledge base']].concat(CFG.callSources && (IS_ADMIN || CFG.staff) ? [['connect', 'Connect your calls']] : []).concat(CFG.mountExt && CFG.supervisor ? [['callflow', 'Call flow']] : []).concat(IS_ADMIN ? [['team', 'Team & access'], ['brandset', 'Portal settings']] : [])]];
   // Help (2026-11-15): the portal user manual, searchable, for self-serve. GarageCo portal only (not CSR logins, not the Opsis CX portal).
   if (!CFG.csrSelf && !OPSIS) NAV.push(['HELP', [['help', 'User manual']]]);
-  if (CFG.weeklyQuality && !OPSIS) NAV[0][1].splice(1, 0, ['quality', 'Weekly quality (preview)']);   // 12/24: Becky only until Rob approves
+  if (CFG.weeklyQuality && !OPSIS) NAV[0][1].splice(1, 0, ['quality', 'Weekly quality (preview)']);   // 12/24: Becky + Rob Acheatel only for now
   // Tile navigation (Becky 11/17): these pages also open from Overview / brand tiles.
   // They stay in the sidebar too (Becky 11/17 pm: removing them caused confusion).
   var TILE_VIEWS = ['phone', 'csrs', 'calls', 'cardcap', 'pricetalk', 'money', 'leadtime'];

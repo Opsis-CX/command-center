@@ -3,8 +3,10 @@ import { supabase } from '../lib/supabase'
 import { buildStory, buildEmail, focusFact, reasonText, hesText, STEP, GOAL, p0, p1 } from '../lib/qualityStory'
 
 // Weekly quality: the landing page for GMs and brand leaders (Rob, AI QA Sync 12/23). Quality, not volume.
-// PREVIEW 12/24: only Becky can open it (quality_page_ok in the database). Cunningham first; add brands to LEADERS.
-// Only in this staging copy: src/portal-live (GarageCo's own portal) doesn't have it yet.
+// PREVIEW 12/24: only Becky and Rob Acheatel can open it (quality_page_ok in the database; keep QUALITY_PREVIEW in step). Cunningham first; add brands to LEADERS.
+// Used by both portal copies (src/modules and src/portal-live).
+const BECKY = '2825c623-847e-4747-9234-ee5579f1afcb'
+export const QUALITY_PREVIEW = [BECKY, '998fb347-4c51-483a-93ba-63ca29ce2d88']
 const LEADERS = {
   'Cunningham Door': { greeting: 'Chris, Shawn, Tammy and April', to: 'Chris.Cunningham@cunninghamdoor.com; Shawn.Zirnheld@cunninghamdoor.com; tammy.vreeland@garagecoholdings.com; April.Henley@garagecoholdings.com', cc: 'Robert.Acheatel@garagecoholdings.com; Marc.Lupinacci@garagecoholdings.com' },
 }
@@ -85,6 +87,8 @@ export default function WeeklyQuality({ clientId }) {
   const last = lastMonday()
   const [start, setStart] = useState(last)
   const [d, setD] = useState(null), [err, setErr] = useState('')
+  const [mine, setMine] = useState(false) // the email draft is Becky's only
+  useEffect(() => { let on = true; supabase.auth.getSession().then(({ data }) => { if (on) setMine(data?.session?.user?.id === BECKY) }); return () => { on = false } }, [])
   const end = add(start, 6)
   useEffect(() => {
     let on = true; setD(null); setErr('')
@@ -139,7 +143,7 @@ export default function WeeklyQuality({ clientId }) {
           {s.hes.length > 0 && <div style={{ fontSize: 13.5, lineHeight: 1.55, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}><b>Heard most when callers hesitated:</b> {s.hes.slice(0, 3).map(o => `${hesText(o.k)} (${o.n})`).join(', ')}</div>}</div>
         <Trend weekly={s.weekly} />
       </div>
-      <Email s={s} start={start} end={end} who={LEADERS[brand]} />
+      {mine && <Email s={s} start={start} end={end} who={LEADERS[brand]} />}
     </>}
   </div>
 }
