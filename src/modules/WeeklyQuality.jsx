@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { buildStory, buildEmail, focusFact, reasonText, STEP, GOAL, p0, p1 } from '../lib/qualityStory'
+import { buildStory, buildEmail, focusFact, reasonText, hesText, STEP, GOAL, p0, p1 } from '../lib/qualityStory'
 
 // Weekly quality: the landing page for GMs and brand leaders (Rob, AI QA Sync 12/23). Quality, not volume.
 // PREVIEW 12/24: only Becky can open it (quality_page_ok in the database). Cunningham first; add brands to LEADERS.
@@ -93,7 +93,7 @@ export default function WeeklyQuality({ clientId }) {
   }, [clientId, brand, start]) // eslint-disable-line
   const s = useMemo(() => d ? buildStory(d, brand) : null, [d, brand])
   const weeks = Array.from({ length: 4 }, (_, i) => add(last, -7 * i)).filter(x => x >= '2026-12-07')
-  const best = s ? s.calls.filter(c => c.kind === 'best').slice(0, 3) : [], missed = s ? s.calls.filter(c => c.kind === 'missed') : []
+  const best = s ? s.calls.filter((c, i, l) => c.kind === 'best' && c.score >= 60 && l.findIndex(z => z.kind === 'best' && z.agent === c.agent) === i).slice(0, 3) : [], missed = s ? s.calls.filter(c => c.kind === 'missed') : []
   const maxLost = s ? Math.max(1, ...s.lost.map(r => r.n)) : 1
 
   return <div style={{ display: 'grid', gap: 12 }}>
@@ -107,9 +107,9 @@ export default function WeeklyQuality({ clientId }) {
     {s && !!s.convs && <>
       <div style={{ ...card, background: '#14302A', borderColor: '#14302A', color: '#fff' }}>
         <div style={{ fontSize: 21, fontWeight: 600, letterSpacing: '-0.01em' }}>{s.headline}</div>
-        <div style={{ color: '#D3E2DA', fontSize: 14, marginTop: 6, lineHeight: 1.55, maxWidth: '75ch' }}>{s.wins.length > 0 && <>{s.wins.length === 1 ? 'One person has' : `${s.wins.length} people have`} a win worth recognizing. </>}{s.coach[0] && <>Start coaching with {s.coach[0].first}: {STEP[s.coach[0].focus.key].title.replace(/^./, x => x.toLowerCase())}.</>}</div>
+        <div style={{ color: '#D3E2DA', fontSize: 14, marginTop: 6, lineHeight: 1.55, maxWidth: '75ch' }}>{s.wins.length > 0 && <>{s.wins.length === 1 ? 'One person has' : `${['', '', 'Two', 'Three', 'Four', 'Five'][s.wins.length] || s.wins.length} people have`} a win worth recognizing. </>}{s.coach[0] && <>Start coaching with {s.coach[0].first}: {STEP[s.coach[0].focus.key].title.replace(/^./, x => x.toLowerCase())}.</>}</div>
       </div>
-      <div style={grid(230)}>
+      <div style={{ ...grid(230), alignItems: 'stretch' }}>
         <Metric label="QA score" x={s.m.qa} note="The share of call steps done on sales and service calls" />
         <Metric label="Booking rate" x={s.m.booking} goal={GOAL} note={`${s.m.booking.a} booked of ${s.m.booking.b} booking chances. Line marks the ${GOAL}% goal.`} />
         <Metric label="Card ask rate" x={s.m.card} goal={GOAL} note={`Asked on ${s.m.card.a} of ${s.m.card.b} eligible bookings. Line marks the ${GOAL}% goal.`} />
@@ -122,13 +122,13 @@ export default function WeeklyQuality({ clientId }) {
       <div style={card}><h2 style={h2}>What to coach this week</h2><div style={{ ...soft, fontSize: 13, marginTop: 3 }}>One thing per person, picked from their own calls</div>
         {s.coach.map(c => <div key={c.name} style={{ borderTop: '1px solid var(--line)', marginTop: 14, paddingTop: 14, display: 'flex', gap: '10px 24px', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 170px' }}><div style={{ fontWeight: 600, fontSize: 14.5 }}>{c.name}</div><div style={{ ...soft, fontSize: 12.5, lineHeight: 1.6 }}>QA {p1(c.qa)} on {c.n} calls<br />{c.decided ? `Booked ${c.booked} of ${c.decided}` : 'No booking chances'}<br />{c.cardOf ? `Asked for a card on ${c.asked} of ${c.cardOf}` : 'No card-eligible bookings'}</div></div>
-          <div style={{ flex: '3 1 320px', minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14.5 }}>{STEP[c.focus.key].title}</div><div style={{ fontSize: 13.5, marginTop: 2 }}>{focusFact(c)}{c.n < 20 && <span style={soft}> Small number of calls, so treat this as a first look.</span>}</div>
+          <div style={{ flex: '3 1 320px', minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14.5 }}>{STEP[c.focus.key].title}</div><div style={{ fontSize: 13.5, marginTop: 2 }}>{focusFact(c)}{c.focus.n < 20 && <span style={soft}> Small number of calls, so treat this as a first look.</span>}</div>
             <div style={{ background: 'var(--passed-bg)', borderRadius: 10, padding: '9px 13px', fontSize: 13.5, margin: '9px 0' }}><b>Try:</b> “{STEP[c.focus.key].say(s.brand)}”</div>
             {c.call && <Open id={c.call.id}>Listen to a missed chance from {fd(c.call.date)}</Open>}</div>
         </div>)}</div>
       <div style={grid(320)}>
         {[['Calls to celebrate', best, 'Good examples to play for the team'], ['Chances we could have booked', missed, 'What would have helped, call by call']].map(([t, l, sub]) => <div key={t} style={card}><h2 style={h2}>{t}</h2><div style={{ ...soft, fontSize: 13, marginTop: 3 }}>{sub}</div>
-          {l.map(c => <div key={c.id} style={{ borderTop: '1px solid var(--line)', marginTop: 12, paddingTop: 12 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5 }}><b>{c.agent}</b><span style={soft}>{fd(c.date)}{c.kind === 'best' ? ` · ${p0(c.score)} score` : ''}</span></div>
+          {l.map(c => <div key={c.id} style={{ borderTop: '1px solid var(--line)', marginTop: 12, paddingTop: 12 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5 }}><b>{c.who}</b><span style={soft}>{fd(c.date)}{c.kind === 'best' ? ` · ${p0(c.score)} score` : ''}</span></div>
             <div style={{ fontSize: 13.5, lineHeight: 1.5, margin: '4px 0 8px' }}>{c.kind === 'best' ? c.summary : <><b>Next time:</b> {c.tip}</>}</div><Open id={c.id}>Listen</Open></div>)}
           {!l.length && <p style={{ ...soft, fontSize: 13.5 }}>None this week.</p>}</div>)}
       </div>
@@ -136,7 +136,7 @@ export default function WeeklyQuality({ clientId }) {
         <div style={card}><h2 style={h2}>What customers told us</h2>
           <div style={{ ...soft, fontSize: 13, margin: '3px 0 10px' }}>Why callers with a job didn’t book</div>
           {s.lost.slice(0, 6).map(r => <div key={r.k} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 24px', gap: 10, alignItems: 'center', fontSize: 13.5, padding: '5px 0' }}><span>{reasonText(r.k).replace(/^./, x => x.toUpperCase())}</span><span style={{ height: 8, borderRadius: 8, background: 'var(--line-soft)' }}><span style={{ display: 'block', height: 8, borderRadius: 8, width: 100 * r.n / maxLost + '%', background: '#E0662A' }} /></span><b style={{ textAlign: 'right' }}>{r.n}</b></div>)}
-          {s.hes.length > 0 && <div style={{ fontSize: 13.5, lineHeight: 1.55, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}><b>Heard most when callers hesitated:</b> {s.hes.slice(0, 3).map(o => `${o.k.toLowerCase()} (${o.n})`).join(', ')}</div>}</div>
+          {s.hes.length > 0 && <div style={{ fontSize: 13.5, lineHeight: 1.55, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}><b>Heard most when callers hesitated:</b> {s.hes.slice(0, 3).map(o => `${hesText(o.k)} (${o.n})`).join(', ')}</div>}</div>
         <Trend weekly={s.weekly} />
       </div>
       <Email s={s} start={start} end={end} who={LEADERS[brand]} />

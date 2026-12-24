@@ -15,6 +15,11 @@ export const STEP = {
   confirm_thank: { name: 'the recap and thank you', title: 'Recap and thank them', say: () => 'So that’s Thursday, 8 to 10, at your home address. Thank you for calling!' },
 }
 const REASON = { 'Customer will call back': 'the customer said they’d call back', 'Scheduling/timing conflict': 'the timing didn’t work', 'We\'ll call them back (no appt set)': 'we said we’d call them back', 'Call ended before booking (hold / cut off)': 'the call ended early', 'Needs to speak to homeowner': 'they needed to check with someone at home', 'Quote Request': 'they only wanted a quote', Price: 'price', 'Shopping around / multiple quotes': 'they were shopping around', 'Sent to another team': 'they were sent to another team', 'Wants to think about it': 'they wanted to think about it', Policy: 'a company policy', 'Knowledge Gap': 'the CSR didn’t have the answer' }
+// names the way the team says them
+const CALLED = { 'Robert Winningham': 'Rob Winningham' }
+const called = n => CALLED[n] || n
+const HES = { 'Scheduling/timing conflict': 'timing', 'Just wanted info or status': 'just wanting information', 'Trip/diagnostic fee pushback': 'the trip fee', 'Price too high': 'price', 'Needs to talk to spouse/partner': 'needing to check with a spouse', 'Wants to think about it': 'wanting to think about it', 'Getting multiple quotes / shopping': 'getting other quotes' }
+export const hesText = k => HES[k] || String(k).toLowerCase()
 export const reasonText = k => REASON[k] || String(k).toLowerCase()
 
 const pct = (a, b) => b ? 100 * a / b : null
@@ -49,7 +54,7 @@ export function buildStory(d, brand) {
     const drop = both.filter(x => x.pr - x.r >= 5).sort((x, y) => (y.pr - y.r) * y.pts * y.n - (x.pr - x.r) * x.pts * x.n)[0]
     const miss = st.filter(x => x.n >= 5).sort((x, y) => (y.n - y.y) * y.pts - (x.n - x.y) * x.pts)[0]
     const gain = both.filter(x => x.r - x.pr >= 8).sort((x, y) => (y.r - y.pr) - (x.r - x.pr))[0]
-    return { name: a.name, first: first(a.name), n: a.n, qa: a.avg, pqa: a.pn >= MIN && a.n >= MIN ? a.pavg : null,
+    return { id: a.name, name: called(a.name), first: first(called(a.name)), n: a.n, qa: a.avg, pqa: a.pn >= MIN && a.n >= MIN ? a.pavg : null,
       book: pct(a.booked, a.decided), booked: a.booked, decided: a.decided, pbook: prev.pdecided >= MIN && a.decided >= MIN ? pct(prev.pbooked, prev.pdecided) : null,
       card: pct(cc.asked_cc, cc.booked), asked: cc.asked_cc || 0, cardOf: cc.booked || 0, pcard: ccp.booked >= MIN && cc.booked >= MIN ? pct(ccp.asked_cc, ccp.booked) : null,
       focus: drop || miss || null, dropped: !!drop, gain }
@@ -61,7 +66,7 @@ export function buildStory(d, brand) {
   const mover = people.filter(x => x.pqa != null && Math.sign(x.qa - x.pqa) === Math.sign(qd) && Math.abs(x.qa - x.pqa) >= 1).sort((a, b) => b.n * Math.abs(b.qa - b.pqa) - a.n * Math.abs(a.qa - a.pqa))[0]
   const mv = steps.filter(s => s.rate != null && s.prev_rate != null && s.applies >= 20).map(s => ({ ...s, d: s.rate - s.prev_rate }))
   const downs = mv.filter(s => s.d <= -4).sort((a, b) => a.d - b.d).slice(0, 3), ups = mv.filter(s => s.d >= 3).sort((a, b) => b.d - a.d).slice(0, 2)
-  if (Math.abs(qd) >= 0.5 && mover) why.push({ t: `${mover.first} moved the QA score the most`, x: `${mover.first} took ${mover.n} of the ${sum(d.agents || [], 'n')} scored calls, and his or her score went from ${p1(mover.pqa)} to ${p1(mover.qa)}.`.replace('his or her', 'that') })
+  if (Math.abs(qd) >= 0.5 && mover) why.push({ t: `${mover.first} moved the QA score the most`, x: `${mover.first} took ${mover.n} of the ${sum(d.agents || [], 'n')} scored calls, with a score that went from ${p1(mover.pqa)} to ${p1(mover.qa)}.` })
   if (downs.length) why.push({ t: `${downs.length === 1 ? 'One step' : 'A few steps'} slipped`, x: downs.map(s => `${STEP[s.key].name} (${s.prev_rate}% to ${s.rate}%)`).join(', ').replace(/^./, x => x.toUpperCase()) + '.' })
   if (ups.length) why.push({ t: 'Some steps got better', x: ups.map(s => `${STEP[s.key].name} (${s.prev_rate}% to ${s.rate}%)`).join(', ').replace(/^./, x => x.toUpperCase()) + '.' })
   const lost = (d.reasons || []).filter(r => r.n > 0), lostN = m.booking.b - m.booking.a
@@ -71,7 +76,7 @@ export function buildStory(d, brand) {
   const wins = []
   people.forEach(x => {
     const bits = []
-    if (x.card != null && x.cardOf >= 5 && x.card >= GOAL) bits.push(`asked for a card on ${x.asked} of ${x.cardOf} bookings (${p0(x.card)}), above the ${GOAL}% goal`)
+    if (x.card != null && x.cardOf >= 5 && x.card >= GOAL) bits.push(`asked for a card on ${x.asked} of ${x.cardOf} bookings (${p0(x.card)} against a ${GOAL}% goal)`)
     if (x.book != null && x.decided >= 10 && x.book >= GOAL) bits.push(`booked ${x.booked} of ${x.decided} chances (${p0(x.book)})`)
     else if (x.pbook != null && x.book - x.pbook >= 5) bits.push(`raised booking from ${p0(x.pbook)} to ${p0(x.book)}`)
     if (x.pqa != null && x.qa - x.pqa >= 2) bits.push(`raised QA by ${pts(x.qa - x.pqa)}`)
@@ -85,8 +90,8 @@ export function buildStory(d, brand) {
   const weak = steps.filter(s => s.rate != null && s.applies >= 20).sort((a, b) => a.rate - b.rate)[0]
   if (weak) opps.push({ t: 'Biggest gap in the call', x: `${STEP[weak.key].name.replace(/^./, x => x.toUpperCase())} happened on ${weak.rate}% of the ${weak.applies} calls that needed it.` })
 
-  const calls = (d.calls || []).map(x => ({ ...x, summary: String(x.summary || '').replace(/\b(caller|customer|homeowner) [A-Z][a-z]+( [A-Z][a-z]+)?(?=\s)/g, '$1') }))
-  const coach = people.filter(x => x.focus).map(x => ({ ...x, call: calls.find(k => k.kind === 'missed' && k.agent === x.name) || null }))
+  const calls = (d.calls || []).map(x => ({ ...x, who: called(x.agent), summary: String(x.summary || '').replace(/\b(caller|customer|homeowner) [A-Z][a-z]+( [A-Z][a-z]+)?(?=\s)/g, '$1') }))
+  const coach = people.filter(x => x.focus).map(x => ({ ...x, call: calls.find(k => k.kind === 'missed' && k.agent === x.id) || null }))
   return { brand, m, headline, why, wins, opps, coach, calls, lost, hes: (d.objections || []).filter(o => o.n > 0), weekly: d.weekly || [], convs: c.calls || 0, pconvs: p.calls || 0 }
 }
 
@@ -95,7 +100,7 @@ export function buildEmail(s, { greeting, week, link }) {
   const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
   const was = x => x.prev == null ? '' : Math.abs(x.cur - x.prev) < 0.5 ? ', about the same as the week before' : `, ${x.cur > x.prev ? 'up' : 'down'} from ${p1(x.prev)}`
   const h = t => `<p style="margin:18px 0 6px"><b>${e(t)}</b></p>`, ul = l => `<ul style="margin:0 0 6px;padding-left:22px">${l.map(x => `<li style="margin:4px 0">${x}</li>`).join('')}</ul>`
-  const b = s.brand
+  const b = s.brand, inMail = s.coach.filter(c => c.focus.n >= 15 && c.n >= 20) // nobody gets called out by email on a handful of calls
   return `<div style="font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt;color:#1C2421;line-height:1.45"><p>Hi ${e(greeting)},</p>`
     + `<p>Happy Monday! Here’s how ${e(b)}’s calls went last week (${e(week)}), what’s behind the numbers, and what we’re coaching this week.</p>`
     + h('Last week at a glance') + ul([
@@ -104,7 +109,7 @@ export function buildEmail(s, { greeting, week, link }) {
       s.m.card.b ? `<b>Card ask rate: ${p1(s.m.card.cur)}</b> (${s.m.card.a} of ${s.m.card.b} eligible bookings)${was(s.m.card)}. Goal: ${GOAL}%` : null].filter(Boolean))
     + (s.why.length ? h('What’s behind it') + ul(s.why.map(w => `<b>${e(w.t)}:</b> ${e(w.x)}`)) : '')
     + (s.wins.length ? h('Wins worth recognizing') + ul(s.wins.map(w => `<b>${e(w.name)}</b> ${e(w.x)}`)) : '')
-    + (s.coach.length ? h('What we’re coaching this week') + ul(s.coach.map(c => `<b>${e(c.name)}:</b> ${e(STEP[c.focus.key].title)}. ${e(focusFact(c))}`)) : '')
+    + (inMail.length ? h('What we’re coaching this week') + ul(inMail.map(c => `<b>${e(c.name)}:</b> ${e(STEP[c.focus.key].title)}. ${e(focusFact(c))}`)) : '')
     + `<p style="margin:18px 0 6px"><a href="${link}">See the full page, with calls you can listen to</a></p><p>A quick word from you on any of these goes a long way. Thank you for the support!</p><p>Becky</p></div>`
 }
 export function focusFact(c) {
