@@ -35,7 +35,7 @@ const resolveKey = (k) => RETIRED[k] || k
 // Things aimed at you directly — eligible for the "separate sound" option.
 export const DIRECT_TYPES = new Set([
   'chat_dm', 'chat_mention', 'chat_reply', 'chat_here', 'chat_update',
-  'task_mention', 'task_assigned', 'incoming_call',
+  'task_mention', 'task_assigned', 'incoming_call', 'new_lead',
 ])
 
 export const DEFAULT_SOUND_PREFS = { sound: 'chime', direct_sound: null, volume: 70 }

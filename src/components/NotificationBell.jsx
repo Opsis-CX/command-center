@@ -25,7 +25,7 @@ function timeAgo(iso) {
 // Which new notifications get a pop-up box under the bell.
 // Skipped: types that already have their own pop-up (reminders, LSA follow-ups, calls),
 // categories the person turned off in-app, and messages in the chat they're looking at right now.
-const OWN_POPUP_TYPES = new Set(['reminder_due', 'reminder_assigned', 'lsa_followup', 'incoming_call', 'meeting_reminder'])
+const OWN_POPUP_TYPES = new Set(['reminder_due', 'reminder_assigned', 'lsa_followup', 'incoming_call', 'meeting_reminder', 'new_lead'])
 function shouldToast(n, prefs) {
   if (!n || OWN_POPUP_TYPES.has(n.type)) return false
   if (!allowsInApp(prefs, categoryForType(n.type))) return false

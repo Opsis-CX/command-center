@@ -124,6 +124,7 @@ import Seasonal from './components/Seasonal'
 import PortalThanksgiving from './components/PortalThanksgiving'
 import MeetingReminder from './components/MeetingReminder'
 import LsaReminderPopup from './components/LsaReminderPopup'
+import NewLeadPopup from './components/NewLeadPopup'
 import PhotoNudge from './components/PhotoNudge'
 import UpdatePopup from './components/UpdatePopup'
 import ReminderPopup from './components/ReminderPopup'
@@ -579,6 +580,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
           it sits inside AuthedApp, which the client portal never reaches. */}
       <MeetingReminder />
       <LsaReminderPopup />
+      {/* 12/24: giant alert for new website leads. Who gets it: lead_alert_recipients() in the database */}
+      <NewLeadPopup />
       <PhotoNudge />
       <UpdatePopup />
       <VersionNotice />
