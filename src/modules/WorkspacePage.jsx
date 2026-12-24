@@ -37,7 +37,8 @@ function WorkspaceRoute({ view, navigate }) {
 // One portal page for the picked workspace. Also used inside merged pages (Scorecard → Agents, 12/2).
 export function WorkspaceView({ view, onView }) {
   const { appRole } = useAuth()
-  const { list, current, set, clientId } = useWorkspace()
+  const { list, current, set, clientId: picked } = useWorkspace()
+  const clientId = view === 'quality' ? 'c7c50cda-92a6-4665-baa3-3e207f853326' : picked // Weekly quality (12/24 preview) is GarageCo only, whichever workspace is open
   if (list === null) return <p className="page-sub">Loading…</p>
   if (!clientId) {
     return (
