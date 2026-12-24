@@ -42,6 +42,7 @@ import ScreenRecordings from '../components/ScreenRecordings'
 import CsrPhone from './CsrPhone'
 // Call trends, coaching clips, intraday staffing and the call flow builder (2026-11-15)
 import CxTrends from '../components/CxTrends'
+import WeeklyQuality from '../../modules/WeeklyQuality'
 import { CoachingDesk, CoachingInbox } from '../components/Coaching'
 import WfmIntraday from '../components/WfmIntraday'
 import CallFlowBuilder from '../components/CallFlowBuilder'
@@ -84,6 +85,8 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
   const [prole, setProle] = useState(null)
   const [ploc, setPloc] = useState(null)
   const [profRole, setProfRole] = useState(null)
+  // Weekly quality (12/24 preview): menu item shows for Becky only; the database (quality_page_ok) enforces it.
+  const qualityRef = useRef(false)
   // "View as" Admin / RM / GM / CSR — your own +rm/+gm/+csr logins (2026-11-10)
   const [accounts, setAccounts] = useState(null)
   // { needs_setup, can_edit, company } from RPC qa_setup_status; null while checking
@@ -98,6 +101,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
     supabase.auth.getUser().then(({ data }) => {
       const uid = data?.user?.id
       if (!uid) { if (active) setSup(false); return }
+      qualityRef.current = uid === '2825c623-847e-4747-9234-ee5579f1afcb'
       supabase.from('profiles').select('role, portal_role, portal_location').eq('id', uid).maybeSingle()
         .then(({ data: p }) => { if (active) setProle(String(p?.portal_role || '').toLowerCase() || null); if (active) setPloc(p?.portal_location || null); if (active) setProfRole(String(p?.role || '').toLowerCase() || null); if (active) setSup(!!p && (String(p.role || '').toLowerCase() !== 'client' || ['admin', 'manager', 'rm', 'gm', 'coach'].includes(p.portal_role || 'manager'))) })
         .catch(() => { if (active) setSup(false) })
@@ -213,6 +217,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
       email: me.email,
       logo: logo || (csrSelf ? me.logo || undefined : undefined),
       hasCsrs,
+      weeklyQuality: qualityRef.current && !csrSelf,
       phone: !csrSelf && me.client === 'c7c50cda-92a6-4665-baa3-3e207f853326',
       onSignOut,
       onClassic,
@@ -517,6 +522,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'phonesetup' ? <PhoneSetup clientId={clientId} />
               : kind === 'privacy' ? <PrivacyRequests clientId={clientId} />
               : kind === 'trends' ? <CxTrends clientId={clientId} />
+              : kind === 'quality' ? <WeeklyQuality clientId={clientId || me.client} />
               : kind === 'coachclips' ? <CoachingDesk />
               : kind === 'mycoach' ? <CoachingInbox />
               : kind === 'intraday' ? <WfmIntraday clientId={clientId} />
