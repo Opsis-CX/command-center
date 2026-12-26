@@ -100,6 +100,7 @@ import TimeAdmin from './modules/TimeAdmin'
 import NewHireSurvey from './modules/NewHireSurvey'
 // Polls, Surveys & Forms (2026-12-03) — builder, answer page, results/gallery, public link /f/:token
 import { FormsHome, FormBuilder, FormRespond, FormResults, PublicForm } from './modules/Forms'
+import SignContract from './modules/SignContract'
 // Client Intake Hub (Becky 12/9) — sellable module + its public pages (intake form, booking, client page)
 import IntakeHub from './modules/IntakeHub'
 import ExecDesk from './modules/ExecDesk'
@@ -269,7 +270,7 @@ export default function App() {
   // signed in can reach the application and assessment forms.
   // /sms-consent is the agent SMS opt-in page — public on purpose (carrier/Twilio
   // review). Note it's an exact match: the admin report at /sms-consents is NOT public.
-  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech', '/f', '/intake-form', '/book', '/client'] // /f/:token = public poll/survey/form link // /tech/:token = FSM tech/rep phone page (secret link)
+  const publicPaths = ['/apply', '/assessment', '/sms-consent', '/tech', '/f', '/intake-form', '/book', '/client', '/sign'] // /sign/:token = sign a contract // /f/:token = public poll/survey/form link // /tech/:token = FSM tech/rep phone page (secret link)
   const isPublic = publicPaths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
   // /mock-call is public ONLY for someone with no session at all (the legacy
   // emailed link). Anyone signed in — client portal, trainee, staff — must fall
@@ -293,6 +294,7 @@ export default function App() {
         <Route path="/intake-form/:token" element={<PublicIntake />} />
         <Route path="/book/:token" element={<PublicBooking />} />
         <Route path="/client/:token" element={<ClientPage />} />
+        <Route path="/sign/:token" element={<SignContract />} />
         <Route path="/mock-call/:appId" element={<MockCallRoute />} />
         <Route path="/mock-call" element={<Login />} />
       </Routes>

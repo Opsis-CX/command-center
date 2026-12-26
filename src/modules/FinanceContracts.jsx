@@ -57,6 +57,11 @@ export default function ContractsSection({ client, contracts, templates, documen
   const [tpls, setTpls] = useState(false)
   const [open, setOpen] = useState(null)       // contract id
   const [err, setErr] = useState('')
+  const [send, setSend] = useState(null)       // the contract being sent for signature
+  const [signs, setSigns] = useState([])       // signing requests, newest first, with their signers
+  const loadSigns = async () => { const { data } = await supabase.from('finance_sign_requests').select('id, contract_id, status, created_at, expires_at, finance_sign_signers(id, side, sort, name, email, status, signed_at, viewed_at, decline_reason)').eq('client_id', client.id).order('created_at', { ascending: false }); setSigns(data || []) }
+  useEffect(() => { loadSigns() }, [client.id, contracts])
+  const signOf = (c) => signs.find(r => r.contract_id === c.id)
   const rows = [...contracts].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
   const current = open ? contracts.find(c => c.id === open) : null
   const tplName = (id) => (templates.find(t => t.id === id) || {}).name
@@ -81,8 +86,10 @@ export default function ContractsSection({ client, contracts, templates, documen
           <div>
             <b>{c.title}</b> <span className={BADGE[c.status]} style={{ marginLeft: 6 }}>{CONTRACT_STATUS[c.status]}</span>
             <div className="page-sub" style={{ margin: '2px 0 0' }}>Version {c.version}{tplName(c.template_id) ? ` · from ${tplName(c.template_id)}` : ''} · {fmtDate(c.created_at.slice(0, 10))}{c.status === 'signed' ? ' · signed copy saved in Documents' : ''}{c.status === 'void' ? ` · void: ${c.void_reason}` : ''}</div>
+            {signOf(c) && <SignStatus r={signOf(c)} final={c.status === 'final'} onChange={loadSigns} flash={flash} setErr={setErr} />}
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            {c.status === 'final' && signOf(c)?.status !== 'open' && <button className="btn btn-primary" style={btnS} onClick={() => { setErr(''); setSend(c) }} aria-label={`Send ${c.title} for signature`}>Send for signature</button>}
             <button className="btn btn-ghost" style={btnS} onClick={() => { setErr(''); setOpen(c.id) }} aria-label={`${c.status === 'draft' ? 'Edit' : 'View'} ${c.title}`}>{c.status === 'draft' ? 'Edit' : 'View'}</button>
             {c.status === 'final' && <button className="btn btn-ghost" style={btnS} onClick={() => onUploadSigned(c)} aria-label={`Upload the signed copy of ${c.title}`}>Upload signed copy</button>}
             {(c.status === 'final' || c.status === 'signed') && <button className="btn btn-ghost" style={btnS} onClick={() => copy(c)} aria-label={`Make a new version of ${c.title}`}>New version</button>}
@@ -90,9 +97,82 @@ export default function ContractsSection({ client, contracts, templates, documen
         </div>))}
       {builder && <BuilderModal client={client} templates={templates.filter(t => t.active)} onClose={() => setBuilder(false)} onCreated={async (id) => { setBuilder(false); await reload(); flash('Draft created. Review and edit it, then make it final.'); setOpen(id) }} />}
       {current && <EditorModal key={current.id} contract={current} documents={documents} onClose={() => setOpen(null)} reload={reload} flash={flash} onUploadSigned={onUploadSigned} />}
+      {send && <SendModal client={client} contract={send} onClose={() => setSend(null)} onSent={async (msg) => { setSend(null); flash(msg); await loadSigns() }} onSaved={loadSigns} />}
       {tpls && <TemplatesModal templates={templates} onClose={() => setTpls(false)} reload={reload} flash={flash} />}
     </div>
   )
+}
+
+// ---- signing (Becky 12/26): the contract-sign function emails the links; the client signs first, then our signer ----
+async function deliver(id) {
+  const { data, error } = await supabase.functions.invoke('contract-sign', { body: { action: 'deliver', request_id: id } })
+  if (!error) return data
+  let msg = 'The email didn’t go out. Try Send again.'
+  try { msg = (await error.context.json()).error || msg } catch { /* keep the plain message */ }
+  throw new Error(msg)
+}
+const SIGN_WORD = { waiting: 'not sent yet', sent: 'emailed', viewed: 'opened it', signed: 'signed', declined: 'chose not to sign' }
+
+function SignStatus({ r, final, onChange, flash, setErr }) {
+  const [busy, setBusy] = useState(false)
+  const people = [...(r.finance_sign_signers || [])].sort((a, b) => a.sort - b.sort)
+  const no = people.find(p => p.status === 'declined')
+  const expired = r.status === 'open' && new Date(r.expires_at) < new Date()
+  async function again() {
+    setBusy(true); setErr('')
+    try { const d = await deliver(r.id); flash(d.finished ? 'Signed copy saved.' : `Sent to ${d.sent_to}. Older links no longer work.`) } catch (e) { setErr(e.message) }
+    setBusy(false); onChange()
+  }
+  async function cancel() {
+    if (!window.confirm('Cancel this signing request? The emailed link stops working.')) return
+    const { error } = await supabase.rpc('finance_sign_cancel', { p_request: r.id })
+    if (error) setErr(error.message); else flash('Signing request canceled.')
+    onChange()
+  }
+  if (r.status === 'canceled') return <div className="page-sub" style={{ margin: '3px 0 0' }}>Signing request canceled.</div>
+  return (<div data-signing style={{ marginTop: 4, fontSize: 13 }}>
+    {people.map(p => <div key={p.id}>{p.status === 'signed' ? '✓ ' : ''}{p.name}: {SIGN_WORD[p.status]}{p.signed_at ? ` ${new Date(p.signed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}</div>)}
+    {no?.decline_reason && <div>They wrote: {no.decline_reason}</div>}
+    {expired && <div style={{ color: 'light-dark(#b45309, #e07524)' }}>This request expired. Cancel it, then send a new one.</div>}
+    {r.status === 'open' && final && <div style={{ display: 'flex', gap: 6, marginTop: 5 }}>
+      {!expired && <button className="btn btn-ghost" style={btnS} onClick={again} disabled={busy}>{busy ? 'Sending…' : 'Send again'}</button>}
+      <button className="btn btn-ghost" style={btnS} onClick={cancel} disabled={busy}>Cancel request</button></div>}
+  </div>)
+}
+
+function SendModal({ client, contract, onClose, onSent, onSaved }) {
+  const [v, setV] = useState({ cn: '', ce: '', on: '', oe: '', msg: '' })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => { (async () => {
+    const [{ data: a }, { data: last }] = await Promise.all([
+      supabase.rpc('finance_contract_fields', { p_client: client.id }),
+      supabase.from('finance_sign_signers').select('name, email').eq('side', 'us').not('sent_at', 'is', null).order('sent_at', { ascending: false }).limit(1)])
+    const f = contract.fields || {}, us = (last || [])[0] || {}
+    setV(x => ({ ...x, cn: x.cn || f.signer_name || a?.client_contact || '', ce: x.ce || a?.client_email || '', on: x.on || f.company_signer || us.name || '', oe: x.oe || us.email || '' }))
+  })() }, [client.id])
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value })
+  async function go() {
+    setErr('')
+    if (![v.cn, v.ce, v.on, v.oe].every(s => s.trim())) return setErr('Fill in both signers’ names and emails.')
+    setBusy(true)
+    const { data: id, error } = await supabase.rpc('finance_sign_start', { p_contract: contract.id, p_client_name: v.cn, p_client_email: v.ce, p_our_name: v.on, p_our_email: v.oe, p_message: v.msg || null })
+    if (error) { setBusy(false); return setErr(error.message.includes('_email_check') ? 'Check the email addresses.' : error.message) }
+    try { await deliver(id); onSent(`Sent to ${v.ce.trim()} for signature.`) }
+    catch (e) { setBusy(false); setErr(`Saved, but the email didn’t go out: ${e.message} Close this and press Send again.`); onSaved() }
+  }
+  return (<Modal title={`Send for signature: ${contract.title}`} onClose={onClose} width={600}>
+    {err && <div className="login-err" role="alert">{err}</div>}
+    <p className="page-sub" style={{ marginTop: 0 }}>The client signs first, then our signer. When both have signed, everyone gets a PDF and the signed copy is saved in this client’s Documents.</p>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 12px' }}>
+      <div className="field"><label htmlFor="ss-cn">Client signer’s name</label><input id="ss-cn" value={v.cn} onChange={set('cn')} maxLength={120} /></div>
+      <div className="field"><label htmlFor="ss-ce">Client signer’s email</label><input id="ss-ce" type="email" value={v.ce} onChange={set('ce')} /></div>
+      <div className="field"><label htmlFor="ss-on">Our signer’s name</label><input id="ss-on" value={v.on} onChange={set('on')} maxLength={120} /></div>
+      <div className="field"><label htmlFor="ss-oe">Our signer’s email</label><input id="ss-oe" type="email" value={v.oe} onChange={set('oe')} /></div>
+    </div>
+    <div className="field"><label htmlFor="ss-msg">Note to the client (optional)</label><textarea id="ss-msg" rows={3} value={v.msg} onChange={set('msg')} maxLength={1000} style={{ width: '100%' }} /></div>
+    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn btn-primary" onClick={go} disabled={busy}>{busy ? 'Sending…' : 'Send for signature'}</button><button className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancel</button></div>
+  </Modal>)
 }
 
 function BuilderModal({ client, templates, onClose, onCreated }) {
@@ -167,7 +247,7 @@ function EditorModal({ contract: c, documents, onClose, reload, flash, onUploadS
     const { error } = await supabase.rpc('finance_contract_finalize', { p_id: c.id })
     setBusy(false)
     if (error) return setErr(error.message)
-    flash('Contract is final. Print it for signing, then upload the signed copy.'); await reload(); onClose()
+    flash('Contract is final. Send it for signature, or print it and upload the signed copy.'); await reload(); onClose()
   }
   async function del() {
     if (!window.confirm('Delete this draft?')) return
