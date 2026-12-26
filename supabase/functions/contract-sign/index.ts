@@ -18,17 +18,28 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
 const must = <T>(x: { data: T; error: any }) => { if (x.error) throw new Error(x.error.message); return x.data; };
 
 async function mail(to: string, subject: string, lines: string[], button?: [string, string], pdf?: { name: string; b64: string }) {
-  const user = Deno.env.get("SALES_GMAIL_USER") || Deno.env.get("GMAIL_USER"), pass = Deno.env.get("SALES_GMAIL_APP_PASS") || Deno.env.get("GMAIL_APP_PASS");
-  if (!user || !pass) throw new Error("the sending mailbox is not set up");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;color:#0A181D;font-size:15px;line-height:1.55"><div style="font-size:18px;font-weight:bold;color:#0089A6;padding-bottom:14px">Opsis CX</div>` +
     lines.map((l) => `<p style="margin:0 0 14px">${esc(l)}</p>`).join("") +
     (button ? `<p style="margin:20px 0"><a href="${button[1]}" style="background:#00677D;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:8px;display:inline-block">${esc(button[0])}</a></p>` : "") +
     `<p style="margin:22px 0 0;font-size:13px;color:#45606A">Questions? Reply to this email or call 656-234-8009.</p></div>`;
-  const smtp = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: user, password: pass } } });
-  try {
-    await smtp.send({ from: `Opsis CX <${FROM}>`, replyTo: FROM, to, subject: ascii(subject).slice(0, 180), content: lines.map(ascii).join("\n\n") + (button ? `\n\n${button[1]}` : ""), html,
-      ...(pdf ? { attachments: [{ filename: pdf.name, content: pdf.b64, encoding: "base64", contentType: "application/pdf" }] } : {}) } as any);
-  } finally { try { await smtp.close(); } catch { /* already closed */ } }
+  // hello@ first. If Google refuses its password, the portal mailbox sends it, and replies still go to hello@.
+  const key = async (k: string) => (await db.from("integration_secrets").select("value").eq("key", k).maybeSingle()).data?.value || "";
+  const pu = await key("portal_gmail_user"), boxes = [
+    [Deno.env.get("SALES_GMAIL_USER") || Deno.env.get("GMAIL_USER"), Deno.env.get("SALES_GMAIL_APP_PASS") || Deno.env.get("GMAIL_APP_PASS"), FROM],
+    [pu, await key("portal_gmail_app_pass"), ((await key("portal_from")) || pu).match(/[^\s<>]+@[^\s<>]+/)?.[0]],
+  ].filter((x) => x[0] && x[1] && x[2]);
+  for (let n = 0; n < boxes.length; n++) {
+    const smtp = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: boxes[n][0]!, password: boxes[n][1]! } } });
+    try {
+      await smtp.send({ from: `Opsis CX <${boxes[n][2]}>`, replyTo: FROM, to, subject: ascii(subject).slice(0, 180), content: lines.map(ascii).join("\n\n") + (button ? `\n\n${button[1]}` : ""), html,
+        ...(pdf ? { attachments: [{ filename: pdf.name, content: pdf.b64, encoding: "base64", contentType: "application/pdf" }] } : {}) } as any);
+      return;
+    } catch (e) {
+      console.error("mailbox", boxes[n][2], String(e));
+      if (n === boxes.length - 1 || !/\b53[45]\b|password/i.test(String(e))) throw new Error("The email didn't go out.");
+    } finally { try { await smtp.close(); } catch { /* already closed */ } }
+  }
+  throw new Error("The sending mailbox isn't set up.");
 }
 const load = async (id: string) => {
   const r: any = must(await db.from("finance_sign_requests").select("*").eq("id", id).maybeSingle());
@@ -45,9 +56,10 @@ async function deliver(id: string) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   must(await db.from("finance_sign_signers").update({ token_hash: await sha(token), status: s.status === "waiting" ? "sent" : s.status, sent_at: new Date().toISOString() }).eq("id", s.id).select("id").single());
   const first = s.name.split(/\s+/)[0], client = signers.find((x) => x.side === "client");
-  await mail(s.email, `Please sign: ${r.title}`, s.side === "client"
+  try { await mail(s.email, `Please sign: ${r.title}`, s.side === "client"
     ? [`Hi ${first},`, `"${r.title}" is ready for your signature.`, ...(r.message ? [r.message] : []), "You can read the whole agreement before you sign. There's no account to create. The link is only for you, so please don't forward it."]
     : [`Hi ${first},`, `${client.name} signed "${r.title}". It needs your signature to be complete.`], ["Review and sign", `${APP}/sign/${token}`]);
+  } catch (e) { await db.from("finance_sign_signers").update({ status: s.status }).eq("id", s.id); throw e; }
   must(await db.from("finance_sign_events").insert({ request_id: id, signer_id: s.id, action: "sent", detail: s.email }).select("id").single());
   return { sent_to: s.email };
 }
