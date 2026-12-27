@@ -160,12 +160,12 @@ export default function HelpSetup() {
           <h2 style={{ margin: 0, fontSize: 17 }}>Response targets</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
             <label style={fld}>First response within
-              <select style={{ ...sel, height: 40 }} value={sla.fr_min ?? 60} onChange={e => set(['sla', 'fr_min'], Number(e.target.value))}>
+              <select style={{ ...sel, height: 40 }} value={sla.fr_min ?? 240} onChange={e => set(['sla', 'fr_min'], Number(e.target.value))}>
                 {[[30, '30 business minutes'], [60, '1 business hour'], [120, '2 business hours'], [240, '4 business hours'], [480, '8 business hours']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select></label>
             <label style={fld}>Resolved within
               <select style={{ ...sel, height: 40 }} value={sla.res_hours ?? 24} onChange={e => set(['sla', 'res_hours'], Number(e.target.value))}>
-                {[8, 24, 48, 72, 120].map(v => <option key={v} value={v}>{v} hours</option>)}
+                {[8, 24, 48, 72, 120].map(v => <option key={v} value={v}>{v} business hours</option>)}
               </select></label>
             <label style={fld}>Business hours start
               <select style={{ ...sel, height: 40 }} value={sla.start_hour ?? 9} onChange={e => set(['sla', 'start_hour'], Number(e.target.value))}>

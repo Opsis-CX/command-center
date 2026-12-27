@@ -8,8 +8,8 @@ import { notifyTicketCreated, notifyTicketReply, notifyTicketStatus } from '../l
 // Agents open a ticket instead of asking in a public channel; all
 // communication lives in the ticket thread. ASC + admins work the queue,
 // can leave staff-only internal notes, and track SLAs:
-//   • First response: within 1 BUSINESS hour (window configurable below)
-//   • Resolution:     within 24 clock hours
+//   • First response and resolution are both measured in BUSINESS hours (12/26: resolution was clock hours).
+//     Targets are set in Admin settings › Configuration › Help Center; Becky's are 4 and 24 business hours.
 // ============================================================
 
 // 12/7: categories, response targets and business hours come from Admin settings › Configuration › Help Center
@@ -32,7 +32,7 @@ function applyHelpSettings(hs) {
   }
   const q = hs.sla || {}
   BUSINESS = { tz: q.tz || 'America/New_York', startHour: q.start_hour ?? 9, endHour: q.end_hour ?? 18, days: q.days || [1, 2, 3, 4, 5] }
-  FIRST_RESPONSE_TARGET_BUS_MIN = q.fr_min ?? 60
+  FIRST_RESPONSE_TARGET_BUS_MIN = q.fr_min ?? 240
   RESOLUTION_TARGET_HOURS = q.res_hours ?? 24
 }
 const frText = () => FIRST_RESPONSE_TARGET_BUS_MIN % 60 === 0 ? `${FIRST_RESPONSE_TARGET_BUS_MIN / 60} business hour${FIRST_RESPONSE_TARGET_BUS_MIN === 60 ? '' : 's'}` : `${FIRST_RESPONSE_TARGET_BUS_MIN} business minutes`
@@ -66,39 +66,35 @@ function downloadCSV(filename, rows) {
 // ---- SLA ----
 // Business hours for the first-response clock. Adjust here as policy changes.
 let BUSINESS = { tz: 'America/New_York', startHour: 9, endHour: 18, days: [1, 2, 3, 4, 5] } // Mon–Fri 9a–6p ET
-let FIRST_RESPONSE_TARGET_BUS_MIN = 60        // 1 business hour
-let RESOLUTION_TARGET_HOURS = 24              // 24 clock hours
+let FIRST_RESPONSE_TARGET_BUS_MIN = 240       // 4 business hours
+let RESOLUTION_TARGET_HOURS = 24              // 24 business hours
 
 function inTZ(d) { return new Date(new Date(d).toLocaleString('en-US', { timeZone: BUSINESS.tz })) }
 
-// Business minutes elapsed between two instants (approximate walk in 5-min steps —
-// plenty accurate for a 1-hour SLA and far easier to verify than closed-form math).
+// Business minutes elapsed between two instants: adds up each business day's overlap with the open hours.
 function businessMinutesBetween(a, b) {
   if (!a || !b) return null
-  let t = inTZ(a).getTime()
-  const end = inTZ(b).getTime()
-  if (end <= t) return 0
-  let mins = 0
-  const STEP = 5 * 60000
-  // Cap the walk at 60 days so a pathological range can't hang the UI.
-  for (let guard = 0; t < end && guard < 60 * 24 * 12 * 60; guard++) {
-    const d = new Date(t)
-    if (BUSINESS.days.includes(d.getDay()) && d.getHours() >= BUSINESS.startHour && d.getHours() < BUSINESS.endHour) {
-      mins += Math.min(5, Math.ceil((end - t) / 60000))
+  const start = inTZ(a), end = inTZ(b)
+  if (end <= start) return 0
+  let ms = 0
+  const day = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+  for (let guard = 0; day <= end && guard < 3660; guard++) {
+    if (BUSINESS.days.includes(day.getDay())) {
+      const y = day.getFullYear(), m = day.getMonth(), d = day.getDate()
+      const from = Math.max(start, new Date(y, m, d, BUSINESS.startHour)), to = Math.min(end, new Date(y, m, d, BUSINESS.endHour))
+      if (to > from) ms += to - from
     }
-    t += STEP
+    day.setDate(day.getDate() + 1)
   }
-  return mins
+  return ms / 60000
 }
+const businessHoursBetween = (a, b) => { const m = businessMinutesBetween(a, b); return m == null ? null : m / 60 }
 
-const hoursBetween = (a, b) => (!a || !b) ? null : (new Date(b) - new Date(a)) / 3600000
-
+// Every duration here is business time, so it stays in hours (a "day" would be ambiguous).
 function fmtDur(mins) {
   if (mins == null) return '—'
   if (mins < 60) return `${Math.round(mins)}m`
-  const h = mins / 60
-  if (h < 24) return `${h.toFixed(1)}h`
-  return `${(h / 24).toFixed(1)}d`
+  return `${(mins / 60).toFixed(1)}h`
 }
 const fmtWhen = (iso) => iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'
 function timeAgo(iso) {
@@ -119,9 +115,9 @@ function SlaBadges({ t }) {
   const frMins = businessMinutesBetween(t.created_at, t.first_response_at || new Date().toISOString())
   const frDone = !!t.first_response_at
   const frBreach = frMins != null && frMins > FIRST_RESPONSE_TARGET_BUS_MIN
-  // Resolution: clock hours from creation to resolved (or to now while open).
+  // Resolution: business hours from creation to resolved (or to now while open).
   const done = t.resolved_at || t.closed_at
-  const resHrs = hoursBetween(t.created_at, done || new Date().toISOString())
+  const resHrs = businessHoursBetween(t.created_at, done || new Date().toISOString())
   const resBreach = resHrs != null && resHrs > RESOLUTION_TARGET_HOURS
 
   const pill = (ok, text, title) => (
@@ -131,7 +127,7 @@ function SlaBadges({ t }) {
     <span style={{ display: 'inline-flex', gap: 5 }}>
       {pill(!frBreach, frDone ? `FR ${fmtDur(frMins)}` : `FR due ${fmtDur(Math.max(FIRST_RESPONSE_TARGET_BUS_MIN - (frMins || 0), 0))}`,
         `First response — target ${frText()}`)}
-      {(done || resBreach) && pill(!resBreach, done ? `Res ${fmtDur(resHrs * 60)}` : 'Res overdue', `Resolution — target ${RESOLUTION_TARGET_HOURS} hours`)}
+      {(done || resBreach) && pill(!resBreach, done ? `Res ${fmtDur(resHrs * 60)}` : 'Res overdue', `Resolution — target ${RESOLUTION_TARGET_HOURS} business hours`)}
     </span>
   )
 }
@@ -162,7 +158,7 @@ export default function HelpCenter() {
       <div style={{ marginBottom: 18 }}>
         <h1 className="page-title">Help Center</h1>
         <p className="page-sub">{isStaff
-          ? `Work the ticket queue. Targets: first response within ${frText()}, resolution within ${RESOLUTION_TARGET_HOURS} hours.`
+          ? `Work the ticket queue. Targets: first response within ${frText()}, resolution within ${RESOLUTION_TARGET_HOURS} business hours.`
           : intro || 'Questions about payments, your schedule, tech, or anything else? Open a ticket and we\u2019ll take it from there — no need to ask in a public channel.'}</p>
       </div>
 
@@ -569,7 +565,7 @@ function TicketReporting() {
     const resolvedOnes = tickets.filter(t => t.resolved_at || t.closed_at)
 
     const frMins = responded.map(t => businessMinutesBetween(t.created_at, t.first_response_at)).filter(x => x != null).sort((a, b) => a - b)
-    const resHrs = resolvedOnes.map(t => hoursBetween(t.created_at, t.resolved_at || t.closed_at)).filter(x => x != null).sort((a, b) => a - b)
+    const resHrs = resolvedOnes.map(t => businessHoursBetween(t.created_at, t.resolved_at || t.closed_at)).filter(x => x != null).sort((a, b) => a - b)
     const median = (arr) => arr.length ? arr[Math.floor(arr.length / 2)] : null
 
     const frWithin = frMins.filter(m => m <= FIRST_RESPONSE_TARGET_BUS_MIN).length
@@ -617,10 +613,10 @@ function TicketReporting() {
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
         <Stat label="Active tickets" value={stats.active} sub={`${stats.unassigned} unassigned`} color={stats.active ? 'var(--accent)' : 'var(--passed)'} />
         <Stat label="First response SLA" value={stats.frPct == null ? '—' : `${stats.frPct}%`}
-          sub={`within 1 business hr · median ${fmtDur(stats.frMedian)}`}
+          sub={`within ${frText()} · median ${fmtDur(stats.frMedian)}`}
           color={stats.frPct == null ? undefined : stats.frPct >= 90 ? 'var(--passed)' : stats.frPct >= 70 ? 'var(--needed)' : 'var(--failed)'} />
         <Stat label="Resolution SLA" value={stats.resPct == null ? '—' : `${stats.resPct}%`}
-          sub={`within 24 hrs · median ${stats.resMedian == null ? '—' : fmtDur(stats.resMedian * 60)}`}
+          sub={`within ${RESOLUTION_TARGET_HOURS} business hours · median ${stats.resMedian == null ? '—' : fmtDur(stats.resMedian * 60)}`}
           color={stats.resPct == null ? undefined : stats.resPct >= 90 ? 'var(--passed)' : stats.resPct >= 70 ? 'var(--needed)' : 'var(--failed)'} />
         <Stat label="Last 8 weeks" value={stats.recentCount} sub={`${stats.total} all time`} />
       </div>
