@@ -145,12 +145,13 @@ function Modal({ title, children, onClose }) {
     </div>
   )
 }
-function NameModal({ title, initial = '', cta = 'Save', onSave, onClose }) {
+function NameModal({ title, label = '', initial = '', cta = 'Save', onSave, onClose }) {
   const [v, setV] = useState(initial)
   return (
     <Modal title={title} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) onSave(v.trim()) }}>
-        <input className="td-input" autoFocus value={v} onChange={(e) => setV(e.target.value)} aria-label="Name" maxLength={255} />
+        {label && <div style={{ fontSize: 13.5, marginBottom: 8 }}>{label}</div>}
+        <input className="td-input" autoFocus value={v} onChange={(e) => setV(e.target.value)} aria-label={label || 'Name'} maxLength={255} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button type="button" className="td-btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="td-btn pri" disabled={!v.trim()}>{cta}</button>
@@ -279,11 +280,13 @@ function FilePreview({ item, url, onClose }) {
 }
 
 // Details + sharing + versions + activity for the selected item.
-function Details({ item, access, canManage, me, people, peopleById, shares, starred, onStar, onOpen, onDownload, onCopyLink, onRename, onMove, onTrash, onRestore, onDeleteForever, onNewVersion, onChanged, onClose, toast, inTrash }) {
+function Details({ item, access, canManage, me, people, peopleById, shares, starred, onStar, onOpen, onDownload, onCopyLink, onRename, onMove, onTrash, onAskDelete, onRestoreText, onRestore, onDeleteForever, onNewVersion, onChanged, onClose, toast, inTrash }) {
   const [thumb, setThumb] = useState(null)
   const [activity, setActivity] = useState([])
   const [versions, setVersions] = useState([])
   const [addId, setAddId] = useState('')
+  const [keeper, setKeeper] = useState(null)      // who approves deletes here (null = nobody has to)
+  const [history, setHistory] = useState([])      // earlier text of a doc
   const [addRole, setAddRole] = useState('view')
   const verRef = useRef(null)
 
@@ -294,6 +297,9 @@ function Details({ item, access, canManage, me, people, peopleById, shares, star
     supabase.from('drive_activity').select('*').eq('item_id', item.id).order('created_at', { ascending: false }).limit(25).then(({ data }) => alive && setActivity(data || []))
     if (item.kind === 'file') supabase.from('drive_versions').select('*').eq('item_id', item.id).order('created_at', { ascending: false }).then(({ data }) => alive && setVersions(data || []))
     else setVersions([])
+    supabase.rpc('drive_keeper', { p_item: item.id }).then(({ data }) => alive && setKeeper(data || null))
+    if (item.kind === 'doc') supabase.from('drive_doc_history').select('id,replaced_by,created_at').eq('item_id', item.id).order('created_at', { ascending: false }).limit(20).then(({ data }) => alive && setHistory(data || []))
+    else setHistory([])
     return () => { alive = false }
   }, [item.id, item.updated_at, item.storage_path, item.kind, shares.length])
 
@@ -345,7 +351,7 @@ function Details({ item, access, canManage, me, people, peopleById, shares, star
       {inTrash ? (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {canEdit && <button className="td-btn pri" onClick={onRestore}>Restore</button>}
-          {canManage && <button className="td-btn danger" onClick={onDeleteForever}>Delete forever</button>}
+          {canManage && (!keeper || keeper === me) && <button className="td-btn danger" onClick={onDeleteForever}>Delete forever</button>}
         </div>
       ) : (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -354,7 +360,9 @@ function Details({ item, access, canManage, me, people, peopleById, shares, star
           <button className="td-btn" onClick={onCopyLink}>Copy link</button>
           {canEdit && <button className="td-btn" onClick={onRename}>Rename</button>}
           {canEdit && <button className="td-btn" onClick={onMove}>Move</button>}
-          {canEdit && <button className="td-btn danger" onClick={onTrash}>Trash</button>}
+          {canEdit && (keeper && keeper !== me
+            ? <button className="td-btn" title={'Deleting here needs ' + first(peopleById[keeper]?.full_name) + '’s approval'} onClick={onAskDelete}>Ask to delete</button>
+            : <button className="td-btn danger" onClick={onTrash}>Trash</button>)}
         </div>
       )}
 
@@ -424,6 +432,31 @@ function Details({ item, access, canManage, me, people, peopleById, shares, star
               <button key={v.id} onClick={() => dlVersion(v)} style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'var(--accent)', cursor: 'pointer', fontSize: 13 }}>
                 Earlier · {fmtWhen(v.created_at)} · {fmtSize(v.size_bytes)}
               </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {item.kind === 'folder' && !inTrash && item.owner_id === me && (
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
+          <input type="checkbox" checked={!!item.no_delete} onChange={async (e) => {
+            const { data, error } = await supabase.from('drive_items').update({ no_delete: e.target.checked }).eq('id', item.id).select().single()
+            if (error) return toast(error.message)
+            onChanged(data); setKeeper(data.no_delete ? me : null)
+          }} />
+          <span>Only I can delete things in this folder. Everyone else has to ask.</span>
+        </label>
+      )}
+
+      {item.kind === 'doc' && !inTrash && canEdit && history.length > 0 && (
+        <div>
+          <div style={{ fontWeight: 600, marginBottom: 8 }}><Tip label="Earlier versions" text="A copy is kept from before each round of edits. Restoring one keeps the current text here too." /></div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, color: 'var(--ink-soft)' }}>
+            {history.map(h => (
+              <span key={h.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                <span>Before {first(peopleById[h.replaced_by]?.full_name)}’s edit · {fmtWhen(h.created_at)}</span>
+                <button className="td-btn" style={{ padding: '3px 8px', fontSize: 12 }} onClick={() => onRestoreText(h)}>View</button>
+              </span>
             ))}
           </div>
         </div>
@@ -516,7 +549,7 @@ export default function TeamDrive() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    let qb = supabase.from('drive_items').select('id,parent_id,kind,name,owner_id,visibility,everyone_role,storage_path,mime,size_bytes,created_at,updated_at,updated_by,trashed_at')
+    let qb = supabase.from('drive_items').select('id,parent_id,kind,name,owner_id,visibility,everyone_role,no_delete,storage_path,mime,size_bytes,created_at,updated_at,updated_by,trashed_at')
     if (view === 'drive') qb = folderId ? qb.eq('parent_id', folderId).is('trashed_at', null) : qb.is('parent_id', null).is('trashed_at', null)
     else if (view === 'trash') qb = qb.not('trashed_at', 'is', null).order('trashed_at', { ascending: false })
     else if (view === 'recent') qb = qb.is('trashed_at', null).neq('kind', 'folder').order('updated_at', { ascending: false }).limit(50)
@@ -591,7 +624,7 @@ export default function TeamDrive() {
     const id = row.id
     const [{ data: sh }, { data: fresh }] = await Promise.all([
       supabase.from('drive_shares').select('item_id,profile_id,role').eq('item_id', id),
-      supabase.from('drive_items').select('id,parent_id,kind,name,owner_id,visibility,everyone_role,storage_path,mime,size_bytes,created_at,updated_at,updated_by,trashed_at').eq('id', id).maybeSingle(),
+      supabase.from('drive_items').select('id,parent_id,kind,name,owner_id,visibility,everyone_role,no_delete,storage_path,mime,size_bytes,created_at,updated_at,updated_by,trashed_at').eq('id', id).maybeSingle(),
     ])
     setShares(s => ({ ...s, [id]: sh || [] }))
     if (fresh) patchLocal(fresh)
@@ -718,8 +751,26 @@ export default function TeamDrive() {
     if (error) return toast(error.message)
     setSelId(null); toast('Restored.'); load()
   }
+  const askDelete = async (item, reason) => {
+    const { error } = await supabase.rpc('drive_request_delete', { p_item: item.id, p_reason: reason })
+    if (error) return toast(error.message)
+    setModal(null); toast('Request sent.')
+  }
+  const viewText = async (item, h) => {
+    const { data, error } = await supabase.from('drive_doc_history').select('*').eq('id', h.id).single()
+    if (error) return toast(error.message)
+    setModal({ type: 'history', item, h: data })
+  }
+  const restoreText = async (item, h) => {
+    const { data, error } = await supabase.from('drive_items').update({ doc_html: h.doc_html }).eq('id', item.id).select().single()
+    if (error) return toast(error.message)
+    setModal(null); patchLocal(data); toast('Earlier version restored.')
+  }
   const deleteForever = async (item) => {
     setModal(null)
+    // files are removed from storage first, so check the approval rule before touching anything
+    const { data: keeper } = await supabase.rpc('drive_keeper', { p_item: item.id })
+    if (keeper && keeper !== uid) return toast('This can’t be deleted without approval.')
     // collect every file underneath so storage is cleaned up too
     const paths = []
     const walk = async (id) => {
@@ -816,7 +867,7 @@ export default function TeamDrive() {
           <div style={{ display: 'flex', gap: 8 }}>
             {view === 'drive' && curFolder && items && (
               <button className="td-btn" onClick={async () => {
-                const { data } = await supabase.from('drive_items').select('id,parent_id,kind,name,owner_id,visibility,everyone_role,storage_path,mime,size_bytes,created_at,updated_at,updated_by,trashed_at').eq('id', curFolder.id).single()
+                const { data } = await supabase.from('drive_items').select('id,parent_id,kind,name,owner_id,visibility,everyone_role,no_delete,storage_path,mime,size_bytes,created_at,updated_at,updated_by,trashed_at').eq('id', curFolder.id).single()
                 if (data) { setItems(list => list.some(i => i.id === data.id) ? list : [...list, data]); setSelId(data.id); refreshItem(data); const [a, m] = await Promise.all([supabase.rpc('drive_access', { p_item: data.id }), supabase.rpc('drive_can_manage', { p_item: data.id })]); setAccess(x => ({ ...x, [data.id]: a.data })); setManage(x => ({ ...x, [data.id]: !!m.data })) }
               }}>Folder details &amp; sharing</button>
             )}
@@ -897,7 +948,7 @@ export default function TeamDrive() {
           people={people} peopleById={peopleById} shares={shares[sel.id] || []} starred={stars.has(sel.id)} inTrash={!!sel.trashed_at}
           onStar={() => toggleStar(sel)} onOpen={() => open(sel)} onDownload={() => download(sel)} onCopyLink={() => copyLink(sel)}
           onRename={() => setModal({ type: 'rename', item: sel })} onMove={() => setModal({ type: 'move', item: sel })}
-          onTrash={() => trash(sel)} onRestore={() => restore(sel)} onDeleteForever={() => setModal({ type: 'delete', item: sel })}
+          onTrash={() => trash(sel)} onAskDelete={() => setModal({ type: 'ask', item: sel })} onRestoreText={(h) => viewText(sel, h)} onRestore={() => restore(sel)} onDeleteForever={() => setModal({ type: 'delete', item: sel })}
           onNewVersion={(f) => newVersion(sel, f)} onChanged={refreshItem} toast={toast} me={uid} onClose={() => setSelId(null)}
         />
       )}
@@ -905,6 +956,16 @@ export default function TeamDrive() {
       {modal?.type === 'folder' && <NameModal title="New folder" cta="Create" onSave={newFolder} onClose={() => setModal(null)} />}
       {modal?.type === 'rename' && <NameModal title="Rename" initial={modal.item.name} onSave={(n) => rename(modal.item, n)} onClose={() => setModal(null)} />}
       {modal?.type === 'move' && <MoveModal item={modal.item} onMove={(p) => move(modal.item, p)} onClose={() => setModal(null)} />}
+      {modal?.type === 'ask' && <NameModal title={`Ask to delete “${modal.item.name}”`} label="Why should it be deleted?" cta="Send request" onSave={(t) => askDelete(modal.item, t)} onClose={() => setModal(null)} />}
+      {modal?.type === 'history' && (
+        <Modal title={'Earlier version · ' + fmtWhen(modal.h.created_at)} onClose={() => setModal(null)}>
+          <div className="re-content" style={{ maxHeight: '55vh', overflow: 'auto', border: '1px solid var(--line)', borderRadius: 8 }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(modal.h.doc_html || '') }} />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+            <button className="td-btn" onClick={() => setModal(null)}>Close</button>
+            <button className="td-btn pri" onClick={() => restoreText(modal.item, modal.h)}>Restore this version</button>
+          </div>
+        </Modal>
+      )}
       {modal?.type === 'delete' && (
         <Modal title="Delete forever?" onClose={() => setModal(null)}>
           <p style={{ margin: 0, fontSize: 14 }}>“{modal.item.name}”{modal.item.kind === 'folder' ? ' and everything inside it' : ''} will be gone for good, including earlier versions. This can’t be undone.</p>
