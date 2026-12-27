@@ -237,7 +237,10 @@ function DocEditor({ item, access, canManage, me, people, peopleById, onClose, o
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <div style={{ flex: 1, overflow: 'auto', padding: '18px 20px' }}>
-          <div ref={docRef} style={{ maxWidth: 1240, margin: '0 auto', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: canEdit ? '10px 12px' : '28px 36px', minHeight: 600 }}>
+          <div ref={docRef}
+            // The editor doesn't follow links by itself, so open them in a new tab here.
+            onClick={canEdit ? (e) => { const a = e.target.closest?.('a[href]'); if (a && /^(https?|mailto):/i.test(a.href)) { e.preventDefault(); window.open(a.href, '_blank', 'noopener') } } : undefined}
+            style={{ maxWidth: 1240, margin: '0 auto', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: canEdit ? '10px 12px' : '28px 36px', minHeight: 600 }}>
             {canEdit
               ? <RichEditor variant="drive" value={item.doc_html || ''} profiles={people} onChange={(html) => queue({ doc_html: sanitizeHtml(html) })} placeholder="Start writing…" minHeight={620} maxHeight={100000} autofocus />
               : <div className="re-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.doc_html || '<p style="color:#7f9299">This doc is empty.</p>') }} />}

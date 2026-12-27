@@ -1168,6 +1168,22 @@ function ArticleReader({ id, onBack, onEdit, onOpenFolder }) {
     }
   })() }, [id, user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ?at=<heading> deep links (Team Drive playbooks → one SOP inside a longer article):
+  // scroll to that heading once the article is on the page.
+  const bodyEl = useRef(null)
+  const [atParams] = useSearchParams()
+  const at = atParams.get('at')
+  useEffect(() => {
+    if (!at || !article?.body) return
+    const slug = (t) => String(t || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    const jump = () => {
+      const h = [...(bodyEl.current?.querySelectorAll('h1,h2,h3') || [])].find(x => slug(x.textContent) === slug(at))
+      if (h) { h.style.scrollMarginTop = '90px'; h.scrollIntoView({ block: 'start' }) }
+    }
+    const timers = [60, 500].map(ms => setTimeout(jump, ms))   // again after images settle
+    return () => timers.forEach(clearTimeout)
+  }, [at, article?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function sendFeedback(helpful) {
     setMyFeedback(helpful)
     await supabase.from('kb_feedback').upsert({ article_id: id, profile_id: user.id, helpful }, { onConflict: 'article_id,profile_id' })
@@ -1201,7 +1217,7 @@ function ArticleReader({ id, onBack, onEdit, onOpenFolder }) {
           {article.status === 'draft' && <span style={{ fontWeight: 700, color: 'var(--accent)' }}>DRAFT</span>}
           {tags.map(t => <span key={t} style={{ background: 'var(--line-soft)', borderRadius: 4, padding: '1px 7px' }}>{t}</span>)}
         </div>
-        <div style={{ marginTop: 20, fontSize: 15, lineHeight: 1.7 }}>
+        <div ref={bodyEl} style={{ marginTop: 20, fontSize: 15, lineHeight: 1.7 }}>
           {isEmptyHtml(article.body || '') ? <p style={{ color: 'var(--ink-soft)' }}>This article has no content yet.</p> : <RichContent html={article.body} />}
         </div>
         {files.length > 0 && (
