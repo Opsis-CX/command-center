@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { AiMockCall } from '../components/AiMockCall'
 
 // ============================================================
 // MOCK CALL SCHEDULER
@@ -124,6 +125,9 @@ export default function MockCallScheduler({ appId: appIdProp, embedded = false }
       </Shell>
     )
   }
+
+  // AI mock call line is live: no booking, they dial in from Five9.
+  if (ctx.ai && !confirmed) return <Shell><AiMockCall ai={ctx.ai} name={ctx.applicant_name} /></Shell>
 
   if (confirmed) {
     return (

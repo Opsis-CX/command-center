@@ -5,6 +5,7 @@ import { usePageCfg, pbox } from '../lib/pageCfg'
 import { useAuth } from '../lib/auth'
 import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 import HiringStats from './HiringStats'
+import { AiMockResults } from '../components/AiMockCall'
 import HiringEmails, { ApplicantEmails } from './HiringEmails'
 // ============================================================
 //  ADMIN HIRING DASHBOARD  (Stage 3)
@@ -995,6 +996,8 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
           {(app.profile_id || ['rippling_awaiting_signature', 'cert_assigned', 'certifying', 'cert_complete', 'mock_requested', 'hired'].includes(app.status)) && app.email && (
             <LoginHelp app={app} />
           )}
+
+          <AiMockResults applicationId={app.id} />
 
           {/* action bar */}
           {onApprove && app.status === 'pending_review' && (

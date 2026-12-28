@@ -514,7 +514,9 @@ function TraineePortal({ session }) {
       </header>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '20px 16px 40px' }}>
         <div style={{ background: 'light-dark(#eff6ff, #1b2327)', border: '1px solid light-dark(#bfdbfe, #2b4464)', color: 'light-dark(#1e3a8a, #7591e1)', borderRadius: 12, padding: '12px 16px', marginBottom: 16, fontSize: 14 }}>
-          {mock?.ok && !mock?.booked
+          {mock?.ok && !mock?.booked && mock?.ai
+            ? <>🎧 You're almost done! Your last step is a short <strong>mock call</strong> from Five9. Your number, code and steps are on the <strong>My mock call</strong> tab below.</>
+            : mock?.ok && !mock?.booked
             ? <>🎧 You're almost done! Your last step is a <strong>mock call</strong> with {mock.provider_name || 'our team'} — pick a time on the <strong>Schedule my mock call</strong> tab below.</>
             : mock?.ok && mock?.booked
               ? <>🎧 Your <strong>mock call</strong> is booked — see the details on the <strong>My mock call</strong> tab below.</>
@@ -524,7 +526,7 @@ function TraineePortal({ session }) {
         <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
           {tabBtn('certs', 'My Certifications')}
           {tabBtn('courses', 'My Courses')}
-          {mock?.ok && tabBtn('mock', mock?.booked ? '🎧 My mock call' : '🎧 Schedule my mock call')}
+          {mock?.ok && tabBtn('mock', (mock?.booked || mock?.ai) ? '🎧 My mock call' : '🎧 Schedule my mock call')}
           {certPassed && tabBtn('schedule', '◷ Schedule')}
           {certPassed && tabBtn('trades', '🔁 Trade Board')}
         </div>
