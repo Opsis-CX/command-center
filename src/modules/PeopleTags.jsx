@@ -618,7 +618,7 @@ export default function PeopleTags() {
                   <div style={{ background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 8, padding: 14, margin: '4px 0 12px' }}>
                     <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Send Five9 login to {p.full_name}</div>
                     <p style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '0 0 12px', lineHeight: 1.5 }}>
-                      Enter the temporary Five9 username and password. We'll email them to {p.email}, ask them to reset the password on first login, and include the mock-call scheduling link. The temporary password is cleared from the database right after sending.
+                      Enter the temporary Five9 username and password. We'll email them to {p.email}, ask them to reset the password on first login, and include the link to their mock call steps. The temporary password is cleared from the database right after sending.
                     </p>
                     <div style={{ display: 'grid', gap: 10, maxWidth: 360 }}>
                       <input value={five9User} onChange={e => setFive9User(e.target.value)} placeholder="Five9 username"

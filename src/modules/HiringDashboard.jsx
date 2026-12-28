@@ -34,7 +34,7 @@ const COLUMNS = [
   { key: 'cert_assigned', title: 'Certification Assigned', hint: 'Assigned, awaiting completion' },
   { key: 'certifying', title: 'Certifying', hint: 'Doing certification' },
   { key: 'cert_complete', title: 'Five9 setup', hint: 'Create Five9 account' },
-  { key: 'mock_requested', title: 'Mock call', hint: 'Scheduling / grading' },
+  { key: 'mock_requested', title: 'Mock call', hint: 'AI call from Five9' },
   { key: 'hired', title: 'Hired', hint: 'Active' },
 ]
 // Hiring setup (Admin settings › Configuration › Hiring) + boxes hiring.screened / hiring.resume — Brittney 12/7.
@@ -935,7 +935,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
     cert_assigned: { to: 'certifying', label: '✋ Mark: certification in progress', email: null, hint: 'Move once they have started their certification. This also creates their Command Center login if needed.' },
     certifying: { to: 'cert_complete', label: '✋ Mark: certification complete', email: null, hint: 'Manual — mark when they finish certification in Projects.' },
     cert_complete: { to: 'five9_pending', label: '✋ Mark: creating Five9 account', email: null, hint: 'The support channel was alerted to create their Five9 account. Mark this once someone is on it.' },
-    five9_pending: { to: 'mock_requested', label: '✋ Mark: request mock call', email: null, hint: 'Manual — once Five9 is set up, ask them to schedule their mock call.' },
+    five9_pending: { to: 'mock_requested', label: '✋ Mark: request mock call', email: null, hint: 'Manual — once Five9 is set up with the Opsis CX Mock Call skill, they make their mock call from Five9. It is scored and moved automatically.' },
     mock_requested: { to: 'mock_passed', label: 'Pass mock call', email: 'mock_passed', deny: { to: 'mock_failed', label: 'Fail mock call', email: 'mock_failed' } },
     mock_scheduled: { to: 'mock_passed', label: 'Pass mock call', email: 'mock_passed', deny: { to: 'mock_failed', label: 'Fail mock call', email: 'mock_failed' } },
   }

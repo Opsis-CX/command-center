@@ -23,7 +23,7 @@ export const EMAIL_KIND = {
   assessment_passed: 'Assessment passed',
   assessment_denied: 'Assessment declined',
   welcome: 'Welcome — login & certification',
-  five9_credentials: 'Five9 login + book mock call',
+  five9_credentials: 'Five9 login + mock call steps',
   mock_passed: "Mock passed — you're in",
   mock_failed: 'Mock call declined',
   reminder: 'Reminder',
@@ -32,7 +32,7 @@ export const EMAIL_KIND = {
   reminder_rippling_awaiting_signature: 'Reminder: sign Rippling',
   reminder_cert_assigned: 'Reminder: start certification',
   reminder_certifying: 'Reminder: finish certification',
-  reminder_mock_requested: 'Reminder: schedule mock call',
+  reminder_mock_requested: 'Reminder: make mock call',
   reminder_mock_scheduled: 'Reminder: complete mock call',
   auto_decline: 'Declined (inactive 14 days)',
 }
