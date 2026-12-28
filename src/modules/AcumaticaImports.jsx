@@ -28,7 +28,8 @@ const ALIAS = {
   amount: ['amount', 'total', 'estimatedamount', 'curyamount', 'value', 'productsamount'],
   subject: ['subject', 'description', 'summary'],
   owner: ['owner', 'ownerid', 'salesperson', 'ownername'],
-  name: ['contact', 'contactname', 'contactdisplayname', 'displayname', 'name', 'customername', 'businessaccountname', 'account', 'accountname', 'businessaccount'],
+  // 12/28: customer/account name columns first. "Contact" and "Display Name" in Acumatica's export can be the owner (CSR).
+  name: ['accountname', 'customername', 'businessaccountname', 'contactname', 'contactdisplayname', 'contact', 'displayname', 'name', 'account', 'businessaccount'],
   phone: ['phone', 'phone1', 'contactphone', 'contactphone1', 'businessphone', 'phonenumber', 'mobile', 'phone2'],
   email: ['email', 'contactemail', 'emailaddress'],
   address: ['address', 'addressline1', 'address1', 'street', 'streetaddress'],
@@ -64,7 +65,8 @@ function toRec(row, m) {
   const g = (k, n) => clean(m[k] ? row[m[k]] : '', n)
   const id = g('id', 40), ph = phone10(m.phone ? row[m.phone] : ''), d = days(m.created ? row[m.created] : '')
   if (!id || !ph || d === '') return null
-  const nm = g('name', 120) || [g('first', 60), g('last', 60)].filter(Boolean).join(' ')
+  let nm = g('name', 120) || [g('first', 60), g('last', 60)].filter(Boolean).join(' ')
+  if (nm && nm.toLowerCase() === g('owner', 80).toLowerCase()) nm = '' // that's the CSR, not the customer
   const amt = g('amount').replace(/[$,\s]/g, '')
   return [id, ph, d, g('branch', 60), g('cls', 120), g('stage', 60), g('status', 40), /^-?\d+(\.\d+)?$/.test(amt) ? amt : '', g('subject', 300), g('owner', 80), nm, g('email', 160), g('address', 200), g('city', 80), (g('zip', 10).match(/\d{5}/) || [''])[0]].join('|')
 }
@@ -112,16 +114,16 @@ async function readFile(file) {
 
 function prep(rows, headers) {
   const map = mapHeaders(headers)
-  const recs = [], seen = new Set(); let skipped = 0, dupes = 0, mn = null, mx = null
+  const recs = [], seen = new Set(); let named = 0, skipped = 0, dupes = 0, mn = null, mx = null
   for (const r of rows) {
     const rec = toRec(r, map)
     if (!rec) { skipped++; continue }
     const id = rec.split('|')[0]
     if (seen.has(id)) { dupes++; continue }
-    seen.add(id); recs.push(rec)
+    seen.add(id); recs.push(rec); if (rec.split('|')[10]) named++
     const d = +rec.split('|')[2]; if (mn == null || d < mn) mn = d; if (mx == null || d > mx) mx = d
   }
-  return { map, recs, skipped, dupes, min: mn, max: mx, missing: NEED.filter(k => !map[k]), soft: WANT.filter(k => !map[k]) }
+  return { map, recs, named, skipped, dupes, min: mn, max: mx, missing: NEED.filter(k => !map[k]), soft: WANT.filter(k => !map[k]) }
 }
 
 function Th({ children, right, tip }) {
@@ -197,7 +199,7 @@ export default function AcumaticaImports({ embedded = false, onLoaded } = {}) {
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ margin: '0 0 4px', fontSize: 16 }}>{embedded ? 'Add Acumatica exports' : 'Add exports'}</h2>
         <p className="page-sub" style={{ marginTop: 0, marginBottom: 12 }}>
-          In Acumatica, export Opportunities created in the <b>last 14 days</b>, all branches, with at least: Opportunity ID, Created On, Branch, Phone, Class, Stage, Status and Amount.
+          In Acumatica, export Opportunities created in the <b>last 14 days</b>, all branches, with at least: Opportunity ID, Created On, Branch, Account Name, Phone, Email, Address, Class, Stage, Status and Amount.
           Overlapping dates are fine: each opportunity is kept once and its status, stage and amount are updated, so re-loading picks up anything that moved from Open to Won.
         </p>
         <label
@@ -231,6 +233,11 @@ export default function AcumaticaImports({ embedded = false, onLoaded } = {}) {
                       </td>
                       <td style={td()}>{!busy && f.status !== 'loading' && f.status !== 'done' && <button className="btn btn-ghost" style={{ padding: '4px 10px' }} onClick={() => setFiles(fs => fs.filter(x => x.id !== f.id))}>Remove</button>}</td>
                     </tr>
+                    {f.p && f.status === 'ready' && f.p.recs.length > 0 && f.p.named < f.p.recs.length / 2 && (
+                      <tr><td colSpan={7} style={{ ...td(), whiteSpace: 'normal', color: '#92400E', background: '#FFFBEB', fontSize: 12.5 }}>
+                        Most rows in this file have no customer name. Add the <b>Account Name</b> column to the Acumatica export so bookings can be found by name.
+                      </td></tr>
+                    )}
                     {f.p && f.status === 'ready' && f.p.soft.length > 0 && (
                       <tr><td colSpan={7} style={{ ...td(), whiteSpace: 'normal', color: '#92400E', background: '#FFFBEB', fontSize: 12.5 }}>
                         This file has no {f.p.soft.map(k => LABEL[k]).join(', ')} column. It will still load, but bookings and revenue need Status, Stage and Amount to count.

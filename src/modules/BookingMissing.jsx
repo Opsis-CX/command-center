@@ -5,11 +5,12 @@ import { openRecording } from '../lib/recordingLink'
 // ============================================================
 // BOOKED, NOT IN ACUMATICA (Becky 12/8/2026)
 // Daily follow-up list for Sarah: Broccoli calls marked BOOKED and online bookings with
-// no Acumatica opportunity for the same phone (and brand), created any time on or after
-// the booking date. When it was entered doesn't matter, only that it's in the system.
+// no Acumatica opportunity for the same phone, address, email or other phone given on the call
+// (same brand), created any time on or after the booking date. 12/28 (Becky): was phone only.
+// Weaker matches (name, other area code, earlier opportunity) stay listed as "Possible match". When it was entered doesn't matter, only that it's in the system.
 // Only brands whose Acumatica data covers the booking date are checked (not PDQ / Dan's).
 // DB: rpc booking_missing(p_from, p_to, p_source), booking_followup_set(call_id, status, note),
-//     table booking_followups. Rows drop off once a matching opportunity is loaded.
+//     booking_lookup(q) = search by name, phone, email, address or opportunity ID, table booking_followups. Rows drop off once a matching opportunity is loaded.
 // ============================================================
 
 const STATUS = {
@@ -41,12 +42,58 @@ const FORM_INBOX = {
 }
 const inbox = (r) => isForm(r) ? (FORM_INBOX[r.brand] || 'Not confirmed') : ''
 
+const fday = (s) => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) : ''
+const oppText = (m) => [`${m.opp}`, m.name, fphone(m.phone), m.address, `created ${fday(m.created_on)}`, [...new Set([m.status, m.stage].filter(Boolean))].join(' / ')].filter(Boolean).join(' · ')
+
 const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, color: 'var(--ink-soft)', fontWeight: 600, whiteSpace: 'nowrap', borderBottom: '1px solid var(--line)' }
 const td = { padding: '8px 10px', borderBottom: '1px solid var(--line)', fontSize: 13.5, verticalAlign: 'top' }
 
 function csvCell(v) {
   const s = v == null ? '' : String(v)
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+
+// 12/28 (Becky): look a customer up in Acumatica by name, phone, email, address or opportunity ID
+function AcumaticaSearch({ refreshKey }) {
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setRes(null) }, [refreshKey])
+  const run = async (e) => {
+    e.preventDefault()
+    if (!q.trim() || busy) return
+    setBusy(true)
+    const { data, error } = await supabase.rpc('booking_lookup', { p_q: q.trim() })
+    setBusy(false)
+    setRes(error ? { error: 'Couldn\'t search. ' + error.message } : data)
+  }
+  const rows = res?.rows || []
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, marginBottom: 12 }}>
+      <form onSubmit={run} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <label htmlFor="acu-search" style={{ fontSize: 13, fontWeight: 600 }}>Search Acumatica</label>
+        <input id="acu-search" type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Name, phone, email, address or opportunity ID" style={{ flex: '1 1 260px', minWidth: 0 }} />
+        <button type="submit" className="btn btn-primary" style={{ padding: '5px 14px' }} disabled={busy || !q.trim()}>{busy ? 'Searching…' : 'Search'}</button>
+        {res && <button type="button" className="btn btn-ghost" style={{ padding: '5px 10px' }} onClick={() => { setRes(null); setQ('') }}>Clear</button>}
+      </form>
+      {res?.error && <div style={{ color: '#b42318', fontSize: 13, marginTop: 8 }}>{res.error}</div>}
+      {res && !res.error && !rows.length && <div style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 8 }}>Nothing found for this {res.kind} as of the last Acumatica load ({fdt(res.acu_loaded_at)}). Try the street address or email too.</div>}
+      {rows.length > 0 && (
+        <div style={{ overflowX: 'auto', marginTop: 8 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr>{['Opportunity', 'Created', 'Brand', 'Customer', 'Phone', 'Email', 'Address', 'Status', 'Owner'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map(r => (
+              <tr key={r.opp}>
+                <td style={{ ...td, fontWeight: 600 }}>{r.opp}</td><td style={td}>{fday(r.created_on)}</td><td style={td}>{r.brand}</td>
+                <td style={td}>{r.name || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{fphone(r.phone)}</td>
+                <td style={{ ...td, overflowWrap: 'anywhere' }}>{r.email || '—'}</td><td style={td}>{r.address || '—'}</td>
+                <td style={td}>{[...new Set([r.status, r.stage].filter(Boolean))].join(' / ') || '—'}</td><td style={td}>{r.owner || '—'}</td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function BookingMissing({ refreshKey }) {
@@ -67,7 +114,8 @@ export default function BookingMissing({ refreshKey }) {
   }
   useEffect(() => { load() }, [range.from, range.to, src, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = useMemo(() => (data?.rows || []).filter(r => show === 'all' || !r.status), [data, show])
+  const rows = useMemo(() => show === 'found' ? (data?.found || []) : (data?.rows || []).filter(r => show === 'all' || !r.status), [data, show])
+  const foundCount = (data?.found || []).length
   const openCount = (data?.rows || []).filter(r => !r.status).length
   const total = (data?.rows || []).length
 
@@ -81,15 +129,16 @@ export default function BookingMissing({ refreshKey }) {
   }
 
   const download = () => {
-    const head = ['Brand', 'Location', 'Source', 'Booking email went to', 'Booked at', 'Customer', 'Phone', 'Job', 'Follow-up', 'Note', 'Summary']
+    const head = ['Brand', 'Location', 'Source', 'Booking email went to', 'Booked at', 'Customer', 'Phone', 'Address', 'Match in Acumatica', 'Canceled', 'Job', 'Follow-up', 'Note', 'Summary']
     const lines = [head.join(',')].concat(rows.map(r => [
-      r.brand, r.location, srcLabel(r), inbox(r), fdt(r.started_at), r.customer_name, fphone(r.phone10),
+      r.brand, r.location, srcLabel(r), inbox(r), fdt(r.started_at), r.customer_name, fphone(r.phone10), r.address || '',
+      (r.matches || []).map(m => `${oppText(m)} (${m.how})`).join('; '), r.canceled_at ? fdt(r.canceled_at) : '',
       r.call_reason || r.reason || '', r.status ? STATUS[r.status] : '', r.note || '', r.summary || '',
     ].map(csvCell).join(',')))
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `Booked not in Acumatica ${range.from || 'all'}${range.to && range.to !== range.from ? ' to ' + range.to : ''}.csv`
+    a.download = `${show === 'found' ? 'Found in Acumatica another way' : 'Booked not in Acumatica'} ${range.from || 'all'}${range.to && range.to !== range.from ? ' to ' + range.to : ''}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
   }
@@ -110,16 +159,18 @@ export default function BookingMissing({ refreshKey }) {
         </div>
       </div>
       <p className="page-sub" style={{ marginTop: 0, marginBottom: 10 }}>
-        Broccoli calls marked BOOKED and online bookings that have no Acumatica opportunity for the same phone number. Load yesterday's Broccoli export and a 14-day Acumatica export first.
+        Broccoli calls marked BOOKED and online bookings that have no Acumatica opportunity with the same phone, address or email. Load yesterday's Broccoli export and a 14-day Acumatica export first.
         Anything entered in Acumatica drops off this list at the next Acumatica load, no matter what day it was entered.
         {data?.acu_loaded_at && <> Acumatica last loaded {fdt(data.acu_loaded_at)}.</>}
         {data?.not_checked?.length > 0 && <> Not checked (no Acumatica data): {data.not_checked.join(', ')}.</>}
       </p>
-      <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
-        {[['open', `To follow up (${openCount})`], ['all', `All, including handled (${total})`]].map(([k, l]) => (
+      <AcumaticaSearch refreshKey={refreshKey} />
+      <div style={{ display: 'flex', gap: 4, marginBottom: 10, flexWrap: 'wrap' }}>
+        {[['open', `To follow up (${openCount})`], ['all', `All, including handled (${total})`], ['found', `Found another way (${foundCount})`]].map(([k, l]) => (
           <button key={k} className={show === k ? 'btn btn-primary' : 'btn btn-ghost'} style={{ padding: '4px 12px' }} onClick={() => setShow(k)}>{l}</button>
         ))}
       </div>
+      {show === 'found' && <p className="page-sub" style={{ marginTop: 0, marginBottom: 10 }}>These are in Acumatica under a different phone number than the one on the booking, so nobody needs to follow up.</p>}
       {err && <div style={{ color: '#b42318', fontSize: 13, marginBottom: 8 }}>{err}</div>}
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -134,7 +185,14 @@ export default function BookingMissing({ refreshKey }) {
                   <td style={td}><div style={{ fontWeight: 600 }}>{r.brand}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{r.location}</div></td>
                   <td style={{ ...td, minWidth: 170 }}>{srcLabel(r)}{inbox(r) && <div style={{ fontSize: 12, color: 'var(--ink-soft)', overflowWrap: 'anywhere' }}>Email went to: {inbox(r)}</div>}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{fdt(r.started_at)}</td>
-                  <td style={td}>{r.customer_name || '—'}</td>
+                  <td style={{ ...td, minWidth: 180 }}>{r.customer_name || '—'}
+                    {r.canceled_at && <div style={{ fontSize: 12, color: '#92400E' }}>Canceled {fdt(r.canceled_at)}</div>}
+                    {(r.matches || []).slice(0, 3).map(m => (
+                      <div key={m.opp} style={{ fontSize: 12, marginTop: 3, color: show === 'found' ? '#1F5A41' : '#92400E' }}>
+                        <b>{show === 'found' ? 'Matched' : 'Possible match'} by {m.how}:</b> {oppText(m)}
+                      </div>
+                    ))}
+                  </td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{fphone(r.phone10)}</td>
                   <td style={td}>
                     {r.call_reason || r.reason || '—'}
@@ -146,16 +204,16 @@ export default function BookingMissing({ refreshKey }) {
                     )}
                   </td>
                   <td style={td}>
-                    <select value={r.status || ''} disabled={saving[r.call_id]} onChange={e => setStatus(r, e.target.value)}>
+                    {show === 'found' ? 'In Acumatica' : <select value={r.status || ''} disabled={saving[r.call_id]} onChange={e => setStatus(r, e.target.value)}>
                       <option value="">Needs follow-up</option>
                       {Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                    </select>
+                    </select>}
                     {r.set_by && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 2 }}>{r.set_by}, {fdt(r.set_at)}</div>}
                   </td>
                   <td style={td}>
-                    <input type="text" placeholder={r.status ? 'Add a note' : 'Pick a follow-up first'} disabled={!r.status} style={{ minWidth: 160 }} value={notes[r.call_id] ?? r.note ?? ''}
+                    {show !== 'found' && <input type="text" placeholder={r.status ? 'Add a note' : 'Pick a follow-up first'} disabled={!r.status} style={{ minWidth: 160 }} value={notes[r.call_id] ?? r.note ?? ''}
                       onChange={e => setNotes(n => ({ ...n, [r.call_id]: e.target.value }))}
-                      onBlur={() => { const v = notes[r.call_id]; if (v != null && v !== (r.note || '') && r.status) setStatus(r, r.status) }} />
+                      onBlur={() => { const v = notes[r.call_id]; if (v != null && v !== (r.note || '') && r.status) setStatus(r, r.status) }} />}
                   </td>
                 </tr>
                 {expanded[r.call_id] && (
@@ -163,7 +221,7 @@ export default function BookingMissing({ refreshKey }) {
                 )}
               </React.Fragment>
             ))}
-            {data && !rows.length && <tr><td colSpan={8} style={{ ...td, color: 'var(--ink-soft)' }}>{show === 'open' ? 'Nothing to follow up for these dates.' : 'Every booking for these dates is in Acumatica.'}</td></tr>}
+            {data && !rows.length && <tr><td colSpan={8} style={{ ...td, color: 'var(--ink-soft)' }}>{show === 'found' ? 'None for these dates.' : show === 'open' ? 'Nothing to follow up for these dates.' : 'Every booking for these dates is in Acumatica.'}</td></tr>}
             {!data && !err && <tr><td colSpan={8} style={{ ...td, color: 'var(--ink-soft)' }}>Loading…</td></tr>}
           </tbody>
         </table>
