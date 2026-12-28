@@ -1,3 +1,4 @@
+import { taskClientLabel } from '../lib/clientChoices'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -130,7 +131,7 @@ export default function HeaderTaskTimer() {
       // only the open entry matters here (the running timer), not a person's whole history
       supabase.from('time_entries').select('id, task_id, user_id, client_id, started_at, ended_at').eq('user_id', userId).is('ended_at', null),
       supabase.from('projects').select('id, name').order('name'),
-      supabase.from('clients').select('id, name').eq('show_in_tasks', true).order('name'),
+      supabase.from('clients').select('id, name, task_label').eq('show_in_tasks', true).is('archived_at', null).order('name'),
     ])
     // a failed read keeps what we already had, so a blip never hides a running timer
     let mine = null
@@ -149,7 +150,7 @@ export default function HeaderTaskTimer() {
     }
     if (mine) setTasks(mine)
     if (!projRes.error) setProjects(projRes.data || [])
-    if (!cliRes.error) setClients(cliRes.data || [])
+    if (!cliRes.error) setClients((cliRes.data || []).map(taskClientLabel))
   }, [userId, isSupport])
 
   useEffect(() => { load() }, [load])
@@ -182,8 +183,8 @@ export default function HeaderTaskTimer() {
   useEffect(() => {
     if (!clientId || clientName || names[clientId] !== undefined) return
     let alive = true
-    supabase.from('clients').select('name').eq('id', clientId).maybeSingle()
-      .then(({ data }) => { if (alive) setNames(n => ({ ...n, [clientId]: (data && data.name) || '' })) })
+    supabase.from('clients').select('name, task_label').eq('id', clientId).maybeSingle()
+      .then(({ data }) => { if (alive) setNames(n => ({ ...n, [clientId]: (data && (data.task_label || data.name)) || '' })) })
     return () => { alive = false }
   }, [clientId, clientName, names])
 

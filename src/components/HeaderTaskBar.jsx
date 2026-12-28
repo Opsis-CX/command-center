@@ -1,3 +1,4 @@
+import { taskClientLabel } from '../lib/clientChoices'
 import React, { useEffect, useState, useCallback } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -60,7 +61,7 @@ export default function HeaderTaskBar() {
       supabase.from('shift_claims').select('id, shift_block_id, profile_id, status, checked_in_at, checked_out_at').eq('profile_id', userId),
       fetchAllRows(() => supabase.from('shift_blocks').select('id, block_date, start_time, end_time, role').order('id')),
       supabase.from('projects').select('id, name').order('name'),
-      supabase.from('clients').select('id, name').eq('show_in_tasks', true).order('name'),
+      supabase.from('clients').select('id, name, task_label').eq('show_in_tasks', true).is('archived_at', null).order('name'),
     ])
     setTasks(taskRes.data || [])
     setAssignees(taRes.data || [])
@@ -68,7 +69,7 @@ export default function HeaderTaskBar() {
     setClaims(clmRes.data || [])
     setBlocks(blkRes.data || [])
     setProjects(projRes.data || [])
-    setClients(cliRes.data || [])
+    setClients((cliRes.data || []).map(taskClientLabel))
   }, [userId])
 
   useEffect(() => { load() }, [load])

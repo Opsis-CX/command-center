@@ -1,3 +1,4 @@
+import { taskClientLabel } from '../lib/clientChoices'
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -89,7 +90,7 @@ export function ProjectsDataProvider({ children }) {
       setIsAdmin(profRes.data?.is_admin || false)
       setProfiles(profilesRes || [])
       setProjects((projRes || []).filter(p => !p.deleted_at))   // deleted projects live in Recently deleted (2026-10-30)
-      setClients(cliRes || [])
+      setClients((cliRes || []).map(taskClientLabel))   // 12/28: task lists use the task label ("GarageCo Billable") when a client has one
       setRecurring(recRes || [])
       setProjectMembers(pmRes || [])
       setTasks(taskRes || [])
