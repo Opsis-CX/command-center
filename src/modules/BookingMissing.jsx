@@ -22,8 +22,24 @@ const ymd = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' 
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d) }
 const fdt = (s) => s ? new Date(s).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'
 const fphone = (p) => p && p.length === 10 ? `(${p.slice(0, 3)}) ${p.slice(3, 6)}-${p.slice(6)}` : (p || 'No phone')
-// 12/9: 'web_lead' = web leads our team booked on GarageCo's central calendar (the "Affiliate … Booked" emails)
-const srcLabel = (s) => s === 'web_lead' ? 'Web lead (our team)' : s === 'online_booking' ? 'Online booking' : 'Broccoli'
+// 12/28 (Sarah): say which form the booking came from and which inbox its email went to.
+// "(GarageCo booking)" locations = GarageCo's central booking form, the one our agents use (emails say
+// "GarageCo ... Booked" or "Affiliate ... Booked"). Everything else online was booked by the customer.
+const isForm = (r) => r.source === 'web_lead' && /GarageCo booking/.test(r.location || '')
+const srcLabel = (r) => r.source !== 'web_lead' ? 'Broccoli'
+  : isForm(r) ? 'GarageCo booking form'
+  : /Google/.test(r.outcome || '') ? 'Customer booked on Google' : 'Customer booked on brand website'
+// Read from the booking emails themselves, 12/28/2026. The data doesn't say repair or new door, so both are listed.
+const FORM_INBOX = {
+  'Cedar Park': 'Repair: residentialservice@cedarparkgaragedoors.com. New door: webleads@cedarparkgaragedoors.com',
+  Cunningham: 'webleads@cunninghamdoor.com',
+  Genson: 'New door: sales@gensondoor.com and webleads@gensondoor.com',
+  TVG: 'webleads@tvgielgaragedoors.com',
+  Quality: 'dispatch@qualitydoorpro.com, Jennifer Hackette and Lisa Roth',
+  Apple: "The location's web leads inbox (example: webleads-williamsburg@appledoor.com)",
+  Cheney: "The location's web leads inbox (example: webleads-wichita@cheneydoor.com)",
+}
+const inbox = (r) => isForm(r) ? (FORM_INBOX[r.brand] || 'Not confirmed') : ''
 
 const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, color: 'var(--ink-soft)', fontWeight: 600, whiteSpace: 'nowrap', borderBottom: '1px solid var(--line)' }
 const td = { padding: '8px 10px', borderBottom: '1px solid var(--line)', fontSize: 13.5, verticalAlign: 'top' }
@@ -65,9 +81,9 @@ export default function BookingMissing({ refreshKey }) {
   }
 
   const download = () => {
-    const head = ['Brand', 'Location', 'Source', 'Booked at', 'Customer', 'Phone', 'Job', 'Follow-up', 'Note', 'Summary']
+    const head = ['Brand', 'Location', 'Source', 'Booking email went to', 'Booked at', 'Customer', 'Phone', 'Job', 'Follow-up', 'Note', 'Summary']
     const lines = [head.join(',')].concat(rows.map(r => [
-      r.brand, r.location, srcLabel(r.source), fdt(r.started_at), r.customer_name, fphone(r.phone10),
+      r.brand, r.location, srcLabel(r), inbox(r), fdt(r.started_at), r.customer_name, fphone(r.phone10),
       r.call_reason || r.reason || '', r.status ? STATUS[r.status] : '', r.note || '', r.summary || '',
     ].map(csvCell).join(',')))
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' })
@@ -116,7 +132,7 @@ export default function BookingMissing({ refreshKey }) {
               <React.Fragment key={r.call_id}>
                 <tr style={{ opacity: r.status && r.status !== 'entered' ? 0.6 : 1 }}>
                   <td style={td}><div style={{ fontWeight: 600 }}>{r.brand}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{r.location}</div></td>
-                  <td style={{ ...td, whiteSpace: 'nowrap' }}>{srcLabel(r.source)}</td>
+                  <td style={{ ...td, minWidth: 170 }}>{srcLabel(r)}{inbox(r) && <div style={{ fontSize: 12, color: 'var(--ink-soft)', overflowWrap: 'anywhere' }}>Email went to: {inbox(r)}</div>}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{fdt(r.started_at)}</td>
                   <td style={td}>{r.customer_name || '—'}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{fphone(r.phone10)}</td>
