@@ -54,7 +54,7 @@ export function AiMockCall({ ai, name }) {
           <li>Start a manual call and choose the <b>Opsis CX Mock Call</b> campaign.</li>
           <li>Dial the number above. A script opens in Five9 to help you.</li>
           <li>Type your code on the Five9 keypad, then press <b>#</b>.</li>
-          <li>Dana, a practice customer who asked for help with a garage door, picks up. Introduce yourself, find out what’s wrong, confirm the customer’s details and offer an appointment.</li>
+          <li>Fred, a practice customer who asked for help with a garage door, picks up. Introduce yourself, find out what’s wrong, confirm the customer’s details and offer an appointment.</li>
           <li>Say goodbye, end the call and choose the <b>Test Call</b> disposition.</li>
         </ol>
         <p style={{ ...soft, marginBottom: 0 }}>The call is transcribed and scored. Trouble with Five9? Email <a href="mailto:onboarding@opsiscx.com">onboarding@opsiscx.com</a>.</p>
