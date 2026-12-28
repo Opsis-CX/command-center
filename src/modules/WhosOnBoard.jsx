@@ -23,11 +23,12 @@ const stateOf = s => !s || s === 'Signed out' ? 'out' : /not ready/i.test(s) ? '
 const TONE = { ready: ['var(--passed)', 'var(--passed-bg)'], busy: ['#1d4ed8', '#e6eefc'], not: ['#a15c00', '#fdf1dc'], out: ['var(--ink-soft)', 'var(--canvas)'], bad: ['var(--failed)', 'var(--failed-bg)'] }
 
 // Cedar Park Overflow hours in Eastern (same as the Five9 campaign schedule). Closed days go straight to Broccoli.
+// Weekdays start at 8:30 AM (Becky, 12/28/2026); before that, calls belong to Broccoli.
 const OVERFLOW_CLOSED = ['2026-12-25', '2027-01-01']
 function overflowOpen(day, m) {
   if (OVERFLOW_CLOSED.includes(day)) return false
   const dow = new Date(day + 'T12:00:00').getDay()
-  const [a, b] = dow === 0 ? [600, 840] : dow === 6 ? [480, 840] : [450, 1260]
+  const [a, b] = dow === 0 ? [600, 840] : dow === 6 ? [480, 840] : [510, 1260]
   return m >= a && m < b
 }
 
@@ -136,7 +137,7 @@ export default function WhosOnBoard() {
       .map(r => ({ ...r, task: task[r.pid] })).sort((a, b) => (a.extra ? 1 : 0) - (b.extra ? 1 : 0) || a.name.localeCompare(b.name))
     const later = runs.filter(r => r.s > m).sort((a, b) => a.s - b.s)
     // half-hour outlook
-    const first = Math.min(overflowOpen(day, 450) ? 450 : 480, ...runs.filter(r => r.kind === PHONES || r.kind === LSA).map(r => r.s)), end = 1260
+    const first = Math.min(overflowOpen(day, 480) ? 480 : 510, ...runs.filter(r => r.kind === PHONES || r.kind === LSA).map(r => r.s)), end = 1260
     const slots = []
     for (let t = Math.max(first, m >= 0 ? Math.floor(m / 30) * 30 : first); t < end; t += 30) {
       const at = k => runs.filter(r => r.kind === k && r.s <= t && t < r.e)
