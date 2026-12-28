@@ -192,19 +192,24 @@ function TicketList({ me, isStaff, pw = {} }) {
   useEffect(() => { if (prefill != null && pw.open) setShowNew(true) }, [prefill, pw.open])
   const [statusFilter, setStatusFilter] = useState('active') // active | all | open | pending | resolved | closed
   const [catFilter, setCatFilter] = useState('')
+  // 12/28 Opsis Inbox: connected mailboxes (help_mailboxes). 'app' = agent tickets + support@ (as before).
+  const [mailboxes, setMailboxes] = useState([])
+  const [mailFilter, setMailFilter] = useState('app')
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true); setErr('')
     try {
-      const [tRes, pRes] = await Promise.all([
+      const [tRes, pRes, mRes] = await Promise.all([
         supabase.from('help_tickets').select('*').order('created_at', { ascending: false }),
         supabase.from('profiles').select('id, full_name, role, is_active'),
+        supabase.from('help_mailboxes').select('address, label, icon, perm_key, active').order('label'),
       ])
       if (tRes.error) throw tRes.error
       setTickets(tRes.data || [])
       setProfiles(pRes.data || [])
+      setMailboxes(mRes.data || [])
     } catch (e) { setErr(e.message) } finally { setLoading(false) }
   }, [])
   useEffect(() => { load() }, [load])
@@ -219,7 +224,12 @@ function TicketList({ me, isStaff, pw = {} }) {
 
   const nameOf = (id) => profiles.find(p => p.id === id)?.full_name || 'Someone'
 
+  // A mailbox ticket = from a connected mailbox that has its own access box (onboarding@ etc.).
+  const boxOf = (t) => t.mailbox ? mailboxes.find(m => m.address === t.mailbox && m.perm_key) : null
+  const mailCount = (addr) => tickets.filter(t => t.mailbox === addr && (t.status === 'open' || t.status === 'pending')).length
   const visible = tickets.filter(t => {
+    if (mailFilter === 'app' && boxOf(t)) return false
+    if (mailFilter !== 'app' && mailFilter !== 'all' && t.mailbox !== mailFilter) return false
     if (catFilter && t.category !== catFilter) return false
     if (statusFilter === 'active') return t.status === 'open' || t.status === 'pending'
     if (statusFilter === 'all') return true
@@ -231,7 +241,7 @@ function TicketList({ me, isStaff, pw = {} }) {
     const rows = [['Ticket #', 'Requester', 'Assignee', 'Category', 'Subject', 'Status', 'Priority', 'Created', 'Resolved']]
     visible.forEach(t => rows.push([
       t.ticket_number,
-      t.requester_id ? nameOf(t.requester_id) : '',
+      t.requester_id ? nameOf(t.requester_id) : (t.from_name ? `${t.from_name} <${t.source_email}>` : t.source_email || ''),
       t.assignee_id ? nameOf(t.assignee_id) : 'Unassigned',
       catLabel(t.category),
       t.subject,
@@ -253,6 +263,12 @@ function TicketList({ me, isStaff, pw = {} }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
         {pw.open && SETUP.opening?.open_on !== false && <button className="btn btn-primary" onClick={() => setShowNew(true)}>+ New ticket</button>}
         {pw.open && SETUP.opening?.open_on === false && <span className="page-sub" style={{ fontSize: 12.5 }}>New tickets are turned off right now.</span>}
+        {mailboxes.some(m => m.perm_key) && tickets.some(boxOf) && <select aria-label="Inbox" value={mailFilter} onChange={e => setMailFilter(e.target.value)}
+          style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)', fontWeight: 700 }}>
+          <option value="app">🛟 Agent tickets</option>
+          {mailboxes.filter(m => m.perm_key && tickets.some(t => t.mailbox === m.address)).map(m => <option key={m.address} value={m.address}>{m.icon || '✉️'} {m.label} ({mailCount(m.address)})</option>)}
+          <option value="all">Everything</option>
+        </select>}
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
           style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)' }}>
           <option value="active">Active (open + pending)</option>
@@ -286,7 +302,7 @@ function TicketList({ me, isStaff, pw = {} }) {
                   {(isStaff || SETUP.sla?.show_requester !== false) && <SlaBadges t={t} />}
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 2 }}>
-                  {catLabel(t.category)}{isStaff ? ` · ${nameOf(t.requester_id)}` : ''}
+                  {boxOf(t) ? `${boxOf(t).icon || '✉️'} ${boxOf(t).label} · from ${t.from_name || t.source_email}` : <>{catLabel(t.category)}{isStaff ? ` · ${nameOf(t.requester_id)}` : ''}</>}
                   {t.assignee_id ? ` · assigned to ${nameOf(t.assignee_id)}` : isStaff ? ' · unassigned' : ''}
                   {' · updated ' + timeAgo(t.updated_at)}
                 </div>
@@ -298,7 +314,7 @@ function TicketList({ me, isStaff, pw = {} }) {
       )}
 
       {showNew && <NewTicketModal me={me} profiles={profiles} initialBody={prefill || ''} onClose={() => setShowNew(false)} onCreated={(id) => { setShowNew(false); load(); setOpenId(id) }} />}
-      {open && <TicketDetail ticket={open} me={me} isStaff={isStaff} pw={pw} profiles={profiles} nameOf={nameOf}
+      {open && <TicketDetail ticket={open} me={me} isStaff={isStaff} pw={pw} profiles={profiles} nameOf={nameOf} mailbox={boxOf(open)}
         onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
   )
@@ -371,13 +387,16 @@ function NewTicketModal({ me, profiles, onClose, onCreated, initialBody = '' }) 
 }
 
 // ============================================================
-function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose, onChanged }) {
-  const mine = ticket.requester_id === me.id
-  const canReplyHere = mine ? pw.reply_own !== false : !!pw.reply
+function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, mailbox = null, onClose, onChanged }) {
+  const mine = !!ticket.requester_id && ticket.requester_id === me.id
+  // 12/28: emailed-in tickets (onboarding@ etc.) — replies by email aren't switched on yet, so only internal notes.
+  const mailOnly = !!mailbox
+  const canReplyHere = mailOnly ? false : mine ? pw.reply_own !== false : !!pw.reply
+  const fromLabel = ticket.from_name ? `${ticket.from_name} <${ticket.source_email}>` : (ticket.source_email || 'Someone')
   const [assignTo, setAssignTo] = useState('')
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
-  const [internal, setInternal] = useState(false)
+  const [internal, setInternal] = useState(!!mailbox)
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState('')
@@ -428,7 +447,7 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose,
       try {
         if (!internal) {
           const recipients = !mine
-            ? [ticket.requester_id]
+            ? [ticket.requester_id].filter(Boolean)
             : ticket.assignee_id
               ? [ticket.assignee_id]
               : ((await supabase.rpc('help_alert_recipients', { p_ticket: ticket.id })).data || [])
@@ -446,6 +465,7 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose,
     try {
       const ns = SETUP.closing?.notify_status || 'all'   // 12/7 Configuration › Help Center
       if (ns === 'none' || (ns === 'resolved' && status !== 'resolved')) { onChanged?.(); return }
+      if (!ticket.requester_id) { onChanged?.(); return }
       await notifyTicketStatus({ recipientId: ticket.requester_id, actorId: me.id, actorName: meName, ticketNumber: ticket.ticket_number, status })
     } catch (e) { console.error(e) }
     onChanged?.()
@@ -471,7 +491,7 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose,
             <button className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '4px 9px' }} onClick={onClose}>Close</button>
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 4 }}>
-            {catLabel(ticket.category)} · opened by {nameOf(ticket.requester_id)} {fmtWhen(ticket.created_at)}
+            {mailOnly ? `${mailbox.icon || '✉️'} ${mailbox.label} (${mailbox.address}) · from ${fromLabel}` : `${catLabel(ticket.category)} · opened by ${ticket.requester_id ? nameOf(ticket.requester_id) : fromLabel}`} {fmtWhen(ticket.created_at)}
             {ticket.assignee_id ? ` · assigned to ${nameOf(ticket.assignee_id)}` : ''}
           </div>
           {isStaff && (
@@ -492,7 +512,8 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose,
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 16, minHeight: 0 }}>
           {loading ? <span className="page-sub">Loading…</span> : messages.map(m => {
-            const mine = m.sender_id === me.id
+            const mine = !!m.sender_id && m.sender_id === me.id
+            const who = m.sender_id ? nameOf(m.sender_id) : (m.from_email && m.from_email === ticket.source_email && ticket.from_name ? ticket.from_name : (m.from_email || fromLabel))
             return (
               <div key={m.id} style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
                 <div style={{ maxWidth: '82%', padding: '9px 12px', borderRadius: 10, fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap',
@@ -501,7 +522,7 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose,
                   {m.is_internal && <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--needed)', marginBottom: 3 }}>INTERNAL NOTE — not visible to the agent</div>}
                   {m.body}
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--ink-soft)', marginTop: 3 }}>{nameOf(m.sender_id)} · {fmtWhen(m.created_at)}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--ink-soft)', marginTop: 3 }}>{who}{m.direction === 'in' ? ' · emailed in' : ''} · {fmtWhen(m.created_at)}</div>
               </div>
             )
           })}
@@ -522,7 +543,8 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, onClose,
                     Internal note (staff only — the agent won't see it)
                   </label>
                 )}
-                {!canReplyHere && !internal && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>You can add internal notes but not reply to the requester.</div>}
+                {mailOnly && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>✉️ Replying by email from {mailbox.address} isn't switched on yet. For now you can add internal notes for the team.</div>}
+                {!mailOnly && !canReplyHere && !internal && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>You can add internal notes but not reply to the requester.</div>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <textarea value={text} onChange={e => setText(e.target.value)} rows={2}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
@@ -548,7 +570,7 @@ function TicketReporting() {
   useEffect(() => {
     (async () => {
       const [tRes, pRes] = await Promise.all([
-        supabase.from('help_tickets').select('*'),
+        supabase.from('help_tickets').select('*').not('requester_id', 'is', null),   // 12/28: emailed-in mailbox tickets stay out of agent-ticket reporting
         supabase.from('profiles').select('id, full_name'),
       ])
       if (tRes.error) setErr(tRes.error.message)
