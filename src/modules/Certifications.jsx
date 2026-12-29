@@ -185,7 +185,8 @@ function StatusChip({ status }) {
   return <span className={'badge ' + m.cls}>{m.label}</span>
 }
 
-function CertMatrix({ records, certs }) {
+function CertMatrix({ records: allRecords, certs }) {
+  let records
   const [view, setView] = useState('grid')          // 'grid' | 'roster'
   // 12/7 (Brittney): Configuration › Courses & Certifications picks which views the matrix offers
   const [views, setViews] = useState({ grid: true, roster: true })
@@ -193,6 +194,17 @@ function CertMatrix({ records, certs }) {
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')  // all | needed | passed | failed
   const [expanded, setExpanded] = useState(null)    // profile_id whose detail is open
+  // 12/29 (Corinne): inactive people and test accounts are hidden unless "Show inactive & test" is ticked. Nothing is deleted.
+  const [showHidden, setShowHidden] = useState(false)
+  const [inactiveIds, setInactiveIds] = useState(null)
+  useEffect(() => {
+    supabase.from('profiles').select('id, is_active').eq('is_active', false)
+      .then(({ data }) => setInactiveIds(new Set((data || []).map(p => p.id))))
+  }, [])
+  const isTestName = (n) => /\btest\b/i.test(n || '')
+  const hiddenPerson = (r) => !!inactiveIds?.has(r.profile_id) || isTestName(r.agent_name)
+  const hiddenCount = new Set(allRecords.filter(hiddenPerson).map(r => r.profile_id)).size
+  records = showHidden ? allRecords : allRecords.filter(r => !hiddenPerson(r))
 
   // Distinct people who appear in the records, alphabetical.
   const peopleMap = new Map()
@@ -284,6 +296,10 @@ function CertMatrix({ records, certs }) {
             <option value="in_process">In process</option>
             <option value="not_started">Not started</option>
           </select>
+          {hiddenCount > 0 && <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink-soft)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={showHidden} onChange={e => setShowHidden(e.target.checked)} />
+            Show inactive &amp; test accounts ({hiddenCount})
+          </label>}
         </div>
       </div>
 
