@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Board, COLORS, Habits, PRESETS, useMyYear, withUrls } from '../components/MyYear'
+import { SCENES, Scene } from '../components/MyYearScenes'
 
 const field = { width: '100%', boxSizing: 'border-box', border: '1px solid var(--line)', borderRadius: 8, padding: '9px 11px', fontSize: 14, fontFamily: 'inherit', background: 'var(--canvas)', color: 'var(--ink)' }
 const lbl = { display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)', marginBottom: 4 }
@@ -26,12 +27,13 @@ export default function MyYearPage() {
   const { loading, info, board, tiles, habits, err, setS, reload } = my
   const [msg, setMsg] = useState('')
   const [words, setWords] = useState(null)        // {word, statement} while editing
-  const [text, setText] = useState(''), [color, setColor] = useState('teal')
+  const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [custom, setCustom] = useState({ name: '', target: '', unit: '' })
   const [team, setTeam] = useState([]), [week, setWeek] = useState(null)
   const [aud, setAud] = useState(null)
   const pick = useRef(null)
+  const [edit, setEdit] = useState(null), [arranging, setArranging] = useState(false), [area, setArea] = useState('')
 
   const loadTeam = useCallback(async () => {
     const [a, b] = await Promise.all([supabase.rpc('my_year_shared'), supabase.rpc('my_year_team_week')])
@@ -52,7 +54,7 @@ export default function MyYearPage() {
   const addText = async (e) => {
     e.preventDefault(); if (!text.trim() || busy) return
     setBusy(true)
-    if (await run(supabase.from('vision_tiles').insert({ body: text.trim(), color }))) { setText(''); await reload() }
+    if (await run(supabase.from('vision_tiles').insert({ body: text.trim(), area: area.trim() || null }))) { setText(''); await reload() }
     setBusy(false)
   }
   const addPics = async (files) => {
@@ -62,22 +64,21 @@ export default function MyYearPage() {
       try { blob = await shrink(f) } catch { setMsg(`${f.name} couldn’t be read. Please try a JPG or PNG.`); continue }
       const path = `${user.id}/${crypto.randomUUID()}.jpg`
       if (!await run(supabase.storage.from('vision-boards').upload(path, blob, { contentType: 'image/jpeg' }), `${f.name} didn’t upload. Please try again.`)) continue
-      if (!await run(supabase.from('vision_tiles').insert({ image_path: path }))) await supabase.storage.from('vision-boards').remove([path])
+      if (!await run(supabase.from('vision_tiles').insert({ image_path: path, area: area.trim() || null }))) await supabase.storage.from('vision-boards').remove([path])
     }
     await reload(); setBusy(false)
   }
-  const caption = async (t) => {
-    const v = window.prompt(t.image_path ? 'Words to show on this picture' : 'Change the words', t.body || '')
-    if (v === null || (!t.image_path && !v.trim())) return
-    const body = v.trim().slice(0, 160) || null
-    if (await run(supabase.from('vision_tiles').update({ body }).eq('id', t.id))) setS(x => ({ ...x, tiles: x.tiles.map(y => y.id === t.id ? { ...y, body } : y) }))
+  const saveTile = async () => {
+    const { id, body, area, look, color: c, done } = edit
+    const patch = { body: (body || '').trim() || null, area: (area || '').trim() || null, look, color: c, done }
+    if (!patch.body && !edit.image_path) { setMsg('Please add a few words, or remove this one.'); return }
+    if (await run(supabase.from('vision_tiles').update(patch).eq('id', id))) { setS(x => ({ ...x, tiles: x.tiles.map(y => y.id === id ? { ...y, ...patch } : y) })); setEdit(null) }
   }
-  const flip = async (t) => { if (await run(supabase.from('vision_tiles').update({ done: !t.done }).eq('id', t.id))) setS(x => ({ ...x, tiles: x.tiles.map(y => y.id === t.id ? { ...y, done: !t.done } : y) })) }
   const remove = async (t) => {
     if (!window.confirm('Remove this from your board?')) return
     if (await run(supabase.from('vision_tiles').delete().eq('id', t.id))) {
       if (t.image_path) supabase.storage.from('vision-boards').remove([t.image_path])
-      setS(x => ({ ...x, tiles: x.tiles.filter(y => y.id !== t.id) }))
+      setS(x => ({ ...x, tiles: x.tiles.filter(y => y.id !== t.id) })); setEdit(null)
     }
   }
   const addHabit = async (h) => { if (await run(supabase.from('my_habits').insert(h))) { await reload(); return true } }
@@ -103,29 +104,37 @@ export default function MyYearPage() {
 
       <section className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <div><h2 style={h2}>My vision board</h2><p style={soft}>{board?.shared ? 'Shared with the team.' : 'Only you can see this, unless you share it.'}</p></div>
-          {!editing && <button className="btn btn-ghost" onClick={() => setWords({ word: board?.word || '', statement: board?.statement || '' })}>Edit my words</button>}
+          <div><h2 style={h2}>My vision board</h2><p style={soft}>{arranging ? 'Click anything on your board to change its words, section or picture.' : board?.shared ? 'Shared with the team.' : 'Only you can see this, unless you share it.'}</p></div>
+          {!editing && <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}><button className="btn btn-ghost" onClick={() => setWords({ word: board?.word || '', statement: board?.statement || '' })}>Edit my words</button>{tiles.length > 0 && <button className={'btn ' + (arranging ? 'btn-primary' : 'btn-ghost')} onClick={() => setArranging(a => !a)}>{arranging ? 'Done' : 'Edit my board'}</button>}</span>}
         </div>
         {editing ? (
           <form onSubmit={async e => { e.preventDefault(); const w = words || editing; if (await saveBoard({ word: w.word.trim() || null, statement: w.statement.trim() || null })) setWords(null) }} style={{ display: 'grid', gap: 12, maxWidth: 620, marginBottom: 18 }}>
             <div><label style={lbl} htmlFor="my-word">My word for 2027</label><input id="my-word" style={field} maxLength={40} value={editing.word} onChange={e => setWords({ ...editing, word: e.target.value })} placeholder="Grow, Peace, Finish…" /></div>
-            <div><label style={lbl} htmlFor="my-say">What I’m speaking into existence</label><textarea id="my-say" rows={3} style={field} maxLength={400} value={editing.statement} onChange={e => setWords({ ...editing, statement: e.target.value })} /></div>
+            <div><label style={lbl} htmlFor="my-say">What I’m speaking into existence</label><textarea id="my-say" rows={7} style={field} maxLength={1500} value={editing.statement} onChange={e => setWords({ ...editing, statement: e.target.value })} /></div>
             <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-primary" disabled={!editing.word.trim() && !editing.statement.trim() && !board?.word && !board?.statement}>Save</button>{(board?.word || board?.statement) && <button type="button" className="btn btn-ghost" onClick={() => setWords(null)}>Cancel</button>}</div>
           </form>
         ) : null}
-        <Board word={editing ? null : board?.word} statement={editing ? null : board?.statement} tiles={tiles} tools={(t) => <>
-          <button type="button" onClick={() => flip(t)} aria-pressed={t.done} aria-label="It happened" title="It happened!">✓</button>
-          <button type="button" onClick={() => caption(t)} aria-label="Edit words" title="Edit words">✎</button>
-          <button type="button" onClick={() => remove(t)} aria-label="Remove" title="Remove">✕</button>
-        </>} />
-        <form onSubmit={addText} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 16 }}>
-          <input style={{ ...field, flex: '1 1 220px', width: 'auto' }} maxLength={160} value={text} onChange={e => setText(e.target.value)} placeholder="Add a goal, a dream or a quote" aria-label="Words for a new tile" />
-          <span role="group" aria-label="Tile color" style={{ display: 'flex', gap: 6 }}>{Object.entries(COLORS).map(([k, [bg]]) => (
-            <button key={k} type="button" aria-label={k} aria-pressed={color === k} onClick={() => setColor(k)} style={{ width: 26, height: 26, borderRadius: '50%', background: bg, cursor: 'pointer', border: '2px solid var(--surface)', boxShadow: color === k ? '0 0 0 2px var(--accent)' : '0 0 0 1px var(--line)' }} />))}</span>
+        {(board?.word || board?.statement || tiles.length > 0) && <Board word={board?.word} statement={board?.statement} tiles={tiles} onTile={arranging ? (t) => setEdit({ look: 'auto', ...tiles.find(x => x.id === t.id) }) : undefined} />}
+        {(arranging || !tiles.length) && <form onSubmit={addText} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 16 }}>
+          <input style={{ ...field, flex: '2 1 220px', width: 'auto' }} maxLength={160} value={text} onChange={e => setText(e.target.value)} placeholder="Add a goal, a dream or a verse" aria-label="Words for a new tile" />
+          <input style={{ ...field, flex: '1 1 150px', width: 'auto' }} maxLength={40} list="my-areas" value={area} onChange={e => setArea(e.target.value)} placeholder="Section (optional)" aria-label="Section" />
+          <datalist id="my-areas">{[...new Set([...tiles.map(t => t.area).filter(Boolean), 'Faith', 'Work', 'Family', 'Health', 'Money', 'Fun'])].map(a => <option key={a} value={a} />)}</datalist>
           <button className="btn btn-primary" disabled={!text.trim() || busy}>Add words</button>
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => pick.current?.click()}>{busy ? 'Adding…' : 'Add pictures'}</button>
           <input ref={pick} type="file" accept="image/*" multiple hidden onChange={e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPics(f) }} />
-        </form>
+        </form>}
+        {edit && <div className="modal-back open" onClick={e => e.target === e.currentTarget && setEdit(null)}><div className="modal" role="dialog" aria-modal="true" aria-label="Edit this tile" style={{ width: 560, display: 'grid', gap: 14 }}>
+          {msg && <div className="login-err" role="alert">{msg}</div>}
+          <div><label style={lbl} htmlFor="t-body">Words</label><textarea id="t-body" rows={2} maxLength={160} style={field} value={edit.body || ''} onChange={e => setEdit({ ...edit, body: e.target.value })} /></div>
+          <div><label style={lbl} htmlFor="t-area">Section</label><input id="t-area" list="my-areas" maxLength={40} style={field} value={edit.area || ''} onChange={e => setEdit({ ...edit, area: e.target.value })} /></div>
+          {!edit.image_path && <div><span style={lbl}>Look</span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{[['auto', 'Pick for me'], ['note', 'Sticky note']].map(([k, n]) => <button key={k} type="button" className={'my-chk' + (edit.look === k ? ' on' : '')} aria-pressed={edit.look === k} onClick={() => setEdit({ ...edit, look: k })}>{n}</button>)}
+              {Object.entries(COLORS).map(([k, [bg]]) => { const on = edit.look === 'color' && edit.color === k; return <button key={k} type="button" aria-label={`${k} background`} aria-pressed={on} onClick={() => setEdit({ ...edit, look: 'color', color: k })} style={{ width: 34, height: 34, borderRadius: '50%', background: bg, cursor: 'pointer', border: '2px solid var(--surface)', boxShadow: on ? '0 0 0 3px var(--accent)' : '0 0 0 1px var(--line)' }} /> })}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(82px,1fr))', gap: 8, marginTop: 10 }}>{SCENES.map(([k, n]) => { const on = edit.look === 'scene:' + k; return <button key={k} type="button" aria-label={n} title={n} aria-pressed={on} onClick={() => setEdit({ ...edit, look: 'scene:' + k })} style={{ position: 'relative', height: 58, borderRadius: 8, overflow: 'hidden', border: 0, padding: 0, cursor: 'pointer', boxShadow: on ? '0 0 0 3px var(--accent)' : 'none' }}><Scene name={k} /></button> })}</div>
+          </div>}
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={!!edit.done} onChange={e => setEdit({ ...edit, done: e.target.checked })} /> It happened!</label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button type="button" className="btn btn-primary" onClick={saveTile}>Save</button><button type="button" className="btn btn-ghost" onClick={() => setEdit(null)}>Cancel</button><button type="button" className="btn btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => remove(edit)}>Remove</button></div>
+        </div></div>}
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginTop: 16, fontSize: 13.5 }}>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={board?.show_daily !== false} onChange={e => saveBoard({ show_daily: e.target.checked })} /> Show it to me once a day when I log in</label>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!!board?.shared} onChange={e => saveBoard({ shared: e.target.checked })} /> Share my board with the team</label>
