@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Board, COLORS, Habits, PRESETS, useMyYear, withUrls } from '../components/MyYear'
 import { SCENES, Scene } from '../components/MyYearScenes'
+import TimeCapsule from '../components/TimeCapsule'
 
 const field = { width: '100%', boxSizing: 'border-box', border: '1px solid var(--line)', borderRadius: 8, padding: '9px 11px', fontSize: 14, fontFamily: 'inherit', background: 'var(--canvas)', color: 'var(--ink)' }
 const lbl = { display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)', marginBottom: 4 }
@@ -87,7 +88,6 @@ export default function MyYearPage() {
   const editing = words || (!board?.word && !board?.statement ? { word: '', statement: '' } : null)
   const links = [
     info.recipe && ['🥗', 'Healthy recipe book', info.recipe.status === 'live' ? 'Share a recipe you love. Everyone’s go into one book.' : 'This is a draft only you can see. Send it when you’re ready to collect recipes.', info.recipe.status === 'live' ? 'Add a recipe' : 'Review the draft', `/forms/${info.recipe.id}${info.recipe.status === 'live' ? '' : '/edit'}`],
-    info.capsule && ['⏳', 'Team time capsule', 'Write it now. We open it together at the end of 2027.', 'Open', `/forms/${info.capsule.id}${info.capsule.status === 'live' ? '' : '/edit'}`],
   ].filter(Boolean)
 
   return (
@@ -156,6 +156,8 @@ export default function MyYearPage() {
         </form>
         {week && <p style={{ ...soft, margin: '16px 0 0' }}>In the last 7 days, {week.people} of us checked off {Number(week.done).toLocaleString('en-US')} healthy habits together.</p>}
       </section>
+
+      <TimeCapsule userId={user.id} shrink={shrink} />
 
       {links.map(([icon, title, sub, btn, to]) => <section key={title} className="card" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         <span aria-hidden="true" style={{ fontSize: 28 }}>{icon}</span>
