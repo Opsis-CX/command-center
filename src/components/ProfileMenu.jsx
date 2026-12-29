@@ -269,6 +269,7 @@ export default function ProfileMenu() {
             {sub === 'reports' && (
               <div className="hd-sub" role="group" aria-label="My Reports">
                 {canWeekly && <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/weekly-sync')}>Weekly Sync Report</button>}
+                {canWeekly && <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/goals')}>Team Goals</button>}
                 {canEod && <button type="button" role="menuitem" className="hd-mi hd-mi-sub" onClick={() => go('/eod')}>End of Day Report</button>}
               </div>
             )}
