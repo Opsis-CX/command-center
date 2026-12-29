@@ -10,6 +10,13 @@ const ml = (s: unknown) => esc(s).replace(/\r?\n/g, '<br>')
 const pretty = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 // "N/A", "none" and "nothing" count as blank
 const real = (s: unknown) => { const t = String(s ?? '').trim(); return t && !/^(n\/?a|none|no|nope|nothing|nothing (late|stuck|needed)|-+)[.!]?$/i.test(t) ? t : '' }
+// No written note? Show the tracked tasks instead.
+const tracked = (r: Record<string, any>) => {
+  const rows = Array.isArray(r.tasks_snapshot) ? r.tasks_snapshot : []
+  if (!rows.length) return 'Submitted with no note and no tracked time.'
+  const top = rows.slice(0, 5).map((t: any) => `${t.task} (${(Number(t.minutes || 0) / 60).toFixed(1)} h)`).join(', ')
+  return `No written note. Tracked ${(Number(r.total_minutes || 0) / 60).toFixed(1)} h: ${top}${rows.length > 5 ? `, and ${rows.length - 5} more` : ''}`
+}
 const LINK = 'https://app.opsiscx.com/eod?tab=team'
 
 Deno.serve(async (req) => {
@@ -41,9 +48,11 @@ Deno.serve(async (req) => {
     const filed = new Set(reports.map((r) => r.profile_id))
     const missing = team.filter((t) => !filed.has(t.id)).map((t) => t.full_name).sort()
 
-    const pick = (rows: Record<string, any>[], k: string) => rows.map((r) => ({ who: name(r.profile_id) + (r.report_date !== date ? ` (for ${pretty(r.report_date)})` : ''), text: real(r[k]) })).filter((x) => x.text)
+    const who = (r: Record<string, any>) => name(r.profile_id) + (r.report_date !== date ? ` (for ${pretty(r.report_date)})` : '')
+    const pick = (rows: Record<string, any>[], k: string) => rows.map((r) => ({ who: who(r), text: real(r[k]) })).filter((x) => x.text)
     const all = [...reports, ...late]
-    const stuck = pick(all, 'stuck'), needs = pick(all, 'needs'), done = pick(all, 'additional_work'), other = [...pick(all, 'concerns'), ...pick(all, 'notes')]
+    const stuck = pick(all, 'stuck'), needs = pick(all, 'needs'), other = [...pick(all, 'concerns'), ...pick(all, 'notes')]
+    const done = all.map((r) => ({ who: who(r), text: real(r.additional_work) || tracked(r) }))
 
     const list = (title: string, rows: { who: string; text: string }[], empty: string) => `
       <h2 style="font-size:16px;color:#0b3945;margin:22px 0 6px">${title}</h2>` + (rows.length
