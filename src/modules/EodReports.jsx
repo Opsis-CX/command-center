@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { hasPerm, usingNewPermissions } from '../lib/permissions'
@@ -124,7 +125,7 @@ function TrackedTable({ tracked }) {
 function PersonalEod({ userId }) {
   const [date, setDate] = useState(isoDate(etNow()))
   const [tracked, setTracked] = useState(null)
-  const [c, setC] = useState({ additional_work: '', concerns: '', notes: '' })
+  const [c, setC] = useState({ additional_work: '', stuck: '', needs: '', concerns: '', notes: '' })
   const [submittedAt, setSubmittedAt] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -167,7 +168,7 @@ function PersonalEod({ userId }) {
       const { data: rep, error } = await supabase.from('daily_reports').select('*')
         .eq('profile_id', userId).eq('report_date', date).maybeSingle()
       if (error) { if (tableMissing(error)) { setMissing(true) } else throw error }
-      setC({ additional_work: rep?.additional_work || '', concerns: rep?.concerns || '', notes: rep?.notes || '' })
+      setC({ additional_work: rep?.additional_work || '', stuck: rep?.stuck || '', needs: rep?.needs || '', concerns: rep?.concerns || '', notes: rep?.notes || '' })
       setSubmittedAt(rep?.submitted_at || null)
     } catch (e) { setErr(e.message || 'Could not load your report.') }
     finally { setLoading(false) }
@@ -181,6 +182,8 @@ function PersonalEod({ userId }) {
         profile_id: userId, report_date: date,
         tasks_snapshot: tracked?.rows || [], total_minutes: tracked?.total || 0,
         additional_work: c.additional_work.trim() || null,
+        stuck: c.stuck.trim() || null,
+        needs: c.needs.trim() || null,
         concerns: c.concerns.trim() || null,
         notes: c.notes.trim() || null,
         submitted_at: new Date().toISOString(), updated_at: new Date().toISOString(),
@@ -214,7 +217,7 @@ function PersonalEod({ userId }) {
         <input type="date" value={date} max={isoDate(etNow())} onChange={e => setDate(e.target.value)}
           style={{ border: '1px solid var(--line)', borderRadius: 7, padding: '5px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--canvas)', color: 'var(--ink)' }} />
       </div>
-      <p className="page-sub" style={{ marginBottom: 14 }}>Your tracked tasks fill in automatically. Add anything the tracker can't capture, then save.</p>
+      <p className="page-sub" style={{ marginBottom: 14 }}>Three quick questions, about two minutes. Your tracked tasks fill in automatically.</p>
 
       {showReminder && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--accent-bg, rgba(0,119,182,.08))', border: '1px solid var(--accent)', borderRadius: 8, padding: '10px 12px', marginBottom: 14 }}>
@@ -234,12 +237,17 @@ function PersonalEod({ userId }) {
             <TrackedTable tracked={tracked} />
           </div>
           <div style={{ display: 'grid', gap: 12, marginBottom: 14 }}>
-            <div><span style={label}>Additional work / comments</span>
-              <textarea style={area} value={c.additional_work} onChange={e => setC({ ...c, additional_work: e.target.value })} placeholder="Anything you did that isn't captured above…" /></div>
-            <div><span style={label}>Agent / trend concerns</span>
-              <textarea style={area} value={c.concerns} onChange={e => setC({ ...c, concerns: e.target.value })} placeholder="N/A if none" /></div>
-            <div><span style={label}>Notes</span>
-              <textarea style={area} value={c.notes} onChange={e => setC({ ...c, notes: e.target.value })} placeholder="Live listens, training, anything else…" /></div>
+            {/* 12/28 (Becky): same three questions as the weekly sync, so the daily note takes about two minutes. */}
+            <div><label style={label} htmlFor="eod-done">1. What got done?</label>
+              <textarea id="eod-done" style={area} value={c.additional_work} onChange={e => setC({ ...c, additional_work: e.target.value })} placeholder="The main things you finished. Your tracked tasks are already listed above." /></div>
+            <div><label style={label} htmlFor="eod-stuck">2. What’s late or stuck, and what’s the new date?</label>
+              <textarea id="eod-stuck" style={area} value={c.stuck} onChange={e => setC({ ...c, stuck: e.target.value })} placeholder="Leave blank if nothing is late or stuck." /></div>
+            <div><label style={label} htmlFor="eod-needs">3. What do you need from someone else?</label>
+              <textarea id="eod-needs" style={area} value={c.needs} onChange={e => setC({ ...c, needs: e.target.value })} placeholder="Name the person and what you need. Leave blank if nothing." /></div>
+            {c.concerns && <div><label style={label} htmlFor="eod-concerns">Agent / trend concerns</label>
+              <textarea id="eod-concerns" style={area} value={c.concerns} onChange={e => setC({ ...c, concerns: e.target.value })} /></div>}
+            <div><label style={label} htmlFor="eod-notes">Anything else? (optional)</label>
+              <textarea id="eod-notes" style={area} value={c.notes} onChange={e => setC({ ...c, notes: e.target.value })} placeholder="Agent trends, live listens, training, wins…" /></div>
           </div>
           {err && <div style={{ background: 'light-dark(#FEF2F2, #391313)', border: '1px solid light-dark(#FECACA, #642b2b)', color: 'light-dark(#B91C1C, #e86464)', borderRadius: 8, padding: '8px 11px', fontSize: 12.5, marginBottom: 12 }}>{err}</div>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -306,9 +314,7 @@ function MyPastReports({ userId, refreshKey, onEmail, emailing }) {
                           <div style={{ padding: 12, borderTop: '1px solid var(--line)' }}>
                             <TrackedTable tracked={tracked} />
                             <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-                              <ReportBlock title="Additional work / comments" body={r.additional_work} />
-                              <ReportBlock title="Agent / trend concerns" body={r.concerns} />
-                              <ReportBlock title="Notes" body={r.notes} />
+                              <ReportAnswers rep={r} />
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
                               <button className="btn btn-ghost" onClick={() => onEmail(r.report_date)} disabled={emailing}>📧 Email me a copy</button>
@@ -432,9 +438,7 @@ function AdminEod() {
                     <TrackedTable tracked={r.tracked} />
                     {r.rep ? (
                       <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-                        <ReportBlock title="Additional work / comments" body={r.rep.additional_work} />
-                        <ReportBlock title="Agent / trend concerns" body={r.rep.concerns} />
-                        <ReportBlock title="Notes" body={r.rep.notes} />
+                        <ReportAnswers rep={r.rep} />
                         <div className="page-sub" style={{ fontSize: 11 }}>Submitted {r.rep.submitted_at ? new Date(r.rep.submitted_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'}</div>
                       </div>
                     ) : <div className="page-sub" style={{ fontSize: 12.5, marginTop: 10 }}>No written report submitted — tracked time shown above is all that was logged.</div>}
@@ -446,6 +450,19 @@ function AdminEod() {
         </div>
       )}
     </div>
+  )
+}
+
+// The written answers. Reports from before 12/28/2026 used "concerns", so it shows only when it's filled in.
+function ReportAnswers({ rep }) {
+  return (
+    <>
+      <ReportBlock title="What got done" body={rep.additional_work} />
+      <ReportBlock title="Late or stuck" body={rep.stuck} />
+      <ReportBlock title="Needs from someone else" body={rep.needs} />
+      {rep.concerns && <ReportBlock title="Agent / trend concerns" body={rep.concerns} />}
+      {rep.notes && <ReportBlock title="Anything else" body={rep.notes} />}
+    </>
   )
 }
 
@@ -488,13 +505,16 @@ export function EodPage() {
   const canSubmit = newPerms ? hasPerm('team.eod_submit') : (isAdmin || role !== 'agent')
   const canViewTeam = newPerms ? hasPerm('team.eod_view') : !!isAdmin
   const tabs = [...(canSubmit ? [['mine', '✍️ My report']] : []), ...(canViewTeam ? [['team', '📥 Submitted reports']] : [])]
-  const [tab, setTab] = useState(tabs[0]?.[0] || 'mine')
+  const [params] = useSearchParams()
+  // The daily summary links to /eod?tab=team
+  const wanted = params.get('tab')
+  const [tab, setTab] = useState(tabs.some(([k]) => k === wanted) ? wanted : (tabs[0]?.[0] || 'mine'))
   const [view, setView] = useState('list')
   if (!tabs.length) return <p className="page-sub">End-of-day reports aren't part of your role.</p>
   return (
     <div style={{ maxWidth: 1100 }}>
       <h1 className="page-title">📝 End of Day Report</h1>
-      <p className="page-sub">Your tracked time fills in automatically — add what the tracker can't show, then submit. You'll get a copy by email.</p>
+      <p className="page-sub">Your tracked time fills in automatically. Answer three quick questions, then submit before you sign off. You'll get a copy by email.</p>
       {tabs.length > 1 && (
         <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--line)', margin: '6px 0 16px' }}>
           {tabs.map(([k, l]) => (
@@ -552,7 +572,7 @@ function SubmittedReports() {
 
   const tl = q.trim().toLowerCase()
   const shown = (rows || []).filter(r => (!person || r.profile_id === person)
-    && (!tl || [r.additional_work, r.concerns, r.notes, people[r.profile_id], ...(r.tasks_snapshot || []).map(t => `${t.task} ${t.client || ''}`)].join(' ').toLowerCase().includes(tl)))
+    && (!tl || [r.additional_work, r.stuck, r.needs, r.concerns, r.notes, people[r.profile_id], ...(r.tasks_snapshot || []).map(t => `${t.task} ${t.client || ''}`)].join(' ').toLowerCase().includes(tl)))
   const byDate = shown.reduce((m, r) => { (m[r.report_date] = m[r.report_date] || []).push(r); return m }, {})
   const inp = { border: '1px solid var(--line)', borderRadius: 8, padding: '6px 9px', fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)', color: 'var(--ink)' }
   const names = Object.entries(people).sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))
@@ -582,8 +602,10 @@ function SubmittedReports() {
                     <button onClick={() => setOpenId(open ? null : r.id)}
                       style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'var(--canvas)', border: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: 'var(--ink)' }}>
                       <span style={{ fontWeight: 600, fontSize: 13.5 }}>{people[r.profile_id] || 'Someone'}</span>
-                      <span className="page-sub" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 }}>{(r.additional_work || r.notes || r.concerns || '').slice(0, 90)}</span>
+                      <span className="page-sub" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 }}>{(r.additional_work || r.stuck || r.needs || r.notes || r.concerns || '').slice(0, 90)}</span>
                       <span style={{ fontSize: 12.5, color: 'var(--ink-soft)', whiteSpace: 'nowrap' }}>{hrs(r.total_minutes || 0)}h tracked</span>
+                      {r.stuck && <span title="Something is late or stuck" style={{ fontSize: 11, fontWeight: 700, color: '#B45309', background: '#FFFBEB', borderRadius: 999, padding: '1px 8px', whiteSpace: 'nowrap' }}>Stuck</span>}
+                      {r.needs && <span title="Needs something from someone else" style={{ fontSize: 11, fontWeight: 700, color: '#0F5E73', background: '#E1F3FA', borderRadius: 999, padding: '1px 8px', whiteSpace: 'nowrap' }}>Needs help</span>}
                       {r.concerns && <span title="Has agent / trend concerns" style={{ fontSize: 11, fontWeight: 700, color: '#B45309', background: '#FFFBEB', borderRadius: 999, padding: '1px 8px', whiteSpace: 'nowrap' }}>⚠ Concerns</span>}
                       <span style={{ fontSize: 11.5, color: 'var(--ink-soft)', whiteSpace: 'nowrap' }}>{new Date(r.submitted_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })}</span>
                       <span style={{ fontSize: 11, opacity: .6, transform: open ? 'rotate(90deg)' : 'none' }}>▸</span>
@@ -592,9 +614,7 @@ function SubmittedReports() {
                       <div style={{ padding: 12, borderTop: '1px solid var(--line)' }}>
                         <TrackedTable tracked={{ rows: r.tasks_snapshot || [], total: r.total_minutes || 0 }} />
                         <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-                          <ReportBlock title="Additional work / comments" body={r.additional_work} />
-                          <ReportBlock title="Agent / trend concerns" body={r.concerns} />
-                          <ReportBlock title="Notes" body={r.notes} />
+                          <ReportAnswers rep={r} />
                           <div className="page-sub" style={{ fontSize: 11 }}>Submitted {new Date(r.submitted_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })} ET{r.updated_at && r.updated_at !== r.submitted_at ? ' · edited later' : ''}</div>
                         </div>
                       </div>
