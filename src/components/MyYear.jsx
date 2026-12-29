@@ -61,6 +61,8 @@ const CSS = `
 .my-tile{position:relative;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:14px;text-align:center;font-weight:600;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .my-board.edit{grid-auto-rows:140px}
 .my-board.edit .my-tile:not(.pic){padding-top:42px}
+.my-board.edit .done{display:none}
+.my-tile .tools button[aria-pressed=true]{background:var(--passed);color:#fff}
 .my-tile.pic{grid-row:span 2;padding:0;background:var(--line-soft)}
 .my-tile.pic img{width:100%;height:100%;object-fit:cover;display:block}
 .my-tile .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;font-size:13.5px;color:#fff;text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.78))}
