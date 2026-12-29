@@ -49,6 +49,8 @@ import Notes from './modules/Notes'
 import Calendar from './modules/Calendar'
 import WeeklySync from './modules/WeeklySync'
 import TeamGoals from './modules/TeamGoals'
+import MyYearPage from './modules/MyYearPage'
+import { MyYearDaily } from './components/MyYear'
 import BusinessReviews from './modules/BusinessReviews'
 import BroccoliImports from './modules/BroccoliImports'
 import Notifications from './modules/Notifications'
@@ -593,6 +595,8 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
       {/* holiday decorations (date-based; each person can turn off in Settings) */}
       <Seasonal />
       <ReminderPopup />
+      {/* 12/28 (Becky): vision board once a day. Who has it: my_year_settings in the database */}
+      <MyYearDaily />
       <TurriGuide />
       {/* 12/16: keeps a Live Listen call playing (with Open / Stop) while the auditor is on other pages */}
       <LiveListenBar />
@@ -803,6 +807,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/finance" element={fin === null ? <p className="page-sub">Loading…</p> : fin.manager ? <Finance /> : <NoAccess />} />
               <Route path="/submit-purchase" element={fin === null ? <p className="page-sub">Loading…</p> : fin.submitter ? <SubmitPurchase /> : <NoAccess />} />
               <Route path="/eod" element={<EodPage />} />
+              <Route path="/my-2027" element={<MyYearPage />} />
               <Route path="/goals" element={(usingNewPermissions() ? hasPerm('team.weekly_sync') : canAny(appRole, 'weekly_sync')) ? <TeamGoals /> : <NoAccess />} />
               <Route path="/weekly-sync" element={(usingNewPermissions() ? hasPerm('team.weekly_sync') : canAny(appRole, 'weekly_sync')) ? <WeeklySync /> : <NoAccess />} />{/* 12/15: same check as the profile menu (the "Use Weekly Sync" box) */}
               <Route path="/business-reviews" element={(usingNewPermissions() ? hasPerm('biz_review.view') : isAdmin) ? <BusinessReviews /> : <NoAccess />} />
@@ -828,7 +833,7 @@ function titleFor(path) {
     '/': 'Overview', '/admin': 'Admin settings', '/whos-on': 'Live Dashboard', '/cedar-park-availability': 'Cedar Park availability', '/owner-settings': 'Owner settings', '/sidebar-menu': 'Sidebar menu', '/tools': 'Tools & plans', '/cc-clients': 'Contact center clients', '/dashboard': 'Dashboard', '/my-phone': 'My phone', '/my-scorecard': 'My scorecard', '/scorecard/setup': 'Scorecards', '/client-dashboard/setup': 'Client dashboard setup', '/business-reviews/setup': 'Business reviews setup', '/wallboard/setup': 'Wallboard setup', '/supervisor/setup': 'Supervisor setup', '/chat/setup': 'Chat setup', '/meetings/setup': 'Meetings setup', '/knowledge/setup': 'Knowledge Base setup', '/profiles/setup': 'Profile setup', '/help/setup': 'Help Center setup', '/call-trends/setup': 'Call trends setup', '/phone-stats/setup': 'Phone stats setup', '/lead-time/setup': 'Booking lead time setup', '/brands/setup': 'Brands setup', '/my-phone/setup': 'My phone setup', '/dialer/setup': 'Dialer setup', '/campaigns/setup': 'Campaigns setup', '/inbound/setup': 'Inbound setup', '/phone/setup': 'Team directory setup', '/web-chat/setup': 'Web Chat setup', '/client-reports/setup': 'Client reports setup', '/tasks/setup': 'Client follow-up tasks setup', '/finance/setup': 'Finance setup', '/submit-purchase/setup': 'Submit a purchase setup', '/hiring/setup': 'Hiring setup', '/reporting/setup': 'Reporting hub setup', '/reporting/hourly/setup': 'Hourly setup', '/sales-setup': 'Sales setup', '/social/setup': 'Social setup', '/task-hours/setup': 'Task hours cap', '/task-areas/setup': 'Task areas', '/guide/setup': 'Turri guide', '/account-automations/setup': 'Inactive & banned', '/callbacks/setup': 'Callbacks setup', '/card-capture/setup': 'Card capture setup', '/price-talk/setup': 'Price talk setup', '/revenue/setup': 'Revenue setup', '/quality/setup': 'Quality audits setup', '/live-listen': 'Live Listen', '/call-qa/setup': 'Call QA (AI) setup', '/ai-csr/setup': 'AI CSR setup', '/coaching/setup': 'Coaching setup', '/coaching-hub/setup': 'Coaching Hub setup', '/coach-view/setup': 'Coach view setup', '/learning/setup': 'Courses & Certifications setup', '/ai-speed-to-lead/setup': 'AI Speed to Lead setup', '/practice/setup': 'Practice calls setup', '/call-reviews/setup': 'Call reviews setup', '/calibration/setup': 'Calibration setup', '/directory': 'Directory', '/scorecard/mine': 'My scorecard', '/scorecard/agents': 'Agent Metrics', '/overview': 'Overview', '/certifications': 'Certifications',
     '/courses': 'Course builder', '/projects': 'Project Management', '/clients': 'Clients', '/people': 'People & tags',
     '/my-certifications': 'My certifications', '/my-courses': 'My courses', '/schedule': 'Schedule',
-    '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/goals': 'Team Goals', '/business-reviews': 'Business reviews',
+    '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/goals': 'Team Goals', '/my-2027': 'My 2027', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Notifications', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/chat-words': 'Chat word rules', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
     '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/drive': 'Team Drive', '/intake': 'Client Intake Hub', '/exec-desk': 'Executive Desk',

@@ -122,6 +122,9 @@ export default function ProfileMenu() {
 
   // 12/3 (Brittney): with Access & Permissions on, show the role(s) you hold there (Owner first) — that's what decides
   // what you can see and do. The old profile role ("Admin") is only used when that system isn't on.
+  // My 2027 (12/28): only for people it has been opened to
+  const [myYear, setMyYear] = useState(false)
+  useEffect(() => { if (open && userId) supabase.rpc('my_year_info').then(({ data }) => setMyYear(!!data?.on)) }, [open, userId])
   const [accessRoles, setAccessRoles] = useState(null)
   useEffect(() => {
     if (!usingNewPermissions()) { setAccessRoles(null); return }
@@ -246,6 +249,7 @@ export default function ProfileMenu() {
           {(canViewAs || canPortals) && <div className="hd-sep" />}
 
           <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/profile')}><UserIcon /> <span className="hd-mi-label">My Profile</span></button>
+          {myYear && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/my-2027')}><span aria-hidden="true" style={{ width: 18, textAlign: 'center' }}>✨</span> <span className="hd-mi-label">My 2027</span></button>}
           {showDirectory && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/directory')}><UsersIcon /> <span className="hd-mi-label">Directory</span></button>}
           {/* 12/14 (Brittney): "Show me around" removed from this menu (the first-login tour still runs). */}
           {showClients && <button type="button" role="menuitem" className="hd-mi" onClick={() => go('/clients')}><BuildingIcon /> <span className="hd-mi-label">Clients</span></button>}
