@@ -9,15 +9,21 @@ const UA = { 'User-Agent': 'OpsisCX-CommandCenter/1.0 (hello@opsiscx.com)' }
 const MAX_HOURS = 14, MAX_STOPS = 12
 type Pt = { kind: string; lat: number; lng: number; at: string; label: string }
 
+const place = (num?: string, street?: string, city?: string) => [[num, street].filter(Boolean).join(' '), city].filter(Boolean).join(', ')
 async function label(lat: number, lng: number) {
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, { headers: UA, signal: AbortSignal.timeout(6000) })
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, { headers: UA, signal: AbortSignal.timeout(5000) })
     const a = (await r.json())?.address || {}
-    const street = [a.house_number, a.road].filter(Boolean).join(' ')
-    const out = [street, a.city || a.town || a.village || a.hamlet || a.county].filter(Boolean).join(', ')
+    const out = place(a.house_number, a.road, a.city || a.town || a.village || a.hamlet || a.county)
     if (out) return out
-  } catch { /* the coordinates are kept either way */ }
-  return `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+  } catch (e) { console.log('address lookup 1', String(e).slice(0, 150)) }
+  try {
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`, { headers: UA, signal: AbortSignal.timeout(5000) })
+    const a = (await r.json())?.features?.[0]?.properties || {}
+    const out = place(a.housenumber, a.street || a.name, a.city || a.county)
+    if (out) return out
+  } catch (e) { console.log('address lookup 2', String(e).slice(0, 150)) }
+  return `${lat.toFixed(4)}, ${lng.toFixed(4)}`   // the coordinates are kept either way
 }
 async function routeMiles(pts: Pt[]) {
   const path = pts.map((p) => `${p.lng},${p.lat}`).join(';')
