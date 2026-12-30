@@ -36,7 +36,7 @@ const ROLES = ['GarageCo: Appointment Setter', 'GarageCo: Appointment Setter + L
 const ROLE_META = {
   'GarageCo: Appointment Setter': { label: 'Appointment Setter', bg: 'var(--canvas)', color: 'var(--ink-soft)' },
   'GarageCo: Appointment Setter + LSA': { label: 'Setter + LSA', bg: 'var(--needed-bg)', color: 'var(--needed)' },
-  'GarageCo: LSA Chat': { label: 'LSA Chat', bg: 'var(--passed-bg)', color: 'var(--passed)' },
+  'GarageCo: LSA Chat': { label: 'LSA', bg: 'var(--passed-bg)', color: 'var(--passed)' },
 }
 function RoleBadge({ role }) {
   const meta = ROLE_META[role] || { label: role || 'Unknown', bg: 'var(--canvas)', color: 'var(--ink-soft)' }

@@ -1,3 +1,4 @@
+import { intervalTitle } from '../lib/intervalTitle'
 import { useEffect, useMemo, useState, useCallback, useRef, Fragment } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -305,7 +306,7 @@ export default function ScheduleTeam({ mode: modeProp = 'team', view = null }) {
 // ---------- the calendar for one project ----------
 // 12/17 (Brittney): interval titles on the chips ("LSA Chat", "Appointment Setter"); the client name before ":" is
 // dropped because the chip already sits under that client. Hours next to each name = total for the range viewed.
-function shortRole(role) { const s = String(role || '').trim(); const i = s.indexOf(':'); return i > 0 && i < 40 ? s.slice(i + 1).trim() || s : s }
+const shortRole = intervalTitle
 function fmtHrs(mins) { const h = Math.round((mins || 0) / 6) / 10; return `${Number.isInteger(h) ? h : h.toFixed(1)} hrs` }
 
 function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openRow = 'top', sort = 'name', limit = 8 }) {
@@ -347,7 +348,7 @@ function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openR
             {days.map(d => (
               <td key={d}>{(openByDay[d] || []).length === 0 ? <span className="page-sub">—</span> : (openByDay[d] || []).map((g, i) => (
                 <div key={i} className={'st-chip stack ' + (g.locked ? 'locked' : 'open')} onClick={() => onOpen(g.ids[0])}
-                  title={`${fmtTT(g.start)} – ${fmtTT(g.end)}${g.role ? ' · ' + g.role : ''} · ${g.open} ${g.locked ? 'closed (locked)' : 'open'}${g.ids.length > 1 ? ` · ${g.ids.length} intervals at this time` : ''}`}>
+                  title={`${fmtTT(g.start)} – ${fmtTT(g.end)}${g.role ? ' · ' + shortRole(g.role) : ''} · ${g.open} ${g.locked ? 'closed (locked)' : 'open'}${g.ids.length > 1 ? ` · ${g.ids.length} intervals at this time` : ''}`}>
                   <span>{compact ? fmtT(g.start) : `${fmtTT(g.start)} – ${fmtTT(g.end)}`}</span>
                   {!compact && g.role && <span className="ttl" style={{ flexBasis: 'auto' }}>{shortRole(g.role)}</span>}
                   <span className="cnt">{g.locked && <Ico d={ICO.lock} size={10} />}{g.open} {g.locked ? 'closed' : 'open'}</span>
@@ -359,7 +360,7 @@ function ProjectGrid({ days, today, blocks, mode, showAll, onMore, onOpen, openR
   const Chip = ({ b, p }) => {
     const done = p?.checked_out || p?.status === 'completed'
     return (
-      <div className={'st-chip ' + (p?.status === 'no_show' ? 'noshow' : b.locked && b.state !== 'past' ? 'locked' : b.state) + (!compact && b.role ? ' titled' : '')} onClick={() => onOpen(b.id)} title={`${fmtTT(b.start)} – ${fmtTT(b.end)}${b.role ? ' · ' + b.role : ''}${b.locked ? ' · locked' : ''}`}>
+      <div className={'st-chip ' + (p?.status === 'no_show' ? 'noshow' : b.locked && b.state !== 'past' ? 'locked' : b.state) + (!compact && b.role ? ' titled' : '')} onClick={() => onOpen(b.id)} title={`${fmtTT(b.start)} – ${fmtTT(b.end)}${b.role ? ' · ' + shortRole(b.role) : ''}${b.locked ? ' · locked' : ''}`}>
         {b.locked && <Ico d={ICO.lock} size={11} />}{compact ? `${fmtT(b.start)}` : `${fmtTT(b.start)} – ${fmtTT(b.end)}`}
         {p?.checked_in && !done && <span className="st-dot" />}
         {done && <Ico d={ICO.check} size={11} />}
@@ -436,7 +437,7 @@ function Detail({ blockId, onClose, onChanged, onError }) {
           <span>Project</span><span>{d.project || '—'}</span>
           <span>Date</span><span>{longDate(d.date)}</span>
           <span>Time</span><span>{fmtTT(d.start)} – {fmtTT(d.end)} ({hrs(d.start, d.end)}h)</span>
-          {d.role && <><span>Role</span><span>{d.role}</span></>}
+          {d.role && <><span>Role</span><span>{shortRole(d.role)}</span></>}
           <span>Spots</span><span><b>{d.filled}</b> of {d.total} filled · {d.locked ? <b style={{ color: '#475569' }}>{open} closed (locked)</b> : <b style={{ color: open ? '#B45309' : '#16A34A' }}>{open} open</b>}</span>
           <span>Locked</span><span>{d.locked ? `Yes${d.locked_by ? ` — by ${d.locked_by}` : ''}${d.locked_at ? `, ${new Date(d.locked_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}` : 'No'}</span>
           {d.notes && <><span>Notes</span><span>{d.notes}</span></>}
@@ -590,7 +591,7 @@ function CopyIv({ d, onClose, onDone, onError }) {
   }
   return (
     <Modal title="Copy interval" onClose={onClose} width={420}>
-      <div className="page-sub" style={{ fontSize: 13, marginBottom: 10 }}>{fmtTT(d.start)} – {fmtTT(d.end)} · {d.total} spots{d.role ? ` · ${d.role}` : ''}. Copies start empty and unlocked.</div>
+      <div className="page-sub" style={{ fontSize: 13, marginBottom: 10 }}>{fmtTT(d.start)} – {fmtTT(d.end)} · {d.total} spots{d.role ? ` · ${shortRole(d.role)}` : ''}. Copies start empty and unlocked.</div>
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="date" className="st-in" value={pick} onChange={e => setPick(e.target.value)} />
         <button className="st-btn" disabled={!pick || dates.includes(pick)} onClick={() => { setDates([...dates, pick].sort()); setPick('') }}>Add day</button>

@@ -1,3 +1,4 @@
+import { intervalTitle } from '../lib/intervalTitle'
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { hasPerm, usingNewPermissions } from '../lib/permissions'
 import { supabase, fetchAllRows } from '../lib/supabase'
@@ -442,7 +443,7 @@ export default function Calendar({ openEventId = null, startNew = false, onChang
     const ivs = myClaims.map(c => ({ c, b: blocks.find(b => b.id === c.shift_block_id) }))
       .filter(x => x.b && x.b.block_date === ds)
       .map(({ c, b }) => ({
-        kind: 'interval', id: c.id, title: `${b.role || 'Interval'}`, allDay: false,
+        kind: 'interval', id: c.id, title: intervalTitle(b.role) || 'Interval', allDay: false,
         start: toViewerHHMM(b.block_date, b.start_time, COMPANY_TZ, viewerTZ),
         end: toViewerHHMM(b.block_date, b.end_time, COMPANY_TZ, viewerTZ),
         color: calColors.interval || COLORS.interval,

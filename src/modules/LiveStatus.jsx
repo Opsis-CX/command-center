@@ -1,3 +1,4 @@
+import { intervalTitle } from '../lib/intervalTitle'
 import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase, fetchAllRows } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -398,7 +399,7 @@ function StatusRow({ row, last, canManage, onCheckOut, onAdjustCheckIn, onNudge,
           <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.name}</div>
           {row.interval && (
             <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>
-              {formatTime(row.interval.start_time)}–{formatTime(row.interval.end_time)}{row.interval.role ? ` · ${row.interval.role}` : ''}
+              {formatTime(row.interval.start_time)}–{formatTime(row.interval.end_time)}{row.interval.role ? ` · ${intervalTitle(row.interval.role)}` : ''}
             </div>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { intervalTitle } from '../lib/intervalTitle'
 import React, { useEffect, useState, useCallback } from 'react'
 import ScheduleTeam, { ST_CSS, colorVars, useScheduleSettings } from './ScheduleTeam'
 import { useScheduleRules, capOn, capHours, lockOn, lockHours, graceOn, graceMin, commitmentText, lockLabel, releaseText, canSelfPick, fillNotify, RULES } from '../lib/scheduleRules'
@@ -1047,7 +1048,7 @@ function AgentGrid({ schedules, days, todayStr, weekBlocks, claims, me, hasInter
   const mineFor = (ds) => weekBlocks.filter(b => b.block_date === ds && claims.some(c => c.shift_block_id === b.id && c.profile_id === me.id))
     .sort((a, b) => a.start_time.localeCompare(b.start_time))
   // 12/23: name the schedule on each open interval — LSA chats and phones looked identical (Jessica Coss)
-  const titleOf = (b) => (schedules || []).find(s => s.id === b.schedule_id)?.title || b.role || ''
+  const titleOf = (b) => intervalTitle(b.role) || (schedules || []).find(s => s.id === b.schedule_id)?.title || ''
   const totalOpen = days.reduce((n, d) => n + openFor(isoDate(d)).reduce((s, g) => s + g.open, 0), 0)
   const allAssigned = weekBlocks.length > 0 && weekBlocks.every(b => !canSelfPick(b.schedule_id))
 
@@ -1070,7 +1071,7 @@ function AgentGrid({ schedules, days, todayStr, weekBlocks, claims, me, hasInter
                 <span>Open intervals<div className="page-sub" style={{ fontSize: 11.5, fontWeight: 500 }}>{allAssigned ? 'Your scheduler assigns your intervals' : `${totalOpen} available to claim`}</div></span></span></td>
               {days.map(d => { const ds = isoDate(d); const gs = openFor(ds)
                 return <td key={ds}>{gs.length === 0 ? <span className="page-sub">—</span> : gs.map((g, i) => (
-                  <div key={i} className="st-chip stack open" onClick={() => onPop(g.b)} title={`${tm(g.b)}${g.b.role ? ' · ' + g.b.role : ''}`}>
+                  <div key={i} className="st-chip stack open" onClick={() => onPop(g.b)} title={`${tm(g.b)}${g.b.role ? ' · ' + intervalTitle(g.b.role) : ''}`}>
                     <span>{tm(g.b)}</span>{titleOf(g.b) && <span style={{ fontSize: 10.5, fontWeight: 600, whiteSpace: 'normal', lineHeight: 1.25 }}>{titleOf(g.b)}</span>}<span className="cnt">{g.trade ? '🔁 up for trade' : `${g.open} open`}</span>
                   </div>
                 ))}</td> })}
@@ -1087,8 +1088,8 @@ function AgentGrid({ schedules, days, todayStr, weekBlocks, claims, me, hasInter
                   const st = stateOf(b), noshow = claim?.status === 'no_show', done = !!claim?.checked_out_at
                   return (
                     <div key={b.id} className={'st-chip ' + (noshow ? 'noshow' : b.locked_at && st !== 'past' ? 'locked' : st)} onClick={() => onPop(b)}
-                      title={`${tm(b)}${b.role ? ' · ' + b.role : ''}${noshow ? ' · no-show' : ''}`}>
-                      {tm(b)}
+                      title={`${tm(b)}${b.role ? ' · ' + intervalTitle(b.role) : ''}${noshow ? ' · no-show' : ''}`}>
+                      {tm(b)}{titleOf(b) && <span style={{ display: 'block', fontSize: 10.5, fontWeight: 600, whiteSpace: 'normal', lineHeight: 1.25 }}>{titleOf(b)}</span>}
                       {claim?.checked_in_at && !done && <span className="st-dot" />}
                       {done && <span aria-hidden="true">✓</span>}
                     </div>
@@ -1149,12 +1150,12 @@ function AdminGrid({ days, todayStr, weekBlocks, claims, profiles, me, onPop }) 
         const left = b.total_spots - cl.length
         if (person.__open) {
           if (left <= 0) return null
-          return <Iv key={b.id} block={b} cls="open" spots={`${left} open`} time={`${blockTimeInViewer(b.block_date, b.start_time, me?.timezone)}–${blockTimeInViewer(b.block_date, b.end_time, me?.timezone)}`} role={b.role} onPop={onPop} />
+          return <Iv key={b.id} block={b} cls="open" spots={`${left} open`} time={`${blockTimeInViewer(b.block_date, b.start_time, me?.timezone)}–${blockTimeInViewer(b.block_date, b.end_time, me?.timezone)}`} role={intervalTitle(b.role)} onPop={onPop} />
         }
         const theirs = cl.find(c => c.profile_id === person.id)
         if (!theirs) return null
         let cls = 'taken'; if (theirs.checked_in_at) cls += ' checkedin'; if (theirs.status === 'no_show') cls = 'noshow'
-        return <Iv key={b.id} block={b} cls={cls} time={`${blockTimeInViewer(b.block_date, b.start_time, me?.timezone)}–${blockTimeInViewer(b.block_date, b.end_time, me?.timezone)}`} role={b.role} onPop={onPop} />
+        return <Iv key={b.id} block={b} cls={cls} time={`${blockTimeInViewer(b.block_date, b.start_time, me?.timezone)}–${blockTimeInViewer(b.block_date, b.end_time, me?.timezone)}`} role={intervalTitle(b.role)} onPop={onPop} />
       })
       return <div key={ds} className={'wg-cell' + (ds === todayStr ? ' today' : '') + (items.some(Boolean) ? '' : ' dim')}>{items}</div>
     })
@@ -1197,7 +1198,7 @@ function IntervalPopover({ block, claims, profiles, me, canClaim, isAdmin, canAs
       <div className="page-sub" style={{ marginBottom: 14 }}>{new Date(block.block_date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, marginBottom: 16 }}>
-        {block.role && <Row k="Role" v={block.role} />}
+        {block.role && <Row k="Role" v={intervalTitle(block.role)} />}
         <Row k="Spots" v={`${left > 0 ? left : 0} of ${block.total_spots} open`} />
         {names && <Row k="Claimed by" v={names} />}
         {block.notes && <Row k="Notes" v={block.notes} />}
@@ -1310,7 +1311,7 @@ function TradeBoardView({ me, trades, blocks, profiles, certOkForBlock, hasInter
           <div key={tr.id} className="iv mine" style={{ padding: '14px 16px' }}>
             <div className="iv-time" style={{ fontSize: 14, fontWeight: 700 }}>{dayLabel(block)}</div>
             <div className="iv-time" style={{ fontSize: 15 }}>{blockTimeInViewer(block.block_date, block.start_time, viewerTZ)} – {blockTimeInViewer(block.block_date, block.end_time, viewerTZ)}</div>
-            {block.role && <div className="iv-sub" style={{ fontSize: 12, marginBottom: 6 }}>{block.role}</div>}
+            {block.role && <div className="iv-sub" style={{ fontSize: 12, marginBottom: 6 }}>{intervalTitle(block.role)}</div>}
             <div style={{ fontSize: 11, color: 'var(--cta)', fontWeight: 700, marginBottom: 8 }}>🔁 On the trade board — you still hold it</div>
             <button className="btn btn-ghost" style={{ width: '100%', fontSize: 12, border: '1px solid var(--line)' }} onClick={() => onCancel(tr)}>Take back</button>
           </div>
@@ -1328,7 +1329,7 @@ function TradeBoardView({ me, trades, blocks, profiles, certOkForBlock, hasInter
               <div key={tr.id} className="iv" style={{ padding: '14px 16px' }}>
                 <div className="iv-time" style={{ fontSize: 14, fontWeight: 700 }}>{dayLabel(block)}</div>
                 <div className="iv-time" style={{ fontSize: 15 }}>{blockTimeInViewer(block.block_date, block.start_time, viewerTZ)} – {blockTimeInViewer(block.block_date, block.end_time, viewerTZ)}</div>
-                {block.role && <div className="iv-sub" style={{ fontSize: 12, marginBottom: 4 }}>{block.role}</div>}
+                {block.role && <div className="iv-sub" style={{ fontSize: 12, marginBottom: 4 }}>{intervalTitle(block.role)}</div>}
                 <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 8 }}>Offered by {nameOf(tr.offered_by)}</div>
                 {eligible
                   ? <button className="btn btn-primary" style={{ width: '100%', fontSize: 12 }} onClick={() => onAccept(tr)}>Accept this interval</button>
@@ -1453,7 +1454,7 @@ function ShiftCard({ block, claim, isPast, started, viewerTZ, onUnclaim, onCheck
 
   return <div className="iv mine" style={{ cursor: 'default', padding: '14px 16px' }}>
     <div className="iv-time" style={{ fontSize: 15 }}>{blockTimeInViewer(block.block_date, block.start_time, viewerTZ)} – {blockTimeInViewer(block.block_date, block.end_time, viewerTZ)}</div>
-    {block.role && <div className="iv-sub" style={{ fontSize: 12, marginBottom: 4 }}>{block.role}</div>}
+    {block.role && <div className="iv-sub" style={{ fontSize: 12, marginBottom: 4 }}>{intervalTitle(block.role)}</div>}
 
     {checkedOut ? (
       <div style={{ fontSize: 12, margin: '8px 0', fontWeight: 600, color: pending ? 'var(--needed)' : 'var(--passed)' }}>
