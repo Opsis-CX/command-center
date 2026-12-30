@@ -1,4 +1,5 @@
 import ProfileDetailsBulk from '../components/ProfileDetailsBulk'
+import Five9LoginForm from '../components/Five9LoginForm'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -260,52 +261,6 @@ export default function PeopleTags() {
     setFive9User(person.five9_username || '')
     setFive9Pass('')
     setFive9Msg('')
-  }
-  async function sendFive9(person) {
-    if (!canEdit) return
-    if (!five9User.trim() || !five9Pass.trim()) { setFive9Msg('Enter both a username and a temporary password.'); return }
-    setFive9Busy(true); setFive9Msg('')
-    try {
-      // Save the username only. The temporary password goes straight into the
-      // email below and is never stored.
-      await supabase.from('profiles').update({
-        five9_username: five9User.trim(),
-        five9_sent_at: new Date().toISOString(),
-      }).eq('id', person.id)
-
-      // find their hiring record (matched by email) so we can advance it below
-      const { data: apps } = await supabase.from('hiring_applications')
-        .select('id, status').eq('email', person.email).order('created_at', { ascending: false }).limit(1)
-      const app = apps && apps[0]
-      // They already have a Command Center login by this point, so the email
-      // sends them into the app rather than to a standalone page.
-      const scheduleLink = `${window.location.origin}${MOCK_CALL_SCHEDULE_PATH}`
-
-      // email the agent their credentials + scheduling link
-      await sendHiringEmail('five9_credentials', person.email, {
-        name: person.full_name,
-        username: five9User.trim(),
-        tempPassword: five9Pass.trim(),
-        scheduleLink,
-      })
-
-      // advance their hiring record to mock-call requested
-      if (app) {
-        await supabase.from('hiring_applications').update({ status: 'mock_requested' }).eq('id', app.id)
-        await supabase.from('hiring_stage_events').insert({
-          application_id: app.id, from_status: app.status, to_status: 'mock_requested',
-          note: 'Five9 credentials sent; mock call requested',
-        })
-      }
-
-      setFive9Msg('✓ Credentials sent. The temporary password was cleared from the database.')
-      setFive9Pass('')
-      await load()
-    } catch (e) {
-      setFive9Msg(e.message || 'Could not send credentials.')
-    } finally {
-      setFive9Busy(false)
-    }
   }
   // ---- Set password (admin only) ----------------------------------------
   function openPw(person) {
@@ -614,25 +569,10 @@ export default function PeopleTags() {
                   </div>
                 )}
 
-                {five9Open === p.id && (
-                  <div style={{ background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 8, padding: 14, margin: '4px 0 12px' }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Send Five9 login to {p.full_name}</div>
-                    <p style={{ fontSize: 12, color: 'var(--ink-soft)', margin: '0 0 12px', lineHeight: 1.5 }}>
-                      Enter the temporary Five9 username and password. We'll email them to {p.email}, ask them to reset the password on first login, and include the link to their mock call steps. The temporary password is cleared from the database right after sending.
-                    </p>
-                    <div style={{ display: 'grid', gap: 10, maxWidth: 360 }}>
-                      <input value={five9User} onChange={e => setFive9User(e.target.value)} placeholder="Five9 username"
-                        style={{ padding: '9px 11px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 14, fontFamily: 'inherit' }} />
-                      <input value={five9Pass} onChange={e => setFive9Pass(e.target.value)} placeholder="Temporary password"
-                        style={{ padding: '9px 11px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 14, fontFamily: 'inherit' }} />
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <button className="btn btn-primary" onClick={() => sendFive9(p)} disabled={five9Busy}>
-                          {five9Busy ? 'Sending…' : 'Send credentials'}
-                        </button>
-                        <button className="btn btn-ghost" onClick={() => setFive9Open(null)}>Cancel</button>
-                      </div>
-                      {five9Msg && <div style={{ fontSize: 12.5, color: five9Msg.startsWith('✓') ? '#16A34A' : 'var(--failed)' }}>{five9Msg}</div>}
-                    </div>
+                {canEdit && five9Open === p.id && (
+                  <div style={{ margin: '4px 0 12px', maxWidth: 420 }}>
+                    <Five9LoginForm person={p} onDone={() => load()} />
+                    <button className="btn btn-ghost" style={{ marginTop: 6, fontSize: 12.5 }} onClick={() => setFive9Open(null)}>Close</button>
                   </div>
                 )}
 

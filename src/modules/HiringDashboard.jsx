@@ -8,6 +8,7 @@ import HiringStats from './HiringStats'
 import { AiMockResults } from '../components/AiMockCall'
 import HiringEmails, { ApplicantEmails } from './HiringEmails'
 import ApplicantNotes from './HiringNotes'
+import Five9LoginForm from '../components/Five9LoginForm'
 // ============================================================
 //  ADMIN HIRING DASHBOARD  (Stage 3)
 //  Kanban pipeline board. Screened-out applicants (out_of_area,
@@ -698,7 +699,11 @@ export default function HiringDashboard() {
       {selected && <DetailPanel app={selected} onClose={() => setSelected(null)}
         onApprove={canDecide ? approve : null} onDeny={canDecide ? deny : null} onTransition={canMove ? transition : null}
         onMove={canMove ? moveToStep : null} onRemove={canMove ? removeFromPipeline : null} onHold={canHold ? setHold : null}
-        certTags={certTags} busy={busy} />}
+        certTags={certTags} busy={busy}
+        onRefresh={async (id) => {
+          const { data } = await supabase.from('hiring_applications').select('*').eq('id', id).single()
+          if (data) { setApps(prev => prev.map(a => a.id === id ? data : a)); setSelected(prev => prev && prev.id === id ? data : prev) }
+        }} />}
     </div>
   )
 }
@@ -837,7 +842,7 @@ function GeoLoc({ loc, state, when, empty, vpnFlag }) {
   )
 }
 
-function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, onRemove, onHold, certTags = [], busy }) {
+function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, onRemove, onHold, onRefresh, certTags = [], busy }) {
   const [resumeUrl, setResumeUrl] = useState(null)
   const [assessment, setAssessment] = useState(null)
   const [assessLoading, setAssessLoading] = useState(false)
@@ -935,8 +940,6 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
     rippling_awaiting_signature: { to: 'cert_assigned', label: '✅ Mark: Rippling signed — onboard', email: null, hint: 'Click once their Rippling paperwork is signed. This creates their Command Center login with a temporary password, assigns their certification (shows in My Certifications), and emails them a welcome with the login link + next steps. The temp password also appears here so you can share it.' },
     cert_assigned: { to: 'certifying', label: '✋ Mark: certification in progress', email: null, hint: 'Move once they have started their certification. This also creates their Command Center login if needed.' },
     certifying: { to: 'cert_complete', label: '✋ Mark: certification complete', email: null, hint: 'Manual — mark when they finish certification in Projects.' },
-    cert_complete: { to: 'five9_pending', label: '✋ Mark: creating Five9 account', email: null, hint: 'The support channel was alerted to create their Five9 account. Mark this once someone is on it.' },
-    five9_pending: { to: 'mock_requested', label: '✋ Mark: request mock call', email: null, hint: 'Manual — once Five9 is set up with the Opsis CX Mock Call skill, they make their mock call from Five9. It is scored and moved automatically.' },
     mock_requested: { to: 'mock_passed', label: 'Pass mock call', email: 'mock_passed', deny: { to: 'mock_failed', label: 'Fail mock call', email: 'mock_failed' } },
     mock_scheduled: { to: 'mock_passed', label: 'Pass mock call', email: 'mock_passed', deny: { to: 'mock_failed', label: 'Fail mock call', email: 'mock_failed' } },
   }
@@ -1016,6 +1019,12 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
                 style={{ width: '100%', border: 0, borderRadius: 8, background: '#16A34A', color: '#fff', fontSize: 14, fontWeight: 700, padding: '10px 0', cursor: 'pointer', fontFamily: 'inherit' }}>
                 ✋ Reinstate to review
               </button>
+            </div>
+          )}
+          {onTransition && ['cert_complete', 'five9_pending', 'mock_requested', 'mock_scheduled'].includes(app.status) && (
+            <div style={{ marginBottom: 14 }}>
+              {['cert_complete', 'five9_pending'].includes(app.status) && <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginBottom: 6 }}>Certifications done. Create their Five9 account, then send the login here.</div>}
+              <Five9LoginForm key={app.id} app={app} onDone={() => onRefresh && onRefresh(app.id)} />
             </div>
           )}
           {onTransition && adv && (
