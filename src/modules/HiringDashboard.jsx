@@ -7,6 +7,7 @@ import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 import HiringStats from './HiringStats'
 import { AiMockResults } from '../components/AiMockCall'
 import HiringEmails, { ApplicantEmails } from './HiringEmails'
+import ApplicantNotes from './HiringNotes'
 // ============================================================
 //  ADMIN HIRING DASHBOARD  (Stage 3)
 //  Kanban pipeline board. Screened-out applicants (out_of_area,
@@ -1137,6 +1138,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
             </details>
           )}
 
+          <div style={{ margin: '4px 0 14px' }}><ApplicantNotes app={app} /></div>
           <div style={{ margin: '4px 0 14px' }}><ApplicantEmails app={app} /></div>
           <Row label="Email" value={app.email} />
           <Row label="Phone" value={app.phone} />
