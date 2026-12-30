@@ -1087,9 +1087,9 @@ function AgentGrid({ schedules, days, todayStr, weekBlocks, claims, me, hasInter
                   const claim = claims.find(c => c.shift_block_id === b.id && c.profile_id === me.id)
                   const st = stateOf(b), noshow = claim?.status === 'no_show', done = !!claim?.checked_out_at
                   return (
-                    <div key={b.id} className={'st-chip ' + (noshow ? 'noshow' : b.locked_at && st !== 'past' ? 'locked' : st)} onClick={() => onPop(b)}
+                    <div key={b.id} className={'st-chip ' + (noshow ? 'noshow' : b.locked_at && st !== 'past' ? 'locked' : st) + (titleOf(b) ? ' titled' : '')} onClick={() => onPop(b)}
                       title={`${tm(b)}${b.role ? ' · ' + intervalTitle(b.role) : ''}${noshow ? ' · no-show' : ''}`}>
-                      {tm(b)}{titleOf(b) && <span style={{ display: 'block', fontSize: 10.5, fontWeight: 600, whiteSpace: 'normal', lineHeight: 1.25 }}>{titleOf(b)}</span>}
+                      {tm(b)}{titleOf(b) && <span style={{ flexBasis: '100%', fontSize: 10.5, fontWeight: 600, whiteSpace: 'normal', lineHeight: 1.25 }}>{titleOf(b)}</span>}
                       {claim?.checked_in_at && !done && <span className="st-dot" />}
                       {done && <span aria-hidden="true">✓</span>}
                     </div>
