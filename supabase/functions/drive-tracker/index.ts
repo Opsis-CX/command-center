@@ -9,21 +9,16 @@ const UA = { 'User-Agent': 'OpsisCX-CommandCenter/1.0 (hello@opsiscx.com)' }
 const MAX_HOURS = 14, MAX_STOPS = 12
 type Pt = { kind: string; lat: number; lng: number; at: string; label: string }
 
-const place = (num?: string, street?: string, city?: string) => [[num, street].filter(Boolean).join(' '), city].filter(Boolean).join(', ')
+// Street from the routing service, city from the US Census Bureau. If neither answers, the coordinates are shown.
 async function label(lat: number, lng: number) {
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, { headers: UA, signal: AbortSignal.timeout(5000) })
-    const a = (await r.json())?.address || {}
-    const out = place(a.house_number, a.road, a.city || a.town || a.village || a.hamlet || a.county)
-    if (out) return out
-  } catch (e) { console.log('address lookup 1', String(e).slice(0, 150)) }
-  try {
-    const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`, { headers: UA, signal: AbortSignal.timeout(5000) })
-    const a = (await r.json())?.features?.[0]?.properties || {}
-    const out = place(a.housenumber, a.street || a.name, a.city || a.county)
-    if (out) return out
-  } catch (e) { console.log('address lookup 2', String(e).slice(0, 150)) }
-  return `${lat.toFixed(4)}, ${lng.toFixed(4)}`   // the coordinates are kept either way
+  const get = async (u: string) => (await fetch(u, { headers: UA, signal: AbortSignal.timeout(6000) })).json()
+  const [street, city] = await Promise.all([
+    get(`https://router.project-osrm.org/nearest/v1/driving/${lng},${lat}?number=1`).then((d) => String(d?.waypoints?.[0]?.name || '')).catch((e) => { console.log('street lookup', String(e).slice(0, 150)); return '' }),
+    get(`https://geocoding.geo.census.gov/geocoder/geographies/coordinates?x=${lng}&y=${lat}&benchmark=Public_AR_Current&vintage=Current_Current&layers=${encodeURIComponent('Incorporated Places,Census Designated Places,Counties')}&format=json`)
+      .then((d) => { const g = d?.result?.geographies || {}; const p = g['Incorporated Places']?.[0] || g['Census Designated Places']?.[0] || g['Counties']?.[0]; return String(p?.BASENAME || p?.NAME || '') })
+      .catch((e) => { console.log('city lookup', String(e).slice(0, 150)); return '' }),
+  ])
+  return [street, city].filter(Boolean).join(', ') || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
 }
 async function routeMiles(pts: Pt[]) {
   const path = pts.map((p) => `${p.lng},${p.lat}`).join(';')
