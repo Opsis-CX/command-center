@@ -151,7 +151,8 @@ export default function HiringDashboard() {
   const [showScreened, setShowScreened] = useState(false)
   const [view, setView] = useState('board')   // board | dashboard (Brittney 12/23)
   const [holdFilter, setHoldFilter] = useState('all')   // all | hold | active
-  const [mineOnly, setMineOnly] = useState(false)       // "My to-dos" (12/30)
+  const [todo, setTodo] = useState('')                  // '' all | 'mine' | 'onus' | owner profile id (12/30)
+  const [ownerNames, setOwnerNames] = useState({})      // owner profile id -> first name
   const [entered, setEntered] = useState({})            // application id -> when they entered their current stage
   const [owners, setOwners] = useState({})              // report stage number -> owner profile id
   const [selected, setSelected] = useState(null)  // application being viewed
@@ -187,9 +188,20 @@ export default function HiringDashboard() {
   }, [])
   useEffect(() => {
     supabase.from('automation_settings').select('value').eq('key', 'hiring_stage_owners').maybeSingle()
-      .then(({ data }) => { try { setOwners(JSON.parse(data?.value || '{}')) } catch { setOwners({}) } }, () => {})
+      .then(async ({ data }) => {
+        let o = {}; try { o = JSON.parse(data?.value || '{}') } catch { o = {} }
+        setOwners(o)
+        const ids = [...new Set(Object.values(o).filter(Boolean))]
+        if (ids.length) {
+          const { data: ps } = await supabase.from('profiles').select('id, full_name').in('id', ids)
+          setOwnerNames(Object.fromEntries((ps || []).map(p => [p.id, (p.full_name || '').split(' ')[0]])))
+        }
+      }, () => {})
   }, [])
-  const isMine = (a) => !!ONUS_STAGE[a.status] && !a.on_hold && owners[ONUS_STAGE[a.status]] === user?.id
+  const isOnUs = (a) => !!ONUS_STAGE[a.status] && !a.on_hold
+  const ownedBy = (a, pid) => isOnUs(a) && owners[ONUS_STAGE[a.status]] === pid
+  const isMine = (a) => ownedBy(a, user?.id)
+  const todoMatch = (a) => !todo ? true : todo === 'onus' ? isOnUs(a) : todo === 'mine' ? isMine(a) : ownedBy(a, todo)
   useEffect(() => { load() }, [load])
 
   // Certifications that can be assigned on onboard (each maps to a "Certification
@@ -631,7 +643,7 @@ export default function HiringDashboard() {
     if (SCREENED_OUT.includes(a.status)) { screenedOut.push(a); return }
     if (holdFilter === 'hold' && !a.on_hold) return
     if (holdFilter === 'active' && a.on_hold) return
-    if (mineOnly && !isMine(a)) return
+    if (!todoMatch(a)) return
     const col = STATUS_TO_COLUMN[a.status]
     if (col && byColumn[col]) byColumn[col].push(a)
   })
@@ -639,9 +651,16 @@ export default function HiringDashboard() {
   const activeCount = apps.filter(a => !SCREENED_OUT.includes(a.status)).length
   const screenedCount = apps.filter(a => SCREENED_OUT.includes(a.status)).length
   const holdCount = apps.filter(a => a.on_hold && !SCREENED_OUT.includes(a.status)).length
-  const mineCount = apps.filter(isMine).length
-  const mineLate = apps.filter(a => isMine(a) && (stageAge(a, entered[a.id])?.level === 'red')).length
+  const lateOf = (pred) => apps.filter(a => pred(a) && stageAge(a, entered[a.id])?.level === 'red').length
   const iOwnAStage = Object.values(owners).includes(user?.id)
+  const todoOpts = [
+    ...(iOwnAStage ? [['mine', `✅ My to-dos (${apps.filter(isMine).length}${lateOf(isMine) ? ' · ' + lateOf(isMine) + ' late' : ''})`]] : []),
+    ['onus', `Everything waiting on us (${apps.filter(isOnUs).length}${lateOf(isOnUs) ? ' · ' + lateOf(isOnUs) + ' late' : ''})`],
+    ...Object.entries(ownerNames).filter(([pid]) => pid !== user?.id).map(([pid, nm]) => {
+      const f = (a) => ownedBy(a, pid)
+      return [pid, `${nm}'s to-dos (${apps.filter(f).length}${lateOf(f) ? ' · ' + lateOf(f) + ' late' : ''})`]
+    }),
+  ]
 
   if (loading) return <p className="page-sub" style={{ padding: 20 }}>Loading applicants…</p>
 
@@ -663,11 +682,11 @@ export default function HiringDashboard() {
           </p>
         </div>
         {view === 'board' && <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          {(iOwnAStage || mineOnly) && <button onClick={() => setMineOnly(m => !m)} aria-pressed={mineOnly}
-            title="Only the cards waiting on you"
-            style={{ border: '1px solid ' + (mineOnly ? 'var(--accent)' : 'var(--line)'), borderRadius: 8, padding: '7px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: mineOnly ? 'var(--accent)' : 'var(--surface)', color: mineOnly ? '#fff' : 'var(--ink)' }}>
-            ✅ My to-dos ({mineCount}){mineLate > 0 && <span style={{ marginLeft: 6, color: mineOnly ? '#fff' : 'light-dark(#B91C1C, #f87171)' }}>· {mineLate} late</span>}
-          </button>}
+          <select value={todo} onChange={e => setTodo(e.target.value)} title="Show only cards waiting on someone"
+            style={{ padding: '7px 10px', border: '1px solid ' + (todo ? 'var(--accent)' : 'var(--line)'), borderRadius: 8, fontFamily: 'inherit', fontSize: 13, fontWeight: todo ? 700 : 400, background: 'var(--surface)', color: 'var(--ink)' }}>
+            <option value="">All cards</option>
+            {todoOpts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
           {HCFG.show.hold_filter !== false && <select value={holdFilter} onChange={e => setHoldFilter(e.target.value)}
             style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontFamily: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)' }}>
             <option value="all">All applicants</option>
