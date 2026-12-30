@@ -689,6 +689,7 @@ function extractMentions(body, profiles) {
 // the app asks the turri function to answer it in the thread (it reads the thread as the sender).
 const TURRI_MENTION = { id: 'turri-mention', full_name: 'Turri' }
 const withTurri = (profiles) => [...(profiles || []), TURRI_MENTION]
+// Called after any files are attached, so she can open the screenshots too.
 function askTurriIfTagged(plain, messageId) {
   if (!messageId || !/@turri\b/i.test(plain || '')) return
   supabase.functions.invoke('turri', { body: { action: 'chat_mention', message_id: messageId, origin: window.location.origin } })
@@ -2568,7 +2569,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
     const { data, error } = await supabase.from('messages')
       .insert({ channel_id: channelId, sender_id: me.id, body: body || '', requires_ack: willRequireAck, is_here: isHere })
       .select().single()
-    if (!error) { expressPush(data?.id); celebrate(); askTurriIfTagged(plain, data?.id) }
+    if (!error) { expressPush(data?.id); celebrate(); if (!filesToSend.length) askTurriIfTagged(plain, data?.id) }
 
     if (error) {
       if (handleWordRule(error, { channelId, plain })) {
@@ -2595,6 +2596,7 @@ function ChannelPaneInner({ channelId, me, isAdmin, isOwner, channel, dmName, pr
         }
       } catch (e) { setErr('Upload failed: ' + e.message) }
       setUploading(false)
+      askTurriIfTagged(plain, data?.id)
     }
 
     setMessages(prev => prev.filter(m => m.id !== temp.id && m.id !== data.id).concat(data))
@@ -4067,7 +4069,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
     setReplies(prev => [...prev, temp])
 
     const { data, error } = await supabase.from('messages').insert({ channel_id: channelId, sender_id: me.id, body: body || '', parent_id: parentId }).select().single()
-    if (!error) { expressPush(data?.id); celebrate(); askTurriIfTagged(plain, data?.id) }
+    if (!error) { expressPush(data?.id); celebrate(); if (!filesToSend.length) askTurriIfTagged(plain, data?.id) }
     if (error) { setReplies(prev => prev.filter(m => m.id !== temp.id)); setPending(filesToSend); setUploading(false); if (!handleWordRule(error, { channelId, plain })) setUploadErr('Could not send: ' + error.message); return }
 
     // Only clear the editor once the reply actually landed.
@@ -4090,6 +4092,7 @@ function ThreadPanel({ parentId, channelId, me, senders, profiles = [], channel,
         }
       } catch (e) { setUploadErr('Upload failed: ' + e.message) }
       setUploading(false)
+      askTurriIfTagged(plain, data?.id)
     }
 
     setReplies(prev => prev.filter(m => m.id !== temp.id && m.id !== data.id).concat(data))
