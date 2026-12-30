@@ -66,7 +66,7 @@ export default function HiringStats({ apps, columns, statusToColumn, statusLabel
       // stage history, paged (a few thousand rows at most)
       const all = []
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase.from('hiring_stage_events').select('application_id, to_status, created_at')
+        const { data, error } = await supabase.from('hiring_stage_events').select('application_id, to_status, created_at, note')
           .order('created_at').range(from, from + 999)
         if (error) { if (alive) setEvErr(error.message); break }
         all.push(...(data || []))
@@ -94,7 +94,7 @@ export default function HiringStats({ apps, columns, statusToColumn, statusLabel
     const firstAt = (a, pred) => (evBy[a.id] || []).find(e => pred(e.to_status))?.created_at || null
     // when they entered the stage they're in now (latest event into it, else applied date)
     const enteredNow = (a) => {
-      const ev = (evBy[a.id] || []).filter(e => e.to_status === a.status)
+      const ev = (evBy[a.id] || []).filter(e => e.to_status === a.status && !String(e.note || '').startsWith('Automated reminder sent'))
       return ev.length ? ev[ev.length - 1].created_at : a.created_at
     }
 

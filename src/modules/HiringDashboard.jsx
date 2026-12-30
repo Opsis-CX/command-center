@@ -45,6 +45,26 @@ let HCFG = HIRING_DEF   // set by <HiringDashboard> before its children render
 // Statuses considered "screened out" — hidden unless the toggle is on.
 const SCREENED_OUT = ['out_of_area', 'auto_denied', 'denied', 'assessment_denied', 'mock_failed', 'withdrawn']
 
+// "On us" stages and their owner key in automation_settings.hiring_stage_owners
+// (same numbers as the 8 AM report). Everything else is waiting on the applicant.
+const ONUS_STAGE = { pending_review: '1', assessment_review: '3', assessment_passed: '4', rippling_invited: '4', onboarding: '4', cert_complete: '8', five9_pending: '8' }
+// Time-in-stage colors: on-us stages have a 24h target; applicant stages go yellow at 3 days, red at 7.
+function stageAge(app, enteredAt) {
+  if (SCREENED_OUT.includes(app.status) || ['hired', 'mock_passed'].includes(app.status)) return null
+  const t = enteredAt || app.created_at
+  if (!t) return null
+  const days = (Date.now() - new Date(t).getTime()) / 86400000
+  const onUs = !!ONUS_STAGE[app.status]
+  const level = onUs ? (days >= 1 ? 'red' : 'green') : (days >= 7 ? 'red' : days >= 3 ? 'yellow' : 'green')
+  const label = days < 1 ? `${Math.max(1, Math.round(days * 24))}h` : `${Math.floor(days)}d`
+  return { days, level, label, onUs }
+}
+const AGE_STYLE = {
+  green: { color: 'light-dark(#047857, #34d399)', background: 'light-dark(#ECFDF5, #133927)', border: '1px solid light-dark(#A7F3D0, #2b644a)' },
+  yellow: { color: 'light-dark(#92400E, #e1712d)', background: 'light-dark(#FEF3C7, #393213)', border: '1px solid light-dark(#FDE68A, #64592b)' },
+  red: { color: 'light-dark(#B91C1C, #f87171)', background: 'light-dark(#FEF2F2, #391313)', border: '1px solid light-dark(#FECACA, #642b2b)' },
+}
+
 // If you have a dedicated "Onboarding" (or "New Hires") project in the
 // Projects module, paste its id here and the Rippling setup tasks will be
 // filed under it. Leave as null to create the tasks with no project.
@@ -131,6 +151,9 @@ export default function HiringDashboard() {
   const [showScreened, setShowScreened] = useState(false)
   const [view, setView] = useState('board')   // board | dashboard (Brittney 12/23)
   const [holdFilter, setHoldFilter] = useState('all')   // all | hold | active
+  const [mineOnly, setMineOnly] = useState(false)       // "My to-dos" (12/30)
+  const [entered, setEntered] = useState({})            // application id -> when they entered their current stage
+  const [owners, setOwners] = useState({})              // report stage number -> owner profile id
   const [selected, setSelected] = useState(null)  // application being viewed
   const [busy, setBusy] = useState(false)
   const [lastOnboard, setLastOnboard] = useState(null)  // onboarding result banner
@@ -143,7 +166,30 @@ export default function HiringDashboard() {
     if (error) setErr(error.message)
     else setApps(data || [])
     setLoading(false)
+    // When each active applicant entered their current stage (reminder emails don't restart the clock).
+    try {
+      const active = (data || []).filter(a => !SCREENED_OUT.includes(a.status) && !['hired', 'mock_passed'].includes(a.status))
+      const statusOf = Object.fromEntries(active.map(a => [a.id, a.status]))
+      const statuses = [...new Set(active.map(a => a.status))]
+      const map = {}
+      for (let from = 0; statuses.length; from += 1000) {
+        const { data: ev, error: e2 } = await supabase.from('hiring_stage_events').select('application_id, to_status, created_at, note')
+          .in('to_status', statuses).order('created_at').range(from, from + 999)
+        if (e2) break
+        for (const e of ev || []) {
+          if (statusOf[e.application_id] !== e.to_status || String(e.note || '').startsWith('Automated reminder sent')) continue
+          map[e.application_id] = e.created_at
+        }
+        if (!ev || ev.length < 1000) break
+      }
+      setEntered(map)
+    } catch { /* badges just fall back to the applied date */ }
   }, [])
+  useEffect(() => {
+    supabase.from('automation_settings').select('value').eq('key', 'hiring_stage_owners').maybeSingle()
+      .then(({ data }) => { try { setOwners(JSON.parse(data?.value || '{}')) } catch { setOwners({}) } }, () => {})
+  }, [])
+  const isMine = (a) => !!ONUS_STAGE[a.status] && !a.on_hold && owners[ONUS_STAGE[a.status]] === user?.id
   useEffect(() => { load() }, [load])
 
   // Certifications that can be assigned on onboard (each maps to a "Certification
@@ -585,6 +631,7 @@ export default function HiringDashboard() {
     if (SCREENED_OUT.includes(a.status)) { screenedOut.push(a); return }
     if (holdFilter === 'hold' && !a.on_hold) return
     if (holdFilter === 'active' && a.on_hold) return
+    if (mineOnly && !isMine(a)) return
     const col = STATUS_TO_COLUMN[a.status]
     if (col && byColumn[col]) byColumn[col].push(a)
   })
@@ -592,6 +639,9 @@ export default function HiringDashboard() {
   const activeCount = apps.filter(a => !SCREENED_OUT.includes(a.status)).length
   const screenedCount = apps.filter(a => SCREENED_OUT.includes(a.status)).length
   const holdCount = apps.filter(a => a.on_hold && !SCREENED_OUT.includes(a.status)).length
+  const mineCount = apps.filter(isMine).length
+  const mineLate = apps.filter(a => isMine(a) && (stageAge(a, entered[a.id])?.level === 'red')).length
+  const iOwnAStage = Object.values(owners).includes(user?.id)
 
   if (loading) return <p className="page-sub" style={{ padding: 20 }}>Loading applicants…</p>
 
@@ -613,6 +663,11 @@ export default function HiringDashboard() {
           </p>
         </div>
         {view === 'board' && <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          {(iOwnAStage || mineOnly) && <button onClick={() => setMineOnly(m => !m)} aria-pressed={mineOnly}
+            title="Only the cards waiting on you"
+            style={{ border: '1px solid ' + (mineOnly ? 'var(--accent)' : 'var(--line)'), borderRadius: 8, padding: '7px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: mineOnly ? 'var(--accent)' : 'var(--surface)', color: mineOnly ? '#fff' : 'var(--ink)' }}>
+            ✅ My to-dos ({mineCount}){mineLate > 0 && <span style={{ marginLeft: 6, color: mineOnly ? '#fff' : 'light-dark(#B91C1C, #f87171)' }}>· {mineLate} late</span>}
+          </button>}
           {HCFG.show.hold_filter !== false && <select value={holdFilter} onChange={e => setHoldFilter(e.target.value)}
             style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontFamily: 'inherit', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)' }}>
             <option value="all">All applicants</option>
@@ -666,7 +721,7 @@ export default function HiringDashboard() {
             <div style={{ padding: 10, overflowY: 'auto', display: 'grid', gap: 8, flex: 1, minHeight: 60 }}>
               {byColumn[col.key].length === 0 && <div style={{ fontSize: 12, color: 'var(--ink-soft)', textAlign: 'center', padding: '16px 0' }}>—</div>}
               {byColumn[col.key].map(app => (
-                <ApplicantCard key={app.id} app={app} onClick={() => setSelected(app)}
+                <ApplicantCard key={app.id} app={app} age={stageAge(app, entered[app.id])} onClick={() => setSelected(app)}
                   onApprove={canDecide && col.key === 'pending_review' ? () => approve(app) : null}
                   onDeny={canDecide && col.key === 'pending_review' ? () => deny(app) : null}
                   busy={busy} />
@@ -732,7 +787,7 @@ function PayChip({ app }) {
   )
 }
 
-function ApplicantCard({ app, onClick, onApprove, onDeny, busy }) {
+function ApplicantCard({ app, age, onClick, onApprove, onDeny, busy }) {
   return (
     <div style={{ border: '1px solid ' + (app.on_hold ? '#FDE68A' : 'var(--line)'), background: 'var(--surface)', borderRadius: 10, padding: 10, cursor: 'pointer', opacity: app.on_hold ? 0.75 : 1 }} onClick={onClick}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
@@ -751,7 +806,10 @@ function ApplicantCard({ app, onClick, onApprove, onDeny, busy }) {
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 11, color: 'var(--ink-soft)' }}>
         <span>{app.city ? app.city + ', ' : ''}{app.state}</span>
-        <span style={{ marginLeft: 'auto' }}>{timeAgo(app.created_at)}</span>
+        {age && !app.on_hold
+          ? <span title={`${age.label} in this stage${age.onUs ? ' (waiting on us, 24h target)' : ' (waiting on the applicant)'} · applied ${timeAgo(app.created_at)}`}
+              style={{ marginLeft: 'auto', fontWeight: 700, borderRadius: 999, padding: '1px 7px', ...AGE_STYLE[age.level] }}>⏱ {age.label}</span>
+          : <span style={{ marginLeft: 'auto' }}>{timeAgo(app.created_at)}</span>}
       </div>
       {(onApprove || onDeny) && (
         <div style={{ display: 'flex', gap: 6, marginTop: 9 }} onClick={e => e.stopPropagation()}>
