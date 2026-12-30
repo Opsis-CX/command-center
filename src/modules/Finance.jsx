@@ -11,6 +11,7 @@ import FinanceReminders from './FinanceReminders'
 import FinancePay from './FinancePay'
 import FinanceHours from './FinanceHours'
 import FinanceLock from './FinanceLock'
+import FinanceReimbursements from './FinanceReimbursements'
 
 // ============================================================
 // FINANCE (Admins and Owners only)
@@ -23,9 +24,9 @@ const td = { padding: '9px 10px', fontSize: 13.5, borderBottom: '1px solid var(-
 const chip = (on) => ({ fontSize: 12.5, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', cursor: 'pointer', background: on ? 'var(--accent)' : 'var(--surface)', color: on ? 'var(--white, #fff)' : 'var(--ink-soft)' })
 
 // Finance setup (Admin settings › Configuration › Finance) + boxes finance.* — Brittney 12/7. Old permission system = today's page.
-export const FINANCE_DEF = { tabs: { submitted: true, purchases: true, billing: true, invoices: true, pay: true, payruns: true, reminders: true, hours: true, settings: true }, default_tab: 'submitted' }
-const FIN_BOX = { submitted: 'finance.tab_submitted', purchases: 'finance.tab_purchases', billing: 'finance.tab_billing', invoices: 'finance.tab_invoices', pay: 'finance.tab_pay', payruns: 'finance.tab_payruns', reminders: 'finance.tab_reminders', hours: 'finance.tab_hours', settings: 'finance.manage' }
-const FIN_TABS = [['submitted', 'Submitted'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']]
+export const FINANCE_DEF = { tabs: { submitted: true, reimburse: true, purchases: true, billing: true, invoices: true, pay: true, payruns: true, reminders: true, hours: true, settings: true }, default_tab: 'submitted' }
+const FIN_BOX = { submitted: 'finance.tab_submitted', reimburse: 'finance.tab_purchases', purchases: 'finance.tab_purchases', billing: 'finance.tab_billing', invoices: 'finance.tab_invoices', pay: 'finance.tab_pay', payruns: 'finance.tab_payruns', reminders: 'finance.tab_reminders', hours: 'finance.tab_hours', settings: 'finance.manage' }
+const FIN_TABS = [['submitted', 'Submitted'], ['reimburse', 'Reimbursements'], ['purchases', 'Purchases'], ['billing', 'Clients and billing'], ['invoices', 'Invoices'], ['pay', 'People and pay'], ['payruns', 'Pay runs'], ['reminders', 'Reminders'], ['hours', 'Hours'], ['settings', 'Settings']]
 
 // 12/8: Finance opens only after the person's own PIN (FinanceLock); the database enforces it too.
 export default function Finance() {
@@ -73,6 +74,7 @@ function FinanceInner() {
       </div>
       {!tab && <p className="page-sub">Nothing in Finance is turned on for you.</p>}
       {tab === 'submitted' && <SubmittedTab lookups={lookups} flash={flash} />}
+      {tab === 'reimburse' && <FinanceReimbursements lookups={lookups} flash={flash} goReview={() => setTab('submitted')} />}
       {tab === 'purchases' && <PurchasesTab lookups={lookups} flash={flash} />}
       {tab === 'billing' && <FinanceBilling lookups={lookups} flash={flash} />}
       {tab === 'invoices' && <FinanceInvoices flash={flash} />}
@@ -191,11 +193,11 @@ function ReviewModal({ row, lookups, flash, onClose, onDone }) {
         {lookups.people[row.submitted_by] || 'Someone'} paid <b>{money(row.amount)}</b> to {row.vendor} on {fmtDate(row.purchase_date)} ({row.paid_with}).
         {row.reimburse ? ' They asked to be reimbursed.' : ''}
       </p>
-      <p style={{ margin: '0 0 10px', fontSize: 13.5 }}><b>Why:</b> {row.purpose}{row.notes ? ` ${row.notes}` : ''}</p>
+      <p style={{ margin: '0 0 10px', fontSize: 13.5, whiteSpace: 'pre-line' }}><b>Why:</b> {row.purpose}{row.notes ? `\n${row.notes}` : ''}</p>
       <div style={{ marginBottom: 12 }}>
         {row.receipt_path
           ? <button className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={() => openReceipt(row.receipt_path).catch(() => setErr('Could not open the receipt.'))}>View receipt</button>
-          : <span className="badge failed">No receipt: {row.no_receipt_reason}</span>}
+          : <span className={`badge ${row.vendor === 'Mileage' ? '' : 'failed'}`}>No receipt: {row.no_receipt_reason}</span>}
       </div>
       {dupes.length > 0 && (
         <div className="card" style={{ borderColor: 'var(--failed)', marginBottom: 12 }}>

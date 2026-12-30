@@ -153,6 +153,7 @@ import { useRsnAccess } from './lib/rsnAccess'
 // --- Finance (Admins/Owners) and the staff purchase form; both gated by the database ---
 import Finance from './modules/Finance'
 import SubmitPurchase from './modules/SubmitPurchase'
+import Mileage from './modules/Mileage'
 import Profile from './modules/Profile'
 import { useFinanceAccess } from './lib/financeAccess'
 // --- SMS consent (2026-10-15) ---
@@ -806,6 +807,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/rsn" element={rsnOk ? <RsnPipeline /> : <NoAccess />} />
               <Route path="/finance" element={fin === null ? <p className="page-sub">Loading…</p> : fin.manager ? <Finance /> : <NoAccess />} />
               <Route path="/submit-purchase" element={fin === null ? <p className="page-sub">Loading…</p> : fin.submitter ? <SubmitPurchase /> : <NoAccess />} />
+              <Route path="/mileage" element={fin === null ? <p className="page-sub">Loading…</p> : fin.submitter ? <Mileage /> : <NoAccess />} />
               <Route path="/eod" element={<EodPage />} />
               <Route path="/my-2027" element={<MyYearPage />} />
               <Route path="/goals" element={(usingNewPermissions() ? hasPerm('team.weekly_sync') : canAny(appRole, 'weekly_sync')) ? <TeamGoals /> : <NoAccess />} />
@@ -836,7 +838,7 @@ function titleFor(path) {
     '/chat': 'Chat', '/updates': 'Updates', '/home': 'Opsis Weekly', '/notes': 'My Notes', '/schedule-builder': 'Schedule builder', '/positions': 'Positions', '/insights': 'Schedule insights', '/reporting': 'Reporting', '/reporting/hourly': 'Hourly Reports', '/weekly-sync': 'Weekly Sync', '/goals': 'Team Goals', '/my-2027': 'My 2027', '/business-reviews': 'Business reviews',
     '/hiring': 'Hiring', '/sales': 'Sales', '/help': 'Help Center', '/roles': 'Access & Permissions', '/service-account': 'Service account', '/turri': 'Turri settings', '/turri-requests': 'Turri requests',
     '/web-chat': 'Web Chat', '/sms-consents': 'SMS Consent', '/branding': 'Branding', '/alerts': 'Notifications', '/dashboard-settings': 'Dashboard settings', '/schedule-settings': 'Schedule settings', '/chat-support': 'Chat support lines', '/chat-words': 'Chat word rules', '/integrations': 'Integrations', '/schedule-rules': 'Schedule rules', '/eod': 'End of Day Report', '/backend/quotes': 'Daily Quotes', '/backend/spotlight': 'Spotlight', '/phone': 'Phone', '/dialer': 'Agent workspace', '/campaigns': 'Campaigns', '/inbound': 'Inbound', '/scripts': 'Scripts', '/reporting/calls': 'Call Reports', '/test-lead': 'Test a web lead',
-    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/drive': 'Team Drive', '/intake': 'Client Intake Hub', '/exec-desk': 'Executive Desk',
+    '/coaching': 'Coaching', '/tokens': 'Tokens', '/get-to-know-you': 'Get to Know You', '/call-qa': 'Call QA (AI)', '/csr-scorecards': 'CSR Scorecards', '/rsn': 'RSN Pipeline', '/finance': 'Finance', '/profile': 'My profile', '/submit-purchase': 'Submit a purchase', '/mileage': 'Mileage', '/meetings': 'Meetings', '/live': "Who's On", '/mock-call': 'Mock call', '/time': 'Time', '/survey': 'New Hire Survey', '/forms': 'Polls & Surveys', '/social': 'Social', '/drive': 'Team Drive', '/intake': 'Client Intake Hub', '/exec-desk': 'Executive Desk',
   }
   // Sales is now a tabbed shell with nested routes (/sales/dashboard,
   // /sales/scorecard, etc.) -- Pipeline itself stays at the bare /sales so
