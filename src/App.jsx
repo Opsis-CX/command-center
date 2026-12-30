@@ -477,19 +477,25 @@ function TraineePortal({ session }) {
       .catch(() => { if (active) setMustChange(false) })
     return () => { active = false }
   }, [session.user.id])
+  // 12/30: checked again when they come back to the page and once a minute, so the tab appears as soon as we move
+  // them to Mock call. (It used to check only when the page first loaded, so an open page never showed it.)
   useEffect(() => {
-    let active = true
-    supabase.rpc('get_my_mock_application')
-      .then(({ data }) => {
-        if (!active) return
+    let active = true, had = false
+    const check = () => supabase.rpc('get_my_mock_application')
+      .then(({ data, error }) => {
+        if (!active || error) return
         setMock(data || { ok: false })
         // Land straight on booking when that's the step they're on — either
         // because they followed the email link or because it's simply what's
-        // next for them.
-        if (data?.ok && !data?.booked) setTab('mock')
-      })
-      .catch(() => { if (active) setMock({ ok: false }) })
-    return () => { active = false }
+        // next for them. Only the first time, so we never pull them off another tab.
+        if (data?.ok && !data?.booked && !had) setTab('mock')
+        had = !!data?.ok
+      }, () => {})
+    const back = () => { if (document.visibilityState === 'visible') check() }
+    check()
+    const t = setInterval(back, 60000)
+    document.addEventListener('visibilitychange', back)
+    return () => { active = false; clearInterval(t); document.removeEventListener('visibilitychange', back) }
   }, [session.user.id])
   // 2026-09-03 (Becky): once the certification is PASSED, a hire may start
   // taking intervals ("nesting") before the pipeline reaches Hired — so the
