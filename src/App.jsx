@@ -79,6 +79,7 @@ import Directory from './modules/Directory'
 import QualityAudit from './modules/QualityAudit'
 import LiveListen, { LiveListenBar } from './modules/LiveListen'
 import CallQA from './modules/CallQA'
+import OpsisCallQA from './modules/OpsisCallQA'
 // Opsis QA client portal v2 (2026-10-20): new look for garageco.opsiscx.com. Client logins get it
 // when clients.portal_v2 = true; Opsis QA staff can preview it at /opsis-qa.
 // GarageCo's standalone portal (and the other standalone portal views) run live's portal frozen at go-live — see src/portal-live/README.md.
@@ -749,7 +750,9 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
               <Route path="/live-listen" element={(usingNewPermissions() ? ['live_listen.use', 'audits.view'].some(k => hasPerm(k)) : (canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews'))) ? <LiveListen /> : <NoAccess />} />
               <Route path="/quality" element={(usingNewPermissions() ? hasPerm('audits.view') : (canAny(appRole, 'quality_audit.view_own') || canAny(appRole, 'quality_audit.call_reviews'))) ? <QualityAudit /> : <NoAccess />} />
               {/* Internal Call QA (AI) — full manager view incl. Rubric, all campaigns (GarageCo / Lavin / Open Invoices). */}
-              <Route path="/call-qa" element={canAny(appRole, 'quality_audit.call_reviews') ? <CallQA /> : <NoAccess />} />
+              {/* 12/30 (Becky): Opsis CX's own calls get their own fast page. The old page stays at /call-qa/classic; people who can't see every agent keep it. */}
+              <Route path="/call-qa" element={canAny(appRole, 'quality_audit.call_reviews') ? ((usingNewPermissions() ? hasPerm('callqa.view_all') : true) ? <OpsisCallQA /> : <CallQA />) : <NoAccess />} />
+              <Route path="/call-qa/classic" element={canAny(appRole, 'quality_audit.call_reviews') ? <CallQA /> : <NoAccess />} />
               {/* GarageCo CSR coaching scorecards — coaches set focus, notes, activities and
                   first-1:1 dates here. Editing is also enforced server-side (can_manage_qa()). */}
               <Route path="/csr-scorecards" element={canAny(appRole, 'quality_audit.call_reviews') ? <CsrScorecard supabase={supabase} mode="staff" /> : <NoAccess />} />
