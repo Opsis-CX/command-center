@@ -7,6 +7,7 @@ import { can, usingNewPermissions, hasPerm } from '../lib/permissions'
 import HiringStats from './HiringStats'
 import { AiMockResults } from '../components/AiMockCall'
 import HiringEmails, { ApplicantEmails } from './HiringEmails'
+import HiringAlerts, { useHiringAlertCount } from './HiringAlerts'
 import ApplicantNotes from './HiringNotes'
 import Five9LoginForm from '../components/Five9LoginForm'
 // ============================================================
@@ -151,6 +152,7 @@ export default function HiringDashboard() {
   const [showScreened, setShowScreened] = useState(false)
   const [view, setView] = useState('board')   // board | dashboard (Brittney 12/23)
   const [holdFilter, setHoldFilter] = useState('all')   // all | hold | active
+  const alertCount = useHiringAlertCount()
   const [todo, setTodo] = useState('')                  // '' all | 'mine' | 'onus' | owner profile id (12/30)
   const [ownerNames, setOwnerNames] = useState({})      // owner profile id -> first name
   const [entered, setEntered] = useState({})            // application id -> when they entered their current stage
@@ -669,9 +671,9 @@ export default function HiringDashboard() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 10 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>{view === 'dashboard' ? 'Hiring dashboard' : view === 'emails' ? 'Hiring emails' : 'Hiring pipeline'}</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>{view === 'dashboard' ? 'Hiring dashboard' : view === 'emails' ? 'Hiring emails' : view === 'alerts' ? 'Hiring alerts' : 'Hiring pipeline'}</h1>
             <div style={{ display: 'inline-flex', border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden' }}>
-              {[['board', '🗂 Pipeline'], ['dashboard', '📊 Dashboard'], ['emails', '✉️ Emails']].map(([k, l]) => (
+              {[['board', '🗂 Pipeline'], ['dashboard', '📊 Dashboard'], ['emails', '✉️ Emails'], ['alerts', `🔔 Alerts${alertCount ? ` (${alertCount})` : ''}`]].map(([k, l]) => (
                 <button key={k} onClick={() => setView(k)} aria-pressed={view === k}
                   style={{ border: 0, padding: '6px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: view === k ? 'var(--accent)' : 'var(--surface)', color: view === k ? '#fff' : 'var(--ink)' }}>{l}</button>
               ))}
@@ -725,6 +727,7 @@ export default function HiringDashboard() {
       {view === 'dashboard' && <HiringStats apps={apps} columns={COLS} statusToColumn={STATUS_TO_COLUMN} statusLabel={STATUS_LABEL}
         screenedOut={SCREENED_OUT} canScreened={canScreened} onOpen={setSelected} />}
       {view === 'emails' && <HiringEmails apps={apps} onOpen={setSelected} />}
+      {view === 'alerts' && <HiringAlerts apps={apps} onOpen={setSelected} />}
 
       {/* Kanban board */}
       {view === 'board' && <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 12, alignItems: 'flex-start' }}>
