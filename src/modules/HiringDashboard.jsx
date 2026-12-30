@@ -729,7 +729,7 @@ export default function HiringDashboard() {
       {/* Kanban board */}
       {view === 'board' && <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 12, alignItems: 'flex-start' }}>
         {COLS.map(col => (
-          <div key={col.key} style={{ flex: 'none', width: 260, background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 12, display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 220px)' }}>
+          <div key={col.key} style={{ flex: 'none', width: col.key === 'pending_review' ? 310 : 260, background: 'var(--canvas)', border: '1px solid var(--line)', borderRadius: 12, display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 220px)' }}>
             <div style={{ padding: '12px 14px 8px', borderBottom: '1px solid var(--line)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <b style={{ fontSize: 13.5 }}>{col.title}</b>
