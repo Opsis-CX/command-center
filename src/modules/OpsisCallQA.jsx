@@ -23,6 +23,7 @@ function bounds(range, start, end) {
   const t = etToday()
   if (range === 'today') return [t, t]
   if (range === 'yesterday') return [addDays(t, -1), addDays(t, -1)]
+  if (range === 'two') return [addDays(t, -14), addDays(t, -1)]
   if (range === 'month') return [addDays(t, -30), addDays(t, -1)]
   if (range === 'custom' && start && end) return start <= end ? [start, end] : [end, start]
   return [addDays(t, -7), addDays(t, -1)]
@@ -31,6 +32,7 @@ const day = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { 
 const clock = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 const mmss = (s) => (s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`)
 const phone = (p) => String(p || '').replace(/\D/g, '').slice(-10).replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3')
+const NOT_SCORED = { handoff: 'Brand staff', none: 'No customer' }
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null)
 const tone = (s) => (s == null ? 'none' : s >= 85 ? 'good' : s >= 70 ? 'mid' : 'low')
 
@@ -133,7 +135,7 @@ export default function OpsisCallQA() {
       {s.tab !== 'sheet' && (
         <div className="oq-bar">
           <select aria-label="Dates" value={s.range} onChange={e => set({ range: e.target.value, page: 0, open: null, ...(e.target.value === 'custom' && !s.start ? { start: from, end: to } : {}) })}>
-            <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option><option value="custom">Choose dates</option>
+            <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="two">Last 14 days</option><option value="month">Last 30 days</option><option value="custom">Choose dates</option>
           </select>
           {s.range === 'custom' && <><input type="date" aria-label="From" value={s.start} onChange={e => set({ start: e.target.value, page: 0 })} /><input type="date" aria-label="To" value={s.end} onChange={e => set({ end: e.target.value, page: 0 })} /></>}
           <select aria-label="Agent" value={s.agent} onChange={e => set({ agent: e.target.value, page: 0, open: null })}>
@@ -154,22 +156,24 @@ export default function OpsisCallQA() {
 
 function Overview({ d, openCalls, setAgent }) {
   const t = d.totals
-  const qs = d.questions.map(q => ({ ...q, rate: pct(q.yes, q.yes + q.no) })).filter(q => q.rate != null).sort((a, b) => a.rate - b.rate)
+  const isNew = t.new_scored > 0
+  const qs = (isNew ? d.new_questions : d.questions).map(q => ({ ...q, rate: pct(q.yes, q.yes + q.no) })).filter(q => q.rate != null).sort((a, b) => a.rate - b.rate)
   return (
     <>
       <div className="oq-kpis">
         <button className="oq-kpi" onClick={() => openCalls({})}><span className="l">Conversations</span><b>{t.conversations.toLocaleString()}</b><span className="s">of {t.calls.toLocaleString()} recorded calls</span></button>
-        <div className="oq-kpi"><span className="l">Average score<Tip>The average AI score on real conversations. This still uses the old score sheet, which scores too high.</Tip></span><b>{t.avg == null ? '–' : `${t.avg}%`}</b><span className="s">{t.perfect} of {t.scored} scored 100%</span></div>
+        {isNew ? <div className="oq-kpi"><span className="l">New score<Tip>The average on the new score sheet, one score per call, with every recording of the call read together. Calls with only brand staff or no customer aren’t scored. Agent rankings still use the old score.</Tip></span><b>{t.new_avg}%</b><span className="s">{t.new_scored} calls scored. Old sheet: {t.avg == null ? '–' : `${t.avg}%`}</span></div>
+          : <div className="oq-kpi"><span className="l">Old score<Tip>The average AI score on real conversations. This still uses the old score sheet, which scores too high. These dates haven’t been scored on the new sheet.</Tip></span><b>{t.avg == null ? '–' : `${t.avg}%`}</b><span className="s">{t.perfect} of {t.scored} scored 100%</span></div>}
         <button className="oq-kpi" onClick={() => openCalls({ show: 'missed' })}><span className="l">Booked<Tip>Out of conversations where there was something to book and it ended booked or not booked. Transfers aren’t counted.</Tip></span><b>{t.decided ? `${pct(t.booked, t.decided)}%` : '–'}</b><span className="s">{t.booked} of {t.decided}. See the ones not booked</span></button>
         <button className="oq-kpi" onClick={() => openCalls({ show: 'review' })}><span className="l">Not reviewed yet<Tip>Scored conversations no one has marked as reviewed.</Tip></span><b>{t.to_review.toLocaleString()}</b><span className="s">Open the list</span></button>
       </div>
       {t.conversations === 0 ? <p className="page-sub">No conversations match. Try more days or another call type.</p> : (
         <div className="oq-two">
           <div className="oq-card oq-scroll"><h2>By agent</h2>
-            <table><thead><tr><th>Agent</th><th>Conversations</th><th>Score</th><th>Booked</th><th>Not reviewed</th></tr></thead>
+            <table><thead><tr><th>Agent</th><th>Conversations</th>{isNew && <th>New score</th>}<th>Old score</th><th>Booked</th><th>Not reviewed</th></tr></thead>
               <tbody>{d.agents.map(a => (
                 <tr key={a.agent} className="go" tabIndex={0} onClick={() => setAgent(a.agent)} onKeyDown={e => { if (e.key === 'Enter') setAgent(a.agent) }}>
-                  <td style={{ fontWeight: 600 }}>{a.agent}</td><td>{a.conversations}</td><td><Score v={a.avg} /></td><td>{a.decided ? `${pct(a.booked, a.decided)}% (${a.booked} of ${a.decided})` : '–'}</td><td>{a.to_review}</td>
+                  <td style={{ fontWeight: 600 }}>{a.agent}</td><td>{a.conversations}</td>{isNew && <td><Score v={a.new_avg} /></td>}<td>{isNew ? (a.avg == null ? '–' : `${a.avg}%`) : <Score v={a.avg} />}</td><td>{a.decided ? `${pct(a.booked, a.decided)}% (${a.booked} of ${a.decided})` : '–'}</td><td>{a.to_review}</td>
                 </tr>))}</tbody></table></div>
           <div style={{ display: 'grid', gap: 20 }}>
             <div className="oq-card"><h2>How often each step was done</h2>
@@ -203,7 +207,7 @@ function Calls({ s, set, from, to, onChanged }) {
     <>
       <div className="oq-bar">
         <select aria-label="Which calls" value={s.show} onChange={e => set({ show: e.target.value, page: 0, open: null })}>{SHOW.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <input type="search" aria-label="Search" placeholder="Phone, customer, agent or brand" value={text} onChange={e => setText(e.target.value)} style={{ minWidth: 250 }} />
+        <input type="search" aria-label="Search" placeholder="Call ID, phone, customer, agent or brand" value={text} onChange={e => setText(e.target.value)} style={{ minWidth: 320 }} />
         <span className="page-sub" style={{ margin: 0, fontSize: 13 }}>{d ? `${total.toLocaleString()} ${total === 1 ? 'call' : 'calls'}` : ''}</span>
       </div>
       {err && <div className="login-err" role="alert">{err}</div>}
@@ -211,13 +215,15 @@ function Calls({ s, set, from, to, onChanged }) {
         <div className="oq-list" style={{ opacity: busy && d ? 0.6 : 1 }}>
           {!d ? !err && <div className="oq-skel" aria-label="Loading" /> : rows.length === 0 ? <p className="page-sub">No calls match.</p> : (
             <div className="oq-card oq-scroll"><table>
-              <thead><tr>{th('date', 'When')}{th('agent', 'Agent')}<th className="wide">Customer</th><th className="wide">Type</th>{th('secs', 'Length', 'wide')}<th>Result</th>{th('score', 'Score')}</tr></thead>
+              <thead><tr>{th('date', 'When')}{th('agent', 'Agent')}<th className="wide">Call ID</th><th className="wide">Customer</th><th className="wide">Type</th>{th('secs', 'Length', 'wide')}<th>Result</th>{th('score', 'New score')}<th className="wide">Old score</th></tr></thead>
               <tbody>{rows.map(r => (
                 <tr key={r.call_id} className={`go${r.call_id === s.open ? ' on' : ''}`} tabIndex={0} onClick={() => set({ open: r.call_id })} onKeyDown={e => { if (e.key === 'Enter') set({ open: r.call_id }) }}>
                   <td style={{ whiteSpace: 'nowrap' }}>{day(r.date)} {clock(r.time)}</td><td>{r.agent}</td>
+                  <td className="wide" style={{ whiteSpace: 'nowrap' }}>{r.five9_ids?.length ? r.five9_ids.map(x => <div key={x}>{x}</div>) : <span title="Five9 didn’t give a Call ID for this one">–</span>}{r.recordings > 1 && <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{r.recordings} recordings</div>}</td>
                   <td className="wide">{r.customer || phone(r.phone)}</td><td className="wide">{TYPE[r.type]}<div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{r.brand.replace(/^Web Leads - | - Inbound$| - Overflow$/g, '')}</div></td><td className="wide">{mmss(r.secs)}</td>
                   <td>{r.class === 'conversation' ? r.outcome : CLASS[r.class] || r.class}</td>
-                  <td>{r.excluded ? <span className="page-sub">Left out</span> : <Score v={r.scored ? r.score : null} />}{r.reviewed && <span title="Reviewed" aria-label="Reviewed" style={{ marginLeft: 5, color: 'var(--passed)' }}>✓</span>}</td>
+                  <td>{r.excluded ? <span className="page-sub">Left out</span> : r.new_kind === 'customer' ? <Score v={r.new_score} /> : <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>{NOT_SCORED[r.new_kind] || '–'}</span>}{r.reviewed && <span title="Reviewed" aria-label="Reviewed" style={{ marginLeft: 5, color: 'var(--passed)' }}>✓</span>}</td>
+                  <td className="wide" style={{ color: 'var(--ink-soft)' }}>{r.scored && !r.excluded && r.score != null ? `${Math.round(r.score * 10) / 10}%` : '–'}</td>
                 </tr>))}</tbody></table></div>)}
           {total > PAGE && <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', marginTop: 14 }}>
             <button className="btn btn-ghost" disabled={!s.page} onClick={() => set({ page: s.page - 1, open: null })}>Newer page</button>
@@ -231,7 +237,8 @@ function Calls({ s, set, from, to, onChanged }) {
   )
 }
 
-async function audioUrl(id) {
+async function audioUrl(id, path) {
+  if (path) { const { data, error } = await supabase.storage.from('qa-recordings').createSignedUrl(path, 3600); if (error) throw error; return data.signedUrl }
   const { data, error } = await supabase.functions.invoke('callqa-recording', { body: { call_id: id } })
   if (error) throw error
   if (data && !(data instanceof Blob) && data.url) return data.url
@@ -251,10 +258,11 @@ function Call({ id, onClose, prev, next, onChanged }) {
   useEffect(() => { let on = true; read('opsis_qa_call', { p_call: id }).then(d => { if (on) setC(d) }).catch(e => { if (on) setErr(e.message) }); return () => { on = false } }, [id])
   const keep = (d) => { mem.cache.set('opsis_qa_call' + JSON.stringify({ p_call: id }), { at: Date.now(), data: d }); setC(d) }
 
-  async function play(t) {
-    if (audio.current) { audio.current.currentTime = t || 0; audio.current.play().catch(() => {}); return }
-    jump.current = t || 0; setLoadingAudio(true); setErr('')
-    try { setSrc(await audioUrl(id)) } catch { setErr('That recording didn’t load. Try again.') }
+  const [part, setPart] = useState(1)
+  async function play(t, n = part) {
+    if (audio.current && n === part) { audio.current.currentTime = t || 0; audio.current.play().catch(() => {}); return }
+    jump.current = t || 0; setPart(n); setSrc(null); setLoadingAudio(true); setErr('')
+    try { setSrc(await audioUrl(c.call_id, c.parts?.length > 1 ? c.parts.find(p => p.n === n)?.path : null)) } catch { setErr('That recording didn’t load. Try again.') }
     setLoadingAudio(false)
   }
   async function run(fn) { setBusy(true); setErr(''); try { await fn() } catch (e) { setErr(e.message) } setBusy(false) }
@@ -279,29 +287,39 @@ function Call({ id, onClose, prev, next, onChanged }) {
       <button className="btn btn-ghost" onClick={onClose}>Close</button>
     </div>)
   if (!c) return <div className="oq-card oq-detail">{bar}{err ? <div className="login-err" style={{ margin: 18 }}>{err}</div> : <div className="oq-skel" style={{ margin: 18 }} />}</div>
-  const convo = c.class === 'conversation'
+  const convo = c.class === 'conversation', nw = c.new, parts = c.parts || [], many = parts.length > 1
+  const secs = many ? parts.reduce((t, p) => t + Number(p.secs || 0), 0) : c.secs
   return (
     <div className="oq-card oq-detail">
       {bar}
       <div style={{ padding: '16px 18px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
           <div><div style={{ fontSize: 18, fontWeight: 700 }}>{c.agent}</div>
-            <div className="page-sub" style={{ margin: '2px 0 0', fontSize: 13 }}>{c.customer ? `${c.customer}, ` : ''}{phone(c.phone)} · {day(c.date)} · {c.brand} · {mmss(c.secs)}</div></div>
-          <div style={{ textAlign: 'right' }}><Score v={convo && !c.excluded ? c.score : null} />{c.adjusted && c.original_score != null && <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 3 }}>AI gave {c.original_score}%</div>}
-            <div style={{ fontSize: 13, marginTop: 4, fontWeight: 600 }}>{convo ? c.outcome : CLASS[c.class] || c.class}</div></div>
+            <div className="page-sub" style={{ margin: '2px 0 0', fontSize: 13 }}>{c.customer ? `${c.customer}, ` : ''}{phone(c.phone)} · {day(c.date)} · {c.brand} · {mmss(secs)}</div>
+            <div className="page-sub" style={{ margin: '2px 0 0', fontSize: 13 }}>Call ID {(c.five9_ids || []).join(', ') || 'not given by Five9'}{many ? ` · ${parts.length} recordings, one score` : ''}</div></div>
+          <div style={{ textAlign: 'right' }}>{nw ? (nw.kind === 'customer' ? <Score v={nw.score} /> : <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Not scored: {NOT_SCORED[nw.kind].toLowerCase()}</span>) : <Score v={convo && !c.excluded ? c.score : null} />}
+            {nw && convo && c.score != null && <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 3 }}>Old score {c.score}%</div>}{!nw && c.adjusted && c.original_score != null && <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 3 }}>AI gave {c.original_score}%</div>}
+            <div style={{ fontSize: 13, marginTop: 4, fontWeight: 600 }}>{nw ? nw.outcome : convo ? c.outcome : CLASS[c.class] || c.class}</div></div>
         </div>
         {err && <div className="login-err" role="alert" style={{ marginTop: 12 }}>{err}</div>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
-          {src ? <audio ref={audio} controls src={src} style={{ height: 38, flex: 1, minWidth: 220 }} onLoadedMetadata={e => { e.target.currentTime = jump.current || 0; e.target.play().catch(() => {}) }} />
+          {src ? <audio ref={audio} controls src={src} style={{ height: 38, flex: 1, minWidth: 220 }} key={src} onLoadedMetadata={e => { e.target.currentTime = jump.current || 0; e.target.play().catch(() => {}) }} />
             : <button className="btn btn-primary" onClick={() => play(0)} disabled={loadingAudio}>{loadingAudio ? 'Loading recording…' : 'Play recording'}</button>}
+          {many && <select aria-label="Which recording" value={part} onChange={e => play(0, Number(e.target.value))}>{parts.map(p => <option key={p.n} value={p.n}>Recording {p.n} of {parts.length} ({mmss(p.secs)})</option>)}</select>}
           {c.review_id && convo && can('qa.reviewed') && <button className="btn btn-ghost" onClick={review} disabled={busy}>{c.reviewed ? '✓ Reviewed' : 'Mark reviewed'}</button>}
         </div>
-        {c.summary && <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.55 }}>{c.summary}</p>}
-        {c.coaching && convo && <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.55 }}><b>What to work on: </b>{c.coaching}</p>}
+        {(nw?.summary || c.summary) && <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.55 }}>{nw?.summary || c.summary}</p>}
+        {(nw ? nw.kind === 'customer' && nw.coaching : c.coaching && convo) && <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.55 }}><b>What to work on: </b>{nw?.coaching || c.coaching}</p>}
         {c.booking && <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.55 }}><b>Booking check: </b>{c.booking.result === 'match' ? 'Entered correctly.' : c.booking.summary}</p>}
       </div>
 
-      {convo && c.answers.length > 0 && <><h2 style={{ borderTop: '1px solid var(--line)' }}>Score sheet</h2>
+      {nw?.answers?.length > 0 && <><h2 style={{ borderTop: '1px solid var(--line)' }}>New score sheet</h2>
+        {nw.answers.map(a => (
+          <details key={a.key} className="oq-ans" open={a.answer === 'no' || undefined}>
+            <summary><span className={`oq-yn ${a.answer}`}>{a.answer === 'yes' ? 'Yes' : a.answer === 'no' ? 'No' : 'N/A'}</span><span>{a.label}</span><span style={{ color: 'var(--ink-soft)', fontWeight: 500, whiteSpace: 'nowrap' }}>{a.answer === 'na' ? 'N/A' : `${a.answer === 'yes' ? a.max : 0} of ${a.max}`}</span></summary>
+            <div style={{ margin: '8px 0 0 54px', fontSize: 13.5, lineHeight: 1.5 }}>{a.why && <div>{a.why}</div>}{a.quote && <div style={{ color: 'var(--ink-soft)', marginTop: 4 }}>“{a.quote}”</div>}</div>
+          </details>))}</>}
+      {convo && c.answers.length > 0 && <OldSheet hide={!!nw}><h2 style={{ borderTop: '1px solid var(--line)' }}>{nw ? 'Old score sheet' : 'Score sheet'}</h2>
         {c.answers.map(a => (
           <details key={a.key} className="oq-ans" open={a.answer === 'no' || undefined}>
             <summary><span className={`oq-yn ${a.answer}`}>{a.answer === 'yes' ? 'Yes' : a.answer === 'no' ? 'No' : 'N/A'}</span><span>{a.label}</span><span style={{ color: 'var(--ink-soft)', fontWeight: 500, whiteSpace: 'nowrap' }}>{a.points} of {a.max}</span></summary>
@@ -316,7 +334,7 @@ function Call({ id, onClose, prev, next, onChanged }) {
                   <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-primary" disabled={busy || edit.answer === a.answer || edit.why.trim().length < 3} onClick={change}>{busy ? 'Saving…' : 'Save change'}</button><button className="btn btn-ghost" onClick={() => setEdit(null)}>Cancel</button></div>
                 </div>) : <button className="btn btn-ghost" style={{ marginTop: 8, padding: '5px 11px', fontSize: 12.5 }} onClick={() => setEdit({ key: a.key, answer: a.answer, why: '' })}>Change this answer</button>)}
             </div>
-          </details>))}</>}
+          </details>))}</OldSheet>}
 
       <h2 style={{ borderTop: '1px solid var(--line)' }}>Notes</h2>
       <div style={{ padding: '0 18px 16px' }}>
@@ -327,11 +345,21 @@ function Call({ id, onClose, prev, next, onChanged }) {
 
       <h2 style={{ borderTop: '1px solid var(--line)' }}>Transcript</h2>
       <div style={{ paddingBottom: 16 }}>
-        {c.segments.length ? c.segments.map((g, i) => <button key={i} className="oq-seg" onClick={() => play(Number(g.t) || 0)} title="Play from here"><span style={{ color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums' }}>{mmss(g.t)}</span><span><b>{g.s}: </b>{g.text}</span></button>)
+        {many ? parts.map(p => <React.Fragment key={p.n}>
+          <div style={{ padding: '12px 18px 4px', fontSize: 12.5, fontWeight: 700, color: 'var(--ink-soft)' }}>Recording {p.n} of {parts.length}{p.kind === 'again' ? ', the call dropped and they were right back' : p.kind === 'hold' ? ', after a hold or transfer' : ''}</div>
+          {p.segments.length ? p.segments.map((g, i) => <button key={i} className="oq-seg" onClick={() => play(Number(g.t) || 0, p.n)} title="Play from here"><span style={{ color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums' }}>{mmss(g.t)}</span><span><b>{g.s}: </b>{g.text}</span></button>) : <p style={{ margin: 0, padding: '4px 18px', fontSize: 13.5, color: 'var(--ink-soft)' }}>No one speaks on this one.</p>}
+        </React.Fragment>) : c.segments.length ? c.segments.map((g, i) => <button key={i} className="oq-seg" onClick={() => play(Number(g.t) || 0)} title="Play from here"><span style={{ color: 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums' }}>{mmss(g.t)}</span><span><b>{g.s}: </b>{g.text}</span></button>)
           : <p style={{ padding: '0 18px', fontSize: 13.5, whiteSpace: 'pre-line' }}>{c.transcript || 'No transcript.'}</p>}
       </div>
     </div>
   )
+}
+
+// Once a call has a new score, the old sheet stays one click away.
+function OldSheet({ hide, children }) {
+  const [show, setShow] = useState(false)
+  if (!hide || show) return <>{children}</>
+  return <div style={{ padding: '12px 18px', borderTop: '1px solid var(--line)' }}><button className="btn btn-ghost" onClick={() => setShow(true)}>Show the old score sheet</button></div>
 }
 
 function Sheet() {
@@ -360,7 +388,7 @@ function Sheet() {
     <div className="oq-two">
       <div className="oq-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}><h2>New score sheet</h2><b style={{ paddingRight: 18, color: total === 100 ? 'var(--passed)' : 'var(--failed)' }}>{total} points{total === 100 ? '' : ', should be 100'}</b></div>
-        <p style={{ margin: 0, padding: '0 18px 14px', fontSize: 13.5, color: 'var(--ink-soft)' }}>Not scoring calls yet. One sheet for web leads, overflow and LSA calls. N/A points come out of the total, so they never help or hurt.</p>
+        <p style={{ margin: 0, padding: '0 18px 14px', fontSize: 13.5, color: 'var(--ink-soft)' }}>Used for the new score only. Agent rankings still use the old sheet. One sheet for web leads, overflow and LSA calls. N/A points come out of the total, so they never help or hurt.</p>
         {items.map((q, i) => (
           <div className="oq-sheet" key={q.key}>
             <div style={{ display: 'grid', gap: 6 }}>
@@ -379,7 +407,7 @@ function Sheet() {
         </div>}
       </div>
       <div style={{ display: 'grid', gap: 20 }}>
-        <div className="oq-card"><h2>Scoring calls today: the old sheet</h2>{(d.now || []).map(q => <div className="oq-q" key={q.key}><div className="t"><span>{q.label.replace(/\s*\([^)]*\)/g, '')}</span><b>{q.points}</b></div></div>)}</div>
+        <div className="oq-card"><h2>The old sheet, used for agent rankings</h2>{(d.now || []).map(q => <div className="oq-q" key={q.key}><div className="t"><span>{q.label.replace(/\s*\([^)]*\)/g, '')}</span><b>{q.points}</b></div></div>)}</div>
         <div className="oq-card"><h2>Change history</h2>{d.log.map((l, i) => <div className="oq-q" key={i}><div className="t"><span>{l.what}<br /><span style={{ color: 'var(--ink-soft)' }}>{l.who}</span></span><span style={{ whiteSpace: 'nowrap', color: 'var(--ink-soft)' }}>{new Date(l.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div></div>)}</div>
       </div>
     </div>
