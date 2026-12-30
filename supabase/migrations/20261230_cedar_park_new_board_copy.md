@@ -1,0 +1,1 @@
+- cedar_park_new_board_copy (12/30): table cp_board, cp_board_save (md5-checked, service role), cp_board_get (cp_form_ok). Page: src/modules/CedarParkBoard.jsx. A scheduled Claude task copies Macy's Claude board about hourly.
