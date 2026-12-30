@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { useDriveAccess } from '../lib/driveAccess'
+import LsaReview from './LsaReview'
 
 // LSA chat lead tracker — lives inside the #GarageCo LSA Chat Team channel.
 // One row per LSA chat. Logging a booking auto-posts a celebration into this
@@ -73,6 +75,14 @@ export default function LsaTracker({ me }) {
   const [modalLead, setModalLead] = useState(undefined) // undefined = closed, null = new, obj = edit
   const [tab, setTab] = useState('followup') // 'followup' | 'today' | 'yesterday' | 'all'
   const [search, setSearch] = useState('')
+  const staff = useDriveAccess() === true          // staff only (is_staff); agents never see quality reviews
+  const [scores, setScores] = useState({})        // lead_id -> { score, agents, scored_at }
+  const [reviewLead, setReviewLead] = useState(null)
+  const loadScores = useCallback(async () => {
+    const { data } = await supabase.from('lsa_chat_reviews').select('lead_id, score, agents, scored_at').order('scored_at', { ascending: false }).limit(1000)
+    if (data) setScores(Object.fromEntries(data.map(x => [x.lead_id, x])))
+  }, [])
+  useEffect(() => { if (staff) loadScores() }, [staff, loadScores])
   const [gOpen, setGOpen] = useState(false)       // Google connection panel (12/14, Rob #75)
   const [g, setG] = useState(null)                // lsa-google status
   const loadG = useCallback(async () => {
@@ -141,7 +151,8 @@ export default function LsaTracker({ me }) {
     fontFamily: 'inherit',
   })
 
-  const baseList = tab === 'followup' ? openRows : tab === 'today' ? todays : tab === 'yesterday' ? yesterdays : rows
+  const baseList = tab === 'followup' ? openRows : tab === 'today' ? todays : tab === 'yesterday' ? yesterdays
+    : tab === 'reviewed' ? rows.filter(r => scores[r.id]).sort((a, b) => scores[b.id].scored_at.localeCompare(scores[a.id].scored_at)) : rows
 
   const q = search.trim().toLowerCase()
   const list = useMemo(() => {
@@ -172,6 +183,7 @@ export default function LsaTracker({ me }) {
           <button onClick={() => setTab('today')} style={{ ...tabBtn(tab === 'today'), borderLeft: '1px solid var(--line)' }}>Today ({todays.length})</button>
           <button onClick={() => setTab('yesterday')} style={{ ...tabBtn(tab === 'yesterday'), borderLeft: '1px solid var(--line)' }}>Yesterday ({yesterdays.length})</button>
           <button onClick={() => setTab('all')} style={{ ...tabBtn(tab === 'all'), borderLeft: '1px solid var(--line)' }}>All ({rows.length})</button>
+          {staff && <button onClick={() => setTab('reviewed')} style={{ ...tabBtn(tab === 'reviewed'), borderLeft: '1px solid var(--line)' }}>Reviewed ({rows.filter(r => scores[r.id]).length})</button>}
         </div>
         <div style={{ position: 'relative', marginLeft: 'auto', flex: '1 1 200px', maxWidth: 260 }}>
           <input
@@ -207,11 +219,12 @@ export default function LsaTracker({ me }) {
           <div className="page-sub" style={{ padding: '20px 0', textAlign: 'center' }}>
             {q
               ? `No chats match "${search.trim()}".`
-              : (tab === 'followup' ? 'Nothing waiting on follow-up. 🎉' : tab === 'today' ? 'No LSA leads logged today yet.' : tab === 'yesterday' ? 'No LSA leads logged yesterday.' : 'No LSA leads yet.')}
+              : (tab === 'followup' ? 'Nothing waiting on follow-up. 🎉' : tab === 'today' ? 'No LSA leads logged today yet.' : tab === 'yesterday' ? 'No LSA leads logged yesterday.' : tab === 'reviewed' ? 'No chats reviewed yet. Click Review on any chat to score it.' : 'No LSA leads yet.')}
           </div>
         )}
         {list.map(r => (
           <LeadRow key={r.id} r={r} replies={!!g?.replies}
+            review={scores[r.id]} onReview={staff ? () => setReviewLead(r) : null}
             onOutcome={(v) => patch(r.id, v === 'LSA Booked' && !r.booked_date ? { outcome: v, booked_date: r.lead_date } : { outcome: v })}
             onEdit={() => setModalLead(r)}
             onVoid={(reason) => patch(r.id, { voided: true, void_reason: reason || null })}
@@ -220,6 +233,7 @@ export default function LsaTracker({ me }) {
       </div>
 
       {gOpen && <GoogleSetup g={g} brands={brands} onClose={() => setGOpen(false)} onChanged={(d) => { setG(d); load() }} />}
+      {reviewLead && <LsaReview lead={reviewLead} onClose={() => setReviewLead(null)} onSaved={loadScores} />}
       {modalLead !== undefined && (
         <LeadModal brands={brands} lead={modalLead}
           onClose={() => setModalLead(undefined)}
@@ -229,7 +243,7 @@ export default function LsaTracker({ me }) {
   )
 }
 
-function LeadRow({ r, replies, onOutcome, onEdit, onVoid }) {
+function LeadRow({ r, replies, review, onReview, onOutcome, onEdit, onVoid }) {
   const [confirming, setConfirming] = useState(false)
   const [reason, setReason] = useState('')
   const [thread, setThread] = useState(false)
@@ -261,6 +275,7 @@ function LeadRow({ r, replies, onOutcome, onEdit, onVoid }) {
       <select value={r.outcome} onChange={e => onOutcome(e.target.value)} style={ctl} title="Outcome">
         {OUTCOMES.map(o => <option key={o} value={o}>{o}</option>)}
       </select>
+      {onReview && <button className="btn btn-ghost" style={{ padding: '4px 10px' }} onClick={onReview} title="Quality review: score, who handled it and when">{review ? `Quality ${review.score ?? '—'}%` : 'Review'}</button>}
       <button className="btn btn-ghost" style={{ padding: '4px 10px' }} onClick={onEdit} title="Edit details / dates / notes / reminder">Edit</button>
       {!confirming
         ? <button className="btn btn-ghost" style={{ padding: '4px 9px' }} onClick={() => setConfirming(true)} title="Void (wrong entry)">✕</button>
