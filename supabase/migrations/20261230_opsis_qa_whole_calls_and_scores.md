@@ -6,3 +6,4 @@ Migrations: opsis_qa_sheet_scores, opsis_qa_call_legs, opsis_qa_call_legs_by_cal
 - _oqa_parts(call): all recordings in order. _oqa_rows: one row per call.
 - opsis_qa_scores: new sheet scores from edge function opsis-qa-score (source is in Supabase). ai_qa_reviews, ai_qa_fact, rankings and GarageCo are not changed.
 - opsis_qa_ongoing (Becky OK'd 12/30): cron `opsis-qa-join-recordings` every 10 min runs _oqa_tick (about half a second; writes only opsis_qa_* tables). Cron `opsis-qa-score-overnight` at 3:22, 3:37 and 3:52 AM Eastern (EST) runs _oqa_score_day: last 3 days, at most 24 calls a run and $3 a day.
+- opsis_qa_score_same_day (Becky OK'd 12/30): cron `opsis-qa-score-today` every 10 min runs _oqa_score_recent: scores a call 15 minutes after its last recording ends, same $3 a day limit. The overnight job catches misses.
