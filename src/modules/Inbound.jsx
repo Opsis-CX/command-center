@@ -625,7 +625,7 @@ function People() {
     if (!l) return
     const [{ data: d }, { data: m }] = await Promise.all([
       supabase.rpc('call_directory'),
-      supabase.from('inbound_queue_members').select('queue, profile_id').eq('line_id', l.id),
+      supabase.from('inbound_queue_members').select('queue, profile_id, priority').eq('line_id', l.id),
     ])
     setPeople(d || []); setMembers(m || [])
   }
@@ -640,6 +640,12 @@ function People() {
       : await supabase.from('inbound_queue_members').delete().eq('line_id', line.id).eq('queue', queue).eq('profile_id', pid)
     if (error) setErr(error.message)
     load()
+  }
+  // Sales rings in order (12/30, sales-line function); the other options ring everyone at once.
+  const order = pid => {
+    const sales = members.filter(m => m.queue === 'sales'), levels = [...new Set(sales.map(m => m.priority || 0))].sort((a, b) => a - b)
+    const mine = sales.find(m => m.profile_id === pid)
+    return mine && levels.length > 1 ? ['1st', '2nd', '3rd'][levels.indexOf(mine.priority || 0)] || 'last' : ''
   }
   const memberIds = new Set(members.map(m => m.profile_id))
   const list = people
@@ -664,6 +670,7 @@ function People() {
                 {(line.menu || []).map(m => (
                   <td key={m.queue} style={{ ...S.td, textAlign: 'center' }}>
                     <input type="checkbox" checked={has(p.profile_id, m.queue)} onChange={e => toggle(p.profile_id, m.queue, e.target.checked)} />
+                    {m.queue === 'sales' && order(p.profile_id) && <div style={{ fontSize: 11, opacity: 0.7 }}>rings {order(p.profile_id)}</div>}
                   </td>
                 ))}
               </tr>

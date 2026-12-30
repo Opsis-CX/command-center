@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useSignedUrls } from '../lib/signedUrls'
 import { useAuth } from '../lib/auth'
 import { pbox } from '../lib/pageCfg'
+import { CallDeal, logDealCall } from '../lib/salesCalls'
 import ProposalBuilder from './ProposalBuilder'
 import SalesEmailTemplates from './SalesEmailTemplates'
 import SalesSprintReport from './SalesSprintReport'
@@ -830,7 +831,7 @@ function DealPanel({ deal, user, stages: STAGES, onClose, onTransition, onWon, o
   }, [deal.id])
 
   async function logActivity(kind, extra = {}) {
-    await supabase.from('deal_activities').insert({
+    await logDealCall({
       deal_id: deal.id, kind, actor_id: user?.id, actor_name: user?.email || null, ...extra,
     })
     loadHistory()
@@ -1131,11 +1132,11 @@ function DealPanel({ deal, user, stages: STAGES, onClose, onTransition, onWon, o
               })()}
               <Row label="Strategy" value={deal.strategy === 'customer_service' ? 'Customer Service' : deal.strategy === 'speed_to_lead' ? 'Speed to Lead' : deal.strategy} />
               <RowShow label="Email" value={deal.contact_email} />
-              <RowShow label="Phone" value={deal.contact_phone} />
+              <RowShow label="Phone" value={deal.contact_phone ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>{deal.contact_phone}<CallDeal deal={deal} /></span> : null} />
               {/* The company switchboard, verified from their website - NOT the
                   contact's direct line. Kept as its own row so nobody dials a main
                   number believing it is the person's cell. */}
-              <Row label="Company phone" value={deal.company_phone} />
+              <Row label="Company phone" value={deal.company_phone ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>{deal.company_phone}<CallDeal deal={deal} which="company" /></span> : null} />
               <Row label="Observation (used in the intro email)" value={deal.email_observation} />
               <RowLink label="Website" value={deal.website} />
               <Row label="Value" value={money(deal.value)} />

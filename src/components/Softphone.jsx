@@ -10,7 +10,7 @@
 // ============================================================
 import { useState, useRef, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useVoice } from '../lib/voice'
+import { useVoice, formatPhone } from '../lib/voice'
 import AgentStatus, { statusLook } from './AgentStatus'
 import CxCallPanel from './CxCallPanel'
 
@@ -145,7 +145,7 @@ export default function Softphone() {
                 style={{ ...S.btn, flex: 1, background: '#16a34a', borderColor: '#16a34a', color: '#fff' }}>Call</button>
             ) : null}
           </div>
-          <div style={{ fontSize: 11, opacity: 0.6, marginTop: 8 }}>Calls show the Opsis CX number</div>
+          <div style={{ fontSize: 11, opacity: 0.6, marginTop: 8 }}>{v.directLine ? `Calls show your number, ${formatPhone(v.directLine)}` : 'Calls show the Opsis CX number'}</div>
         </div>
       )}
     </>

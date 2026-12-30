@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { SALES_STAGES } from './PipelineBoard'
+import { CallDeal, logDealCall } from '../lib/salesCalls'
 import { useSalesLists, withCurrent } from '../lib/salesEmails'
 import { S, TierChip, TIERS, TIER_HINT, useMe, fmtDate, todayET } from '../lib/salesShared.jsx'
 import { DiscoveryForm, MEETING_STATUS } from './SalesDiscovery'
@@ -292,7 +293,7 @@ function ProspectRecord({ deal, me, verticals, onClose, onChanged }) {
       ? { deal_id: deal.id, kind: 'note', body: log.body.trim(), actor_id: me?.id || null, actor_name: me?.full_name || null }
       : { deal_id: deal.id, kind: 'call', direction: 'outbound', outcome: log.outcome, body: log.body.trim() || null, actor_id: me?.id || null, actor_name: me?.full_name || null }
     if (kind === 'note' && !row.body) { setBusy(false); setErr('Write the note first.'); return }
-    const { error } = await supabase.from('deal_activities').insert(row)
+    const { error } = await logDealCall(row)
     if (error) { setBusy(false); setErr(error.message); return }
     if ((log.next || null) !== (deal.next_activity || null)) {
       await supabase.from('deals').update({ next_activity: log.next || null }).eq('id', deal.id)
@@ -366,6 +367,8 @@ function ProspectRecord({ deal, me, verticals, onClose, onChanged }) {
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <CallDeal deal={deal} />
+        {!deal.contact_phone && <CallDeal deal={deal} which="company" />}
         {!deal.owner_id && me && <button style={S.btn} disabled={busy} onClick={() => update({ owner_id: me.id, owner_name: me.full_name }, 'Assigned to you.')}>Assign to me</button>}
         {!deal.researched_at && <button style={S.btn} disabled={busy} onClick={markResearched}>Mark researched</button>}
         <button style={S.btnPri} disabled={busy} onClick={() => { const opening = !booking; setBooking(opening); setErr(''); if (opening && !slots) loadSlots() }}>Book meeting</button>

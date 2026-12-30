@@ -8,7 +8,8 @@
 //      voice?.callPerson(profileId, 'Jane Doe')
 //  or just drop in   <CallButton profileId={id} name="Jane Doe" />
 //
-//  Typed numbers (dial pad) are admin-only:   voice.callNumber('+15551234567')
+//  Typed numbers (dial pad): admins, and anyone with a direct line (12/30, Tiffany):   voice.callNumber('+15551234567')
+//  Sales leads (same people):                  voice.callDeal(dealId, 'Jane Doe', 'contact' | 'company')
 //  Dialer (agents + managers on a campaign):  voice.callQueue(queueId, 'Customer name')
 //
 //  ONE AGENT STATUS (voice.agent / voice.setStatus):
@@ -77,7 +78,11 @@ const BLANK_AGENT = { state: 'offline', reason: null, since: null, inbound_membe
 // canCallPeople: click-to-call team members (everyone except agents).
 // canDialNumbers: type any number on the dial pad (admins).
 // Everyone inside the provider can work dialer campaigns they're assigned to (callQueue).
-export function VoiceProvider({ children, canDialNumbers = false, canCallPeople = true }) {
+export function VoiceProvider({ children, canDialNumbers: adminDial = false, canCallPeople = true }) {
+  // Your own business number, if you have one: your outgoing calls show it and it unlocks the dial pad (12/30)
+  const [directLine, setDirectLine] = useState(null)
+  useEffect(() => { supabase.rpc('my_direct_line').then(({ data }) => setDirectLine(data || null), () => {}) }, [])
+  const canDialNumbers = adminDial || !!directLine
   const deviceRef = useRef(null)
   const callRef = useRef(null)
   const mutedRef = useRef(false)
@@ -311,10 +316,14 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
   const callNumber = useCallback((number) => {
     const to = toE164(number)
     setOpen(true)
-    if (!canDialNumbers) { patch({ status: 'error', error: 'Only admins can dial a number directly.' }); return }
+    if (!canDialNumbers) { patch({ status: 'error', error: 'Dialing a number directly isn\'t turned on for you.' }); return }
     if (!to) { patch({ status: 'error', error: 'Enter a 10-digit U.S. number.' }); return }
     start({ To: to }, formatPhone(to))
   }, [canDialNumbers, start, patch])
+
+  const callDeal = useCallback((dealId, name, which = 'contact') => {
+    if (dealId) start({ DealId: dealId, Which: which }, name || 'Lead')
+  }, [start])
 
   // ---------- inbound ----------
   const acceptIncoming = useCallback(async () => {
@@ -405,7 +414,7 @@ export function VoiceProvider({ children, canDialNumbers = false, canCallPeople 
   const worksCalls = agent.inbound_member || agent.campaigns > 0
   const value = {
     ...state, open, setOpen, canDialNumbers, canCallPeople,
-    callPerson, callQueue, callNumber, monitorCall, hangUp, toggleMute, sendDigit, reset,
+    callPerson, callQueue, callNumber, callDeal, directLine, monitorCall, hangUp, toggleMute, sendDigit, reset,
     acceptIncoming, declineIncoming,
     agent, setStatus, refreshStatus, statusBusy, registered, worksCalls, setExtOnline,
     inboundCall, clearInbound,
