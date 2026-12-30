@@ -1011,7 +1011,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
 
   // "advance" options for stages past first review (simple move-forward controls)
   const advanceMap = {
-    approved: { to: 'assessment_sent', label: 'Send assessment link', email: 'approved', hint: 'Emails the applicant their assessment link.' },
+    approved: { to: 'assessment_sent', label: 'Resend assessment link', email: 'approved', hint: 'They already got the assessment link when they were approved. This sends it again (for example if they lost the email).' },
     assessment_review: { to: 'assessment_passed', label: 'Pass assessment', email: 'assessment_passed', deny: { to: 'assessment_denied', label: 'Reject assessment', email: 'assessment_denied' } },
     assessment_passed: { to: 'rippling_awaiting_signature', label: '✋ Mark: Rippling invite sent', email: null, hint: 'Move to "Rippling — Awaiting Signature" once the invite is out and you\'re waiting on their signature. (If Corinne completes the Rippling setup task first, they auto-advance to this same step.)' },
     rippling_awaiting_signature: { to: 'cert_assigned', label: '✅ Mark: Rippling signed — onboard', email: null, hint: 'Click once their Rippling paperwork is signed. This creates their Command Center login with a temporary password, assigns their certification (shows in My Certifications), and emails them a welcome with the login link + next steps. The temp password also appears here so you can share it.' },

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import OnboardingProgress from './components/OnboardingProgress'
 import TwoStepGate from './components/TwoStep'
 import { useWorkspaceTabs, offMatch } from './lib/workspaceTabs'
 import ToolsOnOff, { TabOff } from './modules/ToolsOnOff'
@@ -534,6 +535,7 @@ function TraineePortal({ session }) {
               : <>👋 Welcome! Your first step is <strong>certification</strong> — complete it below to move forward in onboarding. The rest of Command Center unlocks once you're all set.</>}
           <div style={{ marginTop: 6 }}>Questions? Email <a href="mailto:onboarding@opsiscx.com" style={{ color: 'light-dark(#1d4ed8, #7090eb)', fontWeight: 600 }}>onboarding@opsiscx.com</a>.</div>
         </div>
+        <OnboardingProgress onGo={(k) => { if (k !== 'mock' || mock?.ok) setTab(k) }} />
         <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
           {tabBtn('certs', 'My Certifications')}
           {tabBtn('courses', 'My Courses')}
