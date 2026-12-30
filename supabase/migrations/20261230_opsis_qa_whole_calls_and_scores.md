@@ -5,3 +5,4 @@ Migrations: opsis_qa_sheet_scores, opsis_qa_call_legs, opsis_qa_call_legs_by_cal
 - opsis_qa_legs: joins recordings into one call (same Five9 Call ID, or dropped and back with the same agent within 3 minutes) and holds the Call ID.
 - _oqa_parts(call): all recordings in order. _oqa_rows: one row per call.
 - opsis_qa_scores: new sheet scores from edge function opsis-qa-score (source is in Supabase). ai_qa_reviews, ai_qa_fact, rankings and GarageCo are not changed.
+- opsis_qa_ongoing (Becky OK'd 12/30): cron `opsis-qa-join-recordings` every 10 min runs _oqa_tick (about half a second; writes only opsis_qa_* tables). Cron `opsis-qa-score-overnight` at 3:22, 3:37 and 3:52 AM Eastern (EST) runs _oqa_score_day: last 3 days, at most 24 calls a run and $3 a day.
