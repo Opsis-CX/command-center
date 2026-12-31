@@ -43,8 +43,8 @@ const KWANZAA_DAYS = [
 ]
 
 const THEMES = {
-  newyear: { label: 'New Year Mode', emoji: '🎆', ink: '#4A1236', accent: '#D6336C', accent2: '#B0245A', soft: '#FFF1F6', softer: '#FFF9FB', mid: '#FFE3EE', line: '#F6C1D6', navA: '#FFD36B', navB: '#FF8FB3', navInk: '#4A0F2E', side: '#FFF4F8', sideLine: '#F8CFE0', sideInk: '#4A1236', sideSub: '#7A2A57', sideLabel: '#B0507F',
-    title: 'Happy New Year!', sparkle: ['#FF4D8D', '#FFC83D', '#2EC4B6', '#7C5CFF', '#FF8A3D', '#4CC9F0'] },
+  newyear: { label: 'New Year Mode', emoji: '🥂', ink: '#0B1235', accent: '#C9A227', accent2: '#8A6A12', soft: '#FBF5DD', softer: '#FFFBEC', mid: '#F4E9BE', line: '#E2CE86', navA: '#FBE79A', navB: '#E0B93A', navInk: '#1A1300', side: '#0F1642', sideLine: '#2B3578', sideInk: '#F6E7A8', sideSub: '#D9CC96', sideLabel: '#8E97D6',
+    title: 'Happy New Year', sparkle: ['#F6DB7A', '#FFFFFF', '#E0B93A', '#C0C8E8', '#FFE9A0', '#FFFFFF'] },
   hanukkah: { label: 'Hanukkah Mode', emoji: '🕎', ink: '#13306B', accent: '#1F4FA3', accent2: '#0F3A82', soft: '#E7EFFB', softer: '#F2F7FE', mid: '#CFE0F6', line: '#B8CDEB', navA: '#9CC0F0', navB: '#5E93D8', navInk: '#0A2250', side: '#EAF1FB', sideLine: '#CFE0F6', sideInk: '#12295C', sideSub: '#2A4A86', sideLabel: '#5F7DB0',
     title: 'Happy Hanukkah!', sparkle: ['#FFFFFF', '#BFD6F5', '#7FA8E0', '#D9B64A'] },
   kwanzaa: { label: 'Kwanzaa Mode', emoji: '🕯️', ink: '#2B1B12', accent: '#007A3D', accent2: '#005A2D', soft: '#FBF1E1', softer: '#FEF8EE', mid: '#F1DFC2', line: '#E4CBA3', navA: '#F2A9A9', navB: '#D95757', navInk: '#3B0A0A', side: '#FBF3E6', sideLine: '#EBD7B5', sideInk: '#2B1B12', sideSub: '#4B3426', sideLabel: '#8A6A4D',
@@ -79,27 +79,29 @@ html.cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { backg
 
 
 const NEWYEAR_CSS = `
-html.cc-hol-newyear .topbar, html.cc-hol-newyear .workbar { background:
-  radial-gradient(circle at 8% 40%, #FF4D8D 0 3px, transparent 4px),
-  radial-gradient(circle at 19% 70%, #FFC83D 0 3px, transparent 4px),
-  radial-gradient(circle at 33% 30%, #2EC4B6 0 3px, transparent 4px),
-  radial-gradient(circle at 47% 72%, #7C5CFF 0 3px, transparent 4px),
-  radial-gradient(circle at 61% 28%, #FF8A3D 0 3px, transparent 4px),
-  radial-gradient(circle at 74% 68%, #FF4D8D 0 3px, transparent 4px),
-  radial-gradient(circle at 87% 34%, #4CC9F0 0 3px, transparent 4px),
-  radial-gradient(circle at 96% 70%, #FFC83D 0 3px, transparent 4px),
-  linear-gradient(180deg, #FFF3C9 0%, #FFE0EC 100%) !important;
-  background-size: 240px 100%, 300px 100%, 210px 100%, 340px 100%, 270px 100%, 320px 100%, 250px 100%, 290px 100%, 100% 100% !important; }
-:root[data-theme="dark"].cc-hol-newyear .topbar, :root[data-theme="dark"].cc-hol-newyear .workbar { background: linear-gradient(180deg, #3A1030, #25091F) !important; }
+html.cc-hol-newyear .topbar { background:
+  radial-gradient(circle at 9% 38%, #FFFFFF 0 1.6px, transparent 2.8px),
+  radial-gradient(circle at 24% 66%, #E0B93A 0 1.8px, transparent 3px),
+  radial-gradient(circle at 41% 30%, #FFFFFF 0 1.4px, transparent 2.6px),
+  radial-gradient(circle at 58% 72%, #E0B93A 0 1.8px, transparent 3px),
+  radial-gradient(circle at 76% 34%, #FFFFFF 0 1.6px, transparent 2.8px),
+  radial-gradient(circle at 92% 68%, #E0B93A 0 1.6px, transparent 2.8px),
+  linear-gradient(115deg, #FFF3C2 0%, #F7DC7C 30%, #FFF6CF 50%, #F2D064 72%, #FFF3C2 100%) !important;
+  background-size: 190px 100%, 240px 100%, 170px 100%, 270px 100%, 210px 100%, 250px 100%, 100% 100% !important; }
+html.cc-hol-newyear .workbar { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14'><polygon points='0,0 20,0 10,14' fill='%230F1642'/><polygon points='20,0 40,0 30,14' fill='%23E0B93A'/><polygon points='40,0 60,0 50,14' fill='%23C0C8E8'/><polygon points='60,0 80,0 70,14' fill='%230F1642'/><polygon points='80,0 100,0 90,14' fill='%23E0B93A'/><polygon points='100,0 120,0 110,14' fill='%23C0C8E8'/></svg>") top left / 120px 14px repeat-x, linear-gradient(180deg, #FFF8DA, #FBF0C4) !important; padding-top: 14px; }
+:root[data-theme="dark"].cc-hol-newyear .topbar, :root[data-theme="dark"].cc-hol-newyear .workbar { background: linear-gradient(180deg, #1A1F4D, #0F1642) !important; }
+html.cc-hol-newyear .sidebar .user-chip { background: rgba(255,255,255,.95); }
+html.cc-hol-newyear .sidebar .user-name { color: #0B1235; }
+html.cc-hol-newyear .sidebar .user-role, html.cc-hol-newyear .sidebar .signout { color: #3A4577; }
+html.cc-hol-newyear .sidebar { background: linear-gradient(180deg, #151C52 0%, #0B1035 100%) !important; }
 html.cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background:
-  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'><g stroke='%23999' stroke-width='1.5' fill='none'><path d='M60 120 Q70 200 130 290'/><path d='M130 100 Q125 200 130 290'/><path d='M200 125 Q190 200 130 290'/></g><ellipse cx='60' cy='85' rx='34' ry='42' fill='%23FF4D8D'/><ellipse cx='50' cy='70' rx='8' ry='12' fill='white' opacity='.45'/><ellipse cx='130' cy='62' rx='36' ry='45' fill='%23FFC83D'/><ellipse cx='119' cy='46' rx='8' ry='12' fill='white' opacity='.5'/><ellipse cx='200' cy='90' rx='32' ry='40' fill='%232EC4B6'/><ellipse cx='191' cy='76' rx='7' ry='11' fill='white' opacity='.45'/></g></svg>") right 12px bottom 0 / auto min(55%, 300px) no-repeat,
-  radial-gradient(circle at 12% 18%, rgba(255,77,141,.18) 0 5px, transparent 6px),
-  radial-gradient(circle at 70% 10%, rgba(255,200,61,.3) 0 6px, transparent 7px),
-  radial-gradient(circle at 38% 55%, rgba(46,196,182,.2) 0 5px, transparent 6px),
-  radial-gradient(circle at 90% 44%, rgba(124,92,255,.18) 0 5px, transparent 6px),
-  radial-gradient(circle at 6% 80%, rgba(255,138,61,.22) 0 5px, transparent 6px),
-  linear-gradient(180deg, #FFFBF0 0%, #FFEFF5 100%) !important; }
-:root[data-theme="dark"].cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'><g stroke='%23999' stroke-width='1.5' fill='none'><path d='M60 120 Q70 200 130 290'/><path d='M130 100 Q125 200 130 290'/><path d='M200 125 Q190 200 130 290'/></g><ellipse cx='60' cy='85' rx='34' ry='42' fill='%23FF4D8D'/><ellipse cx='50' cy='70' rx='8' ry='12' fill='white' opacity='.45'/><ellipse cx='130' cy='62' rx='36' ry='45' fill='%23FFC83D'/><ellipse cx='119' cy='46' rx='8' ry='12' fill='white' opacity='.5'/><ellipse cx='200' cy='90' rx='32' ry='40' fill='%232EC4B6'/><ellipse cx='191' cy='76' rx='7' ry='11' fill='white' opacity='.45'/></g></svg>") right 12px bottom 0 / auto min(55%, 300px) no-repeat, linear-gradient(180deg, #2E0C26, #1F081A) !important; }
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='220' viewBox='0 0 900 220' preserveAspectRatio='xMidYMax slice'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23141B4D'/><stop offset='1' stop-color='%230A0F30'/></linearGradient></defs><g fill='url(%23g)'><rect x='0' y='150' width='60' height='70'/><rect x='60' y='110' width='45' height='110'/><rect x='105' y='135' width='70' height='85'/><rect x='175' y='80' width='40' height='140'/><polygon points='175,80 195,50 215,80'/><rect x='215' y='125' width='80' height='95'/><rect x='295' y='95' width='50' height='125'/><rect x='345' y='140' width='90' height='80'/><rect x='435' y='70' width='55' height='150'/><rect x='490' y='120' width='60' height='100'/><rect x='550' y='100' width='45' height='120'/><rect x='595' y='140' width='85' height='80'/><rect x='680' y='85' width='50' height='135'/><rect x='730' y='125' width='75' height='95'/><rect x='805' y='105' width='95' height='115'/></g><g fill='%23F6DB7A' opacity='.85'><rect x='70' y='125' width='4' height='5'/><rect x='84' y='140' width='4' height='5'/><rect x='185' y='100' width='4' height='5'/><rect x='185' y='120' width='4' height='5'/><rect x='305' y='112' width='4' height='5'/><rect x='320' y='132' width='4' height='5'/><rect x='447' y='90' width='4' height='5'/><rect x='462' y='110' width='4' height='5'/><rect x='447' y='130' width='4' height='5'/><rect x='692' y='105' width='4' height='5'/><rect x='707' y='125' width='4' height='5'/><rect x='820' y='125' width='4' height='5'/><rect x='850' y='145' width='4' height='5'/><rect x='360' y='160' width='4' height='5'/><rect x='610' y='160' width='4' height='5'/></g></svg>") bottom center / 100% auto no-repeat,
+  radial-gradient(circle at 14% 16%, rgba(224,185,58,.35) 0 2px, transparent 3px),
+  radial-gradient(circle at 70% 9%, rgba(224,185,58,.4) 0 2px, transparent 3px),
+  radial-gradient(circle at 38% 40%, rgba(224,185,58,.3) 0 2px, transparent 3px),
+  radial-gradient(circle at 90% 30%, rgba(224,185,58,.35) 0 2px, transparent 3px),
+  linear-gradient(180deg, #FFFCEF 0%, #F6EBC2 100%) !important; }
+:root[data-theme="dark"].cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='220' viewBox='0 0 900 220' preserveAspectRatio='xMidYMax slice'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23141B4D'/><stop offset='1' stop-color='%230A0F30'/></linearGradient></defs><g fill='url(%23g)'><rect x='0' y='150' width='60' height='70'/><rect x='60' y='110' width='45' height='110'/><rect x='105' y='135' width='70' height='85'/><rect x='175' y='80' width='40' height='140'/><polygon points='175,80 195,50 215,80'/><rect x='215' y='125' width='80' height='95'/><rect x='295' y='95' width='50' height='125'/><rect x='345' y='140' width='90' height='80'/><rect x='435' y='70' width='55' height='150'/><rect x='490' y='120' width='60' height='100'/><rect x='550' y='100' width='45' height='120'/><rect x='595' y='140' width='85' height='80'/><rect x='680' y='85' width='50' height='135'/><rect x='730' y='125' width='75' height='95'/><rect x='805' y='105' width='95' height='115'/></g><g fill='%23F6DB7A' opacity='.85'><rect x='70' y='125' width='4' height='5'/><rect x='84' y='140' width='4' height='5'/><rect x='185' y='100' width='4' height='5'/><rect x='185' y='120' width='4' height='5'/><rect x='305' y='112' width='4' height='5'/><rect x='320' y='132' width='4' height='5'/><rect x='447' y='90' width='4' height='5'/><rect x='462' y='110' width='4' height='5'/><rect x='447' y='130' width='4' height='5'/><rect x='692' y='105' width='4' height='5'/><rect x='707' y='125' width='4' height='5'/><rect x='820' y='125' width='4' height='5'/><rect x='850' y='145' width='4' height='5'/><rect x='360' y='160' width='4' height='5'/><rect x='610' y='160' width='4' height='5'/></g></svg>") bottom center / 100% auto no-repeat, linear-gradient(180deg, #131A4A, #0A0F30) !important; }
 `
 
 const KENTE = `repeating-linear-gradient(90deg, #BB0A1E 0 14px, #111 14px 20px, #007A3D 20px 34px, #E3B23C 34px 38px)`
@@ -319,14 +321,14 @@ function HolidayBanner({ kind }) {
   const art = Math.round(h * .82)
   const ny = kind === 'newyear'
   const heb = kind === 'hanukkah' || ny
-  const side = ny ? <span style={{ fontSize: Math.round(art * .75), lineHeight: 1 }} aria-hidden="true">🥳</span> : heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
+  const side = ny ? <span style={{ fontSize: Math.round(art * .75), lineHeight: 1 }} aria-hidden="true">🥂</span> : heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
   return (
     <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 870, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} />}
       {side}
       <div style={{ textAlign: 'center', lineHeight: 1.05, flexShrink: 0 }}>
-        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#C2185B' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
-        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#C2185B' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
+        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#0F1642' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{ny ? <>{t.title} <span style={{ fontWeight: 800, background: 'linear-gradient(180deg,#8A6A12,#E0B93A 45%,#8A6A12)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', textShadow: 'none' }}>2027</span></> : t.title}</div>
+        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#0F1642' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
       </div>
       {side}
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} flip />}
@@ -428,15 +430,15 @@ function HolidaySparkle({ kind }) {
       ctx.clearRect(0, 0, W, H)
       if (kind === 'newyear') {   // fireworks: a burst every few seconds in the upper part of the screen
         if (t > nextBurst) {
-          nextBurst = t + 1800 + Math.random() * 2600
-          const bx = W * (.12 + Math.random() * .76), by = H * (.12 + Math.random() * .38), c = cols[Math.floor(Math.random() * cols.length)], n = 26
-          bursts.push({ life: 0, parts: Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, v = 1.6 + Math.random() * 1.6; return { x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c } }) })
+          nextBurst = t + 1200 + Math.random() * 1800
+          const bx = W * (.12 + Math.random() * .76), by = H * (.12 + Math.random() * .38), c = cols[Math.floor(Math.random() * cols.length)], n = 44
+          bursts.push({ life: 0, parts: Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, v = 1.2 + Math.random() * 2.6; return { x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c } }) })
         }
         for (let b = bursts.length - 1; b >= 0; b--) {
           const B = bursts[b]; B.life += dt
-          if (B.life > 70) { bursts.splice(b, 1); continue }
-          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - B.life / 70)
-          for (const p of B.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .035 * dt; p.vx *= .985; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, 6.3); ctx.fill() }
+          if (B.life > 85) { bursts.splice(b, 1); continue }
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - B.life / 85)
+          for (const p of B.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .035 * dt; p.vx *= .985; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 6.3); ctx.fill() }
           ctx.restore()
         }
       }
