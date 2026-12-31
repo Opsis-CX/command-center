@@ -20,7 +20,7 @@ let CATEGORIES = [
   ['schedule', 'Schedule', '📅'],
   ['technical', 'Technical', '🖥'],
   ['training', 'Training', '🎓'],
-  ['other', 'Other', '📌'],
+  ['other', 'Other', '💬'],
 ]
 let CATS_ON = CATEGORIES.map(c => c[0])
 let SETUP = { opening: { open_on: true, reopen: true, intro: '' }, sla: { show_requester: true }, closing: { notify_status: 'all' } }
@@ -28,7 +28,7 @@ function applyHelpSettings(hs) {
   if (!hs) return
   SETUP = hs
   if (Array.isArray(hs.categories) && hs.categories.length) {
-    CATEGORIES = hs.categories.map(c => [c.key, c.label || c.key, c.icon || '📌'])
+    CATEGORIES = hs.categories.map(c => [c.key, c.label || c.key, c.icon || '💬'])
     CATS_ON = hs.categories.filter(c => c.on !== false).map(c => c.key)
   }
   const q = hs.sla || {}
@@ -38,7 +38,7 @@ function applyHelpSettings(hs) {
 }
 const frText = () => FIRST_RESPONSE_TARGET_BUS_MIN % 60 === 0 ? `${FIRST_RESPONSE_TARGET_BUS_MIN / 60} business hour${FIRST_RESPONSE_TARGET_BUS_MIN === 60 ? '' : 's'}` : `${FIRST_RESPONSE_TARGET_BUS_MIN} business minutes`
 const catLabel = (c) => CATEGORIES.find(x => x[0] === c)?.[1] || c
-const catIcon = (c) => CATEGORIES.find(x => x[0] === c)?.[2] || '📌'
+const catIcon = (c) => CATEGORIES.find(x => x[0] === c)?.[2] || '💬'
 
 const STATUSES = [
   ['open', 'Open', 'var(--failed)', 'var(--failed-bg)'],
@@ -238,12 +238,18 @@ function TicketList({ me, isStaff, pw = {} }) {
   // Indeed's automatic "[Action required] New application…" notices (not messages from a person).
   const isIndeedAlert = (t) => !!t.mailbox && /@indeedemail\.com$/i.test(t.source_email || '') && /^\s*\[action required\]\s*new application/i.test(t.subject || '')
   const isActive = (t) => t.status === 'open' || t.status === 'pending'
+  // 12/31: replies from client-side people (client and CSR logins) to our automated emails get their own
+  // 🏢 Clients view, so Agent tickets only holds tickets from our agents.
+  const clientIds = new Set(profiles.filter(p => p.role === 'client' || p.role === 'csr').map(p => p.id))
+  const isClient = (t) => !boxOf(t) && !!t.requester_id && clientIds.has(t.requester_id)
+  const clientCount = tickets.filter(t => isClient(t) && isActive(t)).length
   const mailCount = (addr) => tickets.filter(t => t.mailbox === addr && isActive(t) && !isIndeedAlert(t)).length
   const indeedCount = tickets.filter(t => isIndeedAlert(t) && isActive(t) && (mailFilter === 'all' || t.mailbox === mailFilter)).length
   const visible = tickets.filter(t => {
-    if (mailFilter === 'app' && boxOf(t)) return false
-    if (mailFilter !== 'app' && mailFilter !== 'all' && t.mailbox !== mailFilter) return false
-    if (mailFilter !== 'app') {
+    if (mailFilter === 'app' && (boxOf(t) || isClient(t))) return false
+    if (mailFilter === 'clients' && !isClient(t)) return false
+    if (mailFilter !== 'app' && mailFilter !== 'clients' && mailFilter !== 'all' && t.mailbox !== mailFilter) return false
+    if (mailFilter !== 'app' && mailFilter !== 'clients') {
       if (indeed === 'hide' && isIndeedAlert(t)) return false
       if (indeed === 'only' && !isIndeedAlert(t)) return false
     }
@@ -280,13 +286,14 @@ function TicketList({ me, isStaff, pw = {} }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
         {pw.open && SETUP.opening?.open_on !== false && <button className="btn btn-primary" onClick={() => setShowNew(true)}>+ New ticket</button>}
         {pw.open && SETUP.opening?.open_on === false && <span className="page-sub" style={{ fontSize: 12.5 }}>New tickets are turned off right now.</span>}
-        {mailboxes.some(m => m.perm_key) && tickets.some(boxOf) && <select aria-label="Inbox" value={mailFilter} onChange={e => setMailFilter(e.target.value)}
+        {((mailboxes.some(m => m.perm_key) && tickets.some(boxOf)) || tickets.some(isClient)) && <select aria-label="Inbox" value={mailFilter} onChange={e => setMailFilter(e.target.value)}
           style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)', fontWeight: 700 }}>
           <option value="app">🛟 Agent tickets</option>
+          {tickets.some(isClient) && <option value="clients">🏢 Clients ({clientCount})</option>}
           {mailboxes.filter(m => m.perm_key && tickets.some(t => t.mailbox === m.address)).map(m => <option key={m.address} value={m.address}>{m.icon || '✉️'} {m.label} ({mailCount(m.address)})</option>)}
           <option value="all">Everything</option>
         </select>}
-        {mailFilter !== 'app' && (indeedCount > 0 || indeed === 'only') && (
+        {mailFilter !== 'app' && mailFilter !== 'clients' && (indeedCount > 0 || indeed === 'only') && (
           <button type="button" onClick={() => setIndeed(v => v === 'only' ? 'hide' : 'only')} aria-pressed={indeed === 'only'}
             title={indeed === 'only' ? 'Back to real emails' : 'Indeed\u2019s automatic \u201cNew application\u201d notices are kept here, out of the way'}
             style={{ padding: '7px 11px', border: '1px solid ' + (indeed === 'only' ? 'var(--accent)' : 'var(--line)'), borderRadius: 8, fontSize: 13, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer',
@@ -294,7 +301,7 @@ function TicketList({ me, isStaff, pw = {} }) {
             {indeed === 'only' ? '\u2190 Back to emails' : `\ud83d\udccb Indeed alerts (${indeedCount})`}
           </button>
         )}
-        {mailFilter !== 'app' && indeed === 'only' && visible.some(isActive) && (isStaff || mailFilter !== 'all') && (
+        {mailFilter !== 'app' && mailFilter !== 'clients' && indeed === 'only' && visible.some(isActive) && (isStaff || mailFilter !== 'all') && (
           <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={async () => {
             const ids = visible.filter(isActive).map(t => t.id)
             if (!window.confirm(`Mark ${ids.length} Indeed alert${ids.length === 1 ? '' : 's'} resolved? Nothing is emailed.`)) return
@@ -647,10 +654,12 @@ function TicketReporting() {
     (async () => {
       const [tRes, pRes] = await Promise.all([
         supabase.from('help_tickets').select('*').not('requester_id', 'is', null),   // 12/28: emailed-in mailbox tickets stay out of agent-ticket reporting
-        supabase.from('profiles').select('id, full_name'),
+        supabase.from('profiles').select('id, full_name, role'),
       ])
       if (tRes.error) setErr(tRes.error.message)
-      setTickets(tRes.data || [])
+      // 12/31: client / CSR replies (the 🏢 Clients view) stay out of agent-ticket reporting too
+      const clientIds = new Set((pRes.data || []).filter(p => p.role === 'client' || p.role === 'csr').map(p => p.id))
+      setTickets((tRes.data || []).filter(t => !clientIds.has(t.requester_id)))
       setProfiles(pRes.data || [])
       setLoading(false)
     })()
