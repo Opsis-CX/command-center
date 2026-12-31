@@ -333,12 +333,12 @@ function Call({ id, onClose, prev, next, onChanged }) {
           <details key={a.key} className="oq-ans" open={a.answer === 'no' || undefined}>
             <summary><span className={`oq-yn ${a.answer}`}>{a.answer === 'yes' ? 'Yes' : a.answer === 'no' ? 'No' : 'N/A'}</span><span>{a.label}</span><span style={{ color: 'var(--ink-soft)', fontWeight: 500, whiteSpace: 'nowrap' }}>{a.answer === 'na' ? 'N/A' : `${a.answer === 'yes' ? a.max : 0} of ${a.max}`}</span></summary>
             <div style={{ margin: '8px 0 0 54px', fontSize: 13.5, lineHeight: 1.5 }}>
-              {a.adjusted && <div style={{ marginBottom: 6 }}><b>{a.adjusted.by} changed this from {ANS[a.adjusted.was] || a.adjusted.was}:</b> {a.adjusted.why}</div>}
+              {a.adjusted && <div style={{ marginBottom: 6 }}><b>{a.adjusted.by} changed this from {ANS[a.adjusted.was] || a.adjusted.was}{a.adjusted.why ? ':' : '.'}</b> {a.adjusted.why}</div>}
               {a.why && <div>{a.adjusted && 'AI said: '}{a.why}</div>}{a.quote && <div style={{ color: 'var(--ink-soft)', marginTop: 4 }}>“{a.quote}”</div>}
               {fix?.key === a.key ? <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
                 <select aria-label="New answer" value={fix.answer} onChange={e => setFix({ ...fix, answer: e.target.value })}><option value="yes">Yes</option><option value="no">No</option><option value="na">N/A, doesn’t count</option></select>
-                <input type="text" aria-label="Why" placeholder="Why? The agent will see this" value={fix.why} onChange={e => setFix({ ...fix, why: e.target.value })} />
-                <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-primary" disabled={busy || fix.answer === a.answer || fix.why.trim().length < 3} onClick={() => changeNew(a.key, fix.answer, fix.why)}>{busy ? 'Saving…' : 'Save change'}</button><button className="btn btn-ghost" onClick={() => setFix(null)}>Cancel</button></div>
+                <input type="text" aria-label="Why" placeholder="Why? Optional, and the agent will see it" value={fix.why} onChange={e => setFix({ ...fix, why: e.target.value })} />
+                <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-primary" disabled={busy || fix.answer === a.answer} onClick={() => changeNew(a.key, fix.answer, fix.why)}>{busy ? 'Saving…' : 'Save change'}</button><button className="btn btn-ghost" onClick={() => setFix(null)}>Cancel</button>{fix.answer === a.answer && <span style={{ alignSelf: 'center', fontSize: 12.5, color: 'var(--ink-soft)' }}>Pick a different answer to save.</span>}</div>
               </div> : <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 12.5 }} onClick={() => setFix({ key: a.key, answer: a.answer, why: '' })}>Change this answer</button>
                 {a.adjusted && <button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 12.5 }} disabled={busy} onClick={() => changeNew(a.key, null)}>Go back to the AI’s answer</button>}</div>}
             </div>

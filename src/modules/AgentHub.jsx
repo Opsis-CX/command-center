@@ -245,20 +245,29 @@ function ReviewStrip({ rev, staff }) {
 }
 // Coaches can correct the AI right here (Becky, 12/31). The agent sees who changed it and why.
 const ANS = { yes: 'Yes', no: 'No', na: 'N/A' }
-function FixAnswer({ a, busy, save }) {
-  const [f, setF] = useState(null)
-  if (!f) return <div className="ah-line" style={{ marginTop: 8 }}><button className="ah-ghost" onClick={() => setF({ answer: a.answer, why: '' })}>Change this answer</button>{a.adjusted && <button className="ah-ghost" disabled={busy} onClick={() => save(a.key, null, null, () => setF(null))}>Go back to the AI’s answer</button>}</div>
-  return <div style={{ display: 'grid', gap: 8, marginTop: 8, maxWidth: 460 }}><label className="f">New answer<select value={f.answer} onChange={e => setF({ ...f, answer: e.target.value })}><option value="yes">Yes</option><option value="no">No</option><option value="na">N/A, doesn’t count</option></select></label>
-    <label className="f">Why? The agent will see this<textarea rows={2} value={f.why} onChange={e => setF({ ...f, why: e.target.value })} /></label>
-    <div className="ah-line"><button className="ah-btn" disabled={busy || f.answer === a.answer || f.why.trim().length < 3} onClick={() => save(a.key, f.answer, f.why, () => setF(null))}>{busy ? 'Saving…' : 'Save change'}</button><button className="ah-ghost" onClick={() => setF(null)}>Cancel</button></div></div>
+function FixAnswer({ a, edit, setEdit, busy, undo }) {
+  if (!edit) return <div className="ah-line" style={{ marginTop: 8 }}><button className="ah-ghost" onClick={() => setEdit({ answer: a.answer, why: '' })}>Change this answer</button>{a.adjusted && <button className="ah-ghost" disabled={busy} onClick={undo}>Go back to the AI’s answer</button>}</div>
+  return <div style={{ display: 'grid', gap: 8, marginTop: 8, maxWidth: 520 }}><div className="ah-tabs" role="group" aria-label="New answer">{[['yes', 'Yes'], ['no', 'No'], ['na', 'N/A, doesn’t count']].map(([k, l]) => <button key={k} aria-pressed={edit.answer === k} aria-current={edit.answer === k ? 'page' : undefined} onClick={() => setEdit({ ...edit, answer: k })}>{l}</button>)}</div>
+    <label className="f">Why? Optional, and the agent will see it<textarea rows={2} value={edit.why} onChange={e => setEdit({ ...edit, why: e.target.value })} /></label></div>
 }
 function CallCard({ id, profile, staff, onClose, onAsked }) {
   const hub = useHub()?.hub, canFix = staff && hub?.opsis   // only our own calls; other clients' scores are changed in their own portal
   const args = { p_call: id, p_profile: profile || null }
   const [tick, setTick] = useState(0)
-  const { data: c, err } = useRead('ah_call', args, tick)
+  const { data: fresh, err } = useRead('ah_call', args, tick), kept = useRef(null)
+  if (fresh) kept.current = fresh
+  const c = fresh || kept.current   // stay on screen while a saved change reloads
   const [ask, setAsk] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [tip, setTip] = useState(null)
-  const save = (key, answer, why, done) => run('opsis_qa_change_new', { p_call: id, p_key: key, p_answer: answer, p_why: why }, () => { done?.(); setTick(t => t + 1); onAsked?.() })
+  const [edits, setEdits] = useState({})
+  // every changed question, and the coaching tip, saved together
+  const changes = c ? [...Object.entries(edits).filter(([k, e]) => { const a = c.answers.find(x => x.key === k); return a && (e.answer !== a.answer || (a.adjusted && e.why.trim() && e.why.trim() !== a.adjusted.why)) }).map(([k, e]) => [k, e.answer, e.why.trim() || null]), ...(tip !== null && tip.trim() && tip.trim() !== c.coaching ? [['_coaching', tip, null]] : [])] : []
+  const editing = tip !== null || Object.keys(edits).length > 0
+  async function saveAll(list) {
+    setBusy(true); setMsg('')
+    try { for (const [k, answer, why] of list) await call('opsis_qa_change_new', { p_call: id, p_key: k, p_answer: answer, p_why: why }); setEdits({}); setTip(null); setTick(t => t + 1); onAsked?.(); setMsg('Saved.') }
+    catch (e) { setMsg(`That didn’t save. ${e.message}`) }
+    setBusy(false)
+  }
   const [rev, onHeard] = useReview(id, !staff && !profile, onAsked)
   const box = useRef(null)
   useEffect(() => { box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [id])
@@ -273,17 +282,21 @@ function CallCard({ id, profile, staff, onClose, onAsked }) {
       {c.full && <ReviewStrip rev={staff ? c.rev : rev} staff={staff} />}
       {c.summary && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}>{c.summary}</p>}
       {c.coaching && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}><b>What to work on:</b> {c.coaching}{canFix && tip === null && <button className="ah-more" style={{ marginLeft: 8, minHeight: 0 }} onClick={() => setTip(c.coaching)}>Edit</button>}</p>}
-      {tip !== null && <label className="f">What to work on<textarea rows={3} value={tip} onChange={e => setTip(e.target.value)} /><div className="ah-line"><button className="ah-btn" disabled={busy || tip.trim().length < 5} onClick={() => save('_coaching', tip, null, () => setTip(null))}>Save</button><button className="ah-ghost" onClick={() => setTip(null)}>Cancel</button></div></label>}
+      {tip !== null && <label className="f">What to work on<textarea rows={3} value={tip} onChange={e => setTip(e.target.value)} /></label>}
       {c.booking && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}><b>Your booking:</b> {c.booking.result === 'match' ? 'Entered correctly.' : c.booking.summary}</p>}
       {[...missed, ...rest].map(a => (
         <div key={a.key} className="ah-ans"><b className={a.answer === 'yes' ? 'ah-gt' : a.answer === 'na' ? 'ah-soft' : 'ah-lt'} style={{ flex: '0 0 34px' }}>{ANS[a.answer]}</b>
           <div style={{ minWidth: 0, flex: 1 }}><div className="ah-split" style={{ fontSize: 14.5, fontWeight: 600, flexWrap: 'nowrap' }}><span>{a.label}</span><span className="ah-soft" style={{ whiteSpace: 'nowrap' }}>{a.answer === 'na' ? 'Doesn’t count' : `${a.answer === 'yes' ? a.max : 0} of ${a.max}`}</span></div>
-            {a.adjusted && <p style={{ fontSize: 13.5 }}><b>{a.adjusted.by} changed this from {ANS[a.adjusted.was] || a.adjusted.was}:</b> {a.adjusted.why}</p>}
-            {a.why && (!a.adjusted || canFix) && <p className="ah-soft">{a.adjusted && 'AI said: '}{a.why}</p>}{a.quote && <p className="ah-soft">{(a.quote.match(/^\[(\d+:\d\d)\]/) || [])[1] ? `At ${a.quote.match(/^\[(\d+:\d\d)\]/)[1]}: ` : ''}“{a.quote.replace(/^\[\d+:\d\d\]\s*/, '')}”</p>}{canFix && <FixAnswer a={a} busy={busy} save={save} />}</div></div>))}
+            {a.adjusted && <p style={{ fontSize: 13.5 }}><b>{a.adjusted.by} changed this from {ANS[a.adjusted.was] || a.adjusted.was}{a.adjusted.why ? ':' : '.'}</b> {a.adjusted.why}</p>}
+            {a.why && (!a.adjusted || canFix) && <p className="ah-soft">{a.adjusted && 'AI said: '}{a.why}</p>}{a.quote && <p className="ah-soft">{(a.quote.match(/^\[(\d+:\d\d)\]/) || [])[1] ? `At ${a.quote.match(/^\[(\d+:\d\d)\]/)[1]}: ` : ''}“{a.quote.replace(/^\[\d+:\d\d\]\s*/, '')}”</p>}{canFix && <FixAnswer a={a} busy={busy} edit={edits[a.key]} setEdit={e => { setMsg(''); setEdits(p => ({ ...p, [a.key]: e })) }} undo={() => saveAll([[a.key, null, null]])} />}</div></div>))}
       {c.full && c.parts?.some(p => p.segments?.length) && <details><summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Read the call</summary><div style={{ marginTop: 8 }}>{c.parts.flatMap(p => (p.segments || []).map((s, i) => <div key={p.n + '-' + i} className="ah-seg"><span className="ah-soft" style={{ fontSize: 12.5 }}>{Math.floor(s.t / 60)}:{String(Math.round(s.t % 60)).padStart(2, '0')}</span><span>{/^(agent|customer|caller)$/i.test(s.s || '') && <b>{s.s}: </b>}{s.text}</span></div>))}</div></details>}
       {c.full && c.look && <div className="ah-tile"><b style={{ fontSize: 14 }}>{c.look.status === 'done' ? `${c.look.by} answered` : 'Second look asked for'}</b><p className="ah-soft">{c.look.status === 'done' ? c.look.reply : c.look.note}</p></div>}
       {c.full && !staff && !c.look && (ask === null ? <div><button className="ah-ghost" onClick={() => setAsk('')}>Ask for a second look</button></div>
         : <label className="f">What looks wrong with this score?<textarea value={ask} onChange={e => setAsk(e.target.value)} /><div className="ah-line"><button className="ah-btn" disabled={busy || ask.trim().length < 5} onClick={() => run('ah_second_look_ask', { p_call: c.call_id, p_note: ask }, () => { setAsk(null); setTick(t => t + 1); onAsked?.() })}>Send to my coach</button><button className="ah-ghost" onClick={() => setAsk(null)}>Cancel</button></div></label>)}
+      {editing && <div className="ah-line" style={{ position: 'sticky', bottom: 12, zIndex: 5, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: '10px 14px', boxShadow: '0 4px 18px rgba(0,0,0,.14)' }}>
+        <button className="ah-btn" disabled={busy || !changes.length} onClick={() => saveAll(changes)}>{busy ? 'Saving…' : changes.length > 1 ? `Save ${changes.length} changes` : 'Save change'}</button>
+        <button className="ah-ghost" disabled={busy} onClick={() => { setEdits({}); setTip(null) }}>Cancel</button>
+        <span className="ah-soft">{changes.length ? 'Not saved yet.' : 'Pick a different answer to save.'}</span></div>}
       {staff && <div><button className="ah-ghost" disabled={busy} onClick={() => run('ah_pick_cotw', { p_call: c.call_id }, () => setMsg('Picked. It shows on every agent’s home page.'))}>Make this the call of the week</button></div>}
       {msg && <p className="ah-soft" role="status">{msg}</p>}
     </section>)
