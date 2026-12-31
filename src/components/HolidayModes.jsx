@@ -287,14 +287,13 @@ function Kinara({ day, height = 44 }) {
 }
 
 // ---------- header banner ----------
+// New Year's Eve (ET): count down to midnight. From Jan 1 it's the "Hello, 2027!" banner.
+function nyEve() { const [mo, da] = etMonthDay(); return mo === 12 && da === 31 }
 function nyCountdown() {
-  // time left until midnight New Year's (ET); after that, a welcome
-  const [mo, da] = etMonthDay()
-  if (!(mo === 12 && da === 31)) return 'Welcome, 2027! 🎉'
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date())
   const h = Number(parts.find(p => p.type === 'hour').value) % 24, m = Number(parts.find(p => p.type === 'minute').value)
   const left = (24 * 60) - (h * 60 + m)
-  return `Countdown to 2027: ${Math.floor(left / 60)}h ${left % 60}m`
+  return `${Math.floor(left / 60)} HOURS ${left % 60} MINUTES UNTIL MIDNIGHT`
 }
 function HolidayBanner({ kind }) {
   const [, tick] = useState(0)
@@ -310,7 +309,7 @@ function HolidayBanner({ kind }) {
   if (width < 330) { width = hi - lo; x = lo }
   if (width < 300) return null
   const fit = Math.min(width, 640)
-  const sub = kind === 'newyear' ? 'A NEW YEAR. NEW OPPORTUNITIES. ENDLESS POSSIBILITIES.' : kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
+  const sub = kind === 'newyear' ? (nyEve() ? nyCountdown() : 'A NEW YEAR. NEW OPPORTUNITIES. ENDLESS POSSIBILITIES.') : kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
   const h = Math.min(bar.height - 6, 56)
   const art = Math.round(h * .82)
   const ny = kind === 'newyear'
@@ -321,7 +320,7 @@ function HolidayBanner({ kind }) {
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} />}
       {side}
       <div style={{ textAlign: 'center', lineHeight: 1.05, flexShrink: 0 }}>
-        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#F3D27A' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: ny ? '0 0 10px rgba(243,210,122,.55)' : '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
+        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#F3D27A' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: ny ? '0 0 10px rgba(243,210,122,.55)' : '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{ny && nyEve() ? 'Countdown to 2027!' : t.title}</div>
         {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#F3D27A' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
       </div>
       {side}
