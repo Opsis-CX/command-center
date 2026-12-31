@@ -411,6 +411,18 @@ let sdk = null
 const loadSdk = () => (sdk = sdk || import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.35.0/+esm').catch(e => { sdk = null; throw e }))
 const LEVEL = { 1: 'Easy', 2: 'Medium', 3: 'Hard' }
 
+// A US phone ring: two seconds on, a pause, again. Returns a function that stops it.
+function ring(gapSecs, maxSecs) {
+  let ctx, t
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.()
+    const burst = () => [440, 480].forEach(f => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = 0.07; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 2) })
+    burst(); t = setInterval(burst, (2 + gapSecs) * 1000)
+  } catch { /* no sound here: the words on screen still say it's ringing */ }
+  const stop = () => { clearInterval(t); clearTimeout(end); if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {}) }
+  const end = setTimeout(stop, maxSecs * 1000)
+  return stop
+}
 function LiveCall({ what, onDone, onStop }) {
   const [st, setSt] = useState('getting'), [err, setErr] = useState(''), [lines, setLines] = useState([]), [secs, setSecs] = useState(0), [info, setInfo] = useState(null), [talking, setTalking] = useState(false)
   const R = useRef({ alive: true })
@@ -436,15 +448,17 @@ function LiveCall({ what, onDone, onStop }) {
         let mic; try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { throw new Error('Turn on your microphone for this site, then try again.') }
         mic.getTracks().forEach(t => t.stop()); if (!L.alive) return
         const S = await loadSdk(), d = await fn({ op: 'start', ...what }); if (!L.alive) return
-        L.sid = d.session_id; L.S = S; L.d = d; setInfo(d); setSt('ready')
+        L.sid = d.session_id; L.S = S; L.d = d; setInfo(d); setSt('ready'); if (!d.outbound) L.quiet = ring(3, 60)
       } catch (e) { if (L.alive) { setErr(e.message || 'The call couldn’t start.'); setSt('error') } }
     })()
-    return () => { L.alive = false; clearInterval(L.timer); if (!L.ended) { L.ended = true; L.conv?.endSession?.() } }
+    return () => { L.alive = false; clearInterval(L.timer); L.quiet?.(); if (!L.ended) { L.ended = true; L.conv?.endSession?.() } }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   async function connect() {
-    const L = R.current; setSt('connecting')
+    const L = R.current; L.quiet?.()
+    if (L.d.outbound) { setSt('ringing'); L.quiet = ring(1.5, 6); await new Promise(x => setTimeout(x, 5600)); L.quiet(); if (!L.alive) return }   // two rings, then they pick up
+    setSt('connecting')
     try {
-      L.conv = await L.S.Conversation.startSession({ signedUrl: L.d.signed_url, connectionType: 'websocket', dynamicVariables: L.d.dynamic_variables,
+      L.conv = await L.S.Conversation.startSession({ signedUrl: L.d.signed_url, connectionType: 'websocket', dynamicVariables: L.d.dynamic_variables, ...(L.d.first ? { overrides: { agent: { firstMessage: L.d.first } } } : {}),
         onConnect: () => { L.t0 = Date.now(); setSt('live'); L.timer = setInterval(() => { const n = Math.round((Date.now() - L.t0) / 1000); setSecs(n); if (n >= 295) L.conv?.endSession?.() }, 1000) },
         onMessage: (m) => { const t = m?.message || m?.text; if (t) setLines(x => [...x, { me: (m.source || m.role) === 'user', t }]) },
         onModeChange: (m) => setTalking((m?.mode || m) === 'speaking'), onError: (e) => console.warn('practice', e), onDisconnect: () => { if (L.alive) finish() } })
@@ -455,9 +469,10 @@ function LiveCall({ what, onDone, onStop }) {
     <section className="ah-card">
       <div className="ah-split"><div><h2>{info?.title || 'Getting your call ready…'}</h2>{info && <p className="ah-soft">{info.brand}. {info.outbound ? 'You’re calling them.' : 'They’re calling in.'}</p>}</div>{st === 'live' && <b style={{ fontSize: 20 }}>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</b>}</div>
       {st === 'getting' && <p className="ah-soft">This takes a few seconds. Say yes if your browser asks to use the microphone.</p>}
-      {st === 'ready' && <><p style={{ fontSize: 15 }}>{info.outbound ? 'When they pick up, greet them and say why you’re calling.' : 'Answer the way you would on a real call. You speak first.'} Use your headset.</p><div className="ah-line"><button className="ah-btn" onClick={connect}>{info.outbound ? 'Call them' : 'Answer'}</button><button className="ah-ghost" onClick={onStop}>Not now</button></div></>}
+      {st === 'ready' && <><p style={{ fontSize: 15 }}>{info.outbound ? 'You’ll hear it ring, then they’ll say hello. Tell them who you are and why you’re calling.' : <><b>Your phone is ringing.</b> Answer it and give your greeting. The caller waits for you to speak first.</>} Use your headset, somewhere quiet.</p><div className="ah-line"><button className="ah-btn" onClick={connect}>{info.outbound ? 'Call them' : 'Answer'}</button><button className="ah-ghost" onClick={onStop}>Not now</button></div></>}
+      {st === 'ringing' && <><p className="ah-soft" role="status">Ringing…</p><div><button className="ah-ghost" onClick={onStop}>Hang up</button></div></>}
       {st === 'connecting' && <p className="ah-soft">Connecting…</p>}
-      {st === 'live' && <><p className="ah-soft" aria-live="polite">{talking ? 'The customer is talking.' : 'Your turn. They’re listening.'}</p><div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{lines.slice(-8).map((l, i) => <div key={i} className="ah-tile" style={{ alignSelf: l.me ? 'flex-end' : 'flex-start', maxWidth: '82%', fontSize: 14.5, lineHeight: 1.5, ...(l.me ? { background: '#00677D', color: '#fff' } : {}) }}>{l.t}</div>)}</div><div><button className="ah-btn" style={{ background: '#A02A17' }} onClick={() => R.current.conv?.endSession?.()}>End call</button></div></>}
+      {st === 'live' && <><p className="ah-soft" aria-live="polite">{talking ? 'The customer is talking.' : !lines.length && !info?.outbound ? 'You’re connected. Say your greeting now.' : 'Your turn. They’re listening.'}</p><div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{lines.slice(-8).map((l, i) => <div key={i} className="ah-tile" style={{ alignSelf: l.me ? 'flex-end' : 'flex-start', maxWidth: '82%', fontSize: 14.5, lineHeight: 1.5, ...(l.me ? { background: '#00677D', color: '#fff' } : {}) }}>{l.t}</div>)}</div><div><button className="ah-btn" style={{ background: '#A02A17' }} onClick={() => R.current.conv?.endSession?.()}>End call</button></div></>}
       {st === 'scoring' && <p className="ah-soft" role="status">Nice work. Scoring your call…</p>}
       {st === 'error' && <><Bad>{err}</Bad><div><button className="ah-ghost" onClick={onStop}>Back</button></div></>}
     </section>)

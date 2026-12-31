@@ -54,7 +54,8 @@ How this call starts: {{direction}}
 Rules:
 - Sound like an ordinary, polite customer: never flirty or overly familiar.
 - Talk like a real person on the phone: casual, one or two short sentences at a time. Let the agent lead.
-- Wait for the agent to speak first. Your first words after that are your opening line, said naturally: {{opening}}
+- Wait for the agent to greet you or say who they are. Your first words after that are your opening line, said naturally: {{opening}}
+- If you already said hello when you picked up, don't say it again.
 - Ask each of your questions once. After the agent answers, accept it and move on.
 - Only share your details when the agent asks. Spell names or emails if asked. If a detail is missing, make up a believable one for the same area.
 - If the agent handled your concern and gives you a clear answer, or a day, date and time frame that fits your situation, take it. If they never offer one, don't suggest it yourself.
@@ -63,14 +64,15 @@ Rules:
 YOUR SITUATION: {{situation}}
 HOW YOU ACT: {{behavior}}
 YOUR DETAILS (only when asked): {{details}}`;
+const HELLO = { conversation_config_override: { agent: { first_message: true } } };   // lets a called customer pick up and say hello
 async function setup() {
   const out: any = {};
   for (const v of ["female", "male"]) {
     const have = await secret("ah_el_agent_" + v);
-    if (have) { await el("/agents/" + encodeURIComponent(have), { conversation_config: { agent: { prompt: { prompt: CALLER } } } }, "PATCH"); out[v] = "updated"; continue; }
+    if (have) { await el("/agents/" + encodeURIComponent(have), { platform_settings: { overrides: HELLO }, conversation_config: { agent: { prompt: { prompt: CALLER } } } }, "PATCH"); out[v] = "updated"; continue; }
     const src = await el("/agents/" + encodeURIComponent(await secret("el_practice_agent_" + v)));   // read only: same sound settings
     const c = src.conversation_config;
-    const made = await el("/agents/create", { name: `Opsis CX agent practice (${v})`, platform_settings: { auth: { enable_auth: true } }, conversation_config: {
+    const made = await el("/agents/create", { name: `Opsis CX agent practice (${v})`, platform_settings: { auth: { enable_auth: true }, overrides: HELLO }, conversation_config: {
       asr: { quality: c.asr?.quality, provider: c.asr?.provider, user_input_audio_format: c.asr?.user_input_audio_format },
       tts: { model_id: c.tts?.model_id, voice_id: c.tts?.voice_id, stability: c.tts?.stability, similarity_boost: c.tts?.similarity_boost, speed: c.tts?.speed, expressive_mode: c.tts?.expressive_mode, agent_output_audio_format: c.tts?.agent_output_audio_format },
       turn: { mode: "turn", turn_timeout: 7, turn_eagerness: "normal" }, conversation: { max_duration_seconds: 300, client_events: c.conversation?.client_events },
@@ -143,8 +145,8 @@ async function start(me: Me, p: any) {
   const j = await el("/conversation/get-signed-url?agent_id=" + encodeURIComponent(agent));
   const { data: s, error } = await db.from("ah_sessions").insert({ client_id: h.client_id, scenario_id: sc.id, profile_id: me.uid, brand: sc.brand, cost_usd: HOLD + cost }).select("id").single();
   if (error) throw new Error(error.message);
-  return { session_id: s.id, title: sc.title, brand: sc.brand, outbound: sc.outbound, signed_url: j.signed_url, dynamic_variables: { brand: sc.brand || h.name, business: h.about, situation: sc.situation, behavior: sc.behavior, details: sc.details, opening: sc.opening,
-    direction: sc.outbound ? "The company is calling YOU back. You just picked up the phone." : "You are calling the company. The agent answers with a greeting." } };
+  return { session_id: s.id, title: sc.title, brand: sc.brand, outbound: sc.outbound, first: sc.outbound ? "Hello?" : null, signed_url: j.signed_url, dynamic_variables: { brand: sc.brand || h.name, business: h.about, situation: sc.situation, behavior: sc.behavior, details: sc.details, opening: sc.opening,
+    direction: sc.outbound ? "The company is calling YOU back. You just picked up the phone and said hello." : "You are calling the company. The agent answers with a greeting." } };
 }
 async function score(h: Hub, sc: any, turns: any[]) {
   const items = ((await rpc("_ah_sheet", { p_client: h.client_id })) || []).filter((i: any) => !(h.practice_skip || []).includes(i.key));
