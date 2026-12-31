@@ -30,6 +30,7 @@ const css = `
 .td-navbtn:hover{background:var(--line-soft)}
 .td-navbtn.on{background:var(--accent-bg);color:var(--accent);font-weight:600}
 .td-main{flex:999 1 560px;min-width:0;padding:22px 26px 40px;display:flex;flex-direction:column;gap:18px;position:relative}
+.td-docscroll .re-toolbar{position:sticky;top:0;z-index:6;background:light-dark(#f8fafc,#1b2327);box-shadow:0 1px 0 var(--line)}
 .td-side{position:fixed;top:0;right:0;bottom:0;width:min(380px,100vw);z-index:120;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.08);padding:20px;display:flex;flex-direction:column;gap:16px;font-size:13px;overflow:auto}
 .td-search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--surface);flex:0 1 420px}
 .td-search input{border:0;outline:0;flex:1;font-size:13px;background:transparent;color:var(--ink)}
@@ -237,7 +238,7 @@ function DocEditor({ item, access, canManage, me, people, peopleById, onClose, o
         <button className={'td-btn' + (showComments ? ' pri' : '')} onClick={() => setShowComments(v => !v)}>Comments{openCount ? ` (${openCount})` : ''}</button>
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        <div style={{ flex: 1, overflow: 'auto', padding: '18px 20px' }}>
+        <div className="td-docscroll" style={{ flex: 1, overflow: 'auto', padding: '18px 20px' }}>
           <div ref={docRef}
             // The editor doesn't follow links by itself, so open them in a new tab here.
             onClick={canEdit ? (e) => { const a = e.target.closest?.('a[href]'); if (a && /^(https?|mailto):/i.test(a.href)) { e.preventDefault(); window.open(a.href, '_blank', 'noopener') } } : undefined}
