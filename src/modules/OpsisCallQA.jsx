@@ -34,6 +34,7 @@ const mmss = (s) => (s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round
 const phone = (p) => String(p || '').replace(/\D/g, '').slice(-10).replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3')
 const NOT_SCORED = { handoff: 'Brand staff', none: 'No customer' }
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null)
+const ANS = { yes: 'Yes', no: 'No', na: 'N/A' }
 const tone = (s) => (s == null ? 'none' : s >= 85 ? 'good' : s >= 70 ? 'mid' : 'low')
 
 const CSS = `
@@ -280,6 +281,13 @@ function Call({ id, onClose, prev, next, onChanged }) {
     const { data, error } = await supabase.rpc('opsis_qa_change_answer', { p_review: c.review_id, p_key: edit.key, p_answer: edit.answer, p_why: edit.why }); if (error) throw error
     setEdit(null); onChanged(); keep(data)
   })
+  // 12/31 (Becky): correct the AI on the new score sheet. The change stays even if the AI scores the call again.
+  const [fix, setFix] = useState(null)
+  const changeNew = (key, answer, why) => run(async () => {
+    const { error } = await supabase.rpc('opsis_qa_change_new', { p_call: c.call_id, p_key: key, p_answer: answer, p_why: why || null }); if (error) throw error
+    const { data, error: e2 } = await supabase.rpc('opsis_qa_call', { p_call: id }); if (e2) throw e2
+    setFix(null); onChanged(); keep(data)
+  })
   const addNote = () => run(async () => {
     const { data: me } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle()
     const row = { call_id: id, author_id: user.id, author_name: me?.full_name || 'User', body: note.trim() }
@@ -315,7 +323,8 @@ function Call({ id, onClose, prev, next, onChanged }) {
           {c.review_id && convo && can('qa.reviewed') && <button className="btn btn-ghost" onClick={review} disabled={busy}>{c.reviewed ? '✓ Reviewed' : 'Mark reviewed'}</button>}
         </div>
         {(nw?.summary || c.summary) && <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.55 }}>{nw?.summary || c.summary}</p>}
-        {(nw ? nw.kind === 'customer' && nw.coaching : c.coaching && convo) && <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.55 }}><b>What to work on: </b>{nw?.coaching || c.coaching}</p>}
+        {(nw ? nw.kind === 'customer' && nw.coaching : c.coaching && convo) && <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.55 }}><b>What to work on: </b>{nw?.coaching || c.coaching}{nw && fix?.key !== '_coaching' && <button className="btn btn-ghost" style={{ marginLeft: 8, padding: '2px 9px', fontSize: 12.5 }} onClick={() => setFix({ key: '_coaching', answer: nw.coaching || '' })}>Edit</button>}</p>}
+        {fix?.key === '_coaching' && <div style={{ display: 'grid', gap: 8, marginTop: 8 }}><textarea rows={3} aria-label="What to work on" value={fix.answer} onChange={e => setFix({ ...fix, answer: e.target.value })} /><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-primary" disabled={busy || fix.answer.trim().length < 5 || fix.answer.trim() === nw.coaching} onClick={() => changeNew('_coaching', fix.answer)}>{busy ? 'Saving…' : 'Save'}</button><button className="btn btn-ghost" onClick={() => setFix(null)}>Cancel</button></div></div>}
         {c.booking && <p style={{ margin: '10px 0 0', fontSize: 13.5, lineHeight: 1.55 }}><b>Booking check: </b>{c.booking.result === 'match' ? 'Entered correctly.' : c.booking.summary}</p>}
       </div>
 
@@ -323,7 +332,16 @@ function Call({ id, onClose, prev, next, onChanged }) {
         {nw.answers.map(a => (
           <details key={a.key} className="oq-ans" open={a.answer === 'no' || undefined}>
             <summary><span className={`oq-yn ${a.answer}`}>{a.answer === 'yes' ? 'Yes' : a.answer === 'no' ? 'No' : 'N/A'}</span><span>{a.label}</span><span style={{ color: 'var(--ink-soft)', fontWeight: 500, whiteSpace: 'nowrap' }}>{a.answer === 'na' ? 'N/A' : `${a.answer === 'yes' ? a.max : 0} of ${a.max}`}</span></summary>
-            <div style={{ margin: '8px 0 0 54px', fontSize: 13.5, lineHeight: 1.5 }}>{a.why && <div>{a.why}</div>}{a.quote && <div style={{ color: 'var(--ink-soft)', marginTop: 4 }}>“{a.quote}”</div>}</div>
+            <div style={{ margin: '8px 0 0 54px', fontSize: 13.5, lineHeight: 1.5 }}>
+              {a.adjusted && <div style={{ marginBottom: 6 }}><b>{a.adjusted.by} changed this from {ANS[a.adjusted.was] || a.adjusted.was}:</b> {a.adjusted.why}</div>}
+              {a.why && <div>{a.adjusted && 'AI said: '}{a.why}</div>}{a.quote && <div style={{ color: 'var(--ink-soft)', marginTop: 4 }}>“{a.quote}”</div>}
+              {fix?.key === a.key ? <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                <select aria-label="New answer" value={fix.answer} onChange={e => setFix({ ...fix, answer: e.target.value })}><option value="yes">Yes</option><option value="no">No</option><option value="na">N/A, doesn’t count</option></select>
+                <input type="text" aria-label="Why" placeholder="Why? The agent will see this" value={fix.why} onChange={e => setFix({ ...fix, why: e.target.value })} />
+                <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-primary" disabled={busy || fix.answer === a.answer || fix.why.trim().length < 3} onClick={() => changeNew(a.key, fix.answer, fix.why)}>{busy ? 'Saving…' : 'Save change'}</button><button className="btn btn-ghost" onClick={() => setFix(null)}>Cancel</button></div>
+              </div> : <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 12.5 }} onClick={() => setFix({ key: a.key, answer: a.answer, why: '' })}>Change this answer</button>
+                {a.adjusted && <button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 12.5 }} disabled={busy} onClick={() => changeNew(a.key, null)}>Go back to the AI’s answer</button>}</div>}
+            </div>
           </details>))}</>}
       {convo && c.answers.length > 0 && <OldSheet hide={!!nw}><h2 style={{ borderTop: '1px solid var(--line)' }}>{nw ? 'Old score sheet' : 'Score sheet'}</h2>
         {c.answers.map(a => (
