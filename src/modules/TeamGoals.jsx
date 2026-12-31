@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import QuarterGoals from './QuarterGoals'
 
 // ============================================================
 // TEAM GOALS (Becky, 12/28/2026) — one page for every goal in the 2027 plan.
@@ -39,7 +40,24 @@ function Pill({ status }) {
 const field = { border: '1px solid var(--line)', borderRadius: 8, padding: '7px 9px', fontSize: 13, fontFamily: 'inherit', background: 'var(--canvas)', color: 'var(--ink)' }
 const lbl = { fontSize: 12, fontWeight: 600, color: 'var(--ink-soft)', display: 'block', marginBottom: 4 }
 
+// Two views (12/31/2026): quarterly goals for each person, and the weekly numbers for the Tuesday sync. ?view=weekly opens the second.
 export default function TeamGoals() {
+  const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('view') === 'weekly' ? 'weekly' : 'quarterly')
+  const go = (v) => { setView(v); window.history.replaceState(null, '', v === 'weekly' ? '?view=weekly' : window.location.pathname) }
+  return (
+    <div style={{ maxWidth: 1100 }}>
+      <h1 className="page-title">Team Goals</h1>
+      <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', margin: '10px 0 16px' }}>
+        {[['quarterly', 'Quarterly goals'], ['weekly', 'Weekly numbers']].map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={view === k} onClick={() => go(k)} style={{ border: 0, borderBottom: `3px solid ${view === k ? 'var(--accent)' : 'transparent'}`, background: 'none', color: view === k ? 'var(--ink)' : 'var(--ink-soft)', padding: '9px 14px', fontSize: 14.5, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', marginBottom: -1 }}>{t}</button>
+        ))}
+      </div>
+      {view === 'weekly' ? <WeeklyNumbers /> : <QuarterGoals onWeekly={() => go('weekly')} />}
+    </div>
+  )
+}
+
+function WeeklyNumbers() {
   const { user, isAdmin } = useAuth()
   const newest = lastFinishedWeek()
   const [week, setWeek] = useState(newest)
@@ -89,7 +107,6 @@ export default function TeamGoals() {
     <div style={{ maxWidth: 1100 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
         <div style={{ flex: '1 1 380px' }}>
-          <h1 className="page-title">Team Goals</h1>
           <p className="page-sub">Report last week by Tuesday at noon ET. We go over it at the 1 PM sync.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
