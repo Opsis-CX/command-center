@@ -25,6 +25,7 @@ export function inHolidayWindow(kind, d = new Date()) {
   const [mo, da] = etMonthDay(d)
   if (kind === 'hanukkah') return mo === 12 && da >= 4 && da <= 12
   if (kind === 'kwanzaa') return (mo === 12 && da >= 26) || (mo === 1 && da === 1)
+  if (kind === 'newyear') return (mo === 12 && da === 31) || (mo === 1 && da === 1)
   return false
 }
 // which night / day it is (admins previewing outside the dates see every candle lit)
@@ -34,7 +35,7 @@ export function holidayCount(kind, d = new Date()) {
   if (kind === 'kwanzaa') return inHolidayWindow('kwanzaa', d) ? (mo === 12 ? da - 25 : 7) : 7
   return 0
 }
-export const HOLIDAY_KEYS = { christmas: 'christmas_mode-2026', hanukkah: 'hanukkah_mode-2026', kwanzaa: 'kwanzaa_mode-2026' }
+export const HOLIDAY_KEYS = { christmas: 'christmas_mode-2026', hanukkah: 'hanukkah_mode-2026', kwanzaa: 'kwanzaa_mode-2026', newyear: 'newyear_mode-2026' }
 
 const KWANZAA_DAYS = [
   ['Umoja', 'Unity'], ['Kujichagulia', 'Self-Determination'], ['Ujima', 'Collective Work & Responsibility'], ['Ujamaa', 'Cooperative Economics'],
@@ -42,6 +43,8 @@ const KWANZAA_DAYS = [
 ]
 
 const THEMES = {
+  newyear: { label: 'New Year Mode', emoji: '🎆', ink: '#1B2347', accent: '#B8901F', accent2: '#8A6A12', soft: '#EEF0FB', softer: '#F7F8FE', mid: '#DDE1F5', line: '#C7CDEB', navA: '#F6DB7A', navB: '#D9B64A', navInk: '#3A2A00', side: '#F0F2FC', sideLine: '#D5DAF2', sideInk: '#1B2347', sideSub: '#3A4577', sideLabel: '#6B76A8',
+    title: 'Happy New Year!', sparkle: ['#F6DB7A', '#D9B64A', '#FFFFFF', '#9FB2F0', '#E58FB5', '#7FD1C8'] },
   hanukkah: { label: 'Hanukkah Mode', emoji: '🕎', ink: '#13306B', accent: '#1F4FA3', accent2: '#0F3A82', soft: '#E7EFFB', softer: '#F2F7FE', mid: '#CFE0F6', line: '#B8CDEB', navA: '#9CC0F0', navB: '#5E93D8', navInk: '#0A2250', side: '#EAF1FB', sideLine: '#CFE0F6', sideInk: '#12295C', sideSub: '#2A4A86', sideLabel: '#5F7DB0',
     title: 'Happy Hanukkah!', sparkle: ['#FFFFFF', '#BFD6F5', '#7FA8E0', '#D9B64A'] },
   kwanzaa: { label: 'Kwanzaa Mode', emoji: '🕯️', ink: '#2B1B12', accent: '#007A3D', accent2: '#005A2D', soft: '#FBF1E1', softer: '#FEF8EE', mid: '#F1DFC2', line: '#E4CBA3', navA: '#F2A9A9', navB: '#D95757', navInk: '#3B0A0A', side: '#FBF3E6', sideLine: '#EBD7B5', sideInk: '#2B1B12', sideSub: '#4B3426', sideLabel: '#8A6A4D',
@@ -72,6 +75,29 @@ html.cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { backg
 @keyframes holShimmer { 0%, 100% { filter: brightness(1) } 50% { filter: brightness(1.25) } }
 .hol-gold-frame { animation: holShimmer 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hol-gold-frame { animation: none; } }
+`
+
+
+const NEWYEAR_CSS = `
+html.cc-hol-newyear .topbar, html.cc-hol-newyear .workbar { background:
+  radial-gradient(circle at 10% 35%, rgba(246,219,122,.95) 0 1.6px, transparent 2.6px),
+  radial-gradient(circle at 27% 68%, rgba(255,255,255,.95) 0 1.3px, transparent 2.3px),
+  radial-gradient(circle at 45% 28%, rgba(246,219,122,.9) 0 1.5px, transparent 2.5px),
+  radial-gradient(circle at 63% 70%, rgba(255,255,255,.95) 0 1.3px, transparent 2.3px),
+  radial-gradient(circle at 80% 32%, rgba(246,219,122,.95) 0 1.6px, transparent 2.6px),
+  radial-gradient(circle at 93% 66%, rgba(255,255,255,.9) 0 1.2px, transparent 2.2px),
+  linear-gradient(180deg, #E3E7FA 0%, #CDD4F3 100%) !important;
+  background-size: 180px 100%, 220px 100%, 160px 100%, 250px 100%, 200px 100%, 240px 100%, 100% 100% !important; }
+:root[data-theme="dark"].cc-hol-newyear .topbar, :root[data-theme="dark"].cc-hol-newyear .workbar { background: linear-gradient(180deg, #151B3D, #0E1330) !important; }
+html.cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background:
+  radial-gradient(circle at 15% 20%, rgba(246,219,122,.22) 0 3px, transparent 4px),
+  radial-gradient(circle at 72% 12%, rgba(255,255,255,.7) 0 2px, transparent 3px),
+  radial-gradient(circle at 40% 60%, rgba(246,219,122,.18) 0 3px, transparent 4px),
+  radial-gradient(circle at 88% 50%, rgba(255,255,255,.6) 0 2px, transparent 3px),
+  radial-gradient(circle at 6% 82%, rgba(246,219,122,.2) 0 3px, transparent 4px),
+  radial-gradient(ellipse at 50% 0%, #FFFFFF, transparent 70%),
+  linear-gradient(180deg, #F7F8FE 0%, #E6E9F9 100%) !important; }
+:root[data-theme="dark"].cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: linear-gradient(180deg, #131A3A, #0D1230) !important; }
 `
 
 const KENTE = `repeating-linear-gradient(90deg, #BB0A1E 0 14px, #111 14px 20px, #007A3D 20px 34px, #E3B23C 34px 38px)`
@@ -115,7 +141,7 @@ html.cc-hol .sidebar .signout { color: ${t.sideSub}; }
 @keyframes holFlame { 0%, 100% { transform: scale(1) translateY(0); opacity: 1 } 50% { transform: scale(1.12, .92) translateY(.4px); opacity: .88 } }
 .hol-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: holFlame 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hol-flame { animation: none; } }
-${kind === 'hanukkah' ? HANUKKAH_CSS : KWANZAA_CSS}
+${kind === 'hanukkah' ? HANUKKAH_CSS : kind === 'newyear' ? NEWYEAR_CSS : KWANZAA_CSS}
 `
 }
 
@@ -135,7 +161,7 @@ const PICKER_CSS = `
 .hol-opt[aria-checked="true"] { background: rgba(31,140,151,.18); font-weight: 800; }
 .hol-opt small { margin-left: auto; font-size: 10.5px; font-weight: 700; color: #7A8F97; }
 `
-export const LABELS = { off: ['❄️', 'Standard'], christmas: ['🎄', 'Christmas Mode'], hanukkah: ['🕎', 'Hanukkah Mode'], kwanzaa: ['🕯️', 'Kwanzaa Mode'] }
+export const LABELS = { off: ['❄️', 'Standard'], newyear: ['🎆', 'New Year Mode'], christmas: ['🎄', 'Christmas Mode'], hanukkah: ['🕎', 'Hanukkah Mode'], kwanzaa: ['🕯️', 'Kwanzaa Mode'] }
 // 12/9 (Brittney): the holiday look picker lives in the profile menu. Seasonal publishes the current
 // look, the choices and the setter here; ProfileMenu reads them. Nothing is published outside a season.
 let _hp = null
@@ -275,18 +301,19 @@ function HolidayBanner({ kind }) {
   if (width < 330) { width = hi - lo; x = lo }
   if (width < 300) return null
   const fit = Math.min(width, 640)
-  const sub = kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
+  const sub = kind === 'newyear' ? 'Cheers to 2027 · Thank you for 2026' : kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
   const h = Math.min(bar.height - 6, 56)
   const art = Math.round(h * .82)
-  const heb = kind === 'hanukkah'
-  const side = heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
+  const ny = kind === 'newyear'
+  const heb = kind === 'hanukkah' || ny
+  const side = ny ? <span style={{ fontSize: Math.round(art * .7), lineHeight: 1 }} aria-hidden="true">🎆</span> : heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
   return (
     <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 870, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} />}
       {side}
       <div style={{ textAlign: 'center', lineHeight: 1.05, flexShrink: 0 }}>
-        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
-        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
+        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#2B3478' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
+        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#2B3478' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
       </div>
       {side}
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} flip />}
@@ -367,6 +394,9 @@ function HolidaySparkle({ kind }) {
       g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 1.6; g.lineJoin = 'round'
       if (kind === 'hanukkah') {   // star of David: two triangles
         for (const s of [1, -1]) { g.beginPath(); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 * s + i * 2 * Math.PI / 3; const px = Math.cos(a) * r, py = Math.sin(a) * r; if (i) g.lineTo(px, py); else g.moveTo(px, py) } g.closePath(); g.stroke() }
+      } else if (kind === 'newyear') {   // 4-point sparkles and little confetti strips
+        if (r > 6) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? r * .32 : r; const px = Math.cos(a) * rr, py = Math.sin(a) * rr; if (i) g.lineTo(px, py); else g.moveTo(px, py) } g.closePath(); g.fill() }
+        else g.fillRect(-r * .35, -r, r * .7, r * 2)
       } else {                      // little diamond sparks
         g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .6, 0); g.lineTo(0, r); g.lineTo(-r * .6, 0); g.closePath(); g.fill()
       }
@@ -411,7 +441,7 @@ export function HolidayLayer({ kind }) {
       <style>{THEME_CSS(kind)}</style>
       <HolidaySparkle kind={kind} />
       <HolidayBanner kind={kind} />
-      {kind === 'hanukkah' ? <GoldFrame /> : <KenteFrame />}
+      {kind === 'hanukkah' || kind === 'newyear' ? <GoldFrame /> : <KenteFrame />}
     </>
   )
 }
