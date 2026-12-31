@@ -43,8 +43,8 @@ const KWANZAA_DAYS = [
 ]
 
 const THEMES = {
-  newyear: { label: 'New Year Mode', emoji: '🎆', ink: '#1B2347', accent: '#B8901F', accent2: '#8A6A12', soft: '#EEF0FB', softer: '#F7F8FE', mid: '#DDE1F5', line: '#C7CDEB', navA: '#F6DB7A', navB: '#D9B64A', navInk: '#3A2A00', side: '#F0F2FC', sideLine: '#D5DAF2', sideInk: '#1B2347', sideSub: '#3A4577', sideLabel: '#6B76A8',
-    title: 'Happy New Year!', sparkle: ['#F6DB7A', '#D9B64A', '#FFFFFF', '#9FB2F0', '#E58FB5', '#7FD1C8'] },
+  newyear: { label: 'New Year Mode', emoji: '🎆', ink: '#4A1236', accent: '#D6336C', accent2: '#B0245A', soft: '#FFF1F6', softer: '#FFF9FB', mid: '#FFE3EE', line: '#F6C1D6', navA: '#FFD36B', navB: '#FF8FB3', navInk: '#4A0F2E', side: '#FFF4F8', sideLine: '#F8CFE0', sideInk: '#4A1236', sideSub: '#7A2A57', sideLabel: '#B0507F',
+    title: 'Happy New Year!', sparkle: ['#FF4D8D', '#FFC83D', '#2EC4B6', '#7C5CFF', '#FF8A3D', '#4CC9F0'] },
   hanukkah: { label: 'Hanukkah Mode', emoji: '🕎', ink: '#13306B', accent: '#1F4FA3', accent2: '#0F3A82', soft: '#E7EFFB', softer: '#F2F7FE', mid: '#CFE0F6', line: '#B8CDEB', navA: '#9CC0F0', navB: '#5E93D8', navInk: '#0A2250', side: '#EAF1FB', sideLine: '#CFE0F6', sideInk: '#12295C', sideSub: '#2A4A86', sideLabel: '#5F7DB0',
     title: 'Happy Hanukkah!', sparkle: ['#FFFFFF', '#BFD6F5', '#7FA8E0', '#D9B64A'] },
   kwanzaa: { label: 'Kwanzaa Mode', emoji: '🕯️', ink: '#2B1B12', accent: '#007A3D', accent2: '#005A2D', soft: '#FBF1E1', softer: '#FEF8EE', mid: '#F1DFC2', line: '#E4CBA3', navA: '#F2A9A9', navB: '#D95757', navInk: '#3B0A0A', side: '#FBF3E6', sideLine: '#EBD7B5', sideInk: '#2B1B12', sideSub: '#4B3426', sideLabel: '#8A6A4D',
@@ -80,24 +80,26 @@ html.cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { backg
 
 const NEWYEAR_CSS = `
 html.cc-hol-newyear .topbar, html.cc-hol-newyear .workbar { background:
-  radial-gradient(circle at 10% 35%, rgba(246,219,122,.95) 0 1.6px, transparent 2.6px),
-  radial-gradient(circle at 27% 68%, rgba(255,255,255,.95) 0 1.3px, transparent 2.3px),
-  radial-gradient(circle at 45% 28%, rgba(246,219,122,.9) 0 1.5px, transparent 2.5px),
-  radial-gradient(circle at 63% 70%, rgba(255,255,255,.95) 0 1.3px, transparent 2.3px),
-  radial-gradient(circle at 80% 32%, rgba(246,219,122,.95) 0 1.6px, transparent 2.6px),
-  radial-gradient(circle at 93% 66%, rgba(255,255,255,.9) 0 1.2px, transparent 2.2px),
-  linear-gradient(180deg, #E3E7FA 0%, #CDD4F3 100%) !important;
-  background-size: 180px 100%, 220px 100%, 160px 100%, 250px 100%, 200px 100%, 240px 100%, 100% 100% !important; }
-:root[data-theme="dark"].cc-hol-newyear .topbar, :root[data-theme="dark"].cc-hol-newyear .workbar { background: linear-gradient(180deg, #151B3D, #0E1330) !important; }
+  radial-gradient(circle at 8% 40%, #FF4D8D 0 3px, transparent 4px),
+  radial-gradient(circle at 19% 70%, #FFC83D 0 3px, transparent 4px),
+  radial-gradient(circle at 33% 30%, #2EC4B6 0 3px, transparent 4px),
+  radial-gradient(circle at 47% 72%, #7C5CFF 0 3px, transparent 4px),
+  radial-gradient(circle at 61% 28%, #FF8A3D 0 3px, transparent 4px),
+  radial-gradient(circle at 74% 68%, #FF4D8D 0 3px, transparent 4px),
+  radial-gradient(circle at 87% 34%, #4CC9F0 0 3px, transparent 4px),
+  radial-gradient(circle at 96% 70%, #FFC83D 0 3px, transparent 4px),
+  linear-gradient(180deg, #FFF3C9 0%, #FFE0EC 100%) !important;
+  background-size: 240px 100%, 300px 100%, 210px 100%, 340px 100%, 270px 100%, 320px 100%, 250px 100%, 290px 100%, 100% 100% !important; }
+:root[data-theme="dark"].cc-hol-newyear .topbar, :root[data-theme="dark"].cc-hol-newyear .workbar { background: linear-gradient(180deg, #3A1030, #25091F) !important; }
 html.cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background:
-  radial-gradient(circle at 15% 20%, rgba(246,219,122,.22) 0 3px, transparent 4px),
-  radial-gradient(circle at 72% 12%, rgba(255,255,255,.7) 0 2px, transparent 3px),
-  radial-gradient(circle at 40% 60%, rgba(246,219,122,.18) 0 3px, transparent 4px),
-  radial-gradient(circle at 88% 50%, rgba(255,255,255,.6) 0 2px, transparent 3px),
-  radial-gradient(circle at 6% 82%, rgba(246,219,122,.2) 0 3px, transparent 4px),
-  radial-gradient(ellipse at 50% 0%, #FFFFFF, transparent 70%),
-  linear-gradient(180deg, #F7F8FE 0%, #E6E9F9 100%) !important; }
-:root[data-theme="dark"].cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: linear-gradient(180deg, #131A3A, #0D1230) !important; }
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'><g stroke='%23999' stroke-width='1.5' fill='none'><path d='M60 120 Q70 200 130 290'/><path d='M130 100 Q125 200 130 290'/><path d='M200 125 Q190 200 130 290'/></g><ellipse cx='60' cy='85' rx='34' ry='42' fill='%23FF4D8D'/><ellipse cx='50' cy='70' rx='8' ry='12' fill='white' opacity='.45'/><ellipse cx='130' cy='62' rx='36' ry='45' fill='%23FFC83D'/><ellipse cx='119' cy='46' rx='8' ry='12' fill='white' opacity='.5'/><ellipse cx='200' cy='90' rx='32' ry='40' fill='%232EC4B6'/><ellipse cx='191' cy='76' rx='7' ry='11' fill='white' opacity='.45'/></g></svg>") right 12px bottom 0 / auto min(55%, 300px) no-repeat,
+  radial-gradient(circle at 12% 18%, rgba(255,77,141,.18) 0 5px, transparent 6px),
+  radial-gradient(circle at 70% 10%, rgba(255,200,61,.3) 0 6px, transparent 7px),
+  radial-gradient(circle at 38% 55%, rgba(46,196,182,.2) 0 5px, transparent 6px),
+  radial-gradient(circle at 90% 44%, rgba(124,92,255,.18) 0 5px, transparent 6px),
+  radial-gradient(circle at 6% 80%, rgba(255,138,61,.22) 0 5px, transparent 6px),
+  linear-gradient(180deg, #FFFBF0 0%, #FFEFF5 100%) !important; }
+:root[data-theme="dark"].cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'><g stroke='%23999' stroke-width='1.5' fill='none'><path d='M60 120 Q70 200 130 290'/><path d='M130 100 Q125 200 130 290'/><path d='M200 125 Q190 200 130 290'/></g><ellipse cx='60' cy='85' rx='34' ry='42' fill='%23FF4D8D'/><ellipse cx='50' cy='70' rx='8' ry='12' fill='white' opacity='.45'/><ellipse cx='130' cy='62' rx='36' ry='45' fill='%23FFC83D'/><ellipse cx='119' cy='46' rx='8' ry='12' fill='white' opacity='.5'/><ellipse cx='200' cy='90' rx='32' ry='40' fill='%232EC4B6'/><ellipse cx='191' cy='76' rx='7' ry='11' fill='white' opacity='.45'/></g></svg>") right 12px bottom 0 / auto min(55%, 300px) no-repeat, linear-gradient(180deg, #2E0C26, #1F081A) !important; }
 `
 
 const KENTE = `repeating-linear-gradient(90deg, #BB0A1E 0 14px, #111 14px 20px, #007A3D 20px 34px, #E3B23C 34px 38px)`
@@ -289,7 +291,18 @@ function Kinara({ day, height = 44 }) {
 }
 
 // ---------- header banner ----------
+function nyCountdown() {
+  // time left until midnight New Year's (ET); after that, a welcome
+  const [mo, da] = etMonthDay()
+  if (!(mo === 12 && da === 31)) return 'Welcome, 2027! 🎉'
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date())
+  const h = Number(parts.find(p => p.type === 'hour').value) % 24, m = Number(parts.find(p => p.type === 'minute').value)
+  const left = (24 * 60) - (h * 60 + m)
+  return `Countdown to 2027: ${Math.floor(left / 60)}h ${left % 60}m`
+}
 function HolidayBanner({ kind }) {
+  const [, tick] = useState(0)
+  useEffect(() => { if (kind !== 'newyear') return; const i = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(i) }, [kind])
   const left = useRect('.topbar .crumb'), right = useRect('.topbar .tb-right'), bar = useRect('.topbar')
   if (!left || !right || !bar) return null
   const t = THEMES[kind]
@@ -301,19 +314,19 @@ function HolidayBanner({ kind }) {
   if (width < 330) { width = hi - lo; x = lo }
   if (width < 300) return null
   const fit = Math.min(width, 640)
-  const sub = kind === 'newyear' ? 'Cheers to 2027 · Thank you for 2026' : kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
+  const sub = kind === 'newyear' ? nyCountdown() : kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
   const h = Math.min(bar.height - 6, 56)
   const art = Math.round(h * .82)
   const ny = kind === 'newyear'
   const heb = kind === 'hanukkah' || ny
-  const side = ny ? <span style={{ fontSize: Math.round(art * .7), lineHeight: 1 }} aria-hidden="true">🎆</span> : heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
+  const side = ny ? <span style={{ fontSize: Math.round(art * .75), lineHeight: 1 }} aria-hidden="true">🥳</span> : heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
   return (
     <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 870, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} />}
       {side}
       <div style={{ textAlign: 'center', lineHeight: 1.05, flexShrink: 0 }}>
-        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#2B3478' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
-        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#2B3478' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
+        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#C2185B' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
+        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#C2185B' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
       </div>
       {side}
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} flip />}
@@ -390,33 +403,49 @@ function HolidaySparkle({ kind }) {
     let W = 0, H = 0, raf = 0, last = 0, alive = true
     const resize = () => { const dpr = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0) }
     resize()
+    let f_i = 0
     const shape = (g, r, color) => {
       g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 1.6; g.lineJoin = 'round'
       if (kind === 'hanukkah') {   // star of David: two triangles
         for (const s of [1, -1]) { g.beginPath(); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 * s + i * 2 * Math.PI / 3; const px = Math.cos(a) * r, py = Math.sin(a) * r; if (i) g.lineTo(px, py); else g.moveTo(px, py) } g.closePath(); g.stroke() }
-      } else if (kind === 'newyear') {   // 4-point sparkles and little confetti strips
-        if (r > 6) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? r * .32 : r; const px = Math.cos(a) * rr, py = Math.sin(a) * rr; if (i) g.lineTo(px, py); else g.moveTo(px, py) } g.closePath(); g.fill() }
+      } else if (kind === 'newyear') {   // confetti: strips, dots and stars
+        if (f_i % 3 === 0) { g.beginPath(); g.arc(0, 0, r * .55, 0, 6.3); g.fill() } else if (r > 6) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? r * .32 : r; const px = Math.cos(a) * rr, py = Math.sin(a) * rr; if (i) g.lineTo(px, py); else g.moveTo(px, py) } g.closePath(); g.fill() }
         else g.fillRect(-r * .35, -r, r * .7, r * 2)
       } else {                      // little diamond sparks
         g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .6, 0); g.lineTo(0, r); g.lineTo(-r * .6, 0); g.closePath(); g.fill()
       }
     }
-    const count = () => Math.round(Math.min(55, Math.max(22, W * H / 36000)))
+    const count = () => Math.round(Math.min(kind === 'newyear' ? 80 : 55, Math.max(22, W * H / (kind === 'newyear' ? 26000 : 36000))))
     const mk = (y) => ({ x: Math.random() * W, y: y ?? Math.random() * H, r: 3.5 + Math.random() * 5.5, vy: .3 + Math.random() * .6, sway: Math.random() * 6.28, sw: .4 + Math.random() * .7,
       rot: Math.random() * 6.28, vr: (Math.random() - .5) * .03, a: .55 + Math.random() * .4, c: cols[Math.floor(Math.random() * cols.length)], tw: Math.random() * 6.28 })
     let items = Array.from({ length: count() }, () => mk())
+    const bursts = []; let nextBurst = 0
     const tick = (t) => {
       if (!alive) return
       raf = requestAnimationFrame(tick)
       if (t - last < 33) return
       const dt = Math.min(3, (t - last) / 16.7); last = t
       ctx.clearRect(0, 0, W, H)
+      if (kind === 'newyear') {   // fireworks: a burst every few seconds in the upper part of the screen
+        if (t > nextBurst) {
+          nextBurst = t + 1800 + Math.random() * 2600
+          const bx = W * (.12 + Math.random() * .76), by = H * (.12 + Math.random() * .38), c = cols[Math.floor(Math.random() * cols.length)], n = 26
+          bursts.push({ life: 0, parts: Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, v = 1.6 + Math.random() * 1.6; return { x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c } }) })
+        }
+        for (let b = bursts.length - 1; b >= 0; b--) {
+          const B = bursts[b]; B.life += dt
+          if (B.life > 70) { bursts.splice(b, 1); continue }
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - B.life / 70)
+          for (const p of B.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .035 * dt; p.vx *= .985; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, 6.3); ctx.fill() }
+          ctx.restore()
+        }
+      }
       for (const f of items) {
         f.y += f.vy * dt; f.sway += .012 * dt; f.x += Math.sin(f.sway) * f.sw * .35 * dt; f.rot += f.vr * dt; f.tw += .05 * dt
         if (f.y > H + 14) Object.assign(f, mk(-14))
         ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.globalAlpha = f.a * (.75 + .25 * Math.sin(f.tw))
-        ctx.shadowColor = 'rgba(40,62,82,.35)'; ctx.shadowBlur = 3
-        shape(ctx, f.r, f.c); ctx.restore()
+        ctx.shadowColor = kind === 'newyear' ? 'rgba(0,0,0,.12)' : 'rgba(40,62,82,.35)'; ctx.shadowBlur = 3
+        f_i = (f.k = f.k ?? Math.floor(Math.random() * 9)); shape(ctx, f.r, f.c); ctx.restore()
       }
     }
     raf = requestAnimationFrame(tick)
@@ -441,7 +470,7 @@ export function HolidayLayer({ kind }) {
       <style>{THEME_CSS(kind)}</style>
       <HolidaySparkle kind={kind} />
       <HolidayBanner kind={kind} />
-      {kind === 'hanukkah' || kind === 'newyear' ? <GoldFrame /> : <KenteFrame />}
+      {kind === 'newyear' ? null : kind === 'hanukkah' ? <GoldFrame /> : <KenteFrame />}
     </>
   )
 }
