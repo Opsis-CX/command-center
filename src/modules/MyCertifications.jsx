@@ -22,7 +22,8 @@ function statusView(r) {
   return started ? { label: 'In progress', cls: 'needed' } : { label: 'Not started', cls: 'needed', muted: true }
 }
 
-export default function MyCertifications() {
+// onStart (new-hire screen): that screen has tabs instead of pages, so it opens the course itself.
+export default function MyCertifications({ onStart }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [rows, setRows] = useState([])
@@ -107,7 +108,7 @@ export default function MyCertifications() {
               {!passed && (
                 <div style={{ marginTop: 14 }}>
                   <button className="btn btn-primary"
-                    onClick={() => navigate('/my-courses')}
+                    onClick={() => (onStart ? onStart(r.certification_id) : navigate('/my-courses', { state: { cert: r.certification_id } }))}
                     style={{ fontSize: 13.5 }}>
                     {attempted ? 'Continue in My courses →' : 'Start the course →'}
                   </button>

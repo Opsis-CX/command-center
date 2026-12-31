@@ -29,17 +29,17 @@ export default function OnboardingProgress({ onGo }) {
 
   const steps = [
     { key: 'paper', title: 'Paperwork signed', done: true, text: 'Your Rippling paperwork is done and your login is set up.' },
-    { key: 'certs', title: `Finish your certifications${certs.length ? ` (${passed} of ${certs.length})` : ''}`, done: certsDone || hired, go: 'certs',
+    { key: 'certs', title: `Finish your certifications${certs.length ? ` (${passed} of ${certs.length})` : ''}`, done: certsDone || hired, go: certsDone ? 'certs' : 'courses',
       text: certsDone ? 'All passed. Nice work!'
-        : left.length ? <>Still to do: {left.map((c, i) => <span key={c.name}>{i ? ', ' : ''}<b>{c.name}</b>{c.status === 'failed' ? ' (not passed yet)' : ''}</span>)}. Open <b>My Certifications</b> to keep going.</>
-        : 'Open My Certifications to get started.' },
+        : left.length ? <>Still to do: {left.map((c, i) => <span key={c.name}>{i ? ', ' : ''}<b>{c.name}</b>{c.status === 'failed' ? ' (not passed yet)' : ''}</span>)}. Tap the button below to keep going.</>
+        : 'Tap the button below to get started.' },
     { key: 'five9', title: 'Get your Five9 login', done: five9Done,
       text: five9Done ? 'Your Five9 login was emailed to you. Check your inbox (and spam) for it.'
         : "Once your certifications are done, we'll set up your Five9 account and email you the login. Nothing to do yet." },
     { key: 'mock', title: 'Make your mock call', done: hired, go: atMock ? 'mock' : null,
       text: hired ? 'Passed!' : atMock ? <>Dial the mock call line from Five9. Your number and code are on the <b>My mock call</b> tab.{p.mock_last && p.mock_last !== 'scored' ? ' Your last call didn\u2019t finish, so give it another try.' : ''}</>
         : 'A quick 3-minute practice call from Five9. It unlocks after your Five9 login.' },
-    { key: 'live', title: "You're live: pick up shifts", done: hired,
+    { key: 'live', title: "You're live: pick up intervals", done: hired,
       text: hired ? 'Welcome aboard! Your schedule is open.' : 'After your mock call, your full schedule opens up.' },
   ]
   const current = steps.findIndex(s => !s.done)
@@ -59,7 +59,7 @@ export default function OnboardingProgress({ onGo }) {
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontWeight: 700, fontSize: 13.5 }}>{s.title}</div>
                 {(now || s.key === 'certs' && !s.done) && <div style={{ fontSize: 12.5, marginTop: 2, lineHeight: 1.45 }}>{s.text}</div>}
-                {now && s.go && onGo && <button onClick={() => onGo(s.go)} style={{ marginTop: 6, background: '#0077B6', color: '#fff', border: 0, borderRadius: 7, padding: '5px 12px', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{s.go === 'mock' ? 'Open My mock call' : 'Open My Certifications'}</button>}
+                {now && s.go && onGo && <button onClick={() => onGo(s.go)} style={{ marginTop: 6, background: '#0077B6', color: '#fff', border: 0, borderRadius: 7, padding: '5px 12px', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{s.go === 'mock' ? 'Open My mock call' : s.go === 'courses' ? (passed ? 'Continue my courses →' : 'Start my courses →') : 'Open My Certifications'}</button>}
               </div>
             </div>
           )

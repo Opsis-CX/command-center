@@ -1,8 +1,11 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useMemo, useState, useRef } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { LessonView, useScrolledToBottom } from './CourseBuilder'
 
-export default function MyCourses() {
+// startCert: open this certification's next unfinished course right away ('next' = the next one of any certification).
+export default function MyCourses({ startCert }) {
+  const loc = useLocation(), wanted = useRef(startCert || loc.state?.cert || null)
   const [courses, setCourses] = useState([])
   const [status, setStatus] = useState({})   // course_id -> attempt status
   const [progress, setProgress] = useState({}) // course_id -> { last_lesson_idx, completed_lessons }
@@ -53,6 +56,14 @@ export default function MyCourses() {
     }
     return null
   }
+
+  // Came from a "Start the course" button: go straight into the course instead of making them find it in the list.
+  useEffect(() => {
+    if (loading || !wanted.current || !courses.length) return
+    const w = wanted.current; wanted.current = null
+    const c = courses.find((x, i) => (w === 'next' || x.certification_id === w) && !statusFor(x.id).has_passed && statusFor(x.id).attempts_left !== 0 && !blockedBy(x, i))
+    if (c) setOpenCourse(c)
+  }, [loading, courses])
 
   if (openCourse) {
     return <CourseRunner course={openCourse}
@@ -119,11 +130,11 @@ export default function MyCourses() {
                       : outOfAttempts
                         ? `You have used all your tries. Ask an admin to reset your ${isTyping ? 'typing test' : 'quiz'}.`
                         : isTyping
-                          ? `Type at ${c.typing_min_wpm ?? 35} WPM with ${c.typing_min_accuracy ?? 95}% accuracy in ${c.typing_duration_seconds ?? 60}s. ${s.attempts_used === 0 ? 'You get 2 attempts.' : `${s.attempts_left} attempt${s.attempts_left === 1 ? '' : 's'} remaining.`}`
+                          ? `Type at ${c.typing_min_wpm ?? 35} WPM with ${c.typing_min_accuracy ?? 95}% accuracy in ${c.typing_duration_seconds ?? 60}s. ${s.attempts_used === 0 ? `You get ${tries} tries. Use a computer with a keyboard.` : `${s.attempts_left} attempt${s.attempts_left === 1 ? '' : 's'} remaining.`}`
                           : !c.quiz_required
                             ? 'Informational — finish the lessons to complete. No quiz.'
                             : s.attempts_used === 0
-                              ? `Pass mark ${c.pass_threshold}%.${isTimed && c.time_limit_seconds ? ` ${Math.round(c.time_limit_seconds / 60)}-minute timer.` : ''} You get 2 attempts.`
+                              ? `Pass mark ${c.pass_threshold}%.${isTimed && c.time_limit_seconds ? ` ${Math.round(c.time_limit_seconds / 60)}-minute timer.` : ''} You get ${tries} tries.`
                               : `${s.attempts_left} attempt${s.attempts_left === 1 ? '' : 's'} remaining.`}
                 </p>
 
@@ -419,14 +430,36 @@ function QuizRunner({ course, onDone, onBack }) {
   )
 }
 
-// Count characters typed that match the passage at the same position. Anything
-// typed past the end of the passage counts as an error. Mirrors the server so
-// the live accuracy the agent sees matches their graded score.
-function countMatches(typed, passage) {
-  const p = passage || ''
-  let m = 0
-  for (let i = 0; i < typed.length; i++) if (typed[i] === p[i]) m++
-  return m
+// Compare what was typed with the passage the way a person would: a skipped, extra or wrong letter is ONE mistake,
+// and everything after it still counts. (Before 12/30 it compared letter 1 with letter 1, letter 2 with letter 2 and
+// so on, so one skipped letter made the whole rest of the test wrong.) Same rules as _typing_accuracy in the database:
+// curly and straight quotes match, and a blank line counts as one space.
+const TYPE_BAND = 40
+const sameChar = (c) => (c === '\u2018' || c === '\u2019' ? "'" : c === '\u201c' || c === '\u201d' ? '"' : /\s/.test(c) ? ' ' : c)
+function squeeze(text) {   // letters to compare, with where each one sits in the original text
+  const out = [], at = []
+  Array.from({ length: text.length }, (_, i) => sameChar(text[i])).forEach((c, i) => { if (c === ' ' && (!out.length || out[out.length - 1] === ' ')) return; out.push(c); at.push(i) })
+  return { out, at }
+}
+export function alignTyping(typed, passage) {
+  const T = squeeze(typed || '').out, { out: P, at } = squeeze(passage || ''), n = T.length, m = P.length, W = m + 1, BIG = 9999
+  if (!n) return { accuracy: 0, marks: {}, pos: 0 }
+  const D = new Uint16Array((n + 1) * W).fill(BIG)
+  for (let j = 0; j <= Math.min(m, TYPE_BAND); j++) D[j] = j
+  for (let i = 1; i <= n; i++) for (let j = Math.max(0, i - TYPE_BAND); j <= Math.min(m, i + TYPE_BAND); j++) {
+    let v = D[(i - 1) * W + j] + 1
+    if (j) v = Math.min(v, D[i * W + j - 1] + 1, D[(i - 1) * W + j - 1] + (T[i - 1] === P[j - 1] ? 0 : 1))
+    D[i * W + j] = v
+  }
+  let end = 0, best = BIG   // they may stop anywhere in the passage
+  for (let j = 0; j <= m; j++) if (D[n * W + j] <= best) { best = D[n * W + j]; end = j }
+  const marks = {}
+  for (let i = n, j = end; j > 0 && best < BIG;) {
+    if (i && D[i * W + j] === D[(i - 1) * W + j - 1] + (T[i - 1] === P[j - 1] ? 0 : 1)) { marks[at[j - 1]] = T[i - 1] === P[j - 1]; i--; j-- }
+    else if (i && D[i * W + j] === D[(i - 1) * W + j] + 1) i--
+    else { marks[at[j - 1]] = false; j-- }
+  }
+  return { accuracy: Math.max(0, Math.round((n - Math.min(best, n)) * 100 / n)), marks, pos: end < m ? at[end] : (passage || '').length }
 }
 
 // ============ TYPING SPEED TEST ============
@@ -451,7 +484,8 @@ function TypingRunner({ course, onDone, onBack }) {
   const elapsed = started ? Math.min(durationSec, durationSec - remaining) : 0
   const chars = typed.length
   const liveWpm = elapsed > 0 ? Math.round((chars / 5) / (elapsed / 60)) : 0
-  const liveAcc = chars > 0 ? Math.round(countMatches(typed, passage) * 100 / chars) : 100
+  const al = useMemo(() => alignTyping(typed, passage), [typed, passage])
+  const liveAcc = chars > 0 ? al.accuracy : 100
 
   useEffect(() => {
     if (!started) return
@@ -525,7 +559,7 @@ function TypingRunner({ course, onDone, onBack }) {
       {/* Passage to copy */}
       <div className="card" style={{ marginBottom: 12 }}>
         <div className="page-sub" style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 8 }}>Passage</div>
-        <PassageDisplay passage={passage} typed={typed} />
+        <PassageDisplay passage={passage} al={al} />
       </div>
 
       <textarea
@@ -533,6 +567,7 @@ function TypingRunner({ course, onDone, onBack }) {
         value={typed}
         disabled={!started || submitting}
         onChange={e => setTyped(e.target.value)}
+        autoCorrect="off" autoCapitalize="off" autoComplete="off" spellCheck={false}
         onPaste={e => e.preventDefault()}
         onCopy={e => e.preventDefault()}
         placeholder={started ? 'Start typing…' : 'Press Start to begin.'}
@@ -555,22 +590,12 @@ function TypingRunner({ course, onDone, onBack }) {
 
 // Renders the passage with each character tinted green/red as the agent types,
 // so they can see where they've drifted from the text.
-function PassageDisplay({ passage, typed }) {
-  const p = passage || ''
+function PassageDisplay({ passage, al }) {
   return (
     <div style={{ fontSize: 15.5, lineHeight: 1.7, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-      {p.split('').map((ch, i) => {
-        let color = 'var(--ink-soft)'
-        let bg = 'transparent'
-        if (i < typed.length) {
-          const ok = typed[i] === ch
-          color = ok ? 'var(--passed)' : '#fff'
-          bg = ok ? 'transparent' : 'var(--failed)'
-        }
-        const cur = i === typed.length
-        return (
-          <span key={i} style={{ color, background: bg, borderLeft: cur ? '2px solid var(--accent)' : 'none' }}>{ch}</span>
-        )
+      {(passage || '').split('').map((ch, i) => {
+        const ok = al.marks[i]
+        return <span key={i} style={{ color: ok === undefined ? 'var(--ink-soft)' : ok ? 'var(--passed)' : '#fff', background: ok === false ? 'var(--failed)' : 'transparent', borderLeft: i === al.pos ? '2px solid var(--accent)' : 'none' }}>{ch}</span>
       })}
     </div>
   )
@@ -602,7 +627,7 @@ function Results({ course, result, onExit }) {
           {passed
             ? 'Your certification has been recorded.'
             : result?.attempts_left > 0
-              ? `You have ${result.attempts_left} attempt remaining.`
+              ? `You have ${result.attempts_left} ${result.attempts_left === 1 ? 'try' : 'tries'} left.`
               : `You have used all your tries. Ask an admin to reset your ${isTyping ? 'typing test' : 'quiz'}.`}
         </p>
 

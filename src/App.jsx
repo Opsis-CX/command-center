@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import OnboardingProgress from './components/OnboardingProgress'
 import TwoStepGate from './components/TwoStep'
 import { useWorkspaceTabs, offMatch } from './lib/workspaceTabs'
@@ -467,7 +467,13 @@ function ClientPortal({ session, clientId }) {
 // in_training (finish_onboarding). Questions route to onboarding@opsiscx.com.
 function TraineePortal({ session }) {
   const { signOut } = useAuth()
-  const [tab, setTab] = useState('certs')
+  // 12/30 (Becky, Kelly Crandall): "Start the course" sent new hires to /my-courses, but this screen only has
+  // tabs, so nothing happened. Now the button opens the course here, and those two web addresses pick the tab.
+  const loc = useLocation()
+  const [tab, setTab] = useState(loc.pathname === '/my-courses' ? 'courses' : 'certs')
+  const [startCert, setStartCert] = useState(null), tabsRef = useRef(null)
+  useEffect(() => { if (loc.pathname === '/my-courses') setTab('courses'); else if (loc.pathname === '/my-certifications') setTab('certs') }, [loc.pathname, loc.key])
+  const openCourse = (certId) => { setStartCert(certId || null); setTab('courses'); setTimeout(() => tabsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60) }   // on a phone the course sits below the checklist, so bring it into view
   const [mustChange, setMustChange] = useState(null)
   // Is this person at the mock-call step? If so they get a booking tab here —
   // same place they do their certification, no separate link to keep track of.
@@ -514,7 +520,7 @@ function TraineePortal({ session }) {
   if (mustChange) return <ChangePassword forced onDone={() => setMustChange(false)} />
 
   const tabBtn = (k, label) => (
-    <button onClick={() => setTab(k)} style={{ background: tab === k ? '#0077B6' : 'transparent', color: tab === k ? '#fff' : '#0f172a', border: '1px solid #0077B6', padding: '6px 14px', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>{label}</button>
+    <button onClick={() => { setStartCert(null); setTab(k) }} style={{ background: tab === k ? '#0077B6' : 'transparent', color: tab === k ? '#fff' : '#0f172a', border: '1px solid #0077B6', padding: '6px 14px', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>{label}</button>
   )
   return (
     <div style={{ minHeight: '100vh', background: 'light-dark(#f1f5f9, #1b2327)' }}>
@@ -536,8 +542,8 @@ function TraineePortal({ session }) {
               : <>👋 Welcome! Your first step is <strong>certification</strong> — complete it below to move forward in onboarding. The rest of Command Center unlocks once you're all set.</>}
           <div style={{ marginTop: 6 }}>Questions? Email <a href="mailto:onboarding@opsiscx.com" style={{ color: 'light-dark(#1d4ed8, #7090eb)', fontWeight: 600 }}>onboarding@opsiscx.com</a>.</div>
         </div>
-        <OnboardingProgress onGo={(k) => { if (k !== 'mock' || mock?.ok) setTab(k) }} />
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+        <OnboardingProgress onGo={(k) => { if (k === 'courses') openCourse('next'); else if (k !== 'mock' || mock?.ok) setTab(k) }} />
+        <div ref={tabsRef} style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap', scrollMarginTop: 12 }}>
           {tabBtn('certs', 'My Certifications')}
           {tabBtn('courses', 'My Courses')}
           {mock?.ok && tabBtn('mock', (mock?.booked || mock?.ai) ? '🎧 My mock call' : '🎧 Schedule my mock call')}
@@ -546,13 +552,13 @@ function TraineePortal({ session }) {
         </div>
         {certPassed && (tab === 'schedule' || tab === 'trades') && (
           <div style={{ background: 'light-dark(#f0fdf4, #13391f)', border: '1px solid light-dark(#bbf7d0, #2b643f)', color: 'light-dark(#14532d, #2db964)', borderRadius: 12, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>
-            🎉 Certification passed — you can pick up intervals while you finish onboarding. Accepting an interval is a commitment to service it.
+            🎉 Certification passed! You can look at the schedule now. You can pick up intervals as soon as you pass your mock call and we mark you as hired.
           </div>
         )}
         {tab === 'mock' ? <MockCallScheduler embedded />
           : tab === 'schedule' && certPassed ? <Schedule />
           : tab === 'trades' && certPassed ? <TradeBoardChannel />
-          : tab === 'certs' ? <MyCertifications /> : <MyCourses />}
+          : tab === 'certs' ? <MyCertifications onStart={openCourse} /> : <MyCourses key={startCert || 'all'} startCert={startCert} />}
       </div>
       <footer style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, padding: '24px 0 32px' }}>Opsis CX</footer>
     </div>
