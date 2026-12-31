@@ -194,7 +194,7 @@ const NAV_ONE = [
     { type: 'link', to: '/my-coaching', label: 'Coaching home', ic: '🏠', perm: '__hub_mine', tag: 'cc', end: true },
     { type: 'link', to: '/my-coaching/scorecard', label: 'My scorecard', ic: '🎯', perm: '__hub_mine', tag: 'cc' },
     { type: 'link', to: '/my-coaching/calls', label: 'My calls', ic: '🎧', perm: '__hub_mine', tag: 'cc' },
-    { type: 'link', to: '/my-coaching/sessions', label: 'Coaching sessions', ic: '📅', perm: '__hub_mine', tag: 'cc' },
+    { type: 'link', to: '/my-coaching/sessions', label: 'My sessions', ic: '📅', perm: '__hub_mine', tag: 'cc' },
     { type: 'link', to: '/my-coaching/practice', label: 'Practice calls', ic: '🎙️', perm: '__hub_practice', tag: 'cc' },
     { type: 'link', to: '/my-coaching/redo', label: 'Redo calls', ic: '🔁', perm: '__hub_practice', tag: 'cc' },
     { type: 'link', to: '/my-coaching/ask', label: 'Ask my coach', ic: '💬', perm: '__hub_mine', tag: 'cc' },

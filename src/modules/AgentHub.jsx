@@ -9,10 +9,11 @@ import { fmtMetric, fmtGoal, metGoal, metaOf, valKey } from '../lib/scorecard'
 // /my-coaching/...     an agent's own pages (only when the hub is on for them)
 // /agent-coaching      coaches: who has it, focus, kudos, second looks, and any agent's pages as the agent sees them
 // All data comes from ah_* functions in the database; an agent can only ever read their own.
-// Separate from GarageCo's portal and its Coaching Hub on purpose. Don't share code or data with it.
+// Same layout as GarageCo's Coaching Hub (12/30, Becky: every client's hub should look and feel the same). GarageCo's own
+// portal keeps its code and data; this page never reads or changes either. Colors come from the hub's own settings (theme).
 // ============================================================
 
-const PAGES = [['', 'Home'], ['scorecard', 'My scorecard'], ['calls', 'My calls'], ['sessions', 'Coaching sessions'], ['practice', 'Practice calls'], ['redo', 'Redo calls'], ['ask', 'Ask my coach'], ['wins', 'My wins']]
+const PAGES = [['', 'Home'], ['scorecard', 'My scorecard'], ['calls', 'My calls'], ['sessions', 'My sessions'], ['practice', 'Practice calls'], ['redo', 'Redo calls'], ['ask', 'Ask my coach'], ['wins', 'My wins']]
 const TYPE = { web_out: 'web lead', web_in: 'web lead call-back', overflow: 'overflow', lsa_in: 'LSA' }
 // What to say for each step of the score sheet. A step without a line here shows the sheet's own explanation.
 const SAY = {
@@ -35,52 +36,70 @@ const brandOf = (c) => `${String(c.brand || '').replace(/^Web Leads - /i, '').re
 const first = (n) => String(n || '').trim().split(/\s+/)[0]
 const hello = () => { const h = +new Date().toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/New_York' }); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening' }
 
+const theme = (h) => ({ '--h-side': h?.side || '#0B3542', '--h-acc': h?.accent || '#0089A6', '--h-btn': h?.button || '#00677D' })
 const CSS = `
-.ah{max-width:1180px;display:flex;flex-direction:column;gap:18px}
-.ah h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em}
-.ah h2{margin:0;font-size:17px;font-weight:600;line-height:1.35}
+.ah{max-width:1240px;display:flex;flex-direction:column;gap:16px;font-size:14px}
+.ah h1{margin:4px 0 0;font-size:26px;font-weight:600;letter-spacing:-.025em}
+.ah h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.015em;line-height:1.35}
 .ah p{margin:0}
-.ah-soft{color:var(--ink-soft);font-size:14px;line-height:1.5}
-.ah-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.ah-row{display:flex;flex-wrap:wrap;gap:18px}
+.ah-cap{font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-soft)}
+.ah-soft{color:var(--ink-soft);font-size:13px;line-height:1.5}
+.ah-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.ah-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.ah-row{display:flex;flex-wrap:wrap;gap:16px}
 .ah-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .ah-split{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
-.ah-btn{min-height:42px;border-radius:10px;border:0;background:#00677D;color:#fff;font:inherit;font-size:14px;font-weight:600;padding:0 17px;cursor:pointer}
-.ah-btn:hover{background:#005467}.ah-btn:disabled{opacity:.55;cursor:default}
-.ah-ghost{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:0 15px;cursor:pointer}
-.ah-btn:focus-visible,.ah-ghost:focus-visible,.ah a:focus-visible,.ah-tip:focus-visible{outline:3px solid #13D9E8;outline-offset:2px}
-.ah-focus{flex:2 1 420px;background:#0B3542;color:#fff;border-radius:16px;padding:26px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.ah-focus .q{background:#144858;border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.5}
-.ah-focus .m{color:#A9D3DE;font-size:14px}
-.ah-bar{height:10px;border-radius:99px;background:var(--line-soft);overflow:hidden}.ah-bar i{display:block;height:100%;border-radius:99px;background:#0089A6}
-.ah-focus .ah-bar{background:#1F5A6C}.ah-focus .ah-bar i{background:#13D9E8}
-.ah-tile{background:var(--canvas);border-radius:12px;padding:12px 14px}.ah-tile>b{font-size:20px}
-.ah-good{background:light-dark(#E5F6EE,#12352a)}.ah-grow{background:light-dark(#FFF1DC,#3a2c12)}
-.ah-gt{color:light-dark(#0B5A3C,#7fe0b5)}.ah-wt{color:light-dark(#7A4B00,#f0c06a)}.ah-lt{color:light-dark(#A02A17,#ff9c8a)}
-.ah-pick{flex:1 1 270px;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.ah-badges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 8px}
-.ah-badges>button{border:1px solid transparent;background:none;color:inherit;font:inherit;border-radius:12px;padding:8px 4px;cursor:pointer;text-align:center;font-size:13.5px;line-height:1.35}.ah-badges>button:hover,.ah-badges>button[aria-expanded=true]{border-color:var(--line);background:var(--canvas)}.ah-badges>button:focus-visible{outline:3px solid #13D9E8}
-.ah-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
-.ah-who{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:12px;border-radius:10px}.ah-who:hover b.nm{text-decoration:underline}.ah-who:focus-visible{outline:3px solid #13D9E8;outline-offset:4px}
-.ah-av{width:40px;height:40px;border-radius:99px;background:#00677D;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex:none}
-.ah-badges b{font-weight:600;display:block}
-.ah-table{width:100%;border-collapse:collapse;font-size:14px}
-.ah-table th{text-align:left;font-size:13px;font-weight:600;color:var(--ink-soft);padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
-.ah-table td{padding:12px;border-bottom:1px solid var(--line-soft)}.ah-table tbody tr:last-child td{border-bottom:0}
-.ah-tabs{display:flex;flex-wrap:wrap;gap:6px}.ah-tabs button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;min-height:38px;padding:0 15px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
-.ah-tabs button[aria-current=page]{background:#00677D;border-color:#00677D;color:#fff}
+.ah-btn,.ah-ghost{min-height:42px;border-radius:10px;font:inherit;font-size:13px;font-weight:600;padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.ah-btn{border:1px solid var(--h-btn);background:var(--h-btn);color:#fff}.ah-btn:hover{filter:brightness(.92)}.ah-btn:disabled{opacity:.55;cursor:default}
+.ah-ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500}.ah-ghost:hover{border-color:var(--h-acc)}
+.ah-more{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:light-dark(var(--h-btn),#7fd6e6);min-height:32px;display:inline-flex;align-items:center;gap:4px}.ah-more:hover{text-decoration:underline}
+.ah-btn:focus-visible,.ah-ghost:focus-visible,.ah-more:focus-visible,.ah-play:focus-visible,.ah a:focus-visible,.ah-tip:focus-visible{outline:3px solid #13D9E8;outline-offset:2px}
+.ah-pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 9px;border-radius:8px;white-space:nowrap}
+.ah-crumb{font-size:12.5px;color:var(--ink-soft);display:flex;gap:6px;align-items:center}
+.ah-play{width:44px;height:44px;border-radius:99px;border:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;background:var(--h-side)}
+.ah-focus{grid-column:span 2;background:var(--h-side);color:#fff;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.ah-focus .ah-cap,.ah-focus .m{color:#B5D3DC}.ah-focus .m{font-size:12.5px}
+.ah-focus .q{background:rgba(255,255,255,.09);border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.5}
+.ah-focus .ah-ghost{background:#fff;border-color:#fff;color:#0B1F26}.ah-focus .ah-ghost.t{background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
+.ah-bar{height:8px;border-radius:99px;background:var(--line-soft);overflow:hidden}.ah-bar i{display:block;height:100%;border-radius:99px;background:var(--h-acc)}
+.ah-focus .ah-bar{background:rgba(255,255,255,.16)}.ah-focus .ah-bar i{background:#5FE0EC}
+.ah-tile{background:var(--canvas);border:1px solid var(--line-soft);border-radius:12px;padding:10px 12px;min-width:0}.ah-tile>b{font-size:19px;display:block;margin-top:2px}.ah-grid>.ah-tile{background:var(--surface);border-color:var(--line);border-radius:14px;padding:20px}
+.ah-good{background:light-dark(#F1F9F5,#12352a);border:1px solid light-dark(#CFE8DB,#1f5a45)}.ah-grow{background:light-dark(#FFF8F1,#3a2c12);border:1px solid light-dark(#F6DCC4,#6b4c17)}
+.ah-gt{color:light-dark(#0B5A3C,#7fe0b5)}.ah-wt{color:light-dark(#8A3D0C,#f0c06a)}.ah-lt{color:light-dark(#A02A17,#ff9c8a)}
+.ah-pick{border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 260px}
+.ah-badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px}
+.ah-badges>button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:6px 2px;border-radius:12px;display:flex;flex-direction:column;align-items:center;font-size:11.5px;line-height:1.3}
+.ah-badges b{font-weight:600;font-size:12px;margin-top:2px}
+.ah-badges>button:hover,.ah-badges>button[aria-expanded=true]{background:var(--canvas)}.ah-badges>button:focus-visible{outline:3px solid #13D9E8}
+.ah-badges.big{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}.ah-badges.big>button{padding:16px 12px;border:1px solid var(--line);border-radius:16px;gap:5px;font-size:12px;line-height:1.45}.ah-badges.big b{font-size:13.5px;font-weight:700}
+.ah-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.ah-who{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;border-radius:10px}.ah-who:hover b.nm{text-decoration:underline}.ah-who:focus-visible{outline:3px solid #13D9E8;outline-offset:4px}
+.ah-av{width:36px;height:36px;border-radius:99px;background:light-dark(#E1F3FA,#123c48);color:light-dark(#00566A,#bfeaf3);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex:none}
+.ah-table{width:100%;border-collapse:collapse;font-size:13px}
+.ah-table th{text-align:left;font-size:12px;font-weight:600;color:var(--ink-soft);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ah-table td{padding:9px 12px;border-bottom:1px solid var(--line-soft)}.ah-table tbody tr:last-child td{border-bottom:0}
+.ah-tabs{display:flex;flex-wrap:wrap;gap:6px}.ah-tabs button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;min-height:42px;padding:9px 14px;font:inherit;font-size:13px;cursor:pointer}
+.ah-tabs button[aria-current=page]{background:var(--h-side);border-color:var(--h-side);color:#fff;font-weight:600}
+.ah-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px;padding:7px 12px;border-radius:99px;cursor:pointer;min-height:34px;text-align:left}.ah-chip:hover{border-color:var(--h-acc)}
 .ah input[type=text],.ah input[type=date],.ah input[type=number],.ah textarea,.ah select{font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box;max-width:100%}
 .ah textarea{width:100%;min-height:76px;resize:vertical}
 .ah label.f{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600}
-.ah-tip{position:relative;display:inline-flex;margin-left:6px;cursor:help;color:var(--ink-soft);font-size:12.5px;font-weight:500}
+.ah-tip{position:relative;display:inline-flex;margin-left:6px;cursor:help;color:var(--ink-soft);font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none}
 .ah-tip span{display:none;position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);width:230px;background:#0A181D;color:#fff;font-size:12.5px;font-weight:400;line-height:1.45;padding:9px 11px;border-radius:8px;z-index:30;text-align:left}
 .ah-tip:hover span,.ah-tip:focus span{display:block}
 .ah-ans{display:flex;gap:14px;border-top:1px solid var(--line-soft);padding-top:12px}
 .ah-seg{display:grid;grid-template-columns:46px 1fr;gap:10px;font-size:13.5px;line-height:1.5;padding:4px 0}
-.ah-skel{height:220px;border-radius:16px;background:var(--line-soft);opacity:.6}
-@media (max-width:760px){.ah-badges{grid-template-columns:repeat(2,minmax(0,1fr))}.ah-scroll{overflow-x:auto}.ah-scroll .ah-table{min-width:560px}}
+.ah-skel{height:220px;border-radius:14px;background:var(--line-soft);opacity:.6}
+@media (max-width:760px){.ah-focus{grid-column:auto}.ah-badges:not(.big){grid-template-columns:repeat(2,minmax(0,1fr))}.ah-scroll{overflow-x:auto}.ah-scroll .ah-table{min-width:560px}}
 `
 const Tip = ({ children }) => <span className="ah-tip" tabIndex={0} aria-label={children}>ⓘ<span role="tooltip">{children}</span></span>
+const PlayIcon = ({ c = '#fff', w = 15 }) => <svg width={w} height={w} viewBox="0 0 24 24" fill={c} aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
+const Flame = ({ w = 16 }) => <svg width={w} height={w} viewBox="0 0 24 24" fill="none" stroke="#E0662A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" /></svg>
+const Spark = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--h-acc)" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></svg>
+const Heart = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C2551F" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>
+const Tile = ({ l, v, s }) => <div className="ah-tile"><div className="ah-cap">{l}</div><b>{v}</b><div className="ah-soft" style={{ fontSize: 11.5 }}>{s || '\u00a0'}</div></div>
+const Top = ({ cap, title, sub }) => <div><div className="ah-cap">{cap}</div><h1>{title}</h1>{sub && <p className="ah-soft" style={{ marginTop: 4 }}>{sub}</p>}</div>
+const weekOf = (d) => `Week of ${day(d)}`
 const Bad = ({ children }) => (children ? <div className="login-err" role="alert">{children}</div> : null)
 const Bar = ({ v, color }) => <div className="ah-bar"><i style={{ width: `${Math.max(0, Math.min(100, v || 0))}%`, ...(color ? { background: color } : {}) }} /></div>
 const tone = (s) => (s >= 80 ? 'ah-gt' : s >= 70 ? 'ah-wt' : 'ah-lt')
@@ -121,7 +140,7 @@ function shape(kind, r) {
 let medalId = 0
 function Medal({ b, size = 64 }) {
   const [id] = useState(() => 'ahm' + (++medalId))
-  const [kind, m, d, icon] = LOOK[b.key] || LOOK.closer, on = !!b.at, mid = on ? m : '#C3CFD4', dark = on ? d : '#8C9EA5'
+  const [kind, m, d, icon] = LOOK[b.look || b.key] || LOOK.closer, on = !!b.at, mid = on ? m : '#C3CFD4', dark = on ? d : '#8C9EA5'
   return (
     <svg width={size} height={size * 1.12} viewBox="0 0 100 112" aria-hidden="true">
       <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
@@ -132,14 +151,16 @@ function Medal({ b, size = 64 }) {
     </svg>)
 }
 // Click a badge to hear the calls that earned it, or the ones counting toward it.
-function Badges({ list, how, size, profile, staff }) {
+function Badges({ list, how, size = 50, profile, staff }) {
   const [k, setK] = useState(null)
-  const b = list.find(x => x.key === k)
+  const b = list.find(x => x.key === k), sorted = [...list].sort((a, c) => (c.at ? 1 : 0) - (a.at ? 1 : 0))
   return (
     <>
-      <div className="ah-badges">{list.map(x => (
-        <button key={x.key} aria-expanded={k === x.key} onClick={() => setK(k === x.key ? null : x.key)}><Medal b={x} size={size} /><b style={x.at ? {} : { color: 'var(--ink-soft)' }}>{x.name}</b>{how && <span className="ah-soft" style={{ fontSize: 13.5, display: 'block' }}>{x.how}</span>}
-          <span className={x.at ? 'ah-gt' : 'ah-soft'} style={{ fontSize: 13, display: 'block' }}>{x.at ? `Earned ${day(x.at)}` : x.need ? `${x.have} of ${x.need}` : 'Not yet'}</span></button>))}</div>
+      <div className={'ah-badges' + (how ? ' big' : '')}>{sorted.map(x => (
+        <button key={x.key} aria-expanded={k === x.key} onClick={() => setK(k === x.key ? null : x.key)}><Medal b={x} size={size} /><b style={x.at ? {} : { color: 'var(--ink-soft)' }}>{x.name}</b>
+          {(how || !x.at) && <span className="ah-soft" style={{ fontSize: how ? 12 : 11, lineHeight: 1.35, maxWidth: how ? undefined : 120 }}>{x.how}</span>}
+          {x.at ? <><span className={how ? 'ah-gt' : 'ah-soft'} style={{ fontSize: 11.5, fontWeight: how ? 600 : 400 }}>{day(x.at)}</span><span style={{ fontWeight: 600, color: 'light-dark(var(--h-btn),#7fd6e6)' }}>Hear the call{x.need ? 's' : ''} ›</span></>
+            : how && (x.need ? <span style={{ width: '100%', marginTop: 2 }}><Bar v={(100 * x.have) / x.need} color="#9DB0B7" /><span className="ah-soft" style={{ fontSize: 11.5 }}>{x.have} of {x.need}</span></span> : <span className="ah-soft" style={{ fontSize: 11.5 }}>Not yet</span>)}</button>))}</div>
       {b && <BadgeCalls key={b.key} b={b} profile={profile} staff={staff} onClose={() => setK(null)} />}
     </>)
 }
@@ -158,7 +179,7 @@ function BadgeCalls({ b, profile, staff, onClose }) {
 }
 
 // ---------- a call: recording, score, why ----------
-function Player({ parts }) {
+function Player({ parts, auto }) {
   const [n, setN] = useState(null), [src, setSrc] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const list = (parts || []).filter(p => p.path)
   async function open(i) {
@@ -168,6 +189,7 @@ function Player({ parts }) {
     if (error) { setErr('That recording didn’t load. Try again.'); return }
     setN(i); setSrc(data.signedUrl)
   }
+  useEffect(() => { if (auto && list.length) open(0) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!list.length) return <p className="ah-soft">There’s no recording for this call.</p>
   return (
     <div className="ah-line">
@@ -175,6 +197,20 @@ function Player({ parts }) {
       {list.length > 1 && <select aria-label="Which recording" value={n ?? 0} onChange={e => open(+e.target.value)}>{list.map((p, i) => <option key={p.n} value={i}>Recording {i + 1} of {list.length}</option>)}</select>}
       <Bad>{err}</Bad>
     </div>)
+}
+// Round play button: loads the recording and plays it right there.
+function RoundPlay({ id, profile, color, label }) {
+  const [st, setSt] = useState(null)
+  async function go() {
+    setSt('busy')
+    try {
+      const { data, error } = await supabase.rpc('ah_call', { p_call: id, p_profile: profile || null }); if (error) throw error
+      setSt({ parts: data.parts })
+    } catch (e) { setSt({ err: e.message }) }
+  }
+  if (st?.err) return <span className="ah-lt" style={{ fontSize: 12.5 }}>{st.err}</span>
+  if (st?.parts) return <div style={{ flex: '1 1 100%' }}><Player parts={st.parts} auto /></div>
+  return <button className="ah-play" style={color ? { background: color } : {}} aria-label={label || 'Play the call'} disabled={st === 'busy'} onClick={go}>{st === 'busy' ? <span style={{ color: '#fff', fontSize: 18, lineHeight: 1 }}>…</span> : <PlayIcon />}</button>
 }
 function CallCard({ id, profile, staff, onClose, onAsked }) {
   const args = { p_call: id, p_profile: profile || null }
@@ -208,49 +244,84 @@ function CallCard({ id, profile, staff, onClose, onAsked }) {
 }
 
 // ---------- pages ----------
-function Home({ profile, staff, go }) {
+function Home({ profile, staff, go, act }) {
   const acc = useAgentHub()
   const { data: h, err } = useRead('ah_home', { p_profile: profile || null })
-  const [open, setOpen] = useState(null), [ex, setEx] = useState(null)
+  const [open, setOpen] = useState(null), [ex, setEx] = useState(null), [q, setQ] = useState('')
   if (err) return <Bad>{err}</Bad>
   if (!h) return <><div className="ah-skel" /><div className="ah-skel" /></>
-  const f = h.focus, say = f && SAY[f.step], w = h.this, l = h.last, diff = w && l ? Math.round(w.avg - l.avg) : null
-  const got = h.badges.filter(b => b.at).length, next = h.badges.filter(b => !b.at && b.need).sort((a, b) => b.have / b.need - a.have / a.need)[0]
+  const f = h.focus, say = f && (f.title ? [f.title, f.say] : SAY[f.step]), quote = say && say[1] && !['fees', 'documentation'].includes(f.step), w = h.this, l = h.last, diff = w && l ? Math.round(w.avg - l.avg) : null, me = first(h.name)
+  const got = h.badges.filter(b => b.at).length, next = h.badges.filter(b => !b.at && b.need && b.have > 0).sort((a, b) => b.have / b.need - a.have / a.need)[0]
+  const goal = f?.of ? Math.ceil(f.of * 0.8) : 0, fp = f?.of ? (100 * f.done) / f.of : 0, ring = !w ? 'var(--line)' : w.avg >= 80 ? 'var(--h-acc)' : w.avg >= 60 ? '#E8A06A' : '#E0662A'
+  const great = h.picks.filter(p => p.kind === 'great'), grow = h.picks.filter(p => p.kind !== 'great').slice(0, 1)
   async function example() {
     setEx('busy'); const { data, error } = await supabase.rpc('ah_example', { p_step: f.step, p_profile: profile || null })
     if (error || !data) setEx(error ? error.message : 'There isn’t a good example of this one yet.'); else { setEx(null); setOpen(data.call_id) }
   }
+  const askNow = (text) => go('ask', { ask: text })
+  const pick = (p) => { const g = p.kind === 'great'; return (
+    <div key={p.call_id} className={g ? 'ah-good' : 'ah-grow'} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start', borderRadius: 14, padding: 14 }}>
+      <RoundPlay id={p.call_id} profile={profile} color={g ? '#1F7A56' : '#C2551F'} />
+      <div style={{ flex: 1, minWidth: 220 }}>
+        <div className="ah-split"><button className="ah-more" style={{ fontSize: 14, color: 'var(--ink)', minHeight: 0 }} onClick={() => setOpen(p.call_id)}>{brandOf(p)}</button><span className="ah-soft" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{day(p.date)} · {pc(p.score)}</span></div>
+        <p style={{ fontSize: 13, lineHeight: 1.5, marginTop: 4 }}>{p.summary}</p>
+        {!g && p.coaching && <p style={{ fontSize: 13, lineHeight: 1.5, marginTop: 6 }}><b>Next time:</b> {p.coaching}</p>}
+        <div className="ah-split" style={{ marginTop: 8 }}><span className={'ah-pill ' + (g ? 'ah-gt' : 'ah-wt')} style={{ background: g ? 'light-dark(#DDF2E7,#1b4b39)' : 'light-dark(#FCEBDD,#54401a)', whiteSpace: 'normal' }}>{p.step || (g ? 'Great call' : 'Room to grow')}</span><button className="ah-more" onClick={() => setOpen(p.call_id)}>{g ? 'What made it great?' : 'Why this score?'}</button></div>
+      </div>
+    </div>) }
   return (
     <>
-      <h1>{staff ? h.name : `${hello()}, ${first(h.name)}`}</h1>
-      {h.redo > 0 && acc?.practice && <div style={{ background: 'light-dark(#DDF7FA,#0f3d47)', border: '1px solid light-dark(#9ADFE8,#1f6472)', borderRadius: 16, padding: '16px 22px' }} className="ah-split"><div style={{ flex: '1 1 260px' }}><b style={{ fontWeight: 600, fontSize: 16 }}>You have {h.redo} redo{h.redo === 1 ? '' : 's'} waiting</b><p style={{ fontSize: 14, marginTop: 2 }}>Take the call again and see how much your score changes.</p></div><button className="ah-btn" onClick={() => go('redo')}>Start a redo</button></div>}
-      <div className="ah-row">
-        {f ? <section className="ah-focus">
-          <div className="m">{f.by ? `Your focus, set by ${first(f.by)}` : 'Your focus this week'}</div>
-          <h2 style={{ fontSize: 24 }}>{say ? say[0] : f.label}</h2>
-          <div className="q">{f.note || (say ? (['fees', 'documentation'].includes(f.step) ? say[1] : `Try saying: “${say[1]}”`) : f.help)}</div>
-          {f.of > 0 ? <div><div className="ah-split" style={{ fontSize: 14, marginBottom: 8 }}><span>Done on {f.done} of {f.of} calls this week</span><span className="m">Goal: 8 out of 10</span></div><Bar v={(100 * f.done) / f.of} /></div> : <div className="m">No scored calls yet this week.</div>}
-          <div className="ah-line"><button className="ah-ghost" disabled={ex === 'busy'} onClick={example}>{ex === 'busy' ? 'Finding one…' : 'Hear a great example'}</button><button className="ah-ghost" onClick={() => go('ask')}>Ask how to do this</button>{ex && ex !== 'busy' && <span className="m">{ex}</span>}</div>
-        </section> : <section className="ah-focus"><h2 style={{ fontSize: 24 }}>Your focus shows up after your first scored calls</h2></section>}
-        <section className="ah-card" style={{ flex: '1 1 280px' }}>
-          <div className="ah-split"><h2>This week<Tip>The average score of your calls since Monday. Calls are usually scored within the hour.</Tip></h2>{h.streak > 1 && <span className="ah-grow ah-wt" style={{ borderRadius: 99, padding: '4px 12px', fontSize: 13, fontWeight: 600 }}>{h.streak}-day streak</span>}</div>
-          <div className="ah-line" style={{ gap: 18 }}>
-            <svg width="112" height="112" viewBox="0 0 120 120" role="img" aria-label={w ? `Score ${pc(w.avg)}` : 'No score yet'}><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line-soft)" strokeWidth="12" />{w && <circle cx="60" cy="60" r="50" fill="none" stroke="#0089A6" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${3.14 * w.avg} 314`} transform="rotate(-90 60 60)" />}<text x="60" y="69" textAnchor="middle" fontSize="26" fontWeight="700" fill="var(--ink)">{w ? pc(w.avg) : '–'}</text></svg>
-            <div>{diff !== null && <div className={diff >= 0 ? 'ah-gt' : 'ah-wt'} style={{ fontWeight: 600, fontSize: 15 }}>{diff === 0 ? 'Same as last week' : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)} from last week`}</div>}<p className="ah-soft">{w ? `${w.n} scored call${w.n === 1 ? '' : 's'}` : 'No scored calls yet'}</p></div>
+      <Top cap={weekOf(h.week)} title={staff ? h.name : `${hello()}, ${me}`} />
+      {staff && act}
+      {h.redo > 0 && (staff || acc?.practice) && <div className="ah-card" style={{ background: 'light-dark(#FCEBDD,#3a2c12)', borderColor: 'light-dark(#F5C98B,#6b4c17)', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#A8441A" strokeWidth="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" /></svg><div style={{ flex: 1, minWidth: 220 }}><b style={{ fontWeight: 600, fontSize: 15 }}>{staff ? `${me} has` : 'You have'} {h.redo === 1 ? 'a redo' : `${h.redo} redos`} waiting</b><p style={{ fontSize: 13.5, marginTop: 2 }}>A real call, ready to take again. Same customer, same questions.</p></div><button className="ah-btn" onClick={() => go('redo')}>Start redo</button></div>}
+      <div className="ah-grid">
+        {f ? <section className="ah-focus" aria-label="Focus this week">
+          <div className="ah-split"><span className="ah-cap">{staff ? `${me}’s focus this week` : 'Your focus this week'}</span><span className="m">{f.by ? `Set by ${first(f.by)}` : 'Picked from last week’s calls'}</span></div>
+          <h2 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.25 }}>{say ? say[0] : f.label}</h2>
+          {(f.note || f.tip || (!quote && (say ? say[1] : f.help))) && <p style={{ fontSize: 14, lineHeight: 1.6, color: '#DCEBEF', maxWidth: 680, whiteSpace: 'pre-line' }}>{f.note || f.tip || (say ? say[1] : f.help)}</p>}
+          {quote && <div className="q"><div className="ah-cap" style={{ marginBottom: 4 }}>Try saying</div>“{say[1]}”</div>}
+          {f.of > 0 ? <div><div className="ah-split" style={{ fontSize: 13, marginBottom: 6 }}><span>Done on <b>{f.done} of {f.of}</b> calls this week</span><span className="m">Goal: {goal} of {f.of}</span></div><Bar v={fp} color={fp >= 80 ? '#F6CF5C' : undefined} /></div> : <div className="m">Progress shows up after the first scored calls this week.</div>}
+          <div className="ah-line"><button className="ah-ghost" disabled={ex === 'busy'} onClick={example}><PlayIcon c="#0B1F26" />{ex === 'busy' ? 'Finding one…' : 'Hear a great example'}</button><button className="ah-ghost t" onClick={() => askNow(`How do I get better at this: ${say ? say[0] : f.label}?`)}>Ask how to do this</button>{ex && ex !== 'busy' && <span className="m">{ex}</span>}</div>
+        </section> : <section className="ah-focus"><h2 style={{ fontSize: 24 }}>The focus shows up after the first scored calls</h2></section>}
+        <section className="ah-card" aria-label="This week">
+          <div className="ah-split"><span className="ah-cap">This week<Tip>The average score of the calls since Monday. Calls are usually scored within the hour.</Tip></span>{h.streak > 0 && <span className="ah-pill ah-wt" style={{ background: 'light-dark(#FFF4E8,#54401a)' }}><Flame /> {h.streak}-day streak</span>}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <svg width="100" height="100" viewBox="0 0 120 120" style={{ flex: 'none' }} role="img" aria-label={w ? `Score ${pc(w.avg)}` : 'No score yet'}><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line-soft)" strokeWidth="12" />{w && <circle cx="60" cy="60" r="50" fill="none" stroke={ring} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${3.14 * w.avg} 314`} transform="rotate(-90 60 60)" />}<text x="60" y="65" textAnchor="middle" fontSize="28" fontWeight="700" fill="var(--ink)">{w ? pc(w.avg) : '–'}</text><text x="60" y="82" textAnchor="middle" fontSize="12.5" fill="var(--ink-soft)">call score</text></svg>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{diff !== null && <span className={diff > 0 ? 'ah-gt' : diff < 0 ? 'ah-lt' : 'ah-soft'} style={{ fontWeight: 600, fontSize: 13 }}>{diff === 0 ? 'Same as last week' : `${diff > 0 ? '▲' : '▼'} ${Math.abs(diff)} vs last week`}</span>}<span className="ah-soft">{w ? `${w.n} scored call${w.n === 1 ? '' : 's'}` : 'No scored calls yet'}</span></div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}><div className="ah-tile"><p className="ah-soft">Best week</p><b>{pc(h.best_week?.avg)}</b></div><div className="ah-tile"><p className="ah-soft">Booked</p><b>{w?.decided ? `${w.booked} of ${w.decided}` : '–'}</b></div></div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}><Tile l="Personal best" v={pc(h.best_week?.avg)} s="best week" /><Tile l={acc?.hub?.win || 'Booked'} v={w?.decided ? `${w.booked} of ${w.decided}` : '–'} s={acc?.hub?.win_noun || 'booking chances'} /></div>
+          {h.best_week && w && <button className="ah-more" onClick={() => go('wins')}>{w.avg >= h.best_week.avg ? 'New personal best pace!' : `${Math.max(1, Math.round(h.best_week.avg - w.avg))} points from ${staff ? 'their' : 'your'} personal best`} →</button>}
         </section>
       </div>
-      {h.picks.length > 0 && <section className="ah-card"><div><h2>{staff ? 'Coaching calls' : 'Your coaching calls'}</h2><p className="ah-soft">{h.picks_week ? 'Picked from this week.' : 'Picked from last week.'}</p></div>
-        <div className="ah-row" style={{ gap: 14 }}>{h.picks.map(p => { const g = p.kind === 'great'; return (
-          <div key={p.call_id} className={'ah-pick ' + (g ? 'ah-good' : 'ah-grow')}><div className={g ? 'ah-gt' : 'ah-wt'} style={{ fontSize: 13, fontWeight: 600 }}>{g ? 'Great call' : 'Try it differently'}</div><b style={{ fontWeight: 600, fontSize: 15 }}>{p.step || brandOf(p)}</b><p style={{ fontSize: 14, lineHeight: 1.5, flex: 1 }}>{g ? p.summary : p.coaching || p.summary}</p><p className="ah-soft">{brandOf(p)}, {day(p.date)}, {pc(p.score)}</p><div><button className="ah-btn" onClick={() => setOpen(p.call_id)}>Open the call</button></div></div>) })}</div></section>}
-      {open && <CallCard id={open} profile={profile} staff={staff} onClose={() => setOpen(null)} />}
-      <section className="ah-card"><div className="ah-split"><div><h2>Badges: {got} of {h.badges.length} earned in the last 30 days</h2><p className="ah-soft">Click a badge to hear the calls behind it.</p></div><button className="ah-ghost" onClick={() => go('wins')}>How to earn them</button></div><Badges list={h.badges} profile={profile} staff={staff} />
-        {next && next.have > 0 && <div className="ah-tile"><div className="ah-split" style={{ fontSize: 14, marginBottom: 8 }}><span><b style={{ fontSize: 14 }}>Next: {next.name}.</b> {next.how}</span><span>{next.have} of {next.need}</span></div><div style={{ background: 'var(--line)', borderRadius: 99 }}><Bar v={(100 * next.have) / next.need} /></div></div>}</section>
-      <div className="ah-row">
-        {h.cotw && <section className="ah-card" style={{ flex: '1 1 300px' }}><h2>Opsis CX call of the week</h2><div><b style={{ fontWeight: 600 }}>{h.cotw.mine ? 'Yours!' : h.cotw.name}</b><p className="ah-soft">{h.cotw.outcome}, {pc(h.cotw.score)}</p></div><p style={{ fontSize: 14, lineHeight: 1.5 }}>{h.cotw.summary}</p><div><button className="ah-btn" onClick={() => setOpen(h.cotw.call_id)}>Listen</button></div></section>}
-        <section className="ah-card" style={{ flex: '1 1 300px' }}><h2>{staff ? 'Kudos' : 'Kudos for you'}</h2>{h.kudos.length ? h.kudos.map((k, i) => <div key={i} className="ah-tile"><p style={{ fontSize: 14.5, lineHeight: 1.5 }}>“{k.body}”</p><p className="ah-soft">{k.by}, {stamp(k.at)}</p></div>) : <p className="ah-soft">Kudos from your coach show up here.</p>}</section>
+      {open && <CallCard key={open} id={open} profile={profile} staff={staff} onClose={() => setOpen(null)} />}
+      <section className="ah-card" aria-label="Coaching calls"><div><h2 style={{ fontSize: 17 }}>{staff ? `${me}’s coaching calls` : 'Your coaching calls'}</h2><p className="ah-soft">{staff ? `What ${me} sees.` : 'Listen, then open one to see why it scored that way.'} {h.picks_week ? 'Picked from this week.' : 'Picked from last week.'}</p></div>
+        {h.picks.length ? <div className="ah-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}><div className="ah-gt" style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: 99, background: '#1F7A56' }} />Great calls, keep doing this</div>{great.length ? great.map(pick) : <p className="ah-soft">No standout calls yet this week.</p>}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}><div className="ah-wt" style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: 99, background: '#E0662A' }} />Room to grow, try it differently</div>{grow.length ? grow.map(pick) : <p className="ah-soft">Nothing to work on from these calls. Nice!</p>}</div>
+        </div> : <p className="ah-soft">Coaching calls show up once a few calls have been scored.</p>}</section>
+      <section className="ah-card" aria-label="Badges"><div className="ah-split"><h2>Badges <span className="ah-soft" style={{ fontWeight: 400 }}>· {got} of {h.badges.length} earned in the last 30 days</span></h2><button className="ah-more" onClick={() => go('wins')}>See all →</button></div><Badges list={h.badges} profile={profile} staff={staff} />
+        {next && <div style={{ background: 'var(--canvas)', borderRadius: 12, padding: '12px 14px', display: 'flex', gap: 12, alignItems: 'center' }}><Medal b={next} size={40} /><div style={{ flex: 1, minWidth: 0 }}><div className="ah-split" style={{ fontSize: 13, marginBottom: 6 }}><span><b>Next: {next.name}</b> · {next.how}</span><span className="ah-soft">{next.have} / {next.need}</span></div><Bar v={(100 * next.have) / next.need} /></div></div>}</section>
+      <div className="ah-grid">
+        <section className="ah-card" aria-label="Ask my coach" style={{ gap: 12 }}><div className="ah-line" style={{ gap: 8 }}><Spark /><h2>Ask my coach</h2></div><p className="ah-soft">Ask why a call scored the way it did, or how to handle something.</p>
+          <form style={{ display: 'flex', gap: 8 }} onSubmit={e => { e.preventDefault(); if (q.trim().length > 2) askNow(q.trim()) }}><input type="text" aria-label="Ask a question" maxLength={600} value={q} onChange={e => setQ(e.target.value)} placeholder="e.g. What do I say if they’re upset?" style={{ flex: 1, minWidth: 0 }} /><button className="ah-btn">Ask</button></form>
+          <div className="ah-line" style={{ gap: 8 }}>{topicsOf(acc).slice(0, 3).map(t => <button key={t} className="ah-chip" onClick={() => askNow(t)}>{t}</button>)}</div></section>
+        <section className="ah-card" aria-label="Call of the week" style={{ gap: 12 }}><div className="ah-line"><Medal b={{ key: 'cotw', at: 1 }} size={34} /><h2>{acc?.hub?.name || 'Opsis CX'} call of the week</h2></div>
+          {h.cotw ? <><div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}><RoundPlay key={h.cotw.call_id} id={h.cotw.call_id} profile={profile} label="Play the call of the week" /><div><b style={{ fontWeight: 600 }}>{h.cotw.mine && !staff ? 'Yours!' : h.cotw.name}</b><p className="ah-soft" style={{ fontSize: 12 }}>{weekOf(h.cotw.week)}</p></div></div><p style={{ fontSize: 13, lineHeight: 1.55 }}>{h.cotw.summary}</p><div className="ah-line" style={{ gap: 6 }}><span className="ah-pill" style={{ background: 'light-dark(#FFF4DB,#54401a)', color: 'light-dark(#7A5410,#f0d28a)' }}>Score {pc(h.cotw.score)}</span><span className="ah-pill" style={{ background: 'var(--line-soft)' }}>{h.cotw.outcome}</span></div></>
+            : <p className="ah-soft">Picked from last week’s best calls. Check back Monday.</p>}</section>
+        <section className="ah-card" aria-label="Kudos" style={{ gap: 10 }}><div className="ah-line" style={{ gap: 8 }}><Heart /><h2>{staff ? 'Kudos' : 'Kudos for you'}</h2></div>{h.kudos.length ? h.kudos.slice(0, 3).map((k, i) => <div key={i} className="ah-tile" style={{ padding: '12px 14px' }}><p style={{ fontSize: 13.5, lineHeight: 1.5 }}>“{k.body}”</p><p className="ah-soft" style={{ fontSize: 12, marginTop: 6 }}>{k.by} · {stamp(k.at)}</p></div>) : <p className="ah-soft">{staff ? 'No kudos yet.' : 'When your coach spots a great call, their kudos show up here.'}</p>}</section>
       </div>
+      {staff && <StaffWeek profile={profile} me={me} week={h.week} go={go} open={setOpen} />}
+    </>)
+}
+const topicsOf = (acc) => (acc?.hub?.topics?.length ? acc.hub.topics : ['Why did my last low call score that way?', 'What should I work on most?', 'The customer wants a price first. What do I say?', 'How do I earn my next badge?'])
+// Coaches only: what this person asked, and this week's calls with a redo button.
+function StaffWeek({ profile, me, week, go, open }) {
+  const { data: chat } = useRead('ah_chat_list', { p_profile: profile }), { data: calls } = useRead('ah_calls', { p_profile: profile, p_days: 7 })
+  const rows = (calls || []).filter(c => c.date >= week), qs = [...(chat?.items || [])].reverse().slice(0, 5)
+  return (
+    <>
+      {qs.length > 0 && <section className="ah-card" style={{ gap: 10 }}><div className="ah-split"><h2>What {me} asked the coach</h2><button className="ah-more" onClick={() => go('ask')}>See all →</button></div>{qs.map((x, i) => <div key={i} className="ah-split" style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 8, flexWrap: 'nowrap' }}><span style={{ fontSize: 13.5 }}>{x.q}</span><span className="ah-soft" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{stamp(x.at)}</span></div>)}</section>}
+      {rows.length > 0 && <section className="ah-card" style={{ gap: 6 }}><div className="ah-split"><h2>Calls this week <span className="ah-soft" style={{ fontWeight: 400 }}>· {rows.length} scored</span></h2><button className="ah-more" onClick={() => go('calls')}>See all →</button></div>{rows.slice(0, 25).map(c => <div key={c.call_id} style={{ display: 'flex', gap: 12, alignItems: 'center', borderTop: '1px solid var(--line-soft)', padding: '6px 0', fontSize: 13 }}><span className="ah-soft" style={{ width: 52 }}>{day(c.date)}</span><b className={tone(c.score)} style={{ width: 44 }}>{pc(c.score)}</b><button className="ah-more" style={{ flex: 1, color: 'var(--ink)', fontWeight: 500, fontSize: 13 }} onClick={() => open(c.call_id)}>{brandOf(c)}, {c.outcome}</button>{c.score < 80 && <button className="ah-ghost" style={{ minHeight: 34, padding: '4px 10px', fontSize: 12.5 }} onClick={() => go('redo', { redo: c.call_id })}>↻ Redo this call</button>}</div>)}{rows.length > 25 && <p className="ah-soft">Showing the latest 25 of {rows.length}.</p>}</section>}
     </>)
 }
 
@@ -264,7 +335,7 @@ function Scorecard({ profile }) {
   const top = Math.max(...d.weeks.map(w => w.avg), 1)
   return (
     <>
-      <h1>My scorecard</h1>
+      <Top cap="Last 30 days" title="My scorecard" />
       <section style={{ background: '#0B3542', color: '#fff', borderRadius: 16, padding: '22px 26px', display: 'flex', flexWrap: 'wrap', gap: '18px 46px' }}>
         <div><div style={{ fontSize: 14, color: '#A9D3DE' }}>Rank</div><b style={{ fontSize: 25 }}>{d.rank ? `${d.rank} of ${d.of}` : 'Not ranked yet'}</b></div>
         {d.tier && <div><div style={{ fontSize: 14, color: '#A9D3DE' }}>Tier</div><b style={{ fontSize: 25 }}>{d.tier}</b></div>}
@@ -288,7 +359,7 @@ function Calls({ profile, staff, go }) {
   const rows = (data || []).filter(c => show === 'all' || (show === 'low' ? c.score < 80 : show === 'booked' ? c.booked : c.look))
   return (
     <>
-      <div><h1>My calls</h1><p className="ah-soft" style={{ marginTop: 4 }}>Every scored call. Open one to hear it and see why it scored that way.</p></div>
+      <Top cap="Scored calls" title="My calls" sub="Open one to hear it and see why it scored that way." />
       <div className="ah-line"><label className="f" style={{ flexDirection: 'row', alignItems: 'center' }}>Show<select value={show} onChange={e => { setShow(e.target.value); setMax(50) }}><option value="all">All calls</option><option value="low">Under 80%</option><option value="booked">Booked</option><option value="look">Second look asked for</option></select></label><select aria-label="Dates" value={days} onChange={e => setDays(+e.target.value)}>{[7, 14, 30, 60, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}</select></div>
       {open && <CallCard key={open} id={open} profile={profile} staff={staff} onClose={() => setOpen(null)} onAsked={() => setTick(t => t + 1)} />}
       <Bad>{err}</Bad>
@@ -307,26 +378,31 @@ function Sessions({ profile, staff }) {
   if (!d) return <div className="ah-skel" />
   return (
     <>
-      <h1>Coaching sessions</h1>
+      <Top cap="Notes from coaching sessions" title="My sessions" />
       {d.next.length ? d.next.map((s, i) => <section key={i} className="ah-card" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}><div style={{ flex: '1 1 260px' }}><h2>{day(s.date, { weekday: 'long', month: 'long', day: 'numeric' })} at {clock(s.start)} ET{s.with ? ` with ${first(s.with)}` : ''}</h2>{s.topic && <p className="ah-soft">{s.topic}</p>}</div>{s.url && <a className="ah-btn" style={{ display: 'inline-flex', alignItems: 'center' }} href={s.url} target="_blank" rel="noopener noreferrer">Join</a>}{!staff && <button className="ah-ghost" onClick={() => nav('/coaching')}>Change it</button>}</section>)
         : <section className="ah-card"><h2>No session booked</h2><p className="ah-soft">{d.coach ? `Your coach is ${d.coach}.` : 'Your coach isn’t set yet. Ask the Opsis CX Support team.'}</p>{!staff && d.coach && <div><button className="ah-btn" onClick={() => nav('/coaching')}>Book a session</button></div>}</section>}
-      <section className="ah-card"><h2>Past sessions</h2>{d.notes.length ? d.notes.map(n => <div key={n.id} style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 14 }}><b style={{ fontWeight: 600, fontSize: 15 }}>{day(n.date, { month: 'long', day: 'numeric' })} with {n.with}</b><p className="ah-soft" style={{ whiteSpace: 'pre-wrap' }}>{n.worked_on}</p>{n.agreed_to && <p style={{ fontSize: 14, marginTop: 6 }}><b>You agreed to:</b> {n.agreed_to}</p>}</div>) : <p className="ah-soft">Notes from your coach show up here after you meet.</p>}</section>
+      {d.notes.length === 0 && <div className="ah-card"><p className="ah-soft">No session notes yet. After a session, the coach’s notes show up here.</p></div>}
+      {d.notes.map(n => <section key={n.id} className="ah-card" style={{ gap: 12 }}><div className="ah-split"><div><div className="ah-cap">{day(n.date, { month: 'short', day: 'numeric', year: 'numeric' })}</div><h2 style={{ marginTop: 4, fontSize: 17 }}>With {n.with}</h2></div><span className="ah-pill ah-gt" style={{ background: 'light-dark(#DDF2E7,#1b4b39)' }}>1:1</span></div><div className="ah-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 12 }}><div className="ah-grow" style={{ borderRadius: 14, padding: 14 }}><div className="ah-cap ah-wt" style={{ marginBottom: 6 }}>What you worked on</div><p style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{n.worked_on}</p></div>{n.agreed_to && <div className="ah-good" style={{ borderRadius: 14, padding: 14 }}><div className="ah-cap ah-gt" style={{ marginBottom: 6 }}>What you agreed to</div><p style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{n.agreed_to}</p></div>}</div></section>)}
     </>)
 }
 
 function Wins({ profile, staff }) {
-  const { data: h, err } = useRead('ah_home', { p_profile: profile || null })
+  const { data: h, err } = useRead('ah_home', { p_profile: profile || null }), { data: sc } = useRead('ah_scorecard', { p_profile: profile || null })
   if (err) return <Bad>{err}</Bad>
   if (!h) return <div className="ah-skel" />
+  const W = sc?.weeks || [], vals = W.map(x => x.avg), lo = Math.max(0, Math.min(...vals, 70) - 5), hi = Math.min(100, Math.max(...vals, 90) + 3), X = (i) => 40 + (i * 480) / Math.max(W.length - 1, 1), Y = (v) => 170 - ((v - lo) / (hi - lo)) * 140, best = Math.max(...vals, 0)
+  const got = h.badges.filter(b => b.at).length
   return (
     <>
-      <h1>My wins</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 14 }}>
-        <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Averaging 80 or better</p><b style={{ fontSize: 24 }}>{h.streak} day{h.streak === 1 ? '' : 's'} in a row</b><p className="ah-soft">Your best is {h.best_streak}</p></div>
-        <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Best week</p><b style={{ fontSize: 24 }}>{pc(h.best_week?.avg)}</b><p className="ah-soft">{h.best_week ? `Week of ${day(h.best_week.week)}` : 'Needs 3 scored calls in a week'}</p></div>
-        <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Best call</p><b style={{ fontSize: 24 }}>{pc(h.best_call?.score)}</b><p className="ah-soft">{h.best_call ? `${brandOf(h.best_call)}, ${day(h.best_call.date)}` : ''}</p></div>
+      <Top cap={staff ? `Wins · ${h.name}` : 'My wins'} title={staff ? h.name : 'My wins'} />
+      <div className="ah-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 14 }}>
+        <div className="ah-card" style={{ flexDirection: 'row', alignItems: 'center' }}><span style={{ width: 52, height: 52, borderRadius: 14, background: 'light-dark(#FFF4E8,#54401a)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Flame w={26} /></span><div><div style={{ fontSize: 22, fontWeight: 700 }}>{h.streak} day{h.streak === 1 ? '' : 's'}</div><div style={{ fontSize: 13 }}>averaging 80 or better in a row</div><div className="ah-soft" style={{ fontSize: 11.5 }}>{h.best_streak > h.streak ? `Best: ${h.best_streak}` : h.streak ? 'Best ever!' : 'Start one today'}</div></div></div>
+        <Tile l="Best week" v={pc(h.best_week?.avg)} s={h.best_week ? weekOf(h.best_week.week) : 'needs 3 scored calls in a week'} />
+        <Tile l="Best call" v={pc(h.best_call?.score)} s={h.best_call ? `${brandOf(h.best_call)}, ${day(h.best_call.date)}` : ''} />
       </div>
-      <section className="ah-card"><div><h2>All badges</h2><p className="ah-soft">Badges count your last 30 days, so keep earning them. Click one to hear the calls behind it.</p></div><Badges list={h.badges} how size={84} profile={profile} staff={staff} /></section>
+      <section className="ah-card" style={{ gap: 8 }}><div className="ah-split"><h2>Score, week by week</h2><span className="ah-soft" style={{ fontSize: 12 }}>Last 8 weeks</span></div>
+        {W.length > 1 ? <svg viewBox="0 0 540 200" role="img" aria-label={'Score by week: ' + W.map(x => `${day(x.week)} ${pc(x.avg)}`).join(', ')} style={{ width: '100%', maxWidth: 760 }}>{[lo, (lo + hi) / 2, hi].map(v => <g key={v}><line x1="34" x2="530" y1={Y(v)} y2={Y(v)} stroke="var(--line-soft)" /><text x="0" y={Y(v) + 4} fontSize="11" fill="var(--ink-soft)">{Math.round(v)}</text></g>)}<polyline fill="none" stroke="var(--h-acc)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={W.map((x, i) => `${X(i)},${Y(x.avg)}`).join(' ')} />{W.map((x, i) => <g key={x.week}><circle cx={X(i)} cy={Y(x.avg)} r={x.avg === best ? 6 : 4} fill={x.avg === best ? '#D9A520' : 'var(--h-acc)'}><title>{weekOf(x.week)}: {pc(x.avg)}, {x.n} calls</title></circle><text x={X(i)} y={Y(x.avg) - 12} textAnchor="middle" fontSize="11.5" fontWeight="600" fill="var(--ink)">{pc(x.avg)}</text><text x={X(i)} y="194" textAnchor="middle" fontSize="11" fill="var(--ink-soft)">{day(x.week)}</text></g>)}</svg> : <p className="ah-soft">Shows up after two weeks of scored calls.</p>}</section>
+      <section className="ah-card"><div><h2>Badges <span className="ah-soft" style={{ fontWeight: 400 }}>· {got} of {h.badges.length} earned in the last 30 days</span></h2><p className="ah-soft">Badges are earned on a rolling 30 days. One turns gray after that until it’s earned again. Click any badge to hear the calls behind it.</p></div><Badges list={h.badges} how size={76} profile={profile} staff={staff} /></section>
     </>)
 }
 
@@ -407,13 +483,15 @@ function Result({ id, onClose, again }) {
       {d.transcript?.length > 0 && <details><summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Read the call</summary><div style={{ marginTop: 8 }}>{d.transcript.map((t, i) => <p key={i} style={{ fontSize: 13.5, lineHeight: 1.55, marginBottom: 4 }}><b>{t.role}:</b> {t.text}</p>)}</div></details>}
     </section>)
 }
+const Chip = ({ v }) => <span className={'ah-pill ' + (v == null ? '' : tone(v))} style={{ background: 'var(--line-soft)' }}>{pc(v)}</span>
+const Dots = ({ n }) => <span aria-label={LEVEL[n]} title={LEVEL[n]} style={{ display: 'inline-flex', gap: 3 }}>{[1, 2, 3].map(i => <i key={i} style={{ width: 7, height: 7, borderRadius: 9, background: i <= n ? 'var(--h-acc)' : 'var(--line)' }} />)}</span>
 function PracticePage({ profile, staff, redo }) {
   const [tick, setTick] = useState(0), loc = useLocation(), nav = useNavigate(), asked = redo ? loc.state?.redo : null, [live, setLive] = useState(asked ? { what: { call_id: asked }, k: 1 } : null), [res, setRes] = useState(null), [real, setReal] = useState(null)
   const { data: d, err } = useRead('ah_practice', { p_profile: profile || null }, tick)
   useEffect(() => { if (asked) nav(loc.pathname, { replace: true, state: null }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const done = useCallback((id) => { setLive(l => { setRes({ id, what: l?.what }); return null }); setTick(t => t + 1) }, [])
   const go = (what) => { setRes(null); setReal(null); setLive({ what, k: Date.now() }) }
-  const top = <div><h1>{redo ? 'Redo calls' : 'Practice calls'}</h1><p className="ah-soft" style={{ marginTop: 4 }}>{redo ? 'Take a call under 80% again. The AI plays the same customer, with a different name.' : 'Take a 1 to 3 minute call with an AI customer. You get a score and tips right after.'} It never changes your scorecard.</p></div>
+  const top = <Top cap="Practice" title={redo ? 'Redo calls' : 'Practice calls'} sub={(redo ? 'Real calls under 80%, ready to take again. The AI plays the same customer with the same questions.' : 'Take a 1 to 3 minute call with an AI customer, then get a score and tips right after.') + ' It never changes your scorecard.'} />
   if (err) return <>{top}<Bad>{err}</Bad></>
   if (!d) return <>{top}<div className="ah-skel" /></>
   if (!d.on && !staff) return <>{top}<div className="ah-card"><p className="ah-soft">Practice calls aren’t turned on yet.</p></div></>
@@ -427,8 +505,8 @@ function PracticePage({ profile, staff, redo }) {
       {res && <Result id={res.id} onClose={() => setRes(null)} again={res.what && !d.full ? () => go(res.what) : null} />}
       {real && <CallCard id={real} profile={profile} staff={staff} onClose={() => setReal(null)} />}
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill,minmax(${redo ? 300 : 260}px,1fr))`, gap: 16 }}>
-        {redo ? d.redo.map(c => <section key={c.call_id} className="ah-card" style={{ gap: 10 }}><div className="ah-split"><h2>{brandOf(c)}</h2><b className={tone(c.score)}>{pc(c.score)}</b></div><p className="ah-soft">{day(c.date)}. {c.outcome}</p><p style={{ fontSize: 14, lineHeight: 1.5, flex: 1 }}>{c.coaching}</p>{c.redone != null && <p className="ah-gt" style={{ fontSize: 14, fontWeight: 600 }}>Your best redo: {pc(c.redone)}</p>}<div className="ah-line"><button className="ah-btn" disabled={d.full} onClick={() => go({ call_id: c.call_id })}>{c.redone != null ? 'Redo again' : 'Start redo'}</button><button className="ah-ghost" onClick={() => setReal(c.call_id)}>Real call</button></div></section>)
-          : d.library.map(s => <section key={s.id} className="ah-card" style={{ gap: 10 }}><div className="ah-soft" style={{ fontWeight: 600 }}>{LEVEL[s.level]}, {s.brand}</div><h2>{s.title}</h2><p className="ah-soft" style={{ flex: 1 }}>{s.blurb}</p>{s.best != null && <p className="ah-gt" style={{ fontSize: 14, fontWeight: 600 }}>Your best: {pc(s.best)}</p>}<div><button className="ah-btn" disabled={d.full} onClick={() => go({ scenario_id: s.id })}>Start call</button></div></section>)}
+        {redo ? d.redo.map(c => <section key={c.call_id} className="ah-card" style={{ gap: 10 }}><div className="ah-split"><h2>{brandOf(c)}</h2><span className="ah-soft" style={{ fontSize: 12 }}>{day(c.date)}</span></div><p className="ah-soft">{c.outcome}</p><p style={{ fontSize: 14, lineHeight: 1.5, flex: 1 }}>{c.coaching}</p><div className="ah-line" style={{ fontSize: 12.5 }}><span>Real call <Chip v={c.score} /></span><span>Best redo <Chip v={c.redone} /></span>{c.redone != null && <b className={c.redone >= c.score ? 'ah-gt' : 'ah-lt'}>{c.redone >= c.score ? '▲' : '▼'}{Math.abs(Math.round(c.redone - c.score))} pts</b>}</div><div className="ah-line"><button className="ah-btn" disabled={d.full} onClick={() => go({ call_id: c.call_id })}>{c.redone != null ? 'Redo again' : 'Start redo'}</button><button className="ah-ghost" onClick={() => setReal(c.call_id)}>Real call</button></div></section>)
+          : d.library.map(s => <section key={s.id} className="ah-card" style={{ gap: 10 }}><div className="ah-split" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><h2 style={{ fontSize: 15 }}>{s.title}</h2><Dots n={s.level} /></div><div className="ah-soft" style={{ fontSize: 12 }}>{s.brand}{s.outbound ? ' · you call them' : ' · they call in'}</div><p className="ah-soft" style={{ flex: 1 }}>{s.blurb}</p>{s.best != null && <div style={{ fontSize: 12.5 }}>Best score <Chip v={s.best} /></div>}<div><button className="ah-btn" disabled={d.full} onClick={() => go({ scenario_id: s.id })}>Start call</button></div></section>)}
       </div>
       {redo && !d.redo.length && <div className="ah-card"><p>Nothing to redo. None of your calls from the last two weeks scored under 80%.</p></div>}
       {past.length > 0 && <div className="ah-card ah-scroll" style={{ padding: '6px 8px' }}><table className="ah-table"><thead><tr><th>Past calls</th><th>When</th>{redo && <th>Real call</th>}<th>Score</th><th aria-label="Open" /></tr></thead><tbody>{past.map(h => <tr key={h.id}><td>{h.title}</td><td style={{ whiteSpace: 'nowrap' }}>{stamp(h.at)}</td>{redo && <td>{pc(h.was)}</td>}<td><b className={tone(h.score)}>{pc(h.score)}</b></td><td style={{ textAlign: 'right' }}><button className="ah-ghost" onClick={() => { setRes({ id: h.id }); document.querySelector('.main')?.scrollTo?.(0, 0) }}>Open</button></td></tr>)}</tbody></table></div>}
@@ -438,28 +516,36 @@ const Practice = (p) => <PracticePage {...p} />
 const Redo = (p) => <PracticePage {...p} redo />
 
 function Ask({ profile, staff }) {
+  const acc = useAgentHub(), loc = useLocation(), nav = useNavigate()
   const { data: d, err } = useRead('ah_chat_list', { p_profile: profile || null })
   const [mine, setMine] = useState([]), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
-  const end = useRef(null)
+  const end = useRef(null), asked = useRef(false)
   const items = [...(d?.items || []), ...mine]
   useEffect(() => { if (mine.length) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [mine])
   async function send(text) {
     const t = text.trim(); if (t.length < 3 || busy) return
     setBusy(true); setMsg(''); setQ(''); setMine(m => [...m, { q: t }])
-    try { const r = await fn({ op: 'ask', q: t, profile: profile || undefined }); setMine(m => m.map((x, i) => (i === m.length - 1 ? { ...x, a: r.a } : x))); cache.delete('ah_chat_list' + JSON.stringify({ p_profile: profile || null })) } catch (e) { setMsg(e.message); setQ(t); setMine(m => m.slice(0, -1)) }
+    try { const x = await fn({ op: 'ask', q: t, profile: profile || undefined }); setMine(m => m.map((y, k) => (k === m.length - 1 ? { ...y, a: x.a } : y))); cache.delete('ah_chat_list' + JSON.stringify({ p_profile: profile || null })) } catch (e) { setMsg(e.message); setQ(t); setMine(m => m.slice(0, -1)) }
     setBusy(false)
   }
+  // A question typed on Home (or "Ask how to do this") is asked as soon as this page opens.
+  useEffect(() => { const t = loc.state?.ask; if (t && !asked.current) { asked.current = true; nav(loc.pathname, { replace: true, state: null }); send(t) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <div><h1>Ask my coach</h1><p className="ah-soft" style={{ marginTop: 4 }}>An AI coach that knows your calls and scores. {staff ? 'You see what they asked. Your own test questions aren’t saved.' : 'Your coach can see what you ask here.'}</p></div>
+      <Top cap={staff ? 'Try it on their behalf' : 'An AI coach that knows your calls'} title="Ask my coach" sub={staff ? 'You see what they asked. Your own test questions aren’t saved.' : 'Your coach can see what you ask here.'} />
       <Bad>{err}</Bad>
-      <section className="ah-card">
-        {!d && !err && <p className="ah-soft">Loading…</p>}
-        {items.map((x, i) => <React.Fragment key={i}><div style={{ alignSelf: 'flex-end', maxWidth: '82%', background: '#00677D', color: '#fff', borderRadius: 14, padding: '11px 15px', fontSize: 14.5, lineHeight: 1.5 }}>{x.q}</div><div className="ah-tile" style={{ alignSelf: 'flex-start', maxWidth: '88%', fontSize: 14.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{x.a || 'Thinking…'}</div></React.Fragment>)}
-        <div className="ah-line">{['What should I work on most?', 'The customer wants a price first. What do I say?', 'How do I earn my next badge?'].map(t => <button key={t} className="ah-ghost" disabled={busy} onClick={() => send(t)}>{t}</button>)}</div>
-        <form className="ah-line" onSubmit={e => { e.preventDefault(); send(q) }}><input ref={end} type="text" aria-label="Your question" placeholder="Ask about a call or how to handle something" maxLength={600} value={q} onChange={e => setQ(e.target.value)} style={{ flex: '1 1 260px', minWidth: 0 }} /><button className="ah-btn" disabled={busy || q.trim().length < 3}>Ask</button></form>
-        <Bad>{msg}</Bad>
-      </section>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+        <div className="ah-card" style={{ flex: '1 1 260px', gap: 8 }}><span className="ah-cap" style={{ marginBottom: 4 }}>Common questions</span>{topicsOf(acc).map(t => <button key={t} className="ah-ghost" style={{ justifyContent: 'space-between', textAlign: 'left' }} disabled={busy} onClick={() => send(t)}>{t}<span aria-hidden="true">›</span></button>)}</div>
+        <section className="ah-card" aria-label="Chat" style={{ flex: '999 1 520px', padding: 22 }}><div className="ah-line"><Spark /><h2 style={{ fontSize: 17 }}>Ask my coach</h2></div>
+          <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {!d && !err && <p className="ah-soft">Loading…</p>}
+            {d && !items.length && <p className="ah-soft">Pick a question on the left or type your own. The coach can see the scored calls from the last 30 days.</p>}
+            {items.map((x, k) => <React.Fragment key={k}><div style={{ alignSelf: 'flex-end', maxWidth: '82%', background: 'var(--h-side)', color: '#fff', borderRadius: '14px 14px 4px 14px', padding: '11px 14px', fontSize: 14, lineHeight: 1.5 }}>{x.q}</div><div style={{ alignSelf: 'flex-start', maxWidth: '90%', background: 'var(--canvas)', border: '1px solid var(--line-soft)', borderRadius: '14px 14px 14px 4px', padding: '12px 16px', fontSize: 14, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{x.a || 'Reading the calls…'}</div></React.Fragment>)}
+          </div>
+          <Bad>{msg}</Bad>
+          <form ref={end} style={{ display: 'flex', gap: 8 }} onSubmit={e => { e.preventDefault(); send(q) }}><input type="text" aria-label="Your question" placeholder="e.g. Why did my call on Tuesday score 62?" maxLength={600} value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1, minWidth: 0, minHeight: 48 }} /><button className="ah-btn" disabled={busy || q.trim().length < 3}>Ask</button></form>
+        </section>
+      </div>
     </>)
 }
 const View = { '': Home, scorecard: Scorecard, calls: Calls, sessions: Sessions, practice: Practice, redo: Redo, ask: Ask, wins: Wins }
@@ -471,10 +557,19 @@ export default function AgentHub() {
   if (!acc) return <div className="ah"><style>{CSS}</style><div className="ah-skel" /></div>
   if (!acc.mine) return <div className="ah"><style>{CSS}</style><div className="ah-card"><h2>My coaching isn’t turned on for you yet</h2><p className="ah-soft">Your scorecard is still under My scorecard.</p></div></div>
   const P = View[page] || Home
-  return <div className="ah"><style>{CSS}</style><P go={(p, state) => nav('/my-coaching' + (p ? '/' + p : ''), { state })} /></div>
+  return <div className="ah" style={theme(acc.hub)}><style>{CSS}</style><P go={(p, state) => nav('/my-coaching' + (p ? '/' + p : ''), { state })} /></div>
 }
 
 // ---------- coaches ----------
+function CoachForm({ form, setForm, sheet, busy, run }) {
+  return (
+    <section className="ah-card" ref={el => { if (el && el.dataset.k !== form.a.id) { el.dataset.k = form.a.id; el.scrollIntoView({ block: 'center', behavior: 'smooth' }) } }}><div className="ah-split"><h2>Coach {form.a.name}</h2><button className="ah-ghost" onClick={() => setForm(null)}>Close</button></div>
+        <div className="ah-tabs">{[['focus', 'Set their focus'], ['kudos', 'Give kudos'], ['note', 'Add session notes']].map(([k, l]) => <button key={k} aria-current={form.kind === k ? 'page' : undefined} onClick={() => setForm({ ...form, kind: k, text: '' })}>{l}</button>)}</div>
+        {form.kind === 'focus' && <><label className="f">Step to work on<select value={form.step} onChange={e => setForm({ ...form, step: e.target.value })}><option value="">Pick automatically each week</option>{sheet.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>{form.step && <label className="f">Your tip (optional)<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label>}<div><button className="ah-btn" disabled={busy} onClick={() => run('ah_set_focus', { p_profile: form.a.id, p_step: form.step || null, p_note: form.text }, () => setForm(null))}>Save focus</button></div></>}
+        {form.kind === 'kudos' && <><label className="f">Kudos<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label><div><button className="ah-btn" disabled={busy || form.text.trim().length < 3} onClick={() => run('ah_give_kudos', { p_profile: form.a.id, p_body: form.text }, () => setForm(null))}>Send kudos</button></div></>}
+        {form.kind === 'note' && <><label className="f">Day you met<input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} style={{ alignSelf: 'flex-start' }} /></label><label className="f">What you worked on<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label><label className="f">What they agreed to<textarea value={form.agreed} onChange={e => setForm({ ...form, agreed: e.target.value })} /></label><p className="ah-soft">{first(form.a.name)} can read these notes.</p><div><button className="ah-btn" disabled={busy || form.text.trim().length < 3} onClick={() => run('ah_add_note', { p_profile: form.a.id, p_date: form.date, p_worked: form.text, p_agreed: form.agreed }, () => setForm(null))}>Save notes</button></div></>}
+    </section>)
+}
 function PracticeSettings({ d, busy, run }) {
   const [on, setOn] = useState(d.settings.practice_on), [limit, setLimit] = useState(String(d.settings.limit))
   const left = Math.max(0, d.settings.limit - d.spent)
@@ -492,23 +587,27 @@ export function AgentHubTeam() {
   const [tick, setTick] = useState(0), [form, setForm] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [look, setLook] = useState(null)
   const { data: d, err } = useRead('ah_team', {}, tick)
   const run = useCallback(async (fn, args, done) => { setBusy(true); setMsg(''); try { await call(fn, args); setTick(t => t + 1); refreshAgentHub(); done?.() } catch (e) { setMsg(e.message) } setBusy(false) }, [])
-  const wrap = (x) => <div className="ah"><style>{CSS}</style>{x}</div>
+  const openForm = (a, kind) => setForm({ a, kind, step: a.focus || '', text: '', date: new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), agreed: '' })
+  const wrap = (x) => <div className="ah" style={theme(acc?.hub)}><style>{CSS}</style>{x}</div>
   if (acc && !acc.staff) return wrap(<div className="ah-card"><p className="ah-soft">This page isn’t part of your access.</p></div>)
   if (whoId) {
     const P = View[page] || Home, who = d?.agents.find(a => a.id === whoId)
     if (err) return wrap(<Bad>{err}</Bad>)
     if (!d) return wrap(<div className="ah-skel" />)
     if (!who) return wrap(<div className="ah-card"><p className="ah-soft">That agent isn’t on the list.</p><div><button className="ah-ghost" onClick={() => nav('/agent-coaching', { replace: true })}>Back to all agents</button></div></div>)
-    return wrap(<><div className="ah-line"><button className="ah-ghost" onClick={() => nav('/agent-coaching', { replace: true })}>Back to all agents</button><span className="ah-soft">What {first(who.name)} sees{who.on ? '' : ' once it’s turned on'}</span></div>
+    const act = <div className="ah-line" style={{ gap: 8 }}><button className="ah-btn" onClick={() => openForm(who, 'kudos')}>♥ Send kudos</button><button className="ah-ghost" onClick={() => openForm(who, 'focus')}>Change focus</button><button className="ah-ghost" onClick={() => openForm(who, 'note')}>Add session notes</button></div>
+    return wrap(<><div className="ah-split"><div className="ah-crumb"><button className="ah-more" style={{ minHeight: 0 }} onClick={() => nav('/agent-coaching', { replace: true })}>Agent coaching hub</button><span aria-hidden="true">/</span><b style={{ color: 'var(--ink)', fontWeight: 600 }}>{who.name}</b>{!who.on && <span>· not turned on for them yet</span>}</div></div>
       <div className="ah-tabs" role="navigation" aria-label="Pages">{PAGES.map(([k, l]) => <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => setPage(k)}>{l}</button>)}</div>
-      <P key={who.id + page} profile={who.id} staff go={(p, state) => { setPage(p, state); document.querySelector('.main')?.scrollTo?.(0, 0) }} /></>)
+      <Bad>{msg}</Bad>
+      {form && <CoachForm form={form} setForm={setForm} sheet={d.sheet} busy={busy} run={run} />}
+      <P key={who.id + page + tick} profile={who.id} staff act={act} go={(p, state) => { setPage(p, state); document.querySelector('.main')?.scrollTo?.(0, 0) }} /></>)
   }
   if (err) return wrap(<Bad>{err}</Bad>)
   if (!d) return wrap(<div className="ah-skel" />)
   const label = Object.fromEntries((d.sheet || []).map(s => [s.key, s.label])), off = d.agents.filter(a => !a.on)
   return wrap(
     <>
-      <div className="ah-split"><div><h1>Agent coaching hub</h1><p className="ah-soft" style={{ marginTop: 4 }}>Agents see their own scores, calls, badges and coaching. Open a name to see it the way they do.</p></div>{d.can_switch && off.length > 0 && <button className="ah-btn" disabled={busy} onClick={() => { if (window.confirm(`Turn the hub on for ${off.length} agent${off.length === 1 ? '' : 's'}? They’ll see their new scores right away.`)) run('ah_set_on', { p_profiles: off.map(a => a.id), p_on: true }) }}>Turn on for everyone</button>}</div>
+      <div className="ah-split"><Top cap="Coaching & training" title="Agent coaching hub" sub={`${d.agents.length} agents. Open anyone to see exactly what they see, set their focus or send kudos.`} />{d.can_switch && off.length > 0 && <button className="ah-btn" disabled={busy} onClick={() => { if (window.confirm(`Turn the hub on for ${off.length} agent${off.length === 1 ? '' : 's'}? They’ll see their new scores right away.`)) run('ah_set_on', { p_profiles: off.map(a => a.id), p_on: true }) }}>Turn on for everyone</button>}</div>
       <Bad>{msg}</Bad>
       {d.looks.length > 0 && <section className="ah-card"><h2>Second looks to answer ({d.looks.length})</h2>{d.looks.map(l => <div key={l.id} style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}><p style={{ fontSize: 14.5 }}><b>{l.agent}:</b> {l.note}</p>{look?.id === l.id ? <><CallCard id={l.call_id} profile={l.profile} staff onClose={() => setLook(null)} /><label className="f">Your answer to {first(l.agent)}<textarea value={look.reply} onChange={e => setLook({ ...look, reply: e.target.value })} /></label><div><button className="ah-btn" disabled={busy || look.reply.trim().length < 3} onClick={() => run('ah_second_look_reply', { p_id: l.id, p_reply: look.reply }, () => setLook(null))}>Send answer</button></div></> : <div><button className="ah-ghost" onClick={() => setLook({ id: l.id, reply: '' })}>Open and answer</button></div>}</div>)}</section>}
       <div className="ah-roster">{d.agents.map(a => (
@@ -519,14 +618,9 @@ export function AgentHubTeam() {
             <span className="ah-soft"><b style={{ color: 'var(--ink)', fontWeight: 600 }}>Focus:</b> {a.focus ? label[a.focus] || a.focus : 'picked automatically'}</span>
           </button>
           <div className="ah-split" style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 12, marginTop: 'auto' }}>{d.can_switch ? <label className="ah-line" style={{ cursor: 'pointer', fontSize: 14 }}><input type="checkbox" checked={a.on} disabled={busy} onChange={e => run('ah_set_on', { p_profiles: [a.id], p_on: e.target.checked })} />{a.on ? 'Hub is on' : 'Hub is off'}</label> : <span className="ah-soft">{a.on ? 'Hub is on' : 'Hub is off'}</span>}
-            <button className="ah-ghost" onClick={() => setForm({ a, kind: 'focus', step: a.focus || '', text: '', date: new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), agreed: '' })}>Coach</button></div>
+            <button className="ah-ghost" onClick={() => openForm(a, 'focus')}>Coach</button></div>
         </div>))}</div>
       {d.can_switch && <PracticeSettings key={d.settings.practice_on + '-' + d.settings.limit} d={d} busy={busy} run={run} />}
-      {form && <section className="ah-card" ref={el => { if (el && el.dataset.k !== form.a.id) { el.dataset.k = form.a.id; el.scrollIntoView({ block: 'center', behavior: 'smooth' }) } }}><div className="ah-split"><h2>Coach {form.a.name}</h2><button className="ah-ghost" onClick={() => setForm(null)}>Close</button></div>
-        <div className="ah-tabs">{[['focus', 'Set their focus'], ['kudos', 'Give kudos'], ['note', 'Add session notes']].map(([k, l]) => <button key={k} aria-current={form.kind === k ? 'page' : undefined} onClick={() => setForm({ ...form, kind: k, text: '' })}>{l}</button>)}</div>
-        {form.kind === 'focus' && <><label className="f">Step to work on<select value={form.step} onChange={e => setForm({ ...form, step: e.target.value })}><option value="">Pick automatically each week</option>{d.sheet.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>{form.step && <label className="f">Your tip (optional)<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label>}<div><button className="ah-btn" disabled={busy} onClick={() => run('ah_set_focus', { p_profile: form.a.id, p_step: form.step || null, p_note: form.text }, () => setForm(null))}>Save focus</button></div></>}
-        {form.kind === 'kudos' && <><label className="f">Kudos<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label><div><button className="ah-btn" disabled={busy || form.text.trim().length < 3} onClick={() => run('ah_give_kudos', { p_profile: form.a.id, p_body: form.text }, () => setForm(null))}>Send kudos</button></div></>}
-        {form.kind === 'note' && <><label className="f">Day you met<input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} style={{ alignSelf: 'flex-start' }} /></label><label className="f">What you worked on<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label><label className="f">What they agreed to<textarea value={form.agreed} onChange={e => setForm({ ...form, agreed: e.target.value })} /></label><p className="ah-soft">{first(form.a.name)} can read these notes.</p><div><button className="ah-btn" disabled={busy || form.text.trim().length < 3} onClick={() => run('ah_add_note', { p_profile: form.a.id, p_date: form.date, p_worked: form.text, p_agreed: form.agreed }, () => setForm(null))}>Save notes</button></div></>}
-      </section>}
+      {form && <CoachForm form={form} setForm={setForm} sheet={d.sheet} busy={busy} run={run} />}
     </>)
 }
