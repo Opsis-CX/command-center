@@ -43,8 +43,8 @@ const KWANZAA_DAYS = [
 ]
 
 const THEMES = {
-  newyear: { label: 'New Year Mode', emoji: '🥂', ink: '#0B1235', accent: '#C9A227', accent2: '#8A6A12', soft: '#FBF5DD', softer: '#FFFBEC', mid: '#F4E9BE', line: '#E2CE86', navA: '#FBE79A', navB: '#E0B93A', navInk: '#1A1300', side: '#0F1642', sideLine: '#2B3578', sideInk: '#F6E7A8', sideSub: '#D9CC96', sideLabel: '#8E97D6',
-    title: 'Happy New Year', sparkle: ['#F6DB7A', '#FFFFFF', '#E0B93A', '#C0C8E8', '#FFE9A0', '#FFFFFF'] },
+  newyear: { label: 'New Year Mode', emoji: '🎆', ink: '#062F34', accent: '#0B5A5E', accent2: '#073F43', soft: '#F1F7F5', softer: '#F9FCFB', mid: '#E0EEEA', line: '#C9DDD8', navA: '#F8E3A0', navB: '#DDAE4A', navInk: '#2A1A00', side: '#073A3F', sideLine: '#14565B', sideInk: '#EAF4F2', sideSub: '#BFD9D5', sideLabel: '#E3B85A',
+    title: 'Hello, 2027!', sparkle: ['#F3D27A', '#FFFFFF', '#E3B85A', '#FFF1C2', '#9FD8D0', '#FFFFFF'] },
   hanukkah: { label: 'Hanukkah Mode', emoji: '🕎', ink: '#13306B', accent: '#1F4FA3', accent2: '#0F3A82', soft: '#E7EFFB', softer: '#F2F7FE', mid: '#CFE0F6', line: '#B8CDEB', navA: '#9CC0F0', navB: '#5E93D8', navInk: '#0A2250', side: '#EAF1FB', sideLine: '#CFE0F6', sideInk: '#12295C', sideSub: '#2A4A86', sideLabel: '#5F7DB0',
     title: 'Happy Hanukkah!', sparkle: ['#FFFFFF', '#BFD6F5', '#7FA8E0', '#D9B64A'] },
   kwanzaa: { label: 'Kwanzaa Mode', emoji: '🕯️', ink: '#2B1B12', accent: '#007A3D', accent2: '#005A2D', soft: '#FBF1E1', softer: '#FEF8EE', mid: '#F1DFC2', line: '#E4CBA3', navA: '#F2A9A9', navB: '#D95757', navInk: '#3B0A0A', side: '#FBF3E6', sideLine: '#EBD7B5', sideInk: '#2B1B12', sideSub: '#4B3426', sideLabel: '#8A6A4D',
@@ -79,29 +79,23 @@ html.cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { backg
 
 
 const NEWYEAR_CSS = `
-html.cc-hol-newyear .topbar { background:
-  radial-gradient(circle at 9% 38%, #FFFFFF 0 1.6px, transparent 2.8px),
-  radial-gradient(circle at 24% 66%, #E0B93A 0 1.8px, transparent 3px),
-  radial-gradient(circle at 41% 30%, #FFFFFF 0 1.4px, transparent 2.6px),
-  radial-gradient(circle at 58% 72%, #E0B93A 0 1.8px, transparent 3px),
-  radial-gradient(circle at 76% 34%, #FFFFFF 0 1.6px, transparent 2.8px),
-  radial-gradient(circle at 92% 68%, #E0B93A 0 1.6px, transparent 2.8px),
-  linear-gradient(115deg, #FFF3C2 0%, #F7DC7C 30%, #FFF6CF 50%, #F2D064 72%, #FFF3C2 100%) !important;
-  background-size: 190px 100%, 240px 100%, 170px 100%, 270px 100%, 210px 100%, 250px 100%, 100% 100% !important; }
-html.cc-hol-newyear .workbar { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14'><polygon points='0,0 20,0 10,14' fill='%230F1642'/><polygon points='20,0 40,0 30,14' fill='%23E0B93A'/><polygon points='40,0 60,0 50,14' fill='%23C0C8E8'/><polygon points='60,0 80,0 70,14' fill='%230F1642'/><polygon points='80,0 100,0 90,14' fill='%23E0B93A'/><polygon points='100,0 120,0 110,14' fill='%23C0C8E8'/></svg>") top left / 120px 14px repeat-x, linear-gradient(180deg, #FFF8DA, #FBF0C4) !important; padding-top: 14px; }
-:root[data-theme="dark"].cc-hol-newyear .topbar, :root[data-theme="dark"].cc-hol-newyear .workbar { background: linear-gradient(180deg, #1A1F4D, #0F1642) !important; }
-html.cc-hol-newyear .sidebar .user-chip { background: rgba(255,255,255,.95); }
-html.cc-hol-newyear .sidebar .user-name { color: #0B1235; }
-html.cc-hol-newyear .sidebar .user-role, html.cc-hol-newyear .sidebar .signout { color: #3A4577; }
-html.cc-hol-newyear .sidebar { background: linear-gradient(180deg, #151C52 0%, #0B1035 100%) !important; }
-html.cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background:
-  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='220' viewBox='0 0 900 220' preserveAspectRatio='xMidYMax slice'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23141B4D'/><stop offset='1' stop-color='%230A0F30'/></linearGradient></defs><g fill='url(%23g)'><rect x='0' y='150' width='60' height='70'/><rect x='60' y='110' width='45' height='110'/><rect x='105' y='135' width='70' height='85'/><rect x='175' y='80' width='40' height='140'/><polygon points='175,80 195,50 215,80'/><rect x='215' y='125' width='80' height='95'/><rect x='295' y='95' width='50' height='125'/><rect x='345' y='140' width='90' height='80'/><rect x='435' y='70' width='55' height='150'/><rect x='490' y='120' width='60' height='100'/><rect x='550' y='100' width='45' height='120'/><rect x='595' y='140' width='85' height='80'/><rect x='680' y='85' width='50' height='135'/><rect x='730' y='125' width='75' height='95'/><rect x='805' y='105' width='95' height='115'/></g><g fill='%23F6DB7A' opacity='.85'><rect x='70' y='125' width='4' height='5'/><rect x='84' y='140' width='4' height='5'/><rect x='185' y='100' width='4' height='5'/><rect x='185' y='120' width='4' height='5'/><rect x='305' y='112' width='4' height='5'/><rect x='320' y='132' width='4' height='5'/><rect x='447' y='90' width='4' height='5'/><rect x='462' y='110' width='4' height='5'/><rect x='447' y='130' width='4' height='5'/><rect x='692' y='105' width='4' height='5'/><rect x='707' y='125' width='4' height='5'/><rect x='820' y='125' width='4' height='5'/><rect x='850' y='145' width='4' height='5'/><rect x='360' y='160' width='4' height='5'/><rect x='610' y='160' width='4' height='5'/></g></svg>") bottom center / 100% auto no-repeat,
-  radial-gradient(circle at 14% 16%, rgba(224,185,58,.35) 0 2px, transparent 3px),
-  radial-gradient(circle at 70% 9%, rgba(224,185,58,.4) 0 2px, transparent 3px),
-  radial-gradient(circle at 38% 40%, rgba(224,185,58,.3) 0 2px, transparent 3px),
-  radial-gradient(circle at 90% 30%, rgba(224,185,58,.35) 0 2px, transparent 3px),
-  linear-gradient(180deg, #FFFCEF 0%, #F6EBC2 100%) !important; }
-:root[data-theme="dark"].cc-hol-newyear [data-cc-chatpane] > div[style*="overflow-y: auto"] { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='220' viewBox='0 0 900 220' preserveAspectRatio='xMidYMax slice'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23141B4D'/><stop offset='1' stop-color='%230A0F30'/></linearGradient></defs><g fill='url(%23g)'><rect x='0' y='150' width='60' height='70'/><rect x='60' y='110' width='45' height='110'/><rect x='105' y='135' width='70' height='85'/><rect x='175' y='80' width='40' height='140'/><polygon points='175,80 195,50 215,80'/><rect x='215' y='125' width='80' height='95'/><rect x='295' y='95' width='50' height='125'/><rect x='345' y='140' width='90' height='80'/><rect x='435' y='70' width='55' height='150'/><rect x='490' y='120' width='60' height='100'/><rect x='550' y='100' width='45' height='120'/><rect x='595' y='140' width='85' height='80'/><rect x='680' y='85' width='50' height='135'/><rect x='730' y='125' width='75' height='95'/><rect x='805' y='105' width='95' height='115'/></g><g fill='%23F6DB7A' opacity='.85'><rect x='70' y='125' width='4' height='5'/><rect x='84' y='140' width='4' height='5'/><rect x='185' y='100' width='4' height='5'/><rect x='185' y='120' width='4' height='5'/><rect x='305' y='112' width='4' height='5'/><rect x='320' y='132' width='4' height='5'/><rect x='447' y='90' width='4' height='5'/><rect x='462' y='110' width='4' height='5'/><rect x='447' y='130' width='4' height='5'/><rect x='692' y='105' width='4' height='5'/><rect x='707' y='125' width='4' height='5'/><rect x='820' y='125' width='4' height='5'/><rect x='850' y='145' width='4' height='5'/><rect x='360' y='160' width='4' height='5'/><rect x='610' y='160' width='4' height='5'/></g></svg>") bottom center / 100% auto no-repeat, linear-gradient(180deg, #131A4A, #0A0F30) !important; }
+html.cc-hol-newyear .topbar { --ink: #F8EFD0; --ink-soft: #CFE3DF; --surface: rgba(255,255,255,.08); --line: rgba(227,184,90,.4); color: #F8EFD0; background:
+  radial-gradient(circle at 6% 30%, rgba(243,210,122,.9) 0 1.5px, transparent 2.6px),
+  radial-gradient(circle at 17% 72%, rgba(255,255,255,.85) 0 1.3px, transparent 2.4px),
+  radial-gradient(circle at 29% 26%, rgba(243,210,122,.9) 0 1.5px, transparent 2.6px),
+  radial-gradient(circle at 52% 76%, rgba(255,255,255,.8) 0 1.3px, transparent 2.4px),
+  radial-gradient(circle at 70% 24%, rgba(243,210,122,.9) 0 1.5px, transparent 2.6px),
+  radial-gradient(circle at 88% 70%, rgba(255,255,255,.85) 0 1.3px, transparent 2.4px),
+  linear-gradient(180deg, #0B4A4F 0%, #062F34 100%) !important;
+  background-size: 200px 100%, 250px 100%, 180px 100%, 280px 100%, 220px 100%, 260px 100%, 100% 100% !important;
+  border-bottom: 1px solid rgba(227,184,90,.55) !important; }
+html.cc-hol-newyear .topbar .crumb, html.cc-hol-newyear .topbar .crumb b { color: #F8EFD0; }
+html.cc-hol-newyear .sidebar { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='90' viewBox='0 0 240 90' preserveAspectRatio='none'><path d='M0 70 C50 40 110 90 240 40 L240 90 L0 90Z' fill='%23052A2E'/><path d='M0 66 C50 36 110 86 240 36' fill='none' stroke='%23E3B85A' stroke-width='2.5'/><path d='M0 74 C55 48 115 94 240 50' fill='none' stroke='%23F3D27A' stroke-width='1.5' opacity='.8'/><path d='M0 80 C60 58 120 96 240 62' fill='none' stroke='%23E3B85A' stroke-width='1' opacity='.6'/></svg>") bottom left / 100% 90px no-repeat, linear-gradient(180deg, #0B4A4F 0%, #062F34 100%) !important; }
+html.cc-hol-newyear .sidebar .user-chip { background: rgba(255,255,255,.1); border: 1px solid rgba(227,184,90,.4); }
+html.cc-hol-newyear .sidebar .user-name { color: #F8EFD0; }
+html.cc-hol-newyear .sidebar .user-role, html.cc-hol-newyear .sidebar .signout { color: #BFD9D5; }
+html.cc-hol-newyear .sidebar .nav-item:hover { background: rgba(227,184,90,.14); }
+:root[data-theme="dark"].cc-hol-newyear .topbar { background: linear-gradient(180deg, #0B4A4F, #062F34) !important; }
 `
 
 const KENTE = `repeating-linear-gradient(90deg, #BB0A1E 0 14px, #111 14px 20px, #007A3D 20px 34px, #E3B23C 34px 38px)`
@@ -316,19 +310,19 @@ function HolidayBanner({ kind }) {
   if (width < 330) { width = hi - lo; x = lo }
   if (width < 300) return null
   const fit = Math.min(width, 640)
-  const sub = kind === 'newyear' ? nyCountdown() : kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
+  const sub = kind === 'newyear' ? 'A NEW YEAR. NEW OPPORTUNITIES. ENDLESS POSSIBILITIES.' : kind === 'hanukkah' ? `Night ${n} · Chag Sameach` : `Day ${n} · ${KWANZAA_DAYS[Math.max(0, n - 1)][0]} (${KWANZAA_DAYS[Math.max(0, n - 1)][1]})`
   const h = Math.min(bar.height - 6, 56)
   const art = Math.round(h * .82)
   const ny = kind === 'newyear'
   const heb = kind === 'hanukkah' || ny
-  const side = ny ? <span style={{ fontSize: Math.round(art * .75), lineHeight: 1 }} aria-hidden="true">🥂</span> : heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
+  const side = ny ? <Starburst size={Math.round(art * 1.1)} /> : heb ? <GoldStar size={Math.round(art * .9)} /> : <Diamond size={Math.round(art * .38)} />
   return (
     <div aria-label={`${t.title} ${sub}`} role="img" style={{ position: 'fixed', top: bar.top, height: bar.height, left: x + (width - fit) / 2, width: fit, zIndex: 870, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: heb ? 18 : 14, userSelect: 'none' }}>
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} />}
       {side}
       <div style={{ textAlign: 'center', lineHeight: 1.05, flexShrink: 0 }}>
-        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#0F1642' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{ny ? <>{t.title} <span style={{ fontWeight: 800, background: 'linear-gradient(180deg,#8A6A12,#E0B93A 45%,#8A6A12)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', textShadow: 'none' }}>2027</span></> : t.title}</div>
-        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#0F1642' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
+        <div style={{ fontFamily: heb ? "'Great Vibes', 'Kaushan Script', cursive" : "'Kaushan Script', 'Dancing Script', cursive", fontSize: heb ? Math.round(Math.min(44, h * .8)) : Math.round(Math.min(40, h * .7)), color: ny ? '#F3D27A' : heb ? '#14306E' : '#7A2A0E', whiteSpace: 'nowrap', textShadow: ny ? '0 0 10px rgba(243,210,122,.55)' : '0 1px 0 rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7)' }}>{t.title}</div>
+        {fit >= 440 && <div style={{ marginTop: heb ? 0 : 3, fontFamily: 'Montserrat, system-ui, sans-serif', fontSize: heb ? 13 : 11.5, fontWeight: heb ? 800 : 700, color: ny ? '#F3D27A' : heb ? '#14306E' : t.ink, opacity: heb ? 1 : .8, whiteSpace: 'nowrap' }}>{sub}</div>}
       </div>
       {side}
       {!heb && <Swoosh w={Math.min(150, (fit - 300) / 2)} h={h} flip />}
@@ -336,6 +330,10 @@ function HolidayBanner({ kind }) {
   )
 }
 
+function Starburst({ size = 40 }) {
+  const rays = Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, r1 = 7, r2 = i % 2 ? 17 : 22; return <line key={i} x1={25 + Math.cos(a) * r1} y1={25 + Math.sin(a) * r1} x2={25 + Math.cos(a) * r2} y2={25 + Math.sin(a) * r2} stroke={i % 2 ? '#FFF1C2' : '#F3D27A'} strokeWidth={i % 2 ? 1.2 : 1.8} strokeLinecap="round" /> })
+  return <svg width={size} height={size} viewBox="0 0 50 50" aria-hidden="true" style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 0 4px rgba(243,210,122,.8))' }}>{rays}<circle cx="25" cy="25" r="2.6" fill="#FFF8DC" /></svg>
+}
 function Diamond({ size = 16 }) {
   return <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" style={{ display: 'block' }}><path d="M10 1 L19 10 L10 19 L1 10Z" fill="#E3B23C" stroke="#8A5A0A" strokeWidth="1.5" /><path d="M10 5 L15 10 L10 15 L5 10Z" fill="#BB0A1E" /></svg>
 }
