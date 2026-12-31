@@ -13,6 +13,12 @@ export default function Certifications() {
   const canRecords = usingNewPermissions() ? hasPerm('learning.records') : true
   const [certs, setCerts] = useState([])
   const [records, setRecords] = useState([])
+  // 12/31 (Brittney): the card counts leave out inactive people and test accounts (same rule as the matrix)
+  const [inactive, setInactive] = useState(() => new Set())
+  useEffect(() => {
+    supabase.from('profiles').select('id').eq('is_active', false)
+      .then(({ data }) => setInactive(new Set((data || []).map(p => p.id))), () => {})
+  }, [])
   const [tags, setTags] = useState([])
   const [callTypes, setCallTypes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -48,8 +54,9 @@ export default function Certifications() {
     }
   }
 
-  function statsFor(certId) {
-    const rs = records.filter(r => r.certification_id === certId)
+  function statsFor(certId, everyone = false) {
+    const rs = records.filter(r => r.certification_id === certId
+      && (everyone || (!inactive.has(r.profile_id) && !/\btest\b/i.test(r.agent_name || ''))))
     return {
       needed: rs.filter(r => r.status === 'needed').length,
       passed: rs.filter(r => r.status === 'passed').length,
@@ -58,7 +65,7 @@ export default function Certifications() {
   }
 
   async function deleteCert(cert) {
-    const s = statsFor(cert.id)
+    const s = statsFor(cert.id, true)
     const attached = s.needed + s.passed + s.failed
     let msg = `Delete "${cert.name}"?`
     if (s.passed > 0) {
