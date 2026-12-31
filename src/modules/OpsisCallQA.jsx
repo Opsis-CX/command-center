@@ -69,6 +69,8 @@ button.oq-kpi{cursor:pointer}button.oq-kpi:hover{background:var(--canvas)}
 .oq-q{padding:11px 18px;border-top:1px solid var(--line-soft)}
 .oq-q .t{display:flex;justify-content:space-between;gap:14px;font-size:13.5px}
 .oq-track{height:6px;border-radius:6px;background:var(--line-soft);margin-top:7px;overflow:hidden}.oq-track i{display:block;height:100%;background:#0089A6;border-radius:6px}
+.oq-miss{list-style:none;margin:9px 0 2px;padding:0;display:grid;gap:5px;font-size:13px;color:var(--ink-soft)}.oq-miss li{display:flex;justify-content:space-between;gap:12px;align-items:center}.oq-miss b{color:var(--ink);font-weight:600;white-space:nowrap;margin-left:4px}
+.oq-miss .ex{display:flex;gap:4px;flex:none}.oq-miss button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;min-width:26px;height:26px;font:inherit;font-size:12px;cursor:pointer}.oq-miss button:hover{border-color:#0089A6}
 .oq-tip{position:relative;display:inline-flex;margin-left:5px;cursor:help;color:var(--ink-soft);font-size:12px;font-weight:500}
 .oq-tip span{display:none;position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);width:230px;background:#0A181D;color:#fff;font-size:12.5px;font-weight:400;line-height:1.45;padding:9px 11px;border-radius:8px;z-index:30;text-align:left;white-space:normal}
 .oq-tip:hover span,.oq-tip:focus span{display:block}
@@ -147,15 +149,18 @@ export default function OpsisCallQA() {
           })}</div>
         </div>
       )}
-      {s.tab === 'overview' && (home ? <Overview d={home} openCalls={openCalls} setAgent={(a) => set({ agent: a })} /> : !err && <div className="oq-skel" aria-label="Loading" />)}
+      {s.tab === 'overview' && (home ? <Overview d={home} args={homeArgs} openCalls={openCalls} setAgent={(a) => set({ agent: a })} /> : !err && <div className="oq-skel" aria-label="Loading" />)}
       {s.tab === 'calls' && <Calls s={s} set={set} from={from} to={to} onChanged={() => setTick(t => t + 1)} />}
       {s.tab === 'sheet' && <Sheet />}
     </div>
   )
 }
 
-function Overview({ d, openCalls, setAgent }) {
+function Overview({ d, args, openCalls, setAgent }) {
   const t = d.totals
+  const key = JSON.stringify(args)
+  const [miss, setMiss] = useState(() => peek('opsis_qa_misses', args))   // top misses under each step (Sarah, 12/30)
+  useEffect(() => { let on = true; setMiss(peek('opsis_qa_misses', JSON.parse(key))); read('opsis_qa_misses', JSON.parse(key)).then(x => { if (on) setMiss(x) }).catch(() => {}); return () => { on = false } }, [key])
   const isNew = t.new_scored > 0
   const qs = (isNew ? d.new_questions : d.questions).map(q => ({ ...q, rate: pct(q.yes, q.yes + q.no) })).filter(q => q.rate != null).sort((a, b) => a.rate - b.rate)
   return (
@@ -176,8 +181,9 @@ function Overview({ d, openCalls, setAgent }) {
                   <td style={{ fontWeight: 600 }}>{a.agent}</td><td>{a.conversations}</td>{isNew && <td><Score v={a.new_avg} /></td>}<td>{isNew ? (a.avg == null ? '–' : `${a.avg}%`) : <Score v={a.avg} />}</td><td>{a.decided ? `${pct(a.booked, a.decided)}% (${a.booked} of ${a.decided})` : '–'}</td><td>{a.to_review}</td>
                 </tr>))}</tbody></table></div>
           <div style={{ display: 'grid', gap: 20 }}>
-            <div className="oq-card"><h2>How often each step was done</h2>
-              {qs.map(q => <div className="oq-q" key={q.key}><div className="t"><span>{q.label.replace(/\s*\([^)]*\)/g, '')}</span><b>{q.rate}%</b></div><div className="oq-track"><i style={{ width: `${q.rate}%` }} /></div></div>)}</div>
+            <div className="oq-card"><h2>How often each step was done{isNew && <Tip>Under each step are the most common reasons it was missed, from the notes on the scored calls. One call can count under more than one. The numbers open recent examples.</Tip>}</h2>
+              {qs.map(q => <div className="oq-q" key={q.key}><div className="t"><span>{q.label.replace(/\s*\([^)]*\)/g, '')}</span><b>{q.rate}%</b></div><div className="oq-track"><i style={{ width: `${q.rate}%` }} /></div>
+                {isNew && miss?.[q.key]?.top?.length > 0 && <ul className="oq-miss">{miss[q.key].top.map(m => <li key={m.label}><span>{m.label}<b> {m.n} {m.n === 1 ? 'call' : 'calls'}</b></span><span className="ex">{m.calls.slice(0, 3).map((c, i) => <button key={c} aria-label={`Open example ${i + 1}: ${m.label}`} title="Open an example" onClick={() => openCalls({ open: c })}>{i + 1}</button>)}</span></li>)}</ul>}</div>)}</div>
             {d.reasons.length > 0 && <div className="oq-card"><h2>Why calls didn’t book</h2>{d.reasons.map(r => <div className="oq-q" key={r.reason}><div className="t"><span>{r.reason}</span><b>{r.n}</b></div></div>)}</div>}
           </div>
         </div>)}

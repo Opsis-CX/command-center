@@ -171,7 +171,8 @@ function BadgeCalls({ b, profile, staff, onClose }) {
 }
 
 // ---------- a call: recording, score, why ----------
-function Player({ parts, auto, id }) {
+function Player({ parts, auto, id, onHeard }) {
+  const at = useRef(null)
   const [n, setN] = useState(null), [src, setSrc] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const list = (parts || []).filter(p => p.path || p.rec)
   async function open(i) {
@@ -187,7 +188,7 @@ function Player({ parts, auto, id }) {
   if (!list.length) return <p className="ah-soft">There’s no recording for this call.</p>
   return (
     <div className="ah-line">
-      {src ? <audio controls autoPlay src={src} style={{ height: 40, flex: '1 1 240px', minWidth: 0 }} /> : <button className="ah-btn" disabled={busy} onClick={() => open(0)}>{busy ? 'Loading…' : 'Play recording'}</button>}
+      {src ? <audio controls autoPlay src={src} style={{ height: 40, flex: '1 1 240px', minWidth: 0 }} onSeeking={() => { at.current = null }} onTimeUpdate={e => { const t = e.currentTarget.currentTime, d = at.current == null ? 0 : t - at.current; at.current = t; if (d > 0 && d < 3) onHeard?.(d) }} /> : <button className="ah-btn" disabled={busy} onClick={() => open(0)}>{busy ? 'Loading…' : 'Play recording'}</button>}
       {list.length > 1 && <select aria-label="Which recording" value={n ?? 0} onChange={e => open(+e.target.value)}>{list.map((p, i) => <option key={p.n} value={i}>Recording {i + 1} of {list.length}</option>)}</select>}
       <Bad>{err}</Bad>
     </div>)
@@ -206,11 +207,48 @@ function RoundPlay({ id, profile, color, label }) {
   if (st?.parts) return <div style={{ flex: '1 1 100%' }}><Player parts={st.parts} id={id} auto /></div>
   return <button className="ah-play" style={color ? { background: color } : {}} aria-label={label || 'Play the call'} disabled={st === 'busy'} onClick={go}>{st === 'busy' ? <span style={{ color: '#fff', fontSize: 18, lineHeight: 1 }}>…</span> : <PlayIcon />}</button>
 }
+// Proof an agent reviewed a call (Becky + Sarah, 12/30): the recording played, and the call was open on screen for its length plus
+// 30 seconds. The database keeps the time (ah_review_beat), so it can't be clicked through. Nothing is counted for coaches.
+const clockOf = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`
+function useReview(id, on, onDone) {
+  const [rev, setRev] = useState(null), heard = useRef(0), cb = useRef(onDone)
+  cb.current = onDone
+  useEffect(() => {
+    if (!on) return
+    let live = true, done = false, own = false
+    const send = async (start) => {
+      if (!live || done || (!start && !own)) return
+      const h = start ? 0 : heard.current
+      if (!start) heard.current = 0
+      const { data } = await supabase.rpc('ah_review_beat', { p_call: id, p_heard: h, p_start: start })
+      if (!live || !data) return
+      const was = own; own = true
+      if (data.done) { done = true; if (was && !start) { cache.clear(); cb.current?.() } }
+      setRev(data)
+    }
+    send(true)
+    const t = setInterval(() => { if (!document.hidden) send(false) }, 10000)
+    const vis = () => send(!document.hidden)
+    document.addEventListener('visibilitychange', vis)
+    return () => { live = false; clearInterval(t); document.removeEventListener('visibilitychange', vis) }
+  }, [id, on])
+  return [rev, useCallback(d => { heard.current += d }, [])]
+}
+function ReviewStrip({ rev, staff }) {
+  if (staff) return <p className="ah-soft">{rev?.done ? `✓ Reviewed by the agent on ${day(rev.done.slice(0, 10))}` : rev ? `Not fully reviewed yet. They’ve heard ${clockOf(rev.heard)} of ${clockOf(rev.length)}.` : 'The agent hasn’t reviewed this call yet.'}</p>
+  if (!rev) return null
+  if (rev.done) return <p className="ah-gt" role="status" style={{ fontWeight: 600, fontSize: 14 }}>✓ You reviewed this call</p>
+  return (
+    <div className="ah-tile" style={{ display: 'grid', gap: 8, padding: 14 }}><p style={{ fontSize: 14, margin: 0 }}><b>To mark this call reviewed,</b> play the recording and keep this page open while you read your score.</p>
+      <div className="ah-split" style={{ fontSize: 13 }}><span>Recording</span><span>{clockOf(rev.heard)} of {clockOf(rev.length)}</span></div><Bar v={rev.length ? (100 * rev.heard) / (0.9 * rev.length) : 100} />
+      <div className="ah-split" style={{ fontSize: 13 }}><span>Time on this call</span><span>{clockOf(rev.open)} of {clockOf(rev.need)}</span></div><Bar v={(100 * rev.open) / rev.need} /></div>)
+}
 function CallCard({ id, profile, staff, onClose, onAsked }) {
   const args = { p_call: id, p_profile: profile || null }
   const [tick, setTick] = useState(0)
   const { data: c, err } = useRead('ah_call', args, tick)
   const [ask, setAsk] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
+  const [rev, onHeard] = useReview(id, !staff && !profile, onAsked)
   const box = useRef(null)
   useEffect(() => { box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [id])
   async function run(fn, a, done) { setBusy(true); setMsg(''); try { await call(fn, a); done() } catch (e) { setMsg(e.message) } setBusy(false) }
@@ -220,7 +258,8 @@ function CallCard({ id, profile, staff, onClose, onAsked }) {
   return (
     <section ref={box} className="ah-card" style={{ scrollMarginTop: 80 }}>
       <div className="ah-split"><div><h2>{brandOf(c)}, <span className={tone(c.score)}>{pc(c.score)}</span></h2><p className="ah-soft">{day(c.date)}{c.customer ? `, ${c.customer}` : ''}. {c.outcome}</p></div><button className="ah-ghost" onClick={onClose}>Close</button></div>
-      <Player parts={c.parts} id={c.call_id} />
+      <Player parts={c.parts} id={c.call_id} onHeard={onHeard} />
+      {c.full && <ReviewStrip rev={staff ? c.rev : rev} staff={staff} />}
       {c.summary && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}>{c.summary}</p>}
       {c.coaching && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}><b>What to work on:</b> {c.coaching}</p>}
       {c.booking && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}><b>Your booking:</b> {c.booking.result === 'match' ? 'Entered correctly.' : c.booking.summary}</p>}
@@ -351,16 +390,16 @@ function Calls({ profile, staff, go }) {
   const canRedo = (c) => c.score < 80 && (staff || acc?.practice)
   const [days, setDays] = useState(30), [show, setShow] = useState('all'), [open, setOpen] = useState(() => new URLSearchParams(loc.search).get('call')), [max, setMax] = useState(50), [tick, setTick] = useState(0)
   const { data, err } = useRead('ah_calls', { p_profile: profile || null, p_days: days }, tick)
-  const rows = (data || []).filter(c => show === 'all' || (show === 'low' ? c.score < 80 : show === 'booked' ? c.booked : c.look))
+  const rows = (data || []).filter(c => show === 'all' || (show === 'low' ? c.score < 80 : show === 'booked' ? c.booked : show === 'todo' ? !c.rev?.done : c.look))
   return (
     <>
       <Top cap="Scored calls" title="My calls" sub="Open one to hear it and see why it scored that way." />
-      <div className="ah-line"><label className="f" style={{ flexDirection: 'row', alignItems: 'center' }}>Show<select value={show} onChange={e => { setShow(e.target.value); setMax(50) }}><option value="all">All calls</option><option value="low">Under 80%</option><option value="booked">Booked</option><option value="look">Second look asked for</option></select></label><select aria-label="Dates" value={days} onChange={e => setDays(+e.target.value)}>{[7, 14, 30, 60, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}</select></div>
+      <div className="ah-line"><label className="f" style={{ flexDirection: 'row', alignItems: 'center' }}>Show<select value={show} onChange={e => { setShow(e.target.value); setMax(50) }}><option value="all">All calls</option><option value="todo">Not reviewed yet</option><option value="low">Under 80%</option><option value="booked">Booked</option><option value="look">Second look asked for</option></select></label><select aria-label="Dates" value={days} onChange={e => setDays(+e.target.value)}>{[7, 14, 30, 60, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}</select></div>
       {open && <CallCard key={open} id={open} profile={profile} staff={staff} onClose={() => setOpen(null)} onAsked={() => setTick(t => t + 1)} />}
       <Bad>{err}</Bad>
       {!data && !err ? <div className="ah-skel" /> : rows.length === 0 ? <div className="ah-card"><p className="ah-soft">No calls match.</p></div> :
-        <div className="ah-card ah-scroll" style={{ padding: '6px 8px' }}><table className="ah-table"><thead><tr><th>When</th><th>Call</th><th>Result</th><th>Score</th><th aria-label="Open" /></tr></thead><tbody>
-          {rows.slice(0, max).map(c => <tr key={c.call_id}><td style={{ whiteSpace: 'nowrap' }}>{day(c.date)}{c.time ? `, ${clock(c.time)}` : ''}</td><td>{brandOf(c)}</td><td>{c.outcome}</td><td><b className={tone(c.score)}>{pc(c.score)}</b></td><td><div className="ah-line" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>{canRedo(c) && <button className="ah-btn" style={{ whiteSpace: 'nowrap' }} onClick={() => go('redo', { redo: c.call_id })}>Redo this call</button>}<button className="ah-ghost" onClick={() => setOpen(c.call_id)}>Open</button></div></td></tr>)}
+        <div className="ah-card ah-scroll" style={{ padding: '6px 8px' }}><table className="ah-table"><thead><tr><th>When</th><th>Call</th><th>Result</th><th>Score</th><th>Reviewed</th><th aria-label="Open" /></tr></thead><tbody>
+          {rows.slice(0, max).map(c => <tr key={c.call_id}><td style={{ whiteSpace: 'nowrap' }}>{day(c.date)}{c.time ? `, ${clock(c.time)}` : ''}</td><td>{brandOf(c)}</td><td>{c.outcome}</td><td><b className={tone(c.score)}>{pc(c.score)}</b></td><td>{c.rev?.done ? <span className="ah-gt" style={{ fontWeight: 600 }}>✓ {day(c.rev.done.slice(0, 10))}</span> : <span className="ah-soft" style={{ fontSize: 13 }}>{c.rev?.open > 0 ? 'Started' : 'Not yet'}</span>}</td><td><div className="ah-line" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>{canRedo(c) && <button className="ah-btn" style={{ whiteSpace: 'nowrap' }} onClick={() => go('redo', { redo: c.call_id })}>Redo this call</button>}<button className="ah-ghost" onClick={() => setOpen(c.call_id)}>Open</button></div></td></tr>)}
         </tbody></table></div>}
       {rows.length > max && <div><button className="ah-ghost" onClick={() => setMax(m => m + 50)}>Show 50 more</button></div>}
     </>)
@@ -628,7 +667,7 @@ export function AgentHubTeam() {
       <div className="ah-roster">{d.agents.map(a => (
         <div key={a.id} className="ah-card" style={{ padding: 18 }}>
           <button className="ah-who" onClick={() => nav('/agent-coaching/' + a.id + qs)}>
-            <span className="ah-line" style={{ flexWrap: 'nowrap' }}><span className="ah-av">{a.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)}</span><span style={{ minWidth: 0 }}><b className="nm" style={{ display: 'block', fontWeight: 600, fontSize: 15.5 }}>{a.name}</b><span className="ah-soft">{a.n} scored call{a.n === 1 ? '' : 's'} in 30 days</span></span></span>
+            <span className="ah-line" style={{ flexWrap: 'nowrap' }}><span className="ah-av">{a.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)}</span><span style={{ minWidth: 0 }}><b className="nm" style={{ display: 'block', fontWeight: 600, fontSize: 15.5 }}>{a.name}</b><span className="ah-soft">{a.n} scored call{a.n === 1 ? '' : 's'} in 30 days{a.on ? `, ${a.reviewed || 0} reviewed` : ''}</span></span></span>
             <span className="ah-line" style={{ gap: 22 }}><span><b style={{ fontSize: 23 }}>{pc(a.week)}</b> <span className="ah-soft">this week</span></span><span><b style={{ fontSize: 23 }}>{pc(a.avg)}</b> <span className="ah-soft">30 days</span></span></span>
             <span className="ah-soft"><b style={{ color: 'var(--ink)', fontWeight: 600 }}>Focus:</b> {a.focus ? label[a.focus] || a.focus : 'picked automatically'}</span>
           </button>

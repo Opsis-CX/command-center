@@ -71,7 +71,7 @@ export default function NewHireSurvey() {
 
   return (
     <div className="page" style={{ maxWidth: 780 }}>
-      <h1 className="page-title">New Hire Survey</h1>
+      <h1 className="page-title">{pending?.title || 'New hire surveys'}</h1>
 
       {done && (
         <div className="card" style={{ background: 'var(--surface)', borderLeft: '3px solid var(--passed, #1b5e20)', marginBottom: 16 }}>
@@ -126,7 +126,7 @@ export default function NewHireSurvey() {
                     ))}
                     {q.allow_other && answers[q.key] === 'Other' && (
                       <input type="text" value={other[q.key] || ''} onChange={(e) => setOther((p) => ({ ...p, [q.key]: e.target.value }))}
-                        placeholder="Tell us what would motivate you" style={inp} />
+                        placeholder="Tell us more" style={inp} />
                     )}
                   </div>
                 )}
@@ -145,7 +145,7 @@ export default function NewHireSurvey() {
           </div>
         </>
       ) : !done && (
-        <p className="page-sub">You don't have a survey waiting right now. We send this once, about a month after you start.</p>
+        <p className="page-sub">You don't have a survey waiting right now. We ask new hires a few questions the day after they pass their mock call.</p>
       )}
 
       {/* Who may see results is decided by the server (nh_survey_results checks
@@ -153,7 +153,7 @@ export default function NewHireSurvey() {
           here got it wrong both ways — profiles.role never contains "reporting",
           and is_reporting_staff() covers anyone at level >= 40 (Support, QA
           Reviewer, App Reviewer). Results renders nothing when the RPC says no. */}
-      <Results />
+      <AllResults />
     </div>
   )
 }
@@ -161,12 +161,17 @@ export default function NewHireSurvey() {
 // ---- Aggregate results (admins / reporting staff) --------------------------
 // nh_survey_results returns counts, averages, distributions, and free text
 // shuffled by md5 so row order can't be lined up against send order.
-function Results() {
+function AllResults() {
+  const [list, setList] = useState([])
+  useEffect(() => { supabase.rpc('nh_survey_list').then(({ data }) => { if (Array.isArray(data)) setList(data) }) }, [])
+  return list.map(s => <Results key={s.id} s={s} />)
+}
+function Results({ s }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const load = useCallback(() => {
     setErr('')
-    supabase.rpc('nh_survey_results', { p_survey_id: null })
+    supabase.rpc('nh_survey_results', { p_survey_id: s.id })
       .then(({ data, error }) => {
         if (error) { setErr(error.message); return }
         // 'forbidden' just means this person isn't reporting staff — render nothing
@@ -174,7 +179,7 @@ function Results() {
         if (data?.error) { if (data.error !== 'forbidden') setErr(data.error); return }
         setData(data)
       })
-  }, [])
+  }, [s.id])
   useEffect(() => { load() }, [load])
 
   if (err) return <div style={{ marginTop: 32, fontSize: 12.5, color: 'var(--ink-soft)' }}>{err}</div>
@@ -189,7 +194,7 @@ function Results() {
       <p className="page-sub" style={{ marginTop: 4 }}>
         Sent to <strong>{data.sent}</strong> · <strong>{data.responses}</strong> responses
         {data.response_rate != null && <> · <strong>{data.response_rate}%</strong> response rate</>}
-        {' '}· sent {data.send_after_days} days after start date.
+        {' '}· sent {s.send_on === 'hired' ? 'the day after they pass their mock call' : `${data.send_after_days} days after start date`}.
       </p>
 
       {data.responses === 0 && <div className="card" style={{ textAlign: 'center', padding: 24 }}><p className="page-sub" style={{ margin: 0 }}>No responses yet.</p></div>}

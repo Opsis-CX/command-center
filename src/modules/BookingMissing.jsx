@@ -42,6 +42,12 @@ const FORM_INBOX = {
 }
 const inbox = (r) => isForm(r) ? (FORM_INBOX[r.brand] || 'Not confirmed') : ''
 
+// 12/31 (Becky/Sarah): GarageCo's form doesn't say the location. The database reads it from the booking email's subject,
+// or from which location has handled that ZIP code in Acumatica (booking_place).
+const placeOf = (r) => r.place?.location || r.location || ''
+const placeHow = (r) => !/GarageCo booking/.test(r.location || '') ? '' : r.place?.how === 'email' ? 'From the booking email'
+  : r.place?.how === 'zip' ? `By ZIP code ${r.place.zip}${r.place.maybe ? `. Could also be ${r.place.maybe}` : ''}` : r.place?.zip ? `ZIP code ${r.place.zip}` : 'Location not known'
+
 const fday = (s) => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) : ''
 const oppText = (m) => [`${m.opp}`, m.name, fphone(m.phone), m.address, `created ${fday(m.created_on)}`, [...new Set([m.status, m.stage].filter(Boolean))].join(' / ')].filter(Boolean).join(' · ')
 
@@ -99,6 +105,7 @@ function AcumaticaSearch({ refreshKey }) {
 export default function BookingMissing({ refreshKey }) {
   const [range, setRange] = useState(() => ({ from: yesterday(), to: yesterday() }))
   const [src, setSrc] = useState('')        // '' = both
+  const [loc, setLoc] = useState('')        // '' = every location
   const [show, setShow] = useState('open')  // 'open' | 'all'
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
@@ -114,7 +121,10 @@ export default function BookingMissing({ refreshKey }) {
   }
   useEffect(() => { load() }, [range.from, range.to, src, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = useMemo(() => show === 'found' ? (data?.found || []) : (data?.rows || []).filter(r => show === 'all' || !r.status), [data, show])
+  const shown = useMemo(() => (show === 'found' ? (data?.found || []) : (data?.rows || []).filter(r => show === 'all' || !r.status))
+    .slice().sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || placeOf(a).localeCompare(placeOf(b)) || String(a.started_at).localeCompare(String(b.started_at))), [data, show])
+  const locs = useMemo(() => { const m = new Map(); shown.forEach(r => m.set(placeOf(r), (m.get(placeOf(r)) || 0) + 1)); return [...m] }, [shown])
+  const rows = useMemo(() => loc && locs.some(([l]) => l === loc) ? shown.filter(r => placeOf(r) === loc) : shown, [shown, locs, loc])
   const foundCount = (data?.found || []).length
   const openCount = (data?.rows || []).filter(r => !r.status).length
   const total = (data?.rows || []).length
@@ -129,9 +139,9 @@ export default function BookingMissing({ refreshKey }) {
   }
 
   const download = () => {
-    const head = ['Brand', 'Location', 'Source', 'Booking email went to', 'Booked at', 'Customer', 'Phone', 'Address', 'Match in Acumatica', 'Canceled', 'Job', 'Follow-up', 'Note', 'Summary']
+    const head = ['Brand', 'Location', 'How we know the location', 'Source', 'Booking email went to', 'Booked at', 'Customer', 'Phone', 'Address', 'Match in Acumatica', 'Canceled', 'Job', 'Follow-up', 'Note', 'Summary']
     const lines = [head.join(',')].concat(rows.map(r => [
-      r.brand, r.location, srcLabel(r), inbox(r), fdt(r.started_at), r.customer_name, fphone(r.phone10), r.address || '',
+      r.brand, placeOf(r), placeHow(r), srcLabel(r), inbox(r), fdt(r.started_at), r.customer_name, fphone(r.phone10), r.address || '',
       (r.matches || []).map(m => `${oppText(m)} (${m.how})`).join('; '), r.canceled_at ? fdt(r.canceled_at) : '',
       r.call_reason || r.reason || '', r.status ? STATUS[r.status] : '', r.note || '', r.summary || '',
     ].map(csvCell).join(',')))
@@ -169,6 +179,8 @@ export default function BookingMissing({ refreshKey }) {
         {[['open', `To follow up (${openCount})`], ['all', `All, including handled (${total})`], ['found', `Found another way (${foundCount})`]].map(([k, l]) => (
           <button key={k} className={show === k ? 'btn btn-primary' : 'btn btn-ghost'} style={{ padding: '4px 12px' }} onClick={() => setShow(k)}>{l}</button>
         ))}
+        {locs.length > 1 && <select aria-label="Location" value={locs.some(([l]) => l === loc) ? loc : ''} onChange={e => setLoc(e.target.value)} style={{ marginLeft: 6 }}>
+          <option value="">Every location</option>{locs.map(([l, n]) => <option key={l} value={l}>{l || 'No location'} ({n})</option>)}</select>}
       </div>
       {show === 'found' && <p className="page-sub" style={{ marginTop: 0, marginBottom: 10 }}>These are in Acumatica under a different phone number than the one on the booking, so nobody needs to follow up.</p>}
       {err && <div style={{ color: '#b42318', fontSize: 13, marginBottom: 8 }}>{err}</div>}
@@ -182,7 +194,7 @@ export default function BookingMissing({ refreshKey }) {
             {rows.map(r => (
               <React.Fragment key={r.call_id}>
                 <tr style={{ opacity: r.status && r.status !== 'entered' ? 0.6 : 1 }}>
-                  <td style={td}><div style={{ fontWeight: 600 }}>{r.brand}</div><div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{r.location}</div></td>
+                  <td style={td}><div style={{ fontWeight: 600 }}>{placeOf(r) || r.brand}</div>{placeHow(r) && <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{placeHow(r)}</div>}</td>
                   <td style={{ ...td, minWidth: 170 }}>{srcLabel(r)}{inbox(r) && <div style={{ fontSize: 12, color: 'var(--ink-soft)', overflowWrap: 'anywhere' }}>Email went to: {inbox(r)}</div>}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{fdt(r.started_at)}</td>
                   <td style={{ ...td, minWidth: 180 }}>{r.customer_name || '—'}
