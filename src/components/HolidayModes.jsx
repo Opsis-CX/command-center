@@ -79,7 +79,7 @@ html.cc-hol-hanukkah [data-cc-chatpane] > div[style*="overflow-y: auto"] { backg
 
 
 const NEWYEAR_CSS = `
-html.cc-hol-newyear .topbar { --ink: #F8EFD0; --ink-soft: #CFE3DF; --surface: rgba(255,255,255,.08); --line: rgba(227,184,90,.4); color: #F8EFD0; background:
+html.cc-hol-newyear .topbar { background:
   radial-gradient(circle at 6% 30%, rgba(243,210,122,.9) 0 1.5px, transparent 2.6px),
   radial-gradient(circle at 17% 72%, rgba(255,255,255,.85) 0 1.3px, transparent 2.4px),
   radial-gradient(circle at 29% 26%, rgba(243,210,122,.9) 0 1.5px, transparent 2.6px),
@@ -89,7 +89,8 @@ html.cc-hol-newyear .topbar { --ink: #F8EFD0; --ink-soft: #CFE3DF; --surface: rg
   linear-gradient(180deg, #0B4A4F 0%, #062F34 100%) !important;
   background-size: 200px 100%, 250px 100%, 180px 100%, 280px 100%, 220px 100%, 260px 100%, 100% 100% !important;
   border-bottom: 1px solid rgba(227,184,90,.55) !important; }
-html.cc-hol-newyear .topbar .crumb, html.cc-hol-newyear .topbar .crumb b { color: #F8EFD0; }
+html.cc-hol-newyear .topbar .crumb, html.cc-hol-newyear .topbar .crumb b, html.cc-hol-newyear .topbar .hd-who, html.cc-hol-newyear .topbar .hd-who *, html.cc-hol-newyear .topbar .hd-avatar-btn > svg, html.cc-hol-newyear .topbar .tb-right > .hd-icon-btn, html.cc-hol-newyear .topbar .tb-right > .hd-icon-btn svg { color: #F8EFD0 !important; }
+html.cc-hol-newyear .topbar .hd-menu, html.cc-hol-newyear .topbar .hd-menu * { text-shadow: none; }
 html.cc-hol-newyear .sidebar { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='90' viewBox='0 0 240 90' preserveAspectRatio='none'><path d='M0 70 C50 40 110 90 240 40 L240 90 L0 90Z' fill='%23052A2E'/><path d='M0 66 C50 36 110 86 240 36' fill='none' stroke='%23E3B85A' stroke-width='2.5'/><path d='M0 74 C55 48 115 94 240 50' fill='none' stroke='%23F3D27A' stroke-width='1.5' opacity='.8'/><path d='M0 80 C60 58 120 96 240 62' fill='none' stroke='%23E3B85A' stroke-width='1' opacity='.6'/></svg>") bottom left / 100% 90px no-repeat, linear-gradient(180deg, #0B4A4F 0%, #062F34 100%) !important; }
 html.cc-hol-newyear .sidebar .user-chip { background: rgba(255,255,255,.1); border: 1px solid rgba(227,184,90,.4); }
 html.cc-hol-newyear .sidebar .user-name { color: #F8EFD0; }
