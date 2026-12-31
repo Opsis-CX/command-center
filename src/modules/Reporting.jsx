@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { ROLES, can, canAny, usingNewPermissions } from '../lib/permissions'
 import { usePageCfg, pbox, useMyFence } from '../lib/pageCfg'
 import RawDataExport from './RawDataExport'
+import PayReviewBoard from './PayReviewBoard'
 import { SALES_STAGES, RSN_STAGES } from './PipelineBoard'
 
 const ROLE_LABELS = Object.fromEntries(ROLES.map(r => [r.key, r.label]))
@@ -3206,6 +3207,7 @@ function hourSplit(start, end) {
 // Weekly payroll pull — by day per agent: scheduled hrs, Five9 worked hrs, and the one
 // weekly coaching payment (on the eligible day). Admin-only (payroll_week RPC is gated).
 function PayrollWeekReport({ range }) {
+  const [review, setReview] = useState(null) // { week, by: { profileId: status } } from the invoice review
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
   useEffect(() => {
@@ -3221,7 +3223,7 @@ function PayrollWeekReport({ range }) {
   const byAgent = useMemo(() => {
     const m = new Map()
     for (const r of (rows || [])) {
-      if (!m.has(r.profile_id)) m.set(r.profile_id, { name: r.agent_name || '—', days: [], sched: 0, worked: 0, coach: 0 })
+      if (!m.has(r.profile_id)) m.set(r.profile_id, { id: r.profile_id, name: r.agent_name || '—', days: [], sched: 0, worked: 0, coach: 0 })
       const a = m.get(r.profile_id)
       a.days.push(r)
       a.sched += Number(r.scheduled_hours) || 0
@@ -3239,21 +3241,24 @@ function PayrollWeekReport({ range }) {
   const tile = { flex: 1, minWidth: 150, background: 'var(--card,#fff)', border: '1px solid var(--line,#e5e7eb)', borderRadius: 12, padding: 14 }
 
   function exportCsv() {
-    const head = ['Agent', 'Date', 'Scheduled hrs', 'Five9 worked hrs', 'Coaching pay']
+    const head = ['Agent', 'Date', 'Scheduled hrs', 'Five9 worked hrs', 'Coaching pay', 'Invoice review']
+    const same = review && review.week === range.from
     const out = [head]
     for (const a of byAgent) {
       for (const d of a.days) out.push([a.name, d.work_date, Number(d.scheduled_hours).toFixed(2), Number(d.worked_hours).toFixed(2), d.coaching_amount_cents ? (d.coaching_amount_cents / 100).toFixed(2) : ''])
-      out.push([`${a.name} — WEEK TOTAL`, '', a.sched.toFixed(2), a.worked.toFixed(2), (a.coach / 100).toFixed(2)])
+      out.push([`${a.name} — WEEK TOTAL`, '', a.sched.toFixed(2), a.worked.toFixed(2), (a.coach / 100).toFixed(2), same ? review.by[a.id] || '' : ''])
     }
     out.push(['ALL — TOTAL', '', totals.sched.toFixed(2), totals.worked.toFixed(2), (totals.coach / 100).toFixed(2)])
     downloadCSV(`weekly-payroll_${range.from}_to_${range.to}.csv`, out)
   }
 
-  if (err) return <div className="card" style={{ padding: 16, color: 'var(--failed)' }}>Error: {err}</div>
-  if (rows == null) return <p className="page-sub">Loading…</p>
+  const board = <PayReviewBoard onStatus={setReview} download={downloadCSV} />
+  if (err) return <div>{board}<div className="card" style={{ padding: 16, color: 'var(--failed)' }}>Error: {err}</div></div>
+  if (rows == null) return <div>{board}<p className="page-sub">Loading…</p></div>
 
   return (
     <div>
+      {board}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <div className="page-sub" style={{ maxWidth: 620 }}>Set the range to a Mon–Sun week. Scheduled = claimed interval hours · Worked = Five9 login hours · Coaching = one paid session/week ($15/hr up to 30 min), only once held &amp; recorded.</div>
         {pbox('reporting.export') && <button className="btn" onClick={exportCsv} disabled={!byAgent.length}>Export Payroll CSV</button>}

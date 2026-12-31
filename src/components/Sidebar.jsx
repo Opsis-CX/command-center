@@ -11,6 +11,7 @@ import { useSocialAccess } from '../lib/socialAccess'
 import { useDriveAccess } from '../lib/driveAccess'
 import { useCedarParkAccess } from '../lib/cedarParkAccess'
 import { useAgentHub } from '../lib/agentHub'
+import { usePayReview } from '../lib/payReview'
 import { useBroccoliAccess } from '../lib/broccoliAccess'
 import { useTurriApprover } from '../lib/turriAccess'
 import { useRsnAccess } from '../lib/rsnAccess'
@@ -250,6 +251,7 @@ const NAV_ONE = [
     { type: 'link', to: '/w/tasks', label: 'Client follow-up tasks', ic: '✅', perm: '__portal', tag: 'p' },
     { type: 'link', to: '/hiring', label: 'Hiring', ic: '🧲', perm: 'hiring', tag: 'cc' },
     { type: 'link', to: '/meetings', label: 'Meetings', ic: '🎙️', perm: 'meetings', tag: 'cc' },
+    { type: 'link', to: '/my-invoices', label: 'My invoices', ic: '🧾', perm: '__pay_mine', tag: 'cc' }, // 12/31 agents review last week's invoice
     { type: 'link', to: '/tokens', label: 'Tokens', ic: '🪙', perm: 'tokens', tag: 'cc' },
     { type: 'link', to: '/get-to-know-you', label: 'Get to Know You', ic: '👋', perm: null, tag: 'cc' },
     { type: 'link', to: '/help', label: 'Help Center', ic: '❓', perm: null, tag: 'cc' },
@@ -402,6 +404,7 @@ export default function Sidebar({ open, onNavigate }) {
   const socialOk = useSocialAccess() // '__social' = admins + social_users
   const driveOk = useDriveAccess() // '__drive' = staff only (no agents/clients)
   const cedarOk = useCedarParkAccess() // Cedar Park form: team + agents who passed its certification
+  const pay = usePayReview() // '__pay_mine' = agent with an invoice they can see
   const hub = useAgentHub() // '__hub_mine' = agent with the coaching hub on, '__hub_staff' = coaches
   const broccoliOk = useBroccoliAccess() // '__broccoli' = admins + broccoli_users
   const turriOk = useTurriApprover() // '__turri' = Turri's approvers only
@@ -443,6 +446,7 @@ export default function Sidebar({ open, onNavigate }) {
     : p === '__drive' ? driveOk === true
     : p === '__quality' ? user?.id === '2825c623-847e-4747-9234-ee5579f1afcb'
     : p === '__broccoli' ? broccoliOk === true
+    : p === '__pay_mine' ? pay?.mine === true
     : p === '__hub_mine' ? hub?.mine === true
     : p === '__hub_practice' ? (hub?.mine === true && hub?.practice === true)
     : p === '__hub_staff' ? hub?.staff === true
