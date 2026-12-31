@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAgentHub, refreshAgentHub } from '../lib/agentHub'
@@ -15,19 +15,10 @@ import { fmtMetric, fmtGoal, metGoal, metaOf, valKey } from '../lib/scorecard'
 
 const PAGES = [['', 'Home'], ['scorecard', 'My scorecard'], ['calls', 'My calls'], ['sessions', 'My sessions'], ['practice', 'Practice calls'], ['redo', 'Redo calls'], ['ask', 'Ask my coach'], ['wins', 'My wins']]
 const TYPE = { web_out: 'web lead', web_in: 'web lead call-back', overflow: 'overflow', lsa_in: 'LSA' }
-// What to say for each step of the score sheet. A step without a line here shows the sheet's own explanation.
-const SAY = {
-  greeting: ['Greet with the brand, your name and an offer to help', 'Thank you for calling Cheney Door. This is Dana. How can I help you?'],
-  listen: ['Say back what they need before you move on', 'So the door is stuck halfway and your car is inside. Let’s get someone out to you.'],
-  questions: ['Ask the right questions before you offer a time', 'Is this for a home or a business? And what’s the zip code there?'],
-  offer: ['Offer a day, a date and a time frame', 'I have Monday, January 4, between 12 and 6. Does that work for you?'],
-  collect: ['Read the details back before you end the call', 'Let me read that back to make sure I have it right.'],
-  fees: ['Give the right fee for the brand', 'Check the brand’s page in the Knowledge Base before you quote a fee.'],
-  transfer: ['Pass along what the customer already told you', 'I have Mr. Lee on the line. His spring broke and he’s hoping for tomorrow.'],
-  documentation: ['Check the booking before you submit it', 'Compare the name, phone, address, day and time with what the customer said.'],
-  professional: ['Keep it positive, even when you have to say no', 'Here’s what I can do for you.'],
-  closing: ['Recap what happens next, then thank them', 'You’re set for Monday between 12 and 6. Thank you for calling, and have a great day.'],
-}
+// Which client's hub is on screen. An agent gets their own; a coach gets the one they picked.
+const HubCtx = createContext(null)
+function useHub() { const acc = useAgentHub(), pick = useContext(HubCtx), hub = pick || acc?.hub; return acc ? { ...acc, hub, practice: hub?.practice === true } : acc }
+const short = (l) => (/^[^:]{2,24}: /.test(l || '') ? l.split(':')[0] : l)
 const day = (d, o) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', o || { month: 'short', day: 'numeric' }) : '')
 const stamp = (t) => (t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }) : '')
 const clock = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
@@ -92,7 +83,7 @@ const CSS = `
 .ah-skel{height:220px;border-radius:14px;background:var(--line-soft);opacity:.6}
 @media (max-width:760px){.ah-focus{grid-column:auto}.ah-badges:not(.big){grid-template-columns:repeat(2,minmax(0,1fr))}.ah-scroll{overflow-x:auto}.ah-scroll .ah-table{min-width:560px}}
 `
-const Tip = ({ children }) => <span className="ah-tip" tabIndex={0} aria-label={children}>ⓘ<span role="tooltip">{children}</span></span>
+const Tip = ({ children }) => <span className="ah-tip" tabIndex={0} aria-label={[].concat(children).join('')}>ⓘ<span role="tooltip">{children}</span></span>
 const PlayIcon = ({ c = '#fff', w = 15 }) => <svg width={w} height={w} viewBox="0 0 24 24" fill={c} aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
 const Flame = ({ w = 16 }) => <svg width={w} height={w} viewBox="0 0 24 24" fill="none" stroke="#E0662A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" /></svg>
 const Spark = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--h-acc)" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></svg>
@@ -110,6 +101,7 @@ function useRead(fn, args, tick = 0) {
   const k = fn + JSON.stringify(args)
   const [st, setSt] = useState(() => ({ k, data: cache.get(k)?.data || null, err: '' }))
   useEffect(() => {
+    if (args === null) return
     let on = true
     const hit = cache.get(k)
     setSt({ k, data: hit?.data || null, err: '' })
@@ -179,15 +171,17 @@ function BadgeCalls({ b, profile, staff, onClose }) {
 }
 
 // ---------- a call: recording, score, why ----------
-function Player({ parts, auto }) {
+function Player({ parts, auto, id }) {
   const [n, setN] = useState(null), [src, setSrc] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
-  const list = (parts || []).filter(p => p.path)
+  const list = (parts || []).filter(p => p.path || p.rec)
   async function open(i) {
     setBusy(true); setErr('')
-    const { data, error } = await supabase.storage.from('qa-recordings').createSignedUrl(list[i].path, 3600)
+    let url = null
+    if (list[i].path) { const { data } = await supabase.storage.from('qa-recordings').createSignedUrl(list[i].path, 3600); url = data?.signedUrl }
+    else { const { data } = await supabase.functions.invoke('callqa-recording', { body: { call_id: id } }); url = data instanceof Blob ? URL.createObjectURL(data) : data?.url }
     setBusy(false)
-    if (error) { setErr('That recording didn’t load. Try again.'); return }
-    setN(i); setSrc(data.signedUrl)
+    if (!url) { setErr('That recording didn’t load. Try again.'); return }
+    setN(i); setSrc(url)
   }
   useEffect(() => { if (auto && list.length) open(0) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!list.length) return <p className="ah-soft">There’s no recording for this call.</p>
@@ -209,7 +203,7 @@ function RoundPlay({ id, profile, color, label }) {
     } catch (e) { setSt({ err: e.message }) }
   }
   if (st?.err) return <span className="ah-lt" style={{ fontSize: 12.5 }}>{st.err}</span>
-  if (st?.parts) return <div style={{ flex: '1 1 100%' }}><Player parts={st.parts} auto /></div>
+  if (st?.parts) return <div style={{ flex: '1 1 100%' }}><Player parts={st.parts} id={id} auto /></div>
   return <button className="ah-play" style={color ? { background: color } : {}} aria-label={label || 'Play the call'} disabled={st === 'busy'} onClick={go}>{st === 'busy' ? <span style={{ color: '#fff', fontSize: 18, lineHeight: 1 }}>…</span> : <PlayIcon />}</button>
 }
 function CallCard({ id, profile, staff, onClose, onAsked }) {
@@ -226,15 +220,15 @@ function CallCard({ id, profile, staff, onClose, onAsked }) {
   return (
     <section ref={box} className="ah-card" style={{ scrollMarginTop: 80 }}>
       <div className="ah-split"><div><h2>{brandOf(c)}, <span className={tone(c.score)}>{pc(c.score)}</span></h2><p className="ah-soft">{day(c.date)}{c.customer ? `, ${c.customer}` : ''}. {c.outcome}</p></div><button className="ah-ghost" onClick={onClose}>Close</button></div>
-      <Player parts={c.parts} />
+      <Player parts={c.parts} id={c.call_id} />
       {c.summary && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}>{c.summary}</p>}
       {c.coaching && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}><b>What to work on:</b> {c.coaching}</p>}
       {c.booking && <p style={{ fontSize: 14.5, lineHeight: 1.55 }}><b>Your booking:</b> {c.booking.result === 'match' ? 'Entered correctly.' : c.booking.summary}</p>}
       {[...missed, ...rest].map(a => (
         <div key={a.key} className="ah-ans"><b className={a.answer === 'yes' ? 'ah-gt' : 'ah-lt'} style={{ flex: '0 0 34px' }}>{a.answer === 'yes' ? 'Yes' : 'No'}</b>
           <div style={{ minWidth: 0, flex: 1 }}><div className="ah-split" style={{ fontSize: 14.5, fontWeight: 600, flexWrap: 'nowrap' }}><span>{a.label}</span><span className="ah-soft" style={{ whiteSpace: 'nowrap' }}>{a.answer === 'yes' ? a.max : 0} of {a.max}</span></div>
-            {a.why && <p className="ah-soft">{a.why}</p>}{a.quote && <p className="ah-soft">“{a.quote}”</p>}</div></div>))}
-      {c.full && c.parts?.some(p => p.segments?.length) && <details><summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Read the call</summary><div style={{ marginTop: 8 }}>{c.parts.flatMap(p => (p.segments || []).map((s, i) => <div key={p.n + '-' + i} className="ah-seg"><span className="ah-soft" style={{ fontSize: 12.5 }}>{Math.floor(s.t / 60)}:{String(Math.round(s.t % 60)).padStart(2, '0')}</span><span>{s.text}</span></div>))}</div></details>}
+            {a.why && <p className="ah-soft">{a.why}</p>}{a.quote && <p className="ah-soft">{(a.quote.match(/^\[(\d+:\d\d)\]/) || [])[1] ? `At ${a.quote.match(/^\[(\d+:\d\d)\]/)[1]}: ` : ''}“{a.quote.replace(/^\[\d+:\d\d\]\s*/, '')}”</p>}</div></div>))}
+      {c.full && c.parts?.some(p => p.segments?.length) && <details><summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Read the call</summary><div style={{ marginTop: 8 }}>{c.parts.flatMap(p => (p.segments || []).map((s, i) => <div key={p.n + '-' + i} className="ah-seg"><span className="ah-soft" style={{ fontSize: 12.5 }}>{Math.floor(s.t / 60)}:{String(Math.round(s.t % 60)).padStart(2, '0')}</span><span>{/^(agent|customer|caller)$/i.test(s.s || '') && <b>{s.s}: </b>}{s.text}</span></div>))}</div></details>}
       {c.full && c.look && <div className="ah-tile"><b style={{ fontSize: 14 }}>{c.look.status === 'done' ? `${c.look.by} answered` : 'Second look asked for'}</b><p className="ah-soft">{c.look.status === 'done' ? c.look.reply : c.look.note}</p></div>}
       {c.full && !staff && !c.look && (ask === null ? <div><button className="ah-ghost" onClick={() => setAsk('')}>Ask for a second look</button></div>
         : <label className="f">What looks wrong with this score?<textarea value={ask} onChange={e => setAsk(e.target.value)} /><div className="ah-line"><button className="ah-btn" disabled={busy || ask.trim().length < 5} onClick={() => run('ah_second_look_ask', { p_call: c.call_id, p_note: ask }, () => { setAsk(null); setTick(t => t + 1); onAsked?.() })}>Send to my coach</button><button className="ah-ghost" onClick={() => setAsk(null)}>Cancel</button></div></label>)}
@@ -245,12 +239,12 @@ function CallCard({ id, profile, staff, onClose, onAsked }) {
 
 // ---------- pages ----------
 function Home({ profile, staff, go, act }) {
-  const acc = useAgentHub()
+  const acc = useHub()
   const { data: h, err } = useRead('ah_home', { p_profile: profile || null })
   const [open, setOpen] = useState(null), [ex, setEx] = useState(null), [q, setQ] = useState('')
   if (err) return <Bad>{err}</Bad>
   if (!h) return <><div className="ah-skel" /><div className="ah-skel" /></>
-  const f = h.focus, say = f && (f.title ? [f.title, f.say] : SAY[f.step]), quote = say && say[1] && !['fees', 'documentation'].includes(f.step), w = h.this, l = h.last, diff = w && l ? Math.round(w.avg - l.avg) : null, me = first(h.name)
+  const f = h.focus, w = h.this, l = h.last, diff = w && l ? Math.round(w.avg - l.avg) : null, me = first(h.name)
   const got = h.badges.filter(b => b.at).length, next = h.badges.filter(b => !b.at && b.need && b.have > 0).sort((a, b) => b.have / b.need - a.have / a.need)[0]
   const goal = f?.of ? Math.ceil(f.of * 0.8) : 0, fp = f?.of ? (100 * f.done) / f.of : 0, ring = !w ? 'var(--line)' : w.avg >= 80 ? 'var(--h-acc)' : w.avg >= 60 ? '#E8A06A' : '#E0662A'
   const great = h.picks.filter(p => p.kind === 'great'), grow = h.picks.filter(p => p.kind !== 'great').slice(0, 1)
@@ -266,7 +260,7 @@ function Home({ profile, staff, go, act }) {
         <div className="ah-split"><button className="ah-more" style={{ fontSize: 14, color: 'var(--ink)', minHeight: 0 }} onClick={() => setOpen(p.call_id)}>{brandOf(p)}</button><span className="ah-soft" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{day(p.date)} · {pc(p.score)}</span></div>
         <p style={{ fontSize: 13, lineHeight: 1.5, marginTop: 4 }}>{p.summary}</p>
         {!g && p.coaching && <p style={{ fontSize: 13, lineHeight: 1.5, marginTop: 6 }}><b>Next time:</b> {p.coaching}</p>}
-        <div className="ah-split" style={{ marginTop: 8 }}><span className={'ah-pill ' + (g ? 'ah-gt' : 'ah-wt')} style={{ background: g ? 'light-dark(#DDF2E7,#1b4b39)' : 'light-dark(#FCEBDD,#54401a)', whiteSpace: 'normal' }}>{p.step || (g ? 'Great call' : 'Room to grow')}</span><button className="ah-more" onClick={() => setOpen(p.call_id)}>{g ? 'What made it great?' : 'Why this score?'}</button></div>
+        <div className="ah-split" style={{ marginTop: 8 }}><span className={'ah-pill ' + (g ? 'ah-gt' : 'ah-wt')} style={{ background: g ? 'light-dark(#DDF2E7,#1b4b39)' : 'light-dark(#FCEBDD,#54401a)', whiteSpace: 'normal' }}>{short(p.step) || (g ? 'Great call' : 'Room to grow')}</span><button className="ah-more" onClick={() => setOpen(p.call_id)}>{g ? 'What made it great?' : 'Why this score?'}</button></div>
       </div>
     </div>) }
   return (
@@ -277,11 +271,11 @@ function Home({ profile, staff, go, act }) {
       <div className="ah-grid">
         {f ? <section className="ah-focus" aria-label="Focus this week">
           <div className="ah-split"><span className="ah-cap">{staff ? `${me}’s focus this week` : 'Your focus this week'}</span><span className="m">{f.by ? `Set by ${first(f.by)}` : 'Picked from last week’s calls'}</span></div>
-          <h2 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.25 }}>{say ? say[0] : f.label}</h2>
-          {(f.note || f.tip || (!quote && (say ? say[1] : f.help))) && <p style={{ fontSize: 14, lineHeight: 1.6, color: '#DCEBEF', maxWidth: 680, whiteSpace: 'pre-line' }}>{f.note || f.tip || (say ? say[1] : f.help)}</p>}
-          {quote && <div className="q"><div className="ah-cap" style={{ marginBottom: 4 }}>Try saying</div>“{say[1]}”</div>}
+          <h2 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.25 }}>{f.title || f.label}</h2>
+          {(f.note || f.tip || !f.say) && <p style={{ fontSize: 14, lineHeight: 1.6, color: '#DCEBEF', maxWidth: 680, whiteSpace: 'pre-line' }}>{f.note || f.tip || f.help}</p>}
+          {f.say && <div className="q"><div className="ah-cap" style={{ marginBottom: 4 }}>Try saying</div>“{f.say}”</div>}
           {f.of > 0 ? <div><div className="ah-split" style={{ fontSize: 13, marginBottom: 6 }}><span>Done on <b>{f.done} of {f.of}</b> calls this week</span><span className="m">Goal: {goal} of {f.of}</span></div><Bar v={fp} color={fp >= 80 ? '#F6CF5C' : undefined} /></div> : <div className="m">Progress shows up after the first scored calls this week.</div>}
-          <div className="ah-line"><button className="ah-ghost" disabled={ex === 'busy'} onClick={example}><PlayIcon c="#0B1F26" />{ex === 'busy' ? 'Finding one…' : 'Hear a great example'}</button><button className="ah-ghost t" onClick={() => askNow(`How do I get better at this: ${say ? say[0] : f.label}?`)}>Ask how to do this</button>{ex && ex !== 'busy' && <span className="m">{ex}</span>}</div>
+          <div className="ah-line"><button className="ah-ghost" disabled={ex === 'busy'} onClick={example}><PlayIcon c="#0B1F26" />{ex === 'busy' ? 'Finding one…' : 'Hear a great example'}</button><button className="ah-ghost t" onClick={() => askNow(`How do I get better at this: ${f.title || f.label}?`)}>Ask how to do this</button>{ex && ex !== 'busy' && <span className="m">{ex}</span>}</div>
         </section> : <section className="ah-focus"><h2 style={{ fontSize: 24 }}>The focus shows up after the first scored calls</h2></section>}
         <section className="ah-card" aria-label="This week">
           <div className="ah-split"><span className="ah-cap">This week<Tip>The average score of the calls since Monday. Calls are usually scored within the hour.</Tip></span>{h.streak > 0 && <span className="ah-pill ah-wt" style={{ background: 'light-dark(#FFF4E8,#54401a)' }}><Flame /> {h.streak}-day streak</span>}</div>
@@ -313,7 +307,7 @@ function Home({ profile, staff, go, act }) {
       {staff && <StaffWeek profile={profile} me={me} week={h.week} go={go} open={setOpen} />}
     </>)
 }
-const topicsOf = (acc) => (acc?.hub?.topics?.length ? acc.hub.topics : ['Why did my last low call score that way?', 'What should I work on most?', 'The customer wants a price first. What do I say?', 'How do I earn my next badge?'])
+const topicsOf = (acc) => acc?.hub?.topics || []
 // Coaches only: what this person asked, and this week's calls with a redo button.
 function StaffWeek({ profile, me, week, go, open }) {
   const { data: chat } = useRead('ah_chat_list', { p_profile: profile }), { data: calls } = useRead('ah_calls', { p_profile: profile, p_days: 7 })
@@ -327,6 +321,7 @@ function StaffWeek({ profile, me, week, go, open }) {
 
 const HIDE = new Set(['qa_score', 'auto_fail', 'graded_calls'])   // these come from the old score sheet
 function Scorecard({ profile }) {
+  const hub = useHub()?.hub
   const { data: d, err } = useRead('ah_scorecard', { p_profile: profile || null })
   if (err) return <Bad>{err}</Bad>
   if (!d) return <div className="ah-skel" />
@@ -336,14 +331,14 @@ function Scorecard({ profile }) {
   return (
     <>
       <Top cap="Last 30 days" title="My scorecard" />
-      <section style={{ background: '#0B3542', color: '#fff', borderRadius: 16, padding: '22px 26px', display: 'flex', flexWrap: 'wrap', gap: '18px 46px' }}>
+      {hub?.opsis && <section style={{ background: 'var(--h-side)', color: '#fff', borderRadius: 14, padding: '22px 26px', display: 'flex', flexWrap: 'wrap', gap: '18px 46px' }}>
         <div><div style={{ fontSize: 14, color: '#A9D3DE' }}>Rank</div><b style={{ fontSize: 25 }}>{d.rank ? `${d.rank} of ${d.of}` : 'Not ranked yet'}</b></div>
         {d.tier && <div><div style={{ fontSize: 14, color: '#A9D3DE' }}>Tier</div><b style={{ fontSize: 25 }}>{d.tier}</b></div>}
         {d.release && <div style={{ flex: '1 1 260px' }}><div style={{ fontSize: 14, color: '#A9D3DE' }}>Schedule</div><b style={{ fontSize: 16, lineHeight: 1.5 }}>{d.release}</b></div>}
-      </section>
+      </section>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 14 }}>
-        <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Quality<Tip>The average score of your calls in the last 30 days, on the new score sheet. Rank and tier still use the old sheet for now.</Tip></p><b style={{ fontSize: 28 }}>{pc(d.avg)}</b><p className="ah-soft">{d.n} calls</p></div>
-        <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Booked<Tip>Calls where the customer could have booked, and did. Last 30 days.</Tip></p><b style={{ fontSize: 28 }}>{d.decided ? pc((100 * d.booked) / d.decided) : '–'}</b><p className="ah-soft">{d.booked} of {d.decided} chances</p></div>
+        <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Quality<Tip>The average score of the calls in the last 30 days.{hub?.opsis ? ' On the new score sheet. Rank and tier still use the old sheet for now.' : ''}</Tip></p><b style={{ fontSize: 28 }}>{pc(d.avg)}</b><p className="ah-soft">{d.n} calls</p></div>
+        <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">{hub?.win || 'Booked'}<Tip>{hub?.opsis ? 'Calls where the customer could have booked, and did. Last 30 days.' : `Share of calls that ended as ${hub?.win}. Last 30 days.`}</Tip></p><b style={{ fontSize: 28 }}>{d.decided ? pc((100 * d.booked) / d.decided) : '–'}</b><p className="ah-soft">{d.booked} of {d.decided} {hub?.opsis ? 'chances' : 'calls'}</p></div>
         {extra.map(x => <div key={x.k} className="ah-card" style={{ gap: 4 }}><p className="ah-soft">{x.l}{x.d && <Tip>{x.d}</Tip>}</p><b style={{ fontSize: 28 }}>{x.v}</b><p className={x.hit ? 'ah-gt' : 'ah-soft'} style={{ fontSize: 14 }}>{x.hit ? 'Goal met' : x.g}</p></div>)}
       </div>
       {d.steps.length > 0 && <section className="ah-card"><div><h2>How often you did each step</h2><p className="ah-soft">Your last 30 days, lowest first.</p></div>{d.steps.map(s => { const v = (100 * s.yes) / s.of; return <div key={s.key}><div className="ah-split" style={{ fontSize: 14, marginBottom: 6, flexWrap: 'nowrap' }}><span>{s.label}{s.help && <Tip>{s.help}</Tip>}</span><b style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{pc(v)} <span className="ah-soft" style={{ fontWeight: 400 }}>({s.yes} of {s.of})</span></b></div><Bar v={v} color={v < 75 ? '#D9731A' : undefined} /></div> })}</section>}
@@ -352,7 +347,7 @@ function Scorecard({ profile }) {
 }
 
 function Calls({ profile, staff, go }) {
-  const loc = useLocation(), acc = useAgentHub()
+  const loc = useLocation(), acc = useHub()
   const canRedo = (c) => c.score < 80 && (staff || acc?.practice)
   const [days, setDays] = useState(30), [show, setShow] = useState('all'), [open, setOpen] = useState(() => new URLSearchParams(loc.search).get('call')), [max, setMax] = useState(50), [tick, setTick] = useState(0)
   const { data, err } = useRead('ah_calls', { p_profile: profile || null, p_days: days }, tick)
@@ -468,13 +463,14 @@ function LiveCall({ what, onDone, onStop }) {
     </section>)
 }
 function Result({ id, onClose, again }) {
+  const hub = useHub()?.hub
   const { data: d, err } = useRead('ah_practice_result', { p_session: id })
   if (err) return <div className="ah-card"><Bad>{err}</Bad><div><button className="ah-ghost" onClick={onClose}>Back</button></div></div>
   if (!d) return <div className="ah-skel" />
   const b = d.debrief || {}
   return (
     <section className="ah-card">
-      <div className="ah-split"><div><h2>{d.title}</h2><p className="ah-soft">{d.brand}. {d.booked ? 'Booked.' : 'Not booked.'}</p></div><div className="ah-line">{again && <button className="ah-btn" onClick={again}>Try it again</button>}<button className="ah-ghost" onClick={onClose}>Back</button></div></div>
+      <div className="ah-split"><div><h2>{d.title}</h2><p className="ah-soft">{d.brand}. {d.booked ? `${hub?.win || 'Booked'}.` : `Not ${(hub?.win || 'booked').toLowerCase()}.`}</p></div><div className="ah-line">{again && <button className="ah-btn" onClick={again}>Try it again</button>}<button className="ah-ghost" onClick={onClose}>Back</button></div></div>
       <div className="ah-line" style={{ gap: 34 }}>{d.was != null && <div><p className="ah-soft">Real call</p><b style={{ fontSize: 28 }}>{pc(d.was)}</b></div>}<div><p className="ah-soft">{d.was != null ? 'Your redo' : 'Your score'}</p><b className={tone(d.score)} style={{ fontSize: 28 }}>{pc(d.score)}</b></div></div>
       {b.headline && <p style={{ fontSize: 15, lineHeight: 1.55 }}>{b.headline}</p>}
       <div className="ah-row" style={{ gap: 14 }}>{[['What went well', b.went_well, 'ah-good'], ['Try next time', b.try_next, 'ah-grow']].filter(x => x[1]?.length).map(([t, l, c]) => <div key={t} className={'ah-pick ' + c}><b style={{ fontWeight: 600 }}>{t}</b>{l.map((x, i) => <p key={i} style={{ fontSize: 14, lineHeight: 1.5 }}>{x}</p>)}</div>)}</div>
@@ -516,7 +512,7 @@ const Practice = (p) => <PracticePage {...p} />
 const Redo = (p) => <PracticePage {...p} redo />
 
 function Ask({ profile, staff }) {
-  const acc = useAgentHub(), loc = useLocation(), nav = useNavigate()
+  const acc = useHub(), loc = useLocation(), nav = useNavigate()
   const { data: d, err } = useRead('ah_chat_list', { p_profile: profile || null })
   const [mine, setMine] = useState([]), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
   const end = useRef(null), asked = useRef(false)
@@ -548,6 +544,7 @@ function Ask({ profile, staff }) {
       </div>
     </>)
 }
+const has = (hub, k) => !k || !hub?.modules || hub.modules.includes(k)   // modules the client has
 const View = { '': Home, scorecard: Scorecard, calls: Calls, sessions: Sessions, practice: Practice, redo: Redo, ask: Ask, wins: Wins }
 
 export default function AgentHub() {
@@ -556,7 +553,7 @@ export default function AgentHub() {
   useEffect(() => { document.querySelector('.main')?.scrollTo?.(0, 0) }, [page])
   if (!acc) return <div className="ah"><style>{CSS}</style><div className="ah-skel" /></div>
   if (!acc.mine) return <div className="ah"><style>{CSS}</style><div className="ah-card"><h2>My coaching isn’t turned on for you yet</h2><p className="ah-soft">Your scorecard is still under My scorecard.</p></div></div>
-  const P = View[page] || Home
+  const P = (has(acc.hub, page) && View[page]) || Home
   return <div className="ah" style={theme(acc.hub)}><style>{CSS}</style><P go={(p, state) => nav('/my-coaching' + (p ? '/' + p : ''), { state })} /></div>
 }
 
@@ -576,28 +573,30 @@ function PracticeSettings({ d, busy, run }) {
   return (
     <section className="ah-card"><div><h2>Practice and redo calls</h2><p className="ah-soft">About ${Number(d.spent).toFixed(2)} of ${Number(d.settings.limit).toFixed(0)} used this month, so roughly {Math.floor(left / 0.25)} calls left. They stop on their own at the limit.</p></div>
       <div className="ah-line"><label className="ah-line" style={{ cursor: 'pointer' }}><input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} />Agents can use them</label><label className="ah-line">Monthly limit $<input type="number" min="0" max="1000" value={limit} onChange={e => setLimit(e.target.value)} style={{ width: 100 }} /></label>
-        <button className="ah-btn" disabled={busy || limit === '' || (on === d.settings.practice_on && +limit === +d.settings.limit)} onClick={() => run('ah_set_practice', { p_on: on, p_limit: +limit })}>Save</button></div></section>)
+        <button className="ah-btn" disabled={busy || limit === '' || (on === d.settings.practice_on && +limit === +d.settings.limit)} onClick={() => run('ah_set_practice', { p_on: on, p_limit: +limit, p_client: d.hub.id })}>Save</button></div></section>)
 }
 export function AgentHubTeam() {
   const acc = useAgentHub()
   const nav = useNavigate(), loc = useLocation()
   // /agent-coaching/<agent>/<page>. Moving between an agent's pages replaces the address, so Back always returns to the list.
+  // Another client's hub is picked with ?client=…; ours needs none.
+  const cl = new URLSearchParams(loc.search).get('client'), hub = acc?.hubs?.find(h => h.id === cl) || acc?.hub, qs = hub && !hub.opsis ? `?client=${hub.id}` : ''
   const [whoId, page = ''] = loc.pathname.replace(/^\/agent-coaching\/?/, '').split('/')
-  const setPage = (p, state) => nav(`/agent-coaching/${whoId}${p ? '/' + p : ''}`, { replace: true, state })
+  const setPage = (p, state) => nav(`/agent-coaching/${whoId}${p ? '/' + p : ''}${qs}`, { replace: true, state })
   const [tick, setTick] = useState(0), [form, setForm] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [look, setLook] = useState(null)
-  const { data: d, err } = useRead('ah_team', {}, tick)
+  const { data: d, err } = useRead('ah_team', hub ? { p_client: hub.id } : null, tick)
   const run = useCallback(async (fn, args, done) => { setBusy(true); setMsg(''); try { await call(fn, args); setTick(t => t + 1); refreshAgentHub(); done?.() } catch (e) { setMsg(e.message) } setBusy(false) }, [])
   const openForm = (a, kind) => setForm({ a, kind, step: a.focus || '', text: '', date: new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), agreed: '' })
-  const wrap = (x) => <div className="ah" style={theme(acc?.hub)}><style>{CSS}</style>{x}</div>
+  const wrap = (x) => <HubCtx.Provider value={hub || null}><div className="ah" style={theme(hub)}><style>{CSS}</style>{x}</div></HubCtx.Provider>
   if (acc && !acc.staff) return wrap(<div className="ah-card"><p className="ah-soft">This page isn’t part of your access.</p></div>)
   if (whoId) {
     const P = View[page] || Home, who = d?.agents.find(a => a.id === whoId)
     if (err) return wrap(<Bad>{err}</Bad>)
     if (!d) return wrap(<div className="ah-skel" />)
-    if (!who) return wrap(<div className="ah-card"><p className="ah-soft">That agent isn’t on the list.</p><div><button className="ah-ghost" onClick={() => nav('/agent-coaching', { replace: true })}>Back to all agents</button></div></div>)
+    if (!who) return wrap(<div className="ah-card"><p className="ah-soft">That agent isn’t on the list.</p><div><button className="ah-ghost" onClick={() => nav('/agent-coaching' + qs, { replace: true })}>Back to all agents</button></div></div>)
     const act = <div className="ah-line" style={{ gap: 8 }}><button className="ah-btn" onClick={() => openForm(who, 'kudos')}>♥ Send kudos</button><button className="ah-ghost" onClick={() => openForm(who, 'focus')}>Change focus</button><button className="ah-ghost" onClick={() => openForm(who, 'note')}>Add session notes</button></div>
-    return wrap(<><div className="ah-split"><div className="ah-crumb"><button className="ah-more" style={{ minHeight: 0 }} onClick={() => nav('/agent-coaching', { replace: true })}>Agent coaching hub</button><span aria-hidden="true">/</span><b style={{ color: 'var(--ink)', fontWeight: 600 }}>{who.name}</b>{!who.on && <span>· not turned on for them yet</span>}</div></div>
-      <div className="ah-tabs" role="navigation" aria-label="Pages">{PAGES.map(([k, l]) => <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => setPage(k)}>{l}</button>)}</div>
+    return wrap(<><div className="ah-split"><div className="ah-crumb"><button className="ah-more" style={{ minHeight: 0 }} onClick={() => nav('/agent-coaching' + qs, { replace: true })}>Agent coaching hub</button><span aria-hidden="true">/</span><b style={{ color: 'var(--ink)', fontWeight: 600 }}>{who.name}</b>{!who.on && <span>· not turned on for them yet</span>}</div></div>
+      <div className="ah-tabs" role="navigation" aria-label="Pages">{PAGES.filter(([k]) => has(hub, k)).map(([k, l]) => <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => setPage(k)}>{l}</button>)}</div>
       <Bad>{msg}</Bad>
       {form && <CoachForm form={form} setForm={setForm} sheet={d.sheet} busy={busy} run={run} />}
       <P key={who.id + page + tick} profile={who.id} staff act={act} go={(p, state) => { setPage(p, state); document.querySelector('.main')?.scrollTo?.(0, 0) }} /></>)
@@ -607,12 +606,13 @@ export function AgentHubTeam() {
   const label = Object.fromEntries((d.sheet || []).map(s => [s.key, s.label])), off = d.agents.filter(a => !a.on)
   return wrap(
     <>
+      {acc?.hubs?.length > 1 && <div className="ah-line"><label className="f" style={{ flexDirection: 'row', alignItems: 'center' }}>Client<select value={hub.id} onChange={e => { setForm(null); setLook(null); const n = acc.hubs.find(h => h.id === e.target.value); nav('/agent-coaching' + (n.opsis ? '' : `?client=${n.id}`), { replace: true }) }}>{acc.hubs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>{hub.logo && <img src={hub.logo} alt={hub.name} style={{ height: 36, maxWidth: 180, objectFit: 'contain' }} />}</div>}
       <div className="ah-split"><Top cap="Coaching & training" title="Agent coaching hub" sub={`${d.agents.length} agents. Open anyone to see exactly what they see, set their focus or send kudos.`} />{d.can_switch && off.length > 0 && <button className="ah-btn" disabled={busy} onClick={() => { if (window.confirm(`Turn the hub on for ${off.length} agent${off.length === 1 ? '' : 's'}? They’ll see their new scores right away.`)) run('ah_set_on', { p_profiles: off.map(a => a.id), p_on: true }) }}>Turn on for everyone</button>}</div>
       <Bad>{msg}</Bad>
       {d.looks.length > 0 && <section className="ah-card"><h2>Second looks to answer ({d.looks.length})</h2>{d.looks.map(l => <div key={l.id} style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}><p style={{ fontSize: 14.5 }}><b>{l.agent}:</b> {l.note}</p>{look?.id === l.id ? <><CallCard id={l.call_id} profile={l.profile} staff onClose={() => setLook(null)} /><label className="f">Your answer to {first(l.agent)}<textarea value={look.reply} onChange={e => setLook({ ...look, reply: e.target.value })} /></label><div><button className="ah-btn" disabled={busy || look.reply.trim().length < 3} onClick={() => run('ah_second_look_reply', { p_id: l.id, p_reply: look.reply }, () => setLook(null))}>Send answer</button></div></> : <div><button className="ah-ghost" onClick={() => setLook({ id: l.id, reply: '' })}>Open and answer</button></div>}</div>)}</section>}
       <div className="ah-roster">{d.agents.map(a => (
         <div key={a.id} className="ah-card" style={{ padding: 18 }}>
-          <button className="ah-who" onClick={() => nav('/agent-coaching/' + a.id)}>
+          <button className="ah-who" onClick={() => nav('/agent-coaching/' + a.id + qs)}>
             <span className="ah-line" style={{ flexWrap: 'nowrap' }}><span className="ah-av">{a.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)}</span><span style={{ minWidth: 0 }}><b className="nm" style={{ display: 'block', fontWeight: 600, fontSize: 15.5 }}>{a.name}</b><span className="ah-soft">{a.n} scored call{a.n === 1 ? '' : 's'} in 30 days</span></span></span>
             <span className="ah-line" style={{ gap: 22 }}><span><b style={{ fontSize: 23 }}>{pc(a.week)}</b> <span className="ah-soft">this week</span></span><span><b style={{ fontSize: 23 }}>{pc(a.avg)}</b> <span className="ah-soft">30 days</span></span></span>
             <span className="ah-soft"><b style={{ color: 'var(--ink)', fontWeight: 600 }}>Focus:</b> {a.focus ? label[a.focus] || a.focus : 'picked automatically'}</span>
