@@ -128,6 +128,7 @@ import AppHeader from './components/AppHeader'
 import { RefreshProvider, RefreshBoundary } from './lib/refresh'
 import PushEnrollmentBanner from './components/PushEnrollmentBanner'
 import Seasonal from './components/Seasonal'
+import NewYearCountdown from './components/NewYearCountdown'
 import PortalThanksgiving from './components/PortalThanksgiving'
 import MeetingReminder from './components/MeetingReminder'
 import LsaReminderPopup from './components/LsaReminderPopup'
@@ -611,6 +612,7 @@ function AuthedApp({ session, isAdmin, appRole, navOpen, setNavOpen, location })
       <VersionNotice />
       {/* holiday decorations (date-based; each person can turn off in Settings) */}
       <Seasonal />
+      <NewYearCountdown />
       <ReminderPopup />
       {/* 12/28 (Becky): vision board once a day. Who has it: my_year_settings in the database */}
       <MyYearDaily />
