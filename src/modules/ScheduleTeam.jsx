@@ -440,6 +440,7 @@ function Detail({ blockId, onClose, onChanged, onError }) {
           {d.role && <><span>Role</span><span>{shortRole(d.role)}</span></>}
           <span>Spots</span><span><b>{d.filled}</b> of {d.total} filled · {d.locked ? <b style={{ color: '#475569' }}>{open} closed (locked)</b> : <b style={{ color: open ? '#B45309' : '#16A34A' }}>{open} open</b>}</span>
           <span>Locked</span><span>{d.locked ? `Yes${d.locked_by ? ` — by ${d.locked_by}` : ''}${d.locked_at ? `, ${new Date(d.locked_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}` : 'No'}</span>
+          {d.release_at && new Date(d.release_at) > new Date() && <><span>Released</span><span>Not yet. Opens to agents {new Date(d.release_at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })} ET</span></>}
           {d.notes && <><span>Notes</span><span>{d.notes}</span></>}
         </div>
         {d.people && (
