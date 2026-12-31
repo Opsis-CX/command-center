@@ -14,7 +14,16 @@ function etParts(now = new Date()) {
   const g = (t) => Number(p.find(x => x.type === t).value)
   return { mo: g('month'), da: g('day'), h: g('hour') % 24, m: g('minute'), s: g('second') }
 }
+function previewFlag() {   // ?ny=gold shows tomorrow's look in this browser only (?ny=off clears it)
+  try {
+    const q = new URLSearchParams(window.location.search).get('ny')
+    if (q === 'gold') sessionStorage.setItem('cc.ny.preview', '1')
+    else if (q === 'off') sessionStorage.removeItem('cc.ny.preview')
+    return sessionStorage.getItem('cc.ny.preview') === '1'
+  } catch { return false }
+}
 function phaseNow() {
+  if (previewFlag()) return { phase: 'day', left: 0 }
   const { mo, da, h, m, s } = etParts()
   if (mo === 12 && da === 31) return { phase: 'eve', left: 24 * 3600 - (h * 3600 + m * 60 + s) }
   if (mo === 1 && da === 1) return { phase: 'day', left: 0 }
