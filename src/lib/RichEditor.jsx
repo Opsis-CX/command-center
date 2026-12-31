@@ -13,6 +13,8 @@ import Highlight from '@tiptap/extension-highlight'
 import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
 import Image from '@tiptap/extension-image'
+import { Extension } from '@tiptap/core'
+import { TextSelection } from '@tiptap/pm/state'
 import TextAlign from '@tiptap/extension-text-align' // Team Drive docs: left/center/right/justify (2026-12-18)
 
 import { sanitizeHtml, htmlToText, isEmptyHtml } from './sanitize'
@@ -39,14 +41,14 @@ const TOOLBARS = {
   chat: ['bold', 'italic', 'strike', 'code', '|', 'bullet', 'ordered', '|', 'link', 'color', 'highlight', '|', 'spell'],
   // Certification / documents: the lot.
   full: ['bold', 'italic', 'strike', 'code', '|', 'h1', 'h2', 'h3', '|',
-         'bullet', 'ordered', 'quote', '|', 'link', 'color', 'highlight', '|', 'table', '|', 'spell'],
+         'bullet', 'ordered', 'indent', 'outdent', 'quote', '|', 'link', 'color', 'highlight', '|', 'table', '|', 'spell'],
   // My Notes (2026-10-27): the full set plus undo/redo, paragraph style, underline, image,
   // code block and divider. Other editors keep their toolbars unchanged.
   notes: ['undo', 'redo', '|', 'para', 'fontsize', '|', 'bold', 'italic', 'underline', 'strike', '|', 'h1', 'h2', 'h3', '|',
-          'bullet', 'ordered', 'quote', '|', 'image', 'table', 'codeblock', 'hr', '|', 'link', 'color', 'highlight', '|', 'spell'],
+          'bullet', 'ordered', 'indent', 'outdent', 'quote', '|', 'image', 'table', 'codeblock', 'hr', '|', 'link', 'color', 'highlight', '|', 'spell'],
   // Team Drive docs (2026-12-18): My Notes set plus text alignment.
   drive: ['undo', 'redo', '|', 'para', 'fontsize', '|', 'bold', 'italic', 'underline', 'strike', '|', 'alignL', 'alignC', 'alignR', 'alignJ', '|', 'h1', 'h2', 'h3', '|',
-          'bullet', 'ordered', 'quote', '|', 'image', 'table', 'codeblock', 'hr', '|', 'link', 'color', 'highlight', '|', 'spell'],
+          'bullet', 'ordered', 'indent', 'outdent', 'quote', '|', 'image', 'table', 'codeblock', 'hr', '|', 'link', 'color', 'highlight', '|', 'spell'],
 }
 
 const SWATCHES = ['#0d1518', '#c0392b', '#d97706', '#1f8a53', '#0077b6', '#7c3aed', '#db2777']
@@ -358,6 +360,39 @@ function SpellPanel({ ui, onFix, onAdd, onIgnore, onClose }) {
   )
 }
 
+// Sub-bullets (2026-12-31). Indent tucks the current list item under the one above it.
+// If it's the FIRST item of a list that sits right after another list (e.g. bullets
+// typed under "3." of a numbered list), the whole list moves under that list's last item.
+const isList = (n) => n && (n.type.name === 'bulletList' || n.type.name === 'orderedList')
+function indentList(editor) {
+  if (editor.can().sinkListItem('listItem')) return editor.chain().focus().sinkListItem('listItem').run()
+  const { state, view } = editor
+  const { $from } = state.selection
+  for (let d = $from.depth; d >= 1; d--) {
+    const node = $from.node(d)
+    if (!isList(node)) continue
+    const idx = $from.index(d - 1)
+    if (idx === 0 || !isList($from.node(d - 1).child(idx - 1))) return false
+    const start = $from.before(d), end = $from.after(d)
+    const tr = state.tr.delete(start, end).insert(start - 2, node)
+    const pos = Math.min(tr.doc.content.size, start - 2 + ($from.pos - start))
+    tr.setSelection(TextSelection.near(tr.doc.resolve(pos)))
+    view.dispatch(tr.scrollIntoView()); view.focus()
+    return true
+  }
+  return false
+}
+// Tab / Shift+Tab inside a list: indent / outdent (falls back to the move above).
+const ListIndentKeys = Extension.create({
+  name: 'listIndentKeys',
+  addKeyboardShortcuts() {
+    return {
+      Tab: () => (this.editor.isActive('listItem') ? (indentList(this.editor), true) : false),
+      'Shift-Tab': () => (this.editor.isActive('listItem') ? (this.editor.chain().focus().liftListItem('listItem').run(), true) : false),
+    }
+  },
+})
+
 function Btn({ active, disabled, onClick, title, children, width }) {
   return (
     <button type="button" title={title} disabled={disabled}
@@ -570,6 +605,8 @@ function Toolbar({ editor, items, onSpellCheck }) {
       case 'h3':       return <Btn key={i} title="Heading 3" active={editor.isActive('heading', { level: 3 })} onClick={() => c().toggleHeading({ level: 3 }).run()}>H3</Btn>
       case 'bullet':   return <Btn key={i} title="Bulleted list" active={editor.isActive('bulletList')}  onClick={() => { if (!editor.isActive('bulletList')) splitSelectedLines(editor); c().toggleBulletList().run() }}>•</Btn>
       case 'ordered':  return <Btn key={i} title="Numbered list" active={editor.isActive('orderedList')} onClick={() => { if (!editor.isActive('orderedList')) splitSelectedLines(editor); c().toggleOrderedList().run() }}>1.</Btn>
+      case 'indent':   return <Btn key={i} title="Make it a sub-bullet (Tab)" disabled={!editor.isActive('listItem')} onClick={() => indentList(editor)}>⇥</Btn>
+      case 'outdent':  return <Btn key={i} title="Move it back out (Shift+Tab)" disabled={!editor.isActive('listItem')} onClick={() => c().liftListItem('listItem').run()}>⇤</Btn>
       case 'quote':    return <Btn key={i} title="Quote" active={editor.isActive('blockquote')} onClick={() => c().toggleBlockquote().run()}>❝</Btn>
       case 'link':     return <LinkMenu key={i} editor={editor} />
       case 'color':    return <ColorMenu key={i} editor={editor} kind="color" />
@@ -660,6 +697,7 @@ export function RichEditor({
         protocols: ['http', 'https', 'mailto'],
         HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
       }),
+      ...(variant !== 'chat' ? [ListIndentKeys] : []),
       TextStyle,
       FontSize,
       Color,

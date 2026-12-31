@@ -535,6 +535,11 @@ a{color:inherit;text-decoration:none;}
 
 .re-content ul, .re-rendered ul { list-style: disc;    margin: 4px 0 6px 20px; padding: 0; }
 .re-content ol, .re-rendered ol { list-style: decimal; margin: 4px 0 6px 20px; padding: 0; }
+/* Sub-bullets: each level gets its own marker so nesting is easy to see. */
+:is(.re-content,.re-rendered) :is(ul,ol) ul { list-style: circle; margin: 2px 0 2px 22px; }
+:is(.re-content,.re-rendered) :is(ul,ol) :is(ul,ol) ul { list-style: square; }
+:is(.re-content,.re-rendered) :is(ul,ol) ol { list-style: lower-alpha; margin: 2px 0 2px 22px; }
+:is(.re-content,.re-rendered) :is(ul,ol) :is(ul,ol) ol { list-style: lower-roman; }
 .re-content li, .re-rendered li { margin: 2px 0; }
 .re-content li p, .re-rendered li p { margin: 0; }
 
