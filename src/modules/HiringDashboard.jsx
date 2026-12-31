@@ -620,9 +620,17 @@ export default function HiringDashboard() {
       // clear the nudge counters so the cadence starts clean on resume
       const resume = { pipeline_reminders_sent: 0, last_pipeline_reminder_at: null, pipeline_reminder_stage: null }
       // Coming off the waitlist at Onboarding: now create Corinne's Rippling task.
-      if (app.status === 'assessment_passed' && !app.rippling_task_id) {
-        const newTaskId = await createRipplingTask(app)
-        if (newTaskId) resume.rippling_task_id = newTaskId
+      // 12/31: also when their old task was deleted while they were on hold (it used to skip them).
+      if (app.status === 'assessment_passed') {
+        let live = false
+        if (app.rippling_task_id) {
+          const { data: t } = await supabase.from('tasks').select('id').eq('id', app.rippling_task_id).is('deleted_at', null).neq('status', 'done').maybeSingle()
+          live = !!t
+        }
+        if (!live) {
+          const newTaskId = await createRipplingTask(app)
+          if (newTaskId) resume.rippling_task_id = newTaskId
+        }
       }
       await supabase.from('hiring_applications').update(resume).eq('id', app.id)
     }
