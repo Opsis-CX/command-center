@@ -195,6 +195,7 @@ function TicketList({ me, isStaff, pw = {} }) {
   // 12/28 Opsis Inbox: connected mailboxes (help_mailboxes). 'app' = agent tickets + support@ (as before).
   const [mailboxes, setMailboxes] = useState([])
   const [mailFilter, setMailFilter] = useState('app')
+  const [indeed, setIndeed] = useState('hide')   // 12/31: Indeed "New application" alerts: hide | only
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
 
@@ -226,10 +227,18 @@ function TicketList({ me, isStaff, pw = {} }) {
 
   // A mailbox ticket = from a connected mailbox that has its own access box (onboarding@ etc.).
   const boxOf = (t) => t.mailbox ? mailboxes.find(m => m.address === t.mailbox && m.perm_key) : null
-  const mailCount = (addr) => tickets.filter(t => t.mailbox === addr && (t.status === 'open' || t.status === 'pending')).length
+  // Indeed's automatic "[Action required] New application…" notices (not messages from a person).
+  const isIndeedAlert = (t) => !!t.mailbox && /@indeedemail\.com$/i.test(t.source_email || '') && /^\s*\[action required\]\s*new application/i.test(t.subject || '')
+  const isActive = (t) => t.status === 'open' || t.status === 'pending'
+  const mailCount = (addr) => tickets.filter(t => t.mailbox === addr && isActive(t) && !isIndeedAlert(t)).length
+  const indeedCount = tickets.filter(t => isIndeedAlert(t) && isActive(t) && (mailFilter === 'all' || t.mailbox === mailFilter)).length
   const visible = tickets.filter(t => {
     if (mailFilter === 'app' && boxOf(t)) return false
     if (mailFilter !== 'app' && mailFilter !== 'all' && t.mailbox !== mailFilter) return false
+    if (mailFilter !== 'app') {
+      if (indeed === 'hide' && isIndeedAlert(t)) return false
+      if (indeed === 'only' && !isIndeedAlert(t)) return false
+    }
     if (catFilter && t.category !== catFilter) return false
     if (statusFilter === 'active') return t.status === 'open' || t.status === 'pending'
     if (statusFilter === 'all') return true
@@ -269,6 +278,22 @@ function TicketList({ me, isStaff, pw = {} }) {
           {mailboxes.filter(m => m.perm_key && tickets.some(t => t.mailbox === m.address)).map(m => <option key={m.address} value={m.address}>{m.icon || '✉️'} {m.label} ({mailCount(m.address)})</option>)}
           <option value="all">Everything</option>
         </select>}
+        {mailFilter !== 'app' && (indeedCount > 0 || indeed === 'only') && (
+          <button type="button" onClick={() => setIndeed(v => v === 'only' ? 'hide' : 'only')} aria-pressed={indeed === 'only'}
+            title={indeed === 'only' ? 'Back to real emails' : 'Indeed\u2019s automatic \u201cNew application\u201d notices are kept here, out of the way'}
+            style={{ padding: '7px 11px', border: '1px solid ' + (indeed === 'only' ? 'var(--accent)' : 'var(--line)'), borderRadius: 8, fontSize: 13, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer',
+              background: indeed === 'only' ? 'var(--accent-bg)' : 'var(--surface)', color: 'var(--ink)' }}>
+            {indeed === 'only' ? '\u2190 Back to emails' : `\ud83d\udccb Indeed alerts (${indeedCount})`}
+          </button>
+        )}
+        {mailFilter !== 'app' && indeed === 'only' && visible.some(isActive) && (isStaff || mailFilter !== 'all') && (
+          <button type="button" className="btn btn-ghost" style={{ fontSize: 12.5 }} onClick={async () => {
+            const ids = visible.filter(isActive).map(t => t.id)
+            if (!window.confirm(`Mark ${ids.length} Indeed alert${ids.length === 1 ? '' : 's'} resolved? Nothing is emailed.`)) return
+            const { error } = await supabase.from('help_tickets').update({ status: 'resolved' }).in('id', ids)
+            if (error) setErr(error.message); else load()
+          }}>\u2713 Resolve all shown</button>
+        )}
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
           style={{ padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: 'var(--surface)' }}>
           <option value="active">Active (open + pending)</option>
@@ -355,8 +380,8 @@ function NewTicketModal({ me, profiles, onClose, onCreated, initialBody = '' }) 
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000 }} onClick={onClose}>
-      <div className="card" style={{ width: 520, maxWidth: '92vw', maxHeight: '86vh', overflowY: 'auto', padding: 20 }} onClick={e => e.stopPropagation()}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000 }} onClick={onClose}>
+      <div className="card" style={{ width: 520, maxWidth: '92vw', maxHeight: '86vh', overflowY: 'auto', padding: 20, background: 'light-dark(#ffffff, #161d21)', backdropFilter: 'none', WebkitBackdropFilter: 'none' }} onClick={e => e.stopPropagation()}>
         <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>New ticket</h3>
         <p className="page-sub" style={{ fontSize: 12.5, margin: '0 0 14px' }}>This goes privately to the support team — target first response is {frText()}.</p>
 
@@ -501,8 +526,8 @@ function TicketDetail({ ticket, me, isStaff: isStaffIn, pw: pwIn = {}, profiles,
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000 }} onClick={onClose}>
-      <div className="card" style={{ width: 640, maxWidth: '94vw', height: '86vh', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000 }} onClick={onClose}>
+      <div className="card" style={{ width: 640, maxWidth: '94vw', height: '86vh', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden', background: 'light-dark(#ffffff, #161d21)', backdropFilter: 'none', WebkitBackdropFilter: 'none' }} onClick={e => e.stopPropagation()}>
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--line)', flex: 'none' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <b style={{ fontSize: 15 }}>{catIcon(ticket.category)} #{ticket.ticket_number} · {ticket.subject}</b>
