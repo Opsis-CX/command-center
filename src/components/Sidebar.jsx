@@ -10,6 +10,7 @@ import { canAny, hasPerm, usingNewPermissions } from '../lib/permissions'
 import { useSocialAccess } from '../lib/socialAccess'
 import { useDriveAccess } from '../lib/driveAccess'
 import { useCedarParkAccess } from '../lib/cedarParkAccess'
+import { useAgentHub } from '../lib/agentHub'
 import { useBroccoliAccess } from '../lib/broccoliAccess'
 import { useTurriApprover } from '../lib/turriAccess'
 import { useRsnAccess } from '../lib/rsnAccess'
@@ -188,7 +189,16 @@ const NAV_ONE = [
       { to: '/scorecard/agents', label: 'Agents', perm: '__portal' },
     ] },
   ] },
+  // 12/30 (Becky): Opsis CX agents' own coaching hub. '__hub_mine' = turned on for this agent, '__hub_staff' = coaches.
+  { group: 'My coaching', items: [
+    { type: 'link', to: '/my-coaching', label: 'Coaching home', ic: '🏠', perm: '__hub_mine', tag: 'cc', end: true },
+    { type: 'link', to: '/my-coaching/scorecard', label: 'My scorecard', ic: '🎯', perm: '__hub_mine', tag: 'cc' },
+    { type: 'link', to: '/my-coaching/calls', label: 'My calls', ic: '🎧', perm: '__hub_mine', tag: 'cc' },
+    { type: 'link', to: '/my-coaching/sessions', label: 'Coaching sessions', ic: '📅', perm: '__hub_mine', tag: 'cc' },
+    { type: 'link', to: '/my-coaching/wins', label: 'My wins', ic: '🏅', perm: '__hub_mine', tag: 'cc' },
+  ] },
   { group: 'Quality & coaching', items: [
+    { type: 'link', to: '/agent-coaching', label: 'Agent coaching hub', ic: '🏅', perm: '__hub_staff', tag: 'cc' },
     { type: 'link', to: '/call-qa', label: 'Call QA (AI)', ic: '🤖', perm: 'quality_audit.call_reviews', tag: 'b' },
     { type: 'link', to: '/w/quality', label: 'Weekly quality (preview)', ic: '⭐', perm: '__quality', tag: 'p' }, // 12/24 GM landing page: only Becky until Rob approves (quality_page_ok in the database)
     { type: 'link', to: '/w/trends', label: 'Call trends', ic: '📈', perm: '__portal', tag: 'p' },
@@ -389,6 +399,7 @@ export default function Sidebar({ open, onNavigate }) {
   const socialOk = useSocialAccess() // '__social' = admins + social_users
   const driveOk = useDriveAccess() // '__drive' = staff only (no agents/clients)
   const cedarOk = useCedarParkAccess() // Cedar Park form: team + agents who passed its certification
+  const hub = useAgentHub() // '__hub_mine' = agent with the coaching hub on, '__hub_staff' = coaches
   const broccoliOk = useBroccoliAccess() // '__broccoli' = admins + broccoli_users
   const turriOk = useTurriApprover() // '__turri' = Turri's approvers only
   // Finance links are gated by the database too: '__finance' = Admins/Owners, '__finance_submit' = roles allowed to submit purchases.
@@ -419,6 +430,7 @@ export default function Sidebar({ open, onNavigate }) {
     if (usingNewPermissions() && to === '/my-phone') return hasPerm('myphone.view') && (hasPerm('phone.anytime') || inQueue || onCampaign)
     if (usingNewPermissions() && to === '/dialer') return hasPerm('dialer.view') && (hasPerm('phone.anytime') || onCampaign)
     if (to === '/cedar-park-availability') return cedarOk === true
+    if (to === '/scorecard/mine' && hub?.mine) return false // their scorecard is in My coaching, on the new score sheet
     if (usingNewPermissions() && NEW_PAGE_PERMS[to]) return [].concat(NEW_PAGE_PERMS[to]).some(k => hasPerm(k))
     return permOkOld(p)
   }
@@ -428,6 +440,8 @@ export default function Sidebar({ open, onNavigate }) {
     : p === '__drive' ? driveOk === true
     : p === '__quality' ? user?.id === '2825c623-847e-4747-9234-ee5579f1afcb'
     : p === '__broccoli' ? broccoliOk === true
+    : p === '__hub_mine' ? hub?.mine === true
+    : p === '__hub_staff' ? hub?.staff === true
     : p === '__turri' ? turriOk === true
     : p === '__finance' ? fin?.manager === true
     : p === '__finance_submit' ? fin?.submitter === true
