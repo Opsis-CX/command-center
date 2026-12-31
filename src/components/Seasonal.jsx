@@ -29,9 +29,8 @@ export const SEASONS = [
     greeting: (first) => `Merry Christmas${first ? `, ${first}` : ''}! 🎄`,
     hat: 'santa' },
   // Kwanzaa (Dec 26 – Jan 1): nothing shows unless a person picks Kwanzaa Mode in the holiday picker.
-  { key: 'newyear', from: [12, 31], to: [12, 31], greeting: (first) => `Happy New Year's Eve${first ? `, ${first}` : ''}! 🎆`, hat: null },
-  { key: 'kwanzaa', from: [12, 26], to: [12, 30], greeting: (first) => `Heri za Kwanzaa${first ? `, ${first}` : ''}!`, hat: null },
-  { key: 'newyear', from: [1, 1], to: [1, 1], greeting: (first) => `Happy New Year${first ? `, ${first}` : ''}! 🎉`, hat: null },
+  { key: 'kwanzaa', from: [12, 26], to: [12, 31], greeting: (first) => `Heri za Kwanzaa${first ? `, ${first}` : ''}!`, hat: null },
+  { key: 'kwanzaa', from: [1, 1], to: [1, 1], greeting: (first) => `Heri za Kwanzaa${first ? `, ${first}` : ''}!`, hat: null },
 ]
 
 let _off = false
@@ -1852,21 +1851,15 @@ function SeasonalInner() {
   // Christmas Mode keeps its original saved switch, so anyone who already turned it on stays on it.
   const holCacheKey = user?.id ? `cc.holiday_mode.${user.id}` : null
   useEffect(() => {
-    if (!on || !(season?.key === 'christmas' || season?.key === 'kwanzaa' || season?.key === 'newyear') || !user?.id) return
+    if (!on || !(season?.key === 'christmas' || season?.key === 'kwanzaa') || !user?.id) return
     try {
       const c = localStorage.getItem(holCacheKey) || (localStorage.getItem(xmCacheKey) === '1' ? 'christmas' : null)
-      if (c) setHolidayState(c); else if (season?.key === 'newyear') setHolidayState('newyear')
+      if (c) setHolidayState(c)
     } catch { /* ignore */ }
     supabase.from('seasonal_prefs').select('key, enabled').eq('profile_id', user.id).in('key', Object.values(HOLIDAY_KEYS))
       .then(({ data }) => {
         if (!Array.isArray(data)) return
         const on_ = (k) => data.some(r => r.key === HOLIDAY_KEYS[k] && r.enabled)
-        if (season?.key === 'newyear') {   // New Year's: on for everyone unless they picked Standard (explicit "off" row) or Kwanzaa Mode
-          const off = data.some(r => r.key === HOLIDAY_KEYS.newyear && !r.enabled)
-          const v2 = on_('kwanzaa') ? 'kwanzaa' : off ? 'off' : 'newyear'
-          setHolidayState(v2); try { localStorage.setItem(holCacheKey, v2) } catch { /* ignore */ }
-          return
-        }
         const v = on_('hanukkah') ? 'hanukkah' : on_('kwanzaa') ? 'kwanzaa' : on_('christmas') ? 'christmas' : 'off'
         setHolidayState(v); try { localStorage.setItem(holCacheKey, v) } catch { /* ignore */ }
       })
@@ -1879,10 +1872,9 @@ function SeasonalInner() {
   // What this person actually sees: a saved Hanukkah/Kwanzaa pick only counts while it is available to them
   // (its real dates, or admins/owners previewing); Christmas Mode only during Christmas.
   const holidayOk = (v) => v === 'hanukkah' ? (canPreview || inHolidayWindow('hanukkah')) && (season?.key === 'christmas' || canPreview)
-    : v === 'kwanzaa' ? (canPreview || inHolidayWindow('kwanzaa')) && (season?.key === 'kwanzaa' || season?.key === 'newyear' || canPreview)
-    : v === 'newyear' ? season?.key === 'newyear'
+    : v === 'kwanzaa' ? (canPreview || inHolidayWindow('kwanzaa')) && (season?.key === 'kwanzaa' || canPreview)
     : v === 'christmas' ? season?.key === 'christmas' : false
-  const eff = holidayOk(holiday) ? holiday : (season?.key === 'newyear' && holiday !== 'off' && holiday !== 'kwanzaa' ? 'newyear' : 'off')
+  const eff = holidayOk(holiday) ? holiday : 'off'
   const xmMode = eff === 'christmas'
   useEffect(() => {
     const active = !!(on && season?.key === 'christmas' && xmMode)
@@ -1975,20 +1967,19 @@ function SeasonalInner() {
   }
   const holidayOptions = [
     { value: 'off' },
-    ...(season.key === 'newyear' ? [{ value: 'newyear' }] : []),
     ...(season.key === 'christmas' ? [{ value: 'christmas' }] : []),
     ...((inHolidayWindow('hanukkah') || canPreview) && season.key === 'christmas' ? [{ value: 'hanukkah', preview: !inHolidayWindow('hanukkah') }] : []),
     ...((inHolidayWindow('kwanzaa') || canPreview) ? [{ value: 'kwanzaa', preview: !inHolidayWindow('kwanzaa') }] : []),
   ]
   // Hanukkah / Kwanzaa Mode: their own color theme, falling stars/sparks and a candle banner (no Christmas pieces)
-  if (eff === 'hanukkah' || eff === 'kwanzaa' || eff === 'newyear') return (
+  if (eff === 'hanukkah' || eff === 'kwanzaa') return (
     <>
       <HolidayLayer kind={eff} />
       <HolidayPickerPublish value={eff} onChange={setHoliday} options={holidayOptions} />
     </>
   )
   // Kwanzaa season with nothing picked: just the picker, so Kwanzaa Mode can be turned on
-  if (season.key === 'kwanzaa' || season.key === 'newyear') return <HolidayPickerPublish value="off" onChange={setHoliday} options={holidayOptions} />
+  if (season.key === 'kwanzaa') return <HolidayPickerPublish value="off" onChange={setHoliday} options={holidayOptions} />
   if (season.key === 'christmas') return (
     <>
       <style>{CSS}</style>
