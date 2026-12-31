@@ -387,11 +387,16 @@ function NewTicketModal({ me, profiles, onClose, onCreated, initialBody = '' }) 
 }
 
 // ============================================================
-function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, mailbox = null, onClose, onChanged }) {
+function TicketDetail({ ticket, me, isStaff: isStaffIn, pw: pwIn = {}, profiles, nameOf, mailbox = null, onClose, onChanged }) {
+  // 12/31: whoever can open a mailbox ticket (its mailbox box, e.g. help.mailbox_onboarding) works it fully:
+  // email replies, internal notes and status. The database allows exactly this for mailbox tickets only.
+  const isStaff = isStaffIn || !!mailbox
+  const pw = mailbox ? { ...pwIn, reply: true, internal: true, status: true } : pwIn
   const mine = !!ticket.requester_id && ticket.requester_id === me.id
-  // 12/28: emailed-in tickets (onboarding@ etc.) — replies by email aren't switched on yet, so only internal notes.
+  // 12/28: emailed-in tickets (onboarding@ etc.). 12/31: staff reply by real email from the mailbox
+  // (help-mail-send, same Gmail thread); internal notes stay internal.
   const mailOnly = !!mailbox
-  const canReplyHere = mailOnly ? false : mine ? pw.reply_own !== false : !!pw.reply
+  const canReplyHere = mailOnly ? (isStaff && !!pw.reply) : mine ? pw.reply_own !== false : !!pw.reply
   const fromLabel = ticket.from_name ? `${ticket.from_name} <${ticket.source_email}>` : (ticket.source_email || 'Someone')
   const [assignTo, setAssignTo] = useState('')
   const [messages, setMessages] = useState([])
@@ -430,6 +435,21 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, mailbox 
   async function send() {
     const body = text.trim(); if (!body) return
     setSending(true); setErr('')
+    // Email reply from the mailbox (onboarding@ etc.)
+    if (mailOnly && !internal) {
+      try {
+        const { data, error } = await supabase.functions.invoke('help-mail-send', { body: { ticket_id: ticket.id, body } })
+        if (error || !data?.ok) {
+          let msg = data?.error
+          if (!msg && error?.context?.json) { try { msg = (await error.context.json()).error } catch { /* ignore */ } }
+          throw new Error('The email did NOT send. ' + (msg || error?.message || 'Please try again.'))
+        }
+        setText('')
+        await load()
+        onChanged?.()
+      } catch (e) { setErr(e.message) } finally { setSending(false) }
+      return
+    }
     try {
       const { error } = await supabase.from('help_ticket_messages')
         .insert({ ticket_id: ticket.id, sender_id: me.id, body, is_internal: !!pw.internal && internal })
@@ -522,7 +542,7 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, mailbox 
                   {m.is_internal && <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--needed)', marginBottom: 3 }}>INTERNAL NOTE — not visible to the agent</div>}
                   {m.body}
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--ink-soft)', marginTop: 3 }}>{who}{m.direction === 'in' ? ' · emailed in' : ''} · {fmtWhen(m.created_at)}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--ink-soft)', marginTop: 3 }}>{who}{m.direction === 'in' ? ' · emailed in' : m.direction === 'out' ? ` · ✉️ emailed from ${m.from_email || 'the mailbox'}` : ''} · {fmtWhen(m.created_at)}</div>
               </div>
             )
           })}
@@ -537,20 +557,31 @@ function TicketDetail({ ticket, me, isStaff, pw = {}, profiles, nameOf, mailbox 
             ? <div className="page-sub" style={{ fontSize: 12.5, textAlign: 'center' }}>You can read this ticket but not reply.</div>
             : (
               <>
-                {pw.internal && (
+                {mailOnly && canReplyHere ? (
+                  <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {[[false, `✉️ Email reply`], [true, '📝 Internal note']].map(([v, l]) => (
+                      <button key={String(v)} type="button" onClick={() => setInternal(v)} aria-pressed={internal === v}
+                        style={{ border: '1px solid ' + (internal === v ? (v ? 'var(--needed)' : 'var(--accent)') : 'var(--line)'), borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                          background: internal === v ? (v ? 'var(--needed-bg)' : 'var(--accent-bg)') : 'var(--surface)', color: 'var(--ink)' }}>{l}</button>
+                    ))}
+                    <span className="page-sub" style={{ fontSize: 12 }}>
+                      {internal ? 'Only the team sees notes.' : <>Sends a real email from <b>{mailbox.address}</b> to <b>{ticket.source_email || 'the sender'}</b>, in the same thread.</>}
+                    </span>
+                  </div>
+                ) : pw.internal && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8, fontSize: 12.5, color: internal ? 'var(--needed)' : 'var(--ink-soft)', cursor: 'pointer', fontWeight: internal ? 700 : 400 }}>
                     <input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />
                     Internal note (staff only — the agent won't see it)
                   </label>
                 )}
-                {mailOnly && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>✉️ Replying by email from {mailbox.address} isn't switched on yet. For now you can add internal notes for the team.</div>}
+                {mailOnly && !canReplyHere && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>You can add internal notes, but replying by email needs Help Center reply access.</div>}
                 {!mailOnly && !canReplyHere && !internal && <div className="page-sub" style={{ fontSize: 12, marginBottom: 6 }}>You can add internal notes but not reply to the requester.</div>}
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <textarea value={text} onChange={e => setText(e.target.value)} rows={2}
-                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-                    placeholder={internal ? 'Add an internal note…' : 'Write a reply…'}
+                  <textarea value={text} onChange={e => setText(e.target.value)} rows={mailOnly && !internal ? 5 : 2}
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !(mailOnly && !internal)) { e.preventDefault(); send() } }}
+                    placeholder={internal ? 'Add an internal note…' : mailOnly ? 'Write your email… (Enter adds a new line; your first name and the team name are added at the end)' : 'Write a reply…'}
                     style={{ flex: 1, resize: 'none', padding: '9px 11px', border: '1px solid var(--line)', borderRadius: 8, fontSize: 13.5, fontFamily: 'inherit', outline: 'none' }} />
-                  <button className="btn btn-primary" onClick={send} disabled={sending || !text.trim() || (!internal && !canReplyHere)}>{internal ? 'Add note' : 'Reply'}</button>
+                  <button className="btn btn-primary" onClick={send} disabled={sending || !text.trim() || (!internal && !canReplyHere)}>{sending ? 'Sending…' : internal ? 'Add note' : mailOnly ? 'Send email' : 'Reply'}</button>
                 </div>
               </>
             )}
