@@ -276,11 +276,27 @@ function CallCard({ id, profile, staff, onClose, onAsked }) {
     </section>)
 }
 
+// Calls to review this week, and the reward: first pick of intervals all next week (Becky, 12/31).
+function ReviewWeek({ profile, staff, name, setOpen, tick }) {
+  const { data: w } = useRead('ah_review_week', { p_profile: profile || null }, tick)
+  if (!w || (!w.calls.length && !w.first_pick)) return null
+  const n = w.calls.filter(c => c.rev?.done).length, of = w.calls.length, done = !!w.done_at, long = { month: 'long', day: 'numeric' }
+  return (
+    <section className="ah-card" aria-label="Calls to review this week">
+      {w.first_pick && <div className="ah-good" style={{ borderRadius: 12, padding: '10px 14px', fontSize: 14 }}><b>🎉 {staff ? `${name} has` : 'You have'} first pick this week.</b> New intervals open for {staff ? 'them' : 'you'} at {w.opens} ET each day, before everyone else.</div>}
+      {of > 0 && <><div className="ah-split"><div><h2 style={{ fontSize: 17 }}>{done ? `${staff ? `${name} finished` : 'You finished'} this week’s calls` : `Calls to review by Sunday, ${day(w.until, long)}`}</h2>
+        <p className="ah-soft">{!w.opens ? 'These are from last week.' : done ? `First pick of intervals starts Monday, ${day(w.next, long)}, and lasts all week. They open at ${w.opens} ET.` : `Finish ${of === 1 ? 'this call' : `all ${of}`} and ${staff ? 'they pick' : 'you pick'} intervals before everyone else all next week.`}</p></div><b className={done ? 'ah-gt' : ''} style={{ fontSize: 18, whiteSpace: 'nowrap' }}>{n} of {of}</b></div>
+        <Bar v={(100 * n) / of} color={done ? '#1F7A56' : undefined} />
+        <div>{w.calls.map(c => <div key={c.call_id} className="ah-split" style={{ borderTop: '1px solid var(--line-soft)', padding: '8px 0' }}><span style={{ fontSize: 14 }}><b className={tone(c.score)}>{pc(c.score)}</b>&nbsp; {brandOf(c)}, {day(c.date)}{c.time ? ` at ${clock(c.time)}` : ''}{c.secs ? <span className="ah-soft"> · {clockOf(c.secs)}</span> : null}</span>
+          <span className="ah-line" style={{ flexWrap: 'nowrap' }}>{c.rev?.done && <span className="ah-gt" style={{ fontWeight: 600, fontSize: 13 }}>✓ Reviewed</span>}<button className="ah-ghost" onClick={() => setOpen(c.call_id)}>Open</button></span></div>)}</div></>}
+    </section>)
+}
+
 // ---------- pages ----------
 function Home({ profile, staff, go, act }) {
   const acc = useHub()
   const { data: h, err } = useRead('ah_home', { p_profile: profile || null })
-  const [open, setOpen] = useState(null), [ex, setEx] = useState(null), [q, setQ] = useState('')
+  const [open, setOpen] = useState(null), [ex, setEx] = useState(null), [q, setQ] = useState(''), [tick, setTick] = useState(0)
   if (err) return <Bad>{err}</Bad>
   if (!h) return <><div className="ah-skel" /><div className="ah-skel" /></>
   const f = h.focus, w = h.this, l = h.last, diff = w && l ? Math.round(w.avg - l.avg) : null, me = first(h.name)
@@ -326,7 +342,8 @@ function Home({ profile, staff, go, act }) {
           {h.best_week && w && <button className="ah-more" onClick={() => go('wins')}>{w.avg >= h.best_week.avg ? 'New personal best pace!' : `${Math.max(1, Math.round(h.best_week.avg - w.avg))} points from ${staff ? 'their' : 'your'} personal best`} →</button>}
         </section>
       </div>
-      {open && <CallCard key={open} id={open} profile={profile} staff={staff} onClose={() => setOpen(null)} />}
+      <ReviewWeek profile={profile} staff={staff} name={me} setOpen={setOpen} tick={tick} />
+      {open && <CallCard key={open} id={open} profile={profile} staff={staff} onClose={() => setOpen(null)} onAsked={() => setTick(t => t + 1)} />}
       <section className="ah-card" aria-label="Coaching calls"><div><h2 style={{ fontSize: 17 }}>{staff ? `${me}’s coaching calls` : 'Your coaching calls'}</h2><p className="ah-soft">{staff ? `What ${me} sees.` : 'Listen, then open one to see why it scored that way.'} {h.picks_week ? 'Picked from this week.' : 'Picked from last week.'}</p></div>
         {h.picks.length ? <div className="ah-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}><div className="ah-gt" style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: 99, background: '#1F7A56' }} />Great calls, keep doing this</div>{great.length ? great.map(pick) : <p className="ah-soft">No standout calls yet this week.</p>}</div>
@@ -667,7 +684,7 @@ export function AgentHubTeam() {
       <div className="ah-roster">{d.agents.map(a => (
         <div key={a.id} className="ah-card" style={{ padding: 18 }}>
           <button className="ah-who" onClick={() => nav('/agent-coaching/' + a.id + qs)}>
-            <span className="ah-line" style={{ flexWrap: 'nowrap' }}><span className="ah-av">{a.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)}</span><span style={{ minWidth: 0 }}><b className="nm" style={{ display: 'block', fontWeight: 600, fontSize: 15.5 }}>{a.name}</b><span className="ah-soft">{a.n} scored call{a.n === 1 ? '' : 's'} in 30 days{a.on ? `, ${a.reviewed || 0} reviewed` : ''}</span></span></span>
+            <span className="ah-line" style={{ flexWrap: 'nowrap' }}><span className="ah-av">{a.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)}</span><span style={{ minWidth: 0 }}><b className="nm" style={{ display: 'block', fontWeight: 600, fontSize: 15.5 }}>{a.name}</b><span className="ah-soft">{a.n} scored call{a.n === 1 ? '' : 's'} in 30 days{a.on ? `, ${a.reviewed || 0} reviewed` : ''}</span>{a.on && (a.wk?.of > 0 || a.first_pick) && <span className={a.first_pick ? 'ah-gt' : 'ah-soft'} style={{ display: 'block', fontSize: 13 }}>{a.first_pick ? '🎉 First pick this week. ' : ''}{a.wk?.of > 0 ? `${a.wk.n} of ${a.wk.of} calls reviewed this week` : ''}</span>}</span></span>
             <span className="ah-line" style={{ gap: 22 }}><span><b style={{ fontSize: 23 }}>{pc(a.week)}</b> <span className="ah-soft">this week</span></span><span><b style={{ fontSize: 23 }}>{pc(a.avg)}</b> <span className="ah-soft">30 days</span></span></span>
             <span className="ah-soft"><b style={{ color: 'var(--ink)', fontWeight: 600 }}>Focus:</b> {a.focus ? label[a.focus] || a.focus : 'picked automatically'}</span>
           </button>

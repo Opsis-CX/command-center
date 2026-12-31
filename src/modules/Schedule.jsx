@@ -467,7 +467,8 @@ export default function Schedule() {
     const tier = tiers.find(t => t.id === me?.tier_id)
     if (noReleaseTimes) return { unlocked: true, tier, horizonDays: 3650, releaseDate: null, nextUnlock: null, showAll: true }
     const now = Date.now()
-    const upcoming = blocks.map(b => b.release_at ? new Date(b.release_at).getTime() : 0).filter(t => t > now).sort((a, b) => a - b)[0]
+    const early = Math.min(0, Number(myWave?.offset_min) || 0) * 60000   // first pick (12/31): opens before the release
+    const upcoming = blocks.map(b => b.release_at ? new Date(b.release_at).getTime() + early : 0).filter(t => t > now).sort((a, b) => a - b)[0]
     return { unlocked: true, tier, horizonDays: 3650, releaseDate: upcoming ? new Date(upcoming) : null, nextUnlock: upcoming ? new Date(upcoming) : null, wave: myWave }
   }
 
@@ -989,7 +990,7 @@ function ReleaseBanner({ status }) {
 
   const relStr = status.releaseDate ? formatReleaseTime(status.releaseDate) : ''
   const w = status.wave
-  const waveLine = w && w.offset_min > 0 ? ` You're in the ${w.wave_name} wave — you can pick up intervals ${w.offset_min} minutes after each release.` : ''
+  const waveLine = w && w.offset_min > 0 ? ` You're in the ${w.wave_name} wave — you can pick up intervals ${w.offset_min} minutes after each release.` : w && w.offset_min < 0 ? ` You have first pick this week for reviewing your calls, so yours open ${-w.offset_min} minutes before everyone else’s.` : ''
   const diff = status.releaseDate ? status.releaseDate.getTime() - now : 0
   const h = String(Math.max(0, Math.floor(diff / 3600000))).padStart(2, '0')
   const m = String(Math.max(0, Math.floor((diff % 3600000) / 60000))).padStart(2, '0')
@@ -1032,7 +1033,7 @@ function AgentGrid({ schedules, days, todayStr, weekBlocks, claims, me, hasInter
     const groups = {}
     for (const b of weekBlocks) {
       if (b.block_date !== ds || b.block_date > horizonStr) continue
-      if (!showAll && b.release_at && new Date(b.release_at).getTime() > Date.now()) continue   // not released yet
+      if (!showAll && b.release_at && Math.min(new Date(b.release_at).getTime(), opensForMeAt(b)) > Date.now()) continue   // not released yet (first pick opens a little early)
       const cl = claims.filter(c => c.shift_block_id === b.id)
       if (cl.some(c => c.profile_id === me.id)) continue
       // "Managers assign" schedules (Schedule rules → How intervals get filled): no open spots to pick up, trades only

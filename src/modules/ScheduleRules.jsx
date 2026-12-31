@@ -221,7 +221,7 @@ export default function ScheduleRules() {
             <div className="sr-line" style={{ margin: 0 }}>
               <b style={{ minWidth: 20 }}>{i + 1}.</b>
               <input className="sr-in" style={{ flex: '1 1 180px' }} value={w.name} maxLength={40} onChange={e => upd(i, { name: e.target.value })} aria-label="Wave name" />
-              opens <input type="number" className="sr-num" min={0} max={1440} value={w.delay} onChange={e => upd(i, { delay: Number(e.target.value) })} /> min after release
+              opens <input type="number" className="sr-num" min={-60} max={1440} value={w.delay} onChange={e => upd(i, { delay: Number(e.target.value) })} /> min after release{Number(w.delay) < 0 ? ' (before it)' : ''}
               <span className="page-sub" style={{ fontSize: 12 }}>({clock(r.release_time, Number(w.delay) || 0)})</span>
               <button className="btn btn-ghost" style={{ padding: '3px 8px' }} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
               <button className="btn btn-ghost" style={{ padding: '3px 8px' }} disabled={i === waves.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
@@ -284,7 +284,7 @@ export default function ScheduleRules() {
 // One wave condition. The choices come from each company's own data (Performance tiers, team tags,
 // certifications, people) — nothing about the categories is built in.
 const COND_TYPES = [['tier', 'Scorecard tier is'], ['no_tier', 'Has no Scorecard tier'], ['tag', 'Has tag'], ['cert', 'Has passed certification'],
-  ['hours', 'Hours worked'], ['tenure', 'Time since starting'], ['people', 'Is one of these people'], ['everyone', 'Everyone']]
+  ['hours', 'Hours worked'], ['tenure', 'Time since starting'], ['people', 'Is one of these people'], ['reviewed', 'Finished last week’s call reviews'], ['everyone', 'Everyone']]
 const LIST_FOR = { tier: 'tiers', tag: 'tags', cert: 'certs', people: 'people' }
 // older saved forms → today's form
 function normalize(c) {
