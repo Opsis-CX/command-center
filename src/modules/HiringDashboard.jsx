@@ -9,6 +9,8 @@ import { AiMockResults } from '../components/AiMockCall'
 import HiringEmails, { ApplicantEmails } from './HiringEmails'
 import HiringAlerts, { useHiringAlertCount } from './HiringAlerts'
 import ApplicantNotes from './HiringNotes'
+import ApplicantInbox from './ApplicantInbox'
+import { useSearchParams } from 'react-router-dom'
 import Five9LoginForm from '../components/Five9LoginForm'
 // ============================================================
 //  ADMIN HIRING DASHBOARD  (Stage 3)
@@ -158,6 +160,15 @@ export default function HiringDashboard() {
   const [entered, setEntered] = useState({})            // application id -> when they entered their current stage
   const [owners, setOwners] = useState({})              // report stage number -> owner profile id
   const [selected, setSelected] = useState(null)  // application being viewed
+  // 12/31: /hiring?app=<id> opens that applicant (links from the Help Center)
+  const [params, setParams] = useSearchParams()
+  const wantApp = params.get('app')
+  useEffect(() => {
+    if (!wantApp || !apps.length) return
+    const a = apps.find(x => x.id === wantApp)
+    if (a) { setSelected(a); setView('board') }
+    const next = new URLSearchParams(params); next.delete('app'); setParams(next, { replace: true })
+  }, [wantApp, apps.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false)
   const [lastOnboard, setLastOnboard] = useState(null)  // onboarding result banner
   const rippleRunning = useRef(false)  // guards checkRipplingTasks against concurrent runs
@@ -1237,6 +1248,7 @@ function DetailPanel({ app, onClose, onApprove, onDeny, onTransition, onMove, on
 
           <div style={{ margin: '4px 0 14px' }}><ApplicantNotes app={app} /></div>
           <div style={{ margin: '4px 0 14px' }}><ApplicantEmails app={app} /></div>
+          <div style={{ margin: '4px 0 14px' }}><ApplicantInbox app={app} /></div>
           <Row label="Email" value={app.email} />
           <Row label="Phone" value={app.phone} />
           <Row label="Location" value={[app.city, app.state].filter(Boolean).join(', ')} />

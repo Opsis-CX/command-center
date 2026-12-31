@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { Link, useSearchParams } from 'react-router-dom'
 import { notifyTicketCreated, notifyTicketReply, notifyTicketStatus } from '../lib/notify'
 
 // ============================================================
@@ -181,6 +182,13 @@ function TicketList({ me, isStaff, pw = {} }) {
   const [tickets, setTickets] = useState([])
   const [profiles, setProfiles] = useState([])
   const [openId, setOpenId] = useState(null)
+  // 12/31: /help?ticket=<id> opens that ticket (links from Hiring cards)
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const id = params.get('ticket'); if (!id) return
+    setOpenId(id)
+    const next = new URLSearchParams(params); next.delete('ticket'); setParams(next, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [showNew, setShowNew] = useState(false)
   // 12/9: sent here from a chat word rule notice — open a new ticket with their message filled in (once, within 10 min).
   const [prefill] = useState(() => {
@@ -370,6 +378,17 @@ function NewTicketModal({ me, profiles, onClose, onCreated, initialBody = '' }) 
       // Notify the ASC team (admins can see the queue anyway).
       try {
         const meName = profiles.find(p => p.id === me.id)?.full_name
+
+  // 12/31: if the sender is an applicant, link their Hiring card (only shows for people who can see Hiring)
+  const [applicant, setApplicant] = useState(null)
+  useEffect(() => {
+    let on = true
+    if (!mailOnly || !ticket.source_email || /@(opsiscx|turritopsisconsulting)\.com$/i.test(ticket.source_email.trim())) { setApplicant(null); return }
+    supabase.from('hiring_applications').select('id, full_name, status').ilike('email', ticket.source_email.trim().replace(/[\\%_]/g, m => '\\' + m))
+      .order('created_at', { ascending: false }).limit(1)
+      .then(({ data }) => { if (on) setApplicant(data?.[0] || null) }, () => {})
+    return () => { on = false }
+  }, [ticket.id, ticket.source_email, mailOnly])
         // 12/7: who gets the alert follows the category (Configuration › Help Center) and the "Get new-ticket alerts" box
         const { data: ascIds } = await supabase.rpc('help_alert_recipients', { p_ticket: t.id })
         await notifyTicketCreated({ recipientIds: ascIds || [], actorId: me.id, actorName: meName, ticketNumber: t.ticket_number, category: catLabel(category), subject: t.subject })
@@ -538,6 +557,7 @@ function TicketDetail({ ticket, me, isStaff: isStaffIn, pw: pwIn = {}, profiles,
           <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 4 }}>
             {mailOnly ? `${mailbox.icon || '✉️'} ${mailbox.label} (${mailbox.address}) · from ${fromLabel}` : `${catLabel(ticket.category)} · opened by ${ticket.requester_id ? nameOf(ticket.requester_id) : fromLabel}`} {fmtWhen(ticket.created_at)}
             {ticket.assignee_id ? ` · assigned to ${nameOf(ticket.assignee_id)}` : ''}
+            {applicant && <> · <Link to={`/hiring?app=${applicant.id}`} style={{ color: 'var(--accent)', fontWeight: 700 }}>🧲 {applicant.full_name}'s Hiring card ({String(applicant.status || '').replace(/_/g, ' ')})</Link></>}
           </div>
           {isStaff && (
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
