@@ -12,7 +12,7 @@ import { fmtMetric, fmtGoal, metGoal, metaOf, valKey } from '../lib/scorecard'
 // Separate from GarageCo's portal and its Coaching Hub on purpose. Don't share code or data with it.
 // ============================================================
 
-const PAGES = [['', 'Home'], ['scorecard', 'My scorecard'], ['calls', 'My calls'], ['sessions', 'Coaching sessions'], ['wins', 'My wins']]
+const PAGES = [['', 'Home'], ['scorecard', 'My scorecard'], ['calls', 'My calls'], ['sessions', 'Coaching sessions'], ['practice', 'Practice calls'], ['redo', 'Redo calls'], ['ask', 'Ask my coach'], ['wins', 'My wins']]
 const TYPE = { web_out: 'web lead', web_in: 'web lead call-back', overflow: 'overflow', lsa_in: 'LSA' }
 // What to say for each step of the score sheet. A step without a line here shows the sheet's own explanation.
 const SAY = {
@@ -54,12 +54,16 @@ const CSS = `
 .ah-focus .m{color:#A9D3DE;font-size:14px}
 .ah-bar{height:10px;border-radius:99px;background:var(--line-soft);overflow:hidden}.ah-bar i{display:block;height:100%;border-radius:99px;background:#0089A6}
 .ah-focus .ah-bar{background:#1F5A6C}.ah-focus .ah-bar i{background:#13D9E8}
-.ah-tile{background:var(--canvas);border-radius:12px;padding:12px 14px}.ah-tile b{font-size:20px}
+.ah-tile{background:var(--canvas);border-radius:12px;padding:12px 14px}.ah-tile>b{font-size:20px}
 .ah-good{background:light-dark(#E5F6EE,#12352a)}.ah-grow{background:light-dark(#FFF1DC,#3a2c12)}
 .ah-gt{color:light-dark(#0B5A3C,#7fe0b5)}.ah-wt{color:light-dark(#7A4B00,#f0c06a)}.ah-lt{color:light-dark(#A02A17,#ff9c8a)}
 .ah-pick{flex:1 1 270px;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .ah-badges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 8px}
-.ah-badges>div{text-align:center;font-size:13.5px;line-height:1.35}.ah-badges b{font-weight:600;display:block}
+.ah-badges>button{border:1px solid transparent;background:none;color:inherit;font:inherit;border-radius:12px;padding:8px 4px;cursor:pointer;text-align:center;font-size:13.5px;line-height:1.35}.ah-badges>button:hover,.ah-badges>button[aria-expanded=true]{border-color:var(--line);background:var(--canvas)}.ah-badges>button:focus-visible{outline:3px solid #13D9E8}
+.ah-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.ah-who{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:12px;border-radius:10px}.ah-who:hover b.nm{text-decoration:underline}.ah-who:focus-visible{outline:3px solid #13D9E8;outline-offset:4px}
+.ah-av{width:40px;height:40px;border-radius:99px;background:#00677D;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex:none}
+.ah-badges b{font-weight:600;display:block}
 .ah-table{width:100%;border-collapse:collapse;font-size:14px}
 .ah-table th{text-align:left;font-size:13px;font-weight:600;color:var(--ink-soft);padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
 .ah-table td{padding:12px;border-bottom:1px solid var(--line-soft)}.ah-table tbody tr:last-child td{border-bottom:0}
@@ -114,19 +118,44 @@ function shape(kind, r) {
   for (let i = 0; i < n; i++) { const rr = kind === 'hex' || i % 2 === 0 ? r : r * (kind === 'star' ? 0.8 : 0.92), a = (2 * Math.PI * i) / n - Math.PI / 2; p.push(`${(50 + rr * Math.cos(a)).toFixed(1)} ${(47 + rr * Math.sin(a)).toFixed(1)}`) }
   return 'M' + p.join('L') + 'Z'
 }
+let medalId = 0
 function Medal({ b, size = 64 }) {
-  const [kind, m, d, icon] = LOOK[b.key] || LOOK.closer, mid = b.at ? m : '#B9C7CC', dark = b.at ? d : '#7F9299'
+  const [id] = useState(() => 'ahm' + (++medalId))
+  const [kind, m, d, icon] = LOOK[b.key] || LOOK.closer, on = !!b.at, mid = on ? m : '#C3CFD4', dark = on ? d : '#8C9EA5'
   return (
     <svg width={size} height={size * 1.12} viewBox="0 0 100 112" aria-hidden="true">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
       <path d="M32 66L22 108L36 100L44 110L50 70Z" fill={dark} /><path d="M68 66L78 108L64 100L56 110L50 70Z" fill={mid} />
-      <path d={shape(kind, 44)} fill={dark} /><path d={shape(kind, 38)} fill={mid} /><circle cx="50" cy="47" r="23" fill={dark} opacity=".35" />
+      <path d={shape(kind, 44)} fill={dark} /><path d={shape(kind, 39)} fill={mid} /><path d={shape(kind, 39)} fill={`url(#${id})`} /><circle cx="50" cy="47" r="23" fill={dark} opacity=".32" /><circle cx="50" cy="47" r="23" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="2" />
       <g transform="translate(35 32) scale(1.25)" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></g>
+      {!on && <g transform="translate(66 64)"><circle r="12" fill="#fff" stroke="#C3CFD4" strokeWidth="2" /><path d="M-4.5 -1h9v7h-9zM-2.8 -1v-2.6a2.8 2.8 0 0 1 5.6 0V-1" fill="none" stroke="#5F7178" strokeWidth="1.8" strokeLinejoin="round" /></g>}
     </svg>)
 }
-const Badges = ({ list, how, size }) => (
-  <div className="ah-badges">{list.map(b => (
-    <div key={b.key} title={how ? undefined : b.how}><Medal b={b} size={size} /><b style={b.at ? {} : { color: 'var(--ink-soft)' }}>{b.name}</b>{how && <div className="ah-soft" style={{ fontSize: 13.5 }}>{b.how}</div>}
-      <div className={b.at ? 'ah-gt' : 'ah-soft'} style={{ fontSize: 13 }}>{b.at ? `Earned ${day(b.at)}` : b.need ? `${b.have} of ${b.need}` : 'Not yet'}</div></div>))}</div>)
+// Click a badge to hear the calls that earned it, or the ones counting toward it.
+function Badges({ list, how, size, profile, staff }) {
+  const [k, setK] = useState(null)
+  const b = list.find(x => x.key === k)
+  return (
+    <>
+      <div className="ah-badges">{list.map(x => (
+        <button key={x.key} aria-expanded={k === x.key} onClick={() => setK(k === x.key ? null : x.key)}><Medal b={x} size={size} /><b style={x.at ? {} : { color: 'var(--ink-soft)' }}>{x.name}</b>{how && <span className="ah-soft" style={{ fontSize: 13.5, display: 'block' }}>{x.how}</span>}
+          <span className={x.at ? 'ah-gt' : 'ah-soft'} style={{ fontSize: 13, display: 'block' }}>{x.at ? `Earned ${day(x.at)}` : x.need ? `${x.have} of ${x.need}` : 'Not yet'}</span></button>))}</div>
+      {b && <BadgeCalls key={b.key} b={b} profile={profile} staff={staff} onClose={() => setK(null)} />}
+    </>)
+}
+function BadgeCalls({ b, profile, staff, onClose }) {
+  const { data, err } = useRead('ah_badge_calls', { p_key: b.key, p_profile: profile || null })
+  const [open, setOpen] = useState(null), [max, setMax] = useState(15)
+  return (
+    <div className="ah-tile" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 16 }}>
+      <div className="ah-split"><div><b style={{ fontSize: 16 }}>{b.name}</b><p className="ah-soft">{b.how}. {b.at ? 'These calls earned it.' : 'These calls count so far.'}</p></div><button className="ah-ghost" onClick={onClose}>Close</button></div>
+      <Bad>{err}</Bad>
+      {!data && !err && <p className="ah-soft">Finding the calls…</p>}
+      {data?.length === 0 && <p className="ah-soft">{b.at ? 'Those calls aren’t available anymore.' : 'No calls count toward this one yet.'}</p>}
+      {(data || []).slice(0, max).map(c => <React.Fragment key={c.call_id}><div className="ah-split" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}><span style={{ fontSize: 14 }}><b className={tone(c.score)}>{pc(c.score)}</b>&nbsp; {brandOf(c)}, {day(c.date)}{c.time ? ` at ${clock(c.time)}` : ''}. {c.outcome}</span><button className="ah-ghost" aria-expanded={open === c.call_id} onClick={() => setOpen(open === c.call_id ? null : c.call_id)}>{open === c.call_id ? 'Close' : 'Listen'}</button></div>{open === c.call_id && <CallCard id={c.call_id} profile={profile} staff={staff} onClose={() => setOpen(null)} />}</React.Fragment>)}
+      {data?.length > max && <div><button className="ah-ghost" onClick={() => setMax(m => m + 15)}>Show more</button></div>}
+    </div>)
+}
 
 // ---------- a call: recording, score, why ----------
 function Player({ parts }) {
@@ -180,6 +209,7 @@ function CallCard({ id, profile, staff, onClose, onAsked }) {
 
 // ---------- pages ----------
 function Home({ profile, staff, go }) {
+  const acc = useAgentHub()
   const { data: h, err } = useRead('ah_home', { p_profile: profile || null })
   const [open, setOpen] = useState(null), [ex, setEx] = useState(null)
   if (err) return <Bad>{err}</Bad>
@@ -193,13 +223,14 @@ function Home({ profile, staff, go }) {
   return (
     <>
       <h1>{staff ? h.name : `${hello()}, ${first(h.name)}`}</h1>
+      {h.redo > 0 && acc?.practice && <div style={{ background: 'light-dark(#DDF7FA,#0f3d47)', border: '1px solid light-dark(#9ADFE8,#1f6472)', borderRadius: 16, padding: '16px 22px' }} className="ah-split"><div style={{ flex: '1 1 260px' }}><b style={{ fontWeight: 600, fontSize: 16 }}>You have {h.redo} redo{h.redo === 1 ? '' : 's'} waiting</b><p style={{ fontSize: 14, marginTop: 2 }}>Take the call again and see how much your score changes.</p></div><button className="ah-btn" onClick={() => go('redo')}>Start a redo</button></div>}
       <div className="ah-row">
         {f ? <section className="ah-focus">
           <div className="m">{f.by ? `Your focus, set by ${first(f.by)}` : 'Your focus this week'}</div>
           <h2 style={{ fontSize: 24 }}>{say ? say[0] : f.label}</h2>
           <div className="q">{f.note || (say ? (['fees', 'documentation'].includes(f.step) ? say[1] : `Try saying: “${say[1]}”`) : f.help)}</div>
           {f.of > 0 ? <div><div className="ah-split" style={{ fontSize: 14, marginBottom: 8 }}><span>Done on {f.done} of {f.of} calls this week</span><span className="m">Goal: 8 out of 10</span></div><Bar v={(100 * f.done) / f.of} /></div> : <div className="m">No scored calls yet this week.</div>}
-          <div className="ah-line"><button className="ah-ghost" disabled={ex === 'busy'} onClick={example}>{ex === 'busy' ? 'Finding one…' : 'Hear a great example'}</button>{ex && ex !== 'busy' && <span className="m">{ex}</span>}</div>
+          <div className="ah-line"><button className="ah-ghost" disabled={ex === 'busy'} onClick={example}>{ex === 'busy' ? 'Finding one…' : 'Hear a great example'}</button><button className="ah-ghost" onClick={() => go('ask')}>Ask how to do this</button>{ex && ex !== 'busy' && <span className="m">{ex}</span>}</div>
         </section> : <section className="ah-focus"><h2 style={{ fontSize: 24 }}>Your focus shows up after your first scored calls</h2></section>}
         <section className="ah-card" style={{ flex: '1 1 280px' }}>
           <div className="ah-split"><h2>This week<Tip>The average score of your calls since Monday. Calls are usually scored within the hour.</Tip></h2>{h.streak > 1 && <span className="ah-grow ah-wt" style={{ borderRadius: 99, padding: '4px 12px', fontSize: 13, fontWeight: 600 }}>{h.streak}-day streak</span>}</div>
@@ -214,7 +245,7 @@ function Home({ profile, staff, go }) {
         <div className="ah-row" style={{ gap: 14 }}>{h.picks.map(p => { const g = p.kind === 'great'; return (
           <div key={p.call_id} className={'ah-pick ' + (g ? 'ah-good' : 'ah-grow')}><div className={g ? 'ah-gt' : 'ah-wt'} style={{ fontSize: 13, fontWeight: 600 }}>{g ? 'Great call' : 'Try it differently'}</div><b style={{ fontWeight: 600, fontSize: 15 }}>{p.step || brandOf(p)}</b><p style={{ fontSize: 14, lineHeight: 1.5, flex: 1 }}>{g ? p.summary : p.coaching || p.summary}</p><p className="ah-soft">{brandOf(p)}, {day(p.date)}, {pc(p.score)}</p><div><button className="ah-btn" onClick={() => setOpen(p.call_id)}>Open the call</button></div></div>) })}</div></section>}
       {open && <CallCard id={open} profile={profile} staff={staff} onClose={() => setOpen(null)} />}
-      <section className="ah-card"><div className="ah-split"><h2>Badges: {got} earned in the last 30 days</h2><button className="ah-ghost" onClick={() => go('wins')}>How to earn them</button></div><Badges list={h.badges} />
+      <section className="ah-card"><div className="ah-split"><div><h2>Badges: {got} of {h.badges.length} earned in the last 30 days</h2><p className="ah-soft">Click a badge to hear the calls behind it.</p></div><button className="ah-ghost" onClick={() => go('wins')}>How to earn them</button></div><Badges list={h.badges} profile={profile} staff={staff} />
         {next && next.have > 0 && <div className="ah-tile"><div className="ah-split" style={{ fontSize: 14, marginBottom: 8 }}><span><b style={{ fontSize: 14 }}>Next: {next.name}.</b> {next.how}</span><span>{next.have} of {next.need}</span></div><div style={{ background: 'var(--line)', borderRadius: 99 }}><Bar v={(100 * next.have) / next.need} /></div></div>}</section>
       <div className="ah-row">
         {h.cotw && <section className="ah-card" style={{ flex: '1 1 300px' }}><h2>Opsis CX call of the week</h2><div><b style={{ fontWeight: 600 }}>{h.cotw.mine ? 'Yours!' : h.cotw.name}</b><p className="ah-soft">{h.cotw.outcome}, {pc(h.cotw.score)}</p></div><p style={{ fontSize: 14, lineHeight: 1.5 }}>{h.cotw.summary}</p><div><button className="ah-btn" onClick={() => setOpen(h.cotw.call_id)}>Listen</button></div></section>}
@@ -249,8 +280,9 @@ function Scorecard({ profile }) {
     </>)
 }
 
-function Calls({ profile, staff }) {
-  const loc = useLocation()
+function Calls({ profile, staff, go }) {
+  const loc = useLocation(), acc = useAgentHub()
+  const canRedo = (c) => c.score < 80 && (staff || acc?.practice)
   const [days, setDays] = useState(30), [show, setShow] = useState('all'), [open, setOpen] = useState(() => new URLSearchParams(loc.search).get('call')), [max, setMax] = useState(50), [tick, setTick] = useState(0)
   const { data, err } = useRead('ah_calls', { p_profile: profile || null, p_days: days }, tick)
   const rows = (data || []).filter(c => show === 'all' || (show === 'low' ? c.score < 80 : show === 'booked' ? c.booked : c.look))
@@ -262,7 +294,7 @@ function Calls({ profile, staff }) {
       <Bad>{err}</Bad>
       {!data && !err ? <div className="ah-skel" /> : rows.length === 0 ? <div className="ah-card"><p className="ah-soft">No calls match.</p></div> :
         <div className="ah-card ah-scroll" style={{ padding: '6px 8px' }}><table className="ah-table"><thead><tr><th>When</th><th>Call</th><th>Result</th><th>Score</th><th aria-label="Open" /></tr></thead><tbody>
-          {rows.slice(0, max).map(c => <tr key={c.call_id}><td style={{ whiteSpace: 'nowrap' }}>{day(c.date)}{c.time ? `, ${clock(c.time)}` : ''}</td><td>{brandOf(c)}</td><td>{c.outcome}</td><td><b className={tone(c.score)}>{pc(c.score)}</b></td><td style={{ textAlign: 'right' }}><button className="ah-ghost" onClick={() => setOpen(c.call_id)}>Open</button></td></tr>)}
+          {rows.slice(0, max).map(c => <tr key={c.call_id}><td style={{ whiteSpace: 'nowrap' }}>{day(c.date)}{c.time ? `, ${clock(c.time)}` : ''}</td><td>{brandOf(c)}</td><td>{c.outcome}</td><td><b className={tone(c.score)}>{pc(c.score)}</b></td><td><div className="ah-line" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>{canRedo(c) && <button className="ah-btn" style={{ whiteSpace: 'nowrap' }} onClick={() => go('redo', { redo: c.call_id })}>Redo this call</button>}<button className="ah-ghost" onClick={() => setOpen(c.call_id)}>Open</button></div></td></tr>)}
         </tbody></table></div>}
       {rows.length > max && <div><button className="ah-ghost" onClick={() => setMax(m => m + 50)}>Show 50 more</button></div>}
     </>)
@@ -282,7 +314,7 @@ function Sessions({ profile, staff }) {
     </>)
 }
 
-function Wins({ profile }) {
+function Wins({ profile, staff }) {
   const { data: h, err } = useRead('ah_home', { p_profile: profile || null })
   if (err) return <Bad>{err}</Bad>
   if (!h) return <div className="ah-skel" />
@@ -294,10 +326,143 @@ function Wins({ profile }) {
         <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Best week</p><b style={{ fontSize: 24 }}>{pc(h.best_week?.avg)}</b><p className="ah-soft">{h.best_week ? `Week of ${day(h.best_week.week)}` : 'Needs 3 scored calls in a week'}</p></div>
         <div className="ah-card" style={{ gap: 4 }}><p className="ah-soft">Best call</p><b style={{ fontSize: 24 }}>{pc(h.best_call?.score)}</b><p className="ah-soft">{h.best_call ? `${brandOf(h.best_call)}, ${day(h.best_call.date)}` : ''}</p></div>
       </div>
-      <section className="ah-card"><div><h2>All badges</h2><p className="ah-soft">Badges count your last 30 days, so keep earning them.</p></div><Badges list={h.badges} how size={84} /></section>
+      <section className="ah-card"><div><h2>All badges</h2><p className="ah-soft">Badges count your last 30 days, so keep earning them. Click one to hear the calls behind it.</p></div><Badges list={h.badges} how size={84} profile={profile} staff={staff} /></section>
     </>)
 }
-const View = { '': Home, scorecard: Scorecard, calls: Calls, sessions: Sessions, wins: Wins }
+
+// ---------- practice + redo: a live call with an AI customer ----------
+async function fn(body) {
+  const { data, error } = await supabase.functions.invoke('agent-hub', { body })
+  if (error) { let m = ''; try { m = (await error.context.json()).error } catch { /* no message */ } throw new Error(m || 'That didn’t work. Try again in a minute.') }
+  return data
+}
+let sdk = null
+const loadSdk = () => (sdk = sdk || import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.35.0/+esm').catch(e => { sdk = null; throw e }))
+const LEVEL = { 1: 'Easy', 2: 'Medium', 3: 'Hard' }
+
+function LiveCall({ what, onDone, onStop }) {
+  const [st, setSt] = useState('getting'), [err, setErr] = useState(''), [lines, setLines] = useState([]), [secs, setSecs] = useState(0), [info, setInfo] = useState(null), [talking, setTalking] = useState(false)
+  const R = useRef({ alive: true })
+  const finish = useCallback(async () => {
+    const L = R.current; if (L.ended) return; L.ended = true; clearInterval(L.timer); setSt('scoring')
+    let cid = null; try { cid = L.conv?.getId?.() } catch { /* never connected */ }
+    if (!cid) { setErr('The call ended before it connected. Check your microphone and try again.'); setSt('error'); return }
+    try {
+      for (let i = 0; i < 12; i++) {
+        const d = await fn({ op: 'finish', session_id: L.sid, conversation_id: cid }); if (!L.alive) return
+        if (d.status === 'scored') { cache.clear(); onDone(d.session_id); return }
+        if (d.status === 'failed') throw new Error(d.error)
+        await new Promise(x => setTimeout(x, 3000))
+      }
+      throw new Error('Scoring is taking a while. Your call will show under Past calls when it’s ready.')
+    } catch (e) { if (L.alive) { setErr(e.message); setSt('error') } }
+  }, [onDone])
+  useEffect(() => {
+    const L = R.current = { alive: true }
+    ;(async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can’t use the microphone here. Try Chrome or Edge.')
+        let mic; try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { throw new Error('Turn on your microphone for this site, then try again.') }
+        mic.getTracks().forEach(t => t.stop()); if (!L.alive) return
+        const S = await loadSdk(), d = await fn({ op: 'start', ...what }); if (!L.alive) return
+        L.sid = d.session_id; L.S = S; L.d = d; setInfo(d); setSt('ready')
+      } catch (e) { if (L.alive) { setErr(e.message || 'The call couldn’t start.'); setSt('error') } }
+    })()
+    return () => { L.alive = false; clearInterval(L.timer); if (!L.ended) { L.ended = true; L.conv?.endSession?.() } }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  async function connect() {
+    const L = R.current; setSt('connecting')
+    try {
+      L.conv = await L.S.Conversation.startSession({ signedUrl: L.d.signed_url, connectionType: 'websocket', dynamicVariables: L.d.dynamic_variables,
+        onConnect: () => { L.t0 = Date.now(); setSt('live'); L.timer = setInterval(() => { const n = Math.round((Date.now() - L.t0) / 1000); setSecs(n); if (n >= 295) L.conv?.endSession?.() }, 1000) },
+        onMessage: (m) => { const t = m?.message || m?.text; if (t) setLines(x => [...x, { me: (m.source || m.role) === 'user', t }]) },
+        onModeChange: (m) => setTalking((m?.mode || m) === 'speaking'), onError: (e) => console.warn('practice', e), onDisconnect: () => { if (L.alive) finish() } })
+      if (!L.alive) L.conv.endSession?.()
+    } catch { if (L.alive) { setErr('The call couldn’t connect. Try again.'); setSt('error') } }
+  }
+  return (
+    <section className="ah-card">
+      <div className="ah-split"><div><h2>{info?.title || 'Getting your call ready…'}</h2>{info && <p className="ah-soft">{info.brand}. {info.outbound ? 'You’re calling them.' : 'They’re calling in.'}</p>}</div>{st === 'live' && <b style={{ fontSize: 20 }}>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</b>}</div>
+      {st === 'getting' && <p className="ah-soft">This takes a few seconds. Say yes if your browser asks to use the microphone.</p>}
+      {st === 'ready' && <><p style={{ fontSize: 15 }}>{info.outbound ? 'When they pick up, greet them and say why you’re calling.' : 'Answer the way you would on a real call. You speak first.'} Use your headset.</p><div className="ah-line"><button className="ah-btn" onClick={connect}>{info.outbound ? 'Call them' : 'Answer'}</button><button className="ah-ghost" onClick={onStop}>Not now</button></div></>}
+      {st === 'connecting' && <p className="ah-soft">Connecting…</p>}
+      {st === 'live' && <><p className="ah-soft" aria-live="polite">{talking ? 'The customer is talking.' : 'Your turn. They’re listening.'}</p><div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{lines.slice(-8).map((l, i) => <div key={i} className="ah-tile" style={{ alignSelf: l.me ? 'flex-end' : 'flex-start', maxWidth: '82%', fontSize: 14.5, lineHeight: 1.5, ...(l.me ? { background: '#00677D', color: '#fff' } : {}) }}>{l.t}</div>)}</div><div><button className="ah-btn" style={{ background: '#A02A17' }} onClick={() => R.current.conv?.endSession?.()}>End call</button></div></>}
+      {st === 'scoring' && <p className="ah-soft" role="status">Nice work. Scoring your call…</p>}
+      {st === 'error' && <><Bad>{err}</Bad><div><button className="ah-ghost" onClick={onStop}>Back</button></div></>}
+    </section>)
+}
+function Result({ id, onClose, again }) {
+  const { data: d, err } = useRead('ah_practice_result', { p_session: id })
+  if (err) return <div className="ah-card"><Bad>{err}</Bad><div><button className="ah-ghost" onClick={onClose}>Back</button></div></div>
+  if (!d) return <div className="ah-skel" />
+  const b = d.debrief || {}
+  return (
+    <section className="ah-card">
+      <div className="ah-split"><div><h2>{d.title}</h2><p className="ah-soft">{d.brand}. {d.booked ? 'Booked.' : 'Not booked.'}</p></div><div className="ah-line">{again && <button className="ah-btn" onClick={again}>Try it again</button>}<button className="ah-ghost" onClick={onClose}>Back</button></div></div>
+      <div className="ah-line" style={{ gap: 34 }}>{d.was != null && <div><p className="ah-soft">Real call</p><b style={{ fontSize: 28 }}>{pc(d.was)}</b></div>}<div><p className="ah-soft">{d.was != null ? 'Your redo' : 'Your score'}</p><b className={tone(d.score)} style={{ fontSize: 28 }}>{pc(d.score)}</b></div></div>
+      {b.headline && <p style={{ fontSize: 15, lineHeight: 1.55 }}>{b.headline}</p>}
+      <div className="ah-row" style={{ gap: 14 }}>{[['What went well', b.went_well, 'ah-good'], ['Try next time', b.try_next, 'ah-grow']].filter(x => x[1]?.length).map(([t, l, c]) => <div key={t} className={'ah-pick ' + c}><b style={{ fontWeight: 600 }}>{t}</b>{l.map((x, i) => <p key={i} style={{ fontSize: 14, lineHeight: 1.5 }}>{x}</p>)}</div>)}</div>
+      {b.say_this && <div className="ah-tile"><p className="ah-soft">Try saying</p><p style={{ fontSize: 15, lineHeight: 1.5 }}>“{b.say_this}”</p></div>}
+      {(d.answers || []).filter(a => a.answer !== 'na').sort((a, x) => (a.answer === 'no' ? 0 : 1) - (x.answer === 'no' ? 0 : 1)).map(a => <div key={a.key} className="ah-ans"><b className={a.answer === 'yes' ? 'ah-gt' : 'ah-lt'} style={{ flex: '0 0 34px' }}>{a.answer === 'yes' ? 'Yes' : 'No'}</b><div><div style={{ fontSize: 14.5, fontWeight: 600 }}>{a.label}</div><p className="ah-soft">{a.why}</p></div></div>)}
+      {d.transcript?.length > 0 && <details><summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Read the call</summary><div style={{ marginTop: 8 }}>{d.transcript.map((t, i) => <p key={i} style={{ fontSize: 13.5, lineHeight: 1.55, marginBottom: 4 }}><b>{t.role}:</b> {t.text}</p>)}</div></details>}
+    </section>)
+}
+function PracticePage({ profile, staff, redo }) {
+  const [tick, setTick] = useState(0), loc = useLocation(), nav = useNavigate(), asked = redo ? loc.state?.redo : null, [live, setLive] = useState(asked ? { what: { call_id: asked }, k: 1 } : null), [res, setRes] = useState(null), [real, setReal] = useState(null)
+  const { data: d, err } = useRead('ah_practice', { p_profile: profile || null }, tick)
+  useEffect(() => { if (asked) nav(loc.pathname, { replace: true, state: null }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const done = useCallback((id) => { setLive(l => { setRes({ id, what: l?.what }); return null }); setTick(t => t + 1) }, [])
+  const go = (what) => { setRes(null); setReal(null); setLive({ what, k: Date.now() }) }
+  const top = <div><h1>{redo ? 'Redo calls' : 'Practice calls'}</h1><p className="ah-soft" style={{ marginTop: 4 }}>{redo ? 'Take a call under 80% again. The AI plays the same customer, with a different name.' : 'Take a 1 to 3 minute call with an AI customer. You get a score and tips right after.'} It never changes your scorecard.</p></div>
+  if (err) return <>{top}<Bad>{err}</Bad></>
+  if (!d) return <>{top}<div className="ah-skel" /></>
+  if (!d.on && !staff) return <>{top}<div className="ah-card"><p className="ah-soft">Practice calls aren’t turned on yet.</p></div></>
+  if (live) return <>{top}<LiveCall key={live.k} what={live.what} onDone={done} onStop={() => setLive(null)} /></>
+  const past = d.history.filter(h => (h.kind === 'redo') === !!redo)
+  return (
+    <>
+      {top}
+      {staff && <p className="ah-soft">You can try these yourself. Your own tries don’t show on the agent’s page, but they do count toward the monthly limit.</p>}
+      {d.full && <div className="ah-card"><p>The team has used all of this month’s practice calls. They start again on the 1st.</p></div>}
+      {res && <Result id={res.id} onClose={() => setRes(null)} again={res.what && !d.full ? () => go(res.what) : null} />}
+      {real && <CallCard id={real} profile={profile} staff={staff} onClose={() => setReal(null)} />}
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill,minmax(${redo ? 300 : 260}px,1fr))`, gap: 16 }}>
+        {redo ? d.redo.map(c => <section key={c.call_id} className="ah-card" style={{ gap: 10 }}><div className="ah-split"><h2>{brandOf(c)}</h2><b className={tone(c.score)}>{pc(c.score)}</b></div><p className="ah-soft">{day(c.date)}. {c.outcome}</p><p style={{ fontSize: 14, lineHeight: 1.5, flex: 1 }}>{c.coaching}</p>{c.redone != null && <p className="ah-gt" style={{ fontSize: 14, fontWeight: 600 }}>Your best redo: {pc(c.redone)}</p>}<div className="ah-line"><button className="ah-btn" disabled={d.full} onClick={() => go({ call_id: c.call_id })}>{c.redone != null ? 'Redo again' : 'Start redo'}</button><button className="ah-ghost" onClick={() => setReal(c.call_id)}>Real call</button></div></section>)
+          : d.library.map(s => <section key={s.id} className="ah-card" style={{ gap: 10 }}><div className="ah-soft" style={{ fontWeight: 600 }}>{LEVEL[s.level]}, {s.brand}</div><h2>{s.title}</h2><p className="ah-soft" style={{ flex: 1 }}>{s.blurb}</p>{s.best != null && <p className="ah-gt" style={{ fontSize: 14, fontWeight: 600 }}>Your best: {pc(s.best)}</p>}<div><button className="ah-btn" disabled={d.full} onClick={() => go({ scenario_id: s.id })}>Start call</button></div></section>)}
+      </div>
+      {redo && !d.redo.length && <div className="ah-card"><p>Nothing to redo. None of your calls from the last two weeks scored under 80%.</p></div>}
+      {past.length > 0 && <div className="ah-card ah-scroll" style={{ padding: '6px 8px' }}><table className="ah-table"><thead><tr><th>Past calls</th><th>When</th>{redo && <th>Real call</th>}<th>Score</th><th aria-label="Open" /></tr></thead><tbody>{past.map(h => <tr key={h.id}><td>{h.title}</td><td style={{ whiteSpace: 'nowrap' }}>{stamp(h.at)}</td>{redo && <td>{pc(h.was)}</td>}<td><b className={tone(h.score)}>{pc(h.score)}</b></td><td style={{ textAlign: 'right' }}><button className="ah-ghost" onClick={() => { setRes({ id: h.id }); document.querySelector('.main')?.scrollTo?.(0, 0) }}>Open</button></td></tr>)}</tbody></table></div>}
+    </>)
+}
+const Practice = (p) => <PracticePage {...p} />
+const Redo = (p) => <PracticePage {...p} redo />
+
+function Ask({ profile, staff }) {
+  const { data: d, err } = useRead('ah_chat_list', { p_profile: profile || null })
+  const [mine, setMine] = useState([]), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  const end = useRef(null)
+  const items = [...(d?.items || []), ...mine]
+  useEffect(() => { if (mine.length) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [mine])
+  async function send(text) {
+    const t = text.trim(); if (t.length < 3 || busy) return
+    setBusy(true); setMsg(''); setQ(''); setMine(m => [...m, { q: t }])
+    try { const r = await fn({ op: 'ask', q: t, profile: profile || undefined }); setMine(m => m.map((x, i) => (i === m.length - 1 ? { ...x, a: r.a } : x))); cache.delete('ah_chat_list' + JSON.stringify({ p_profile: profile || null })) } catch (e) { setMsg(e.message); setQ(t); setMine(m => m.slice(0, -1)) }
+    setBusy(false)
+  }
+  return (
+    <>
+      <div><h1>Ask my coach</h1><p className="ah-soft" style={{ marginTop: 4 }}>An AI coach that knows your calls and scores. {staff ? 'You see what they asked. Your own test questions aren’t saved.' : 'Your coach can see what you ask here.'}</p></div>
+      <Bad>{err}</Bad>
+      <section className="ah-card">
+        {!d && !err && <p className="ah-soft">Loading…</p>}
+        {items.map((x, i) => <React.Fragment key={i}><div style={{ alignSelf: 'flex-end', maxWidth: '82%', background: '#00677D', color: '#fff', borderRadius: 14, padding: '11px 15px', fontSize: 14.5, lineHeight: 1.5 }}>{x.q}</div><div className="ah-tile" style={{ alignSelf: 'flex-start', maxWidth: '88%', fontSize: 14.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{x.a || 'Thinking…'}</div></React.Fragment>)}
+        <div className="ah-line">{['What should I work on most?', 'The customer wants a price first. What do I say?', 'How do I earn my next badge?'].map(t => <button key={t} className="ah-ghost" disabled={busy} onClick={() => send(t)}>{t}</button>)}</div>
+        <form className="ah-line" onSubmit={e => { e.preventDefault(); send(q) }}><input ref={end} type="text" aria-label="Your question" placeholder="Ask about a call or how to handle something" maxLength={600} value={q} onChange={e => setQ(e.target.value)} style={{ flex: '1 1 260px', minWidth: 0 }} /><button className="ah-btn" disabled={busy || q.trim().length < 3}>Ask</button></form>
+        <Bad>{msg}</Bad>
+      </section>
+    </>)
+}
+const View = { '': Home, scorecard: Scorecard, calls: Calls, sessions: Sessions, practice: Practice, redo: Redo, ask: Ask, wins: Wins }
 
 export default function AgentHub() {
   const acc = useAgentHub(), nav = useNavigate(), loc = useLocation()
@@ -306,22 +471,37 @@ export default function AgentHub() {
   if (!acc) return <div className="ah"><style>{CSS}</style><div className="ah-skel" /></div>
   if (!acc.mine) return <div className="ah"><style>{CSS}</style><div className="ah-card"><h2>My coaching isn’t turned on for you yet</h2><p className="ah-soft">Your scorecard is still under My scorecard.</p></div></div>
   const P = View[page] || Home
-  return <div className="ah"><style>{CSS}</style><P go={(p) => nav('/my-coaching' + (p ? '/' + p : ''))} /></div>
+  return <div className="ah"><style>{CSS}</style><P go={(p, state) => nav('/my-coaching' + (p ? '/' + p : ''), { state })} /></div>
 }
 
 // ---------- coaches ----------
+function PracticeSettings({ d, busy, run }) {
+  const [on, setOn] = useState(d.settings.practice_on), [limit, setLimit] = useState(String(d.settings.limit))
+  const left = Math.max(0, d.settings.limit - d.spent)
+  return (
+    <section className="ah-card"><div><h2>Practice and redo calls</h2><p className="ah-soft">About ${Number(d.spent).toFixed(2)} of ${Number(d.settings.limit).toFixed(0)} used this month, so roughly {Math.floor(left / 0.25)} calls left. They stop on their own at the limit.</p></div>
+      <div className="ah-line"><label className="ah-line" style={{ cursor: 'pointer' }}><input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} />Agents can use them</label><label className="ah-line">Monthly limit $<input type="number" min="0" max="1000" value={limit} onChange={e => setLimit(e.target.value)} style={{ width: 100 }} /></label>
+        <button className="ah-btn" disabled={busy || limit === '' || (on === d.settings.practice_on && +limit === +d.settings.limit)} onClick={() => run('ah_set_practice', { p_on: on, p_limit: +limit })}>Save</button></div></section>)
+}
 export function AgentHubTeam() {
   const acc = useAgentHub()
-  const [tick, setTick] = useState(0), [who, setWho] = useState(null), [page, setPage] = useState(''), [form, setForm] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [look, setLook] = useState(null)
+  const nav = useNavigate(), loc = useLocation()
+  // /agent-coaching/<agent>/<page>. Moving between an agent's pages replaces the address, so Back always returns to the list.
+  const [whoId, page = ''] = loc.pathname.replace(/^\/agent-coaching\/?/, '').split('/')
+  const setPage = (p, state) => nav(`/agent-coaching/${whoId}${p ? '/' + p : ''}`, { replace: true, state })
+  const [tick, setTick] = useState(0), [form, setForm] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [look, setLook] = useState(null)
   const { data: d, err } = useRead('ah_team', {}, tick)
   const run = useCallback(async (fn, args, done) => { setBusy(true); setMsg(''); try { await call(fn, args); setTick(t => t + 1); refreshAgentHub(); done?.() } catch (e) { setMsg(e.message) } setBusy(false) }, [])
   const wrap = (x) => <div className="ah"><style>{CSS}</style>{x}</div>
   if (acc && !acc.staff) return wrap(<div className="ah-card"><p className="ah-soft">This page isn’t part of your access.</p></div>)
-  if (who) {
-    const P = View[page]
-    return wrap(<><div className="ah-line"><button className="ah-ghost" onClick={() => { setWho(null); setPage('') }}>Back to the team</button><span className="ah-soft">What {first(who.name)} sees{who.on ? '' : ' once it’s turned on'}</span></div>
+  if (whoId) {
+    const P = View[page] || Home, who = d?.agents.find(a => a.id === whoId)
+    if (err) return wrap(<Bad>{err}</Bad>)
+    if (!d) return wrap(<div className="ah-skel" />)
+    if (!who) return wrap(<div className="ah-card"><p className="ah-soft">That agent isn’t on the list.</p><div><button className="ah-ghost" onClick={() => nav('/agent-coaching', { replace: true })}>Back to all agents</button></div></div>)
+    return wrap(<><div className="ah-line"><button className="ah-ghost" onClick={() => nav('/agent-coaching', { replace: true })}>Back to all agents</button><span className="ah-soft">What {first(who.name)} sees{who.on ? '' : ' once it’s turned on'}</span></div>
       <div className="ah-tabs" role="navigation" aria-label="Pages">{PAGES.map(([k, l]) => <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => setPage(k)}>{l}</button>)}</div>
-      <P key={who.id + page} profile={who.id} staff go={setPage} /></>)
+      <P key={who.id + page} profile={who.id} staff go={(p, state) => { setPage(p, state); document.querySelector('.main')?.scrollTo?.(0, 0) }} /></>)
   }
   if (err) return wrap(<Bad>{err}</Bad>)
   if (!d) return wrap(<div className="ah-skel" />)
@@ -331,12 +511,18 @@ export function AgentHubTeam() {
       <div className="ah-split"><div><h1>Agent coaching hub</h1><p className="ah-soft" style={{ marginTop: 4 }}>Agents see their own scores, calls, badges and coaching. Open a name to see it the way they do.</p></div>{d.can_switch && off.length > 0 && <button className="ah-btn" disabled={busy} onClick={() => { if (window.confirm(`Turn the hub on for ${off.length} agent${off.length === 1 ? '' : 's'}? They’ll see their new scores right away.`)) run('ah_set_on', { p_profiles: off.map(a => a.id), p_on: true }) }}>Turn on for everyone</button>}</div>
       <Bad>{msg}</Bad>
       {d.looks.length > 0 && <section className="ah-card"><h2>Second looks to answer ({d.looks.length})</h2>{d.looks.map(l => <div key={l.id} style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}><p style={{ fontSize: 14.5 }}><b>{l.agent}:</b> {l.note}</p>{look?.id === l.id ? <><CallCard id={l.call_id} profile={l.profile} staff onClose={() => setLook(null)} /><label className="f">Your answer to {first(l.agent)}<textarea value={look.reply} onChange={e => setLook({ ...look, reply: e.target.value })} /></label><div><button className="ah-btn" disabled={busy || look.reply.trim().length < 3} onClick={() => run('ah_second_look_reply', { p_id: l.id, p_reply: look.reply }, () => setLook(null))}>Send answer</button></div></> : <div><button className="ah-ghost" onClick={() => setLook({ id: l.id, reply: '' })}>Open and answer</button></div>}</div>)}</section>}
-      <div className="ah-card ah-scroll" style={{ padding: '6px 8px' }}><table className="ah-table"><thead><tr><th>Agent</th><th>Last 30 days</th><th>This week</th><th>Focus</th><th>Hub</th><th aria-label="Actions" /></tr></thead><tbody>
-        {d.agents.map(a => <tr key={a.id}><td><button className="ah-ghost" onClick={() => setWho(a)}>{a.name}</button></td><td><b>{pc(a.avg)}</b> <span className="ah-soft">{a.n} calls</span></td><td>{pc(a.week)}</td><td>{a.focus ? label[a.focus] || a.focus : <span className="ah-soft">Picked automatically</span>}</td>
-          <td>{d.can_switch ? <label className="ah-line" style={{ cursor: 'pointer', flexWrap: 'nowrap' }}><input type="checkbox" checked={a.on} disabled={busy} onChange={e => run('ah_set_on', { p_profiles: [a.id], p_on: e.target.checked })} />{a.on ? 'On' : 'Off'}</label> : a.on ? 'On' : 'Off'}</td>
-          <td style={{ textAlign: 'right' }}><button className="ah-ghost" onClick={() => setForm({ a, kind: 'focus', step: a.focus || '', text: '', date: new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), agreed: '' })}>Coach</button></td></tr>)}
-      </tbody></table></div>
-      {form && <section className="ah-card"><div className="ah-split"><h2>Coach {form.a.name}</h2><button className="ah-ghost" onClick={() => setForm(null)}>Close</button></div>
+      <div className="ah-roster">{d.agents.map(a => (
+        <div key={a.id} className="ah-card" style={{ padding: 18 }}>
+          <button className="ah-who" onClick={() => nav('/agent-coaching/' + a.id)}>
+            <span className="ah-line" style={{ flexWrap: 'nowrap' }}><span className="ah-av">{a.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)}</span><span style={{ minWidth: 0 }}><b className="nm" style={{ display: 'block', fontWeight: 600, fontSize: 15.5 }}>{a.name}</b><span className="ah-soft">{a.n} scored call{a.n === 1 ? '' : 's'} in 30 days</span></span></span>
+            <span className="ah-line" style={{ gap: 22 }}><span><b style={{ fontSize: 23 }}>{pc(a.week)}</b> <span className="ah-soft">this week</span></span><span><b style={{ fontSize: 23 }}>{pc(a.avg)}</b> <span className="ah-soft">30 days</span></span></span>
+            <span className="ah-soft"><b style={{ color: 'var(--ink)', fontWeight: 600 }}>Focus:</b> {a.focus ? label[a.focus] || a.focus : 'picked automatically'}</span>
+          </button>
+          <div className="ah-split" style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 12, marginTop: 'auto' }}>{d.can_switch ? <label className="ah-line" style={{ cursor: 'pointer', fontSize: 14 }}><input type="checkbox" checked={a.on} disabled={busy} onChange={e => run('ah_set_on', { p_profiles: [a.id], p_on: e.target.checked })} />{a.on ? 'Hub is on' : 'Hub is off'}</label> : <span className="ah-soft">{a.on ? 'Hub is on' : 'Hub is off'}</span>}
+            <button className="ah-ghost" onClick={() => setForm({ a, kind: 'focus', step: a.focus || '', text: '', date: new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), agreed: '' })}>Coach</button></div>
+        </div>))}</div>
+      {d.can_switch && <PracticeSettings key={d.settings.practice_on + '-' + d.settings.limit} d={d} busy={busy} run={run} />}
+      {form && <section className="ah-card" ref={el => { if (el && el.dataset.k !== form.a.id) { el.dataset.k = form.a.id; el.scrollIntoView({ block: 'center', behavior: 'smooth' }) } }}><div className="ah-split"><h2>Coach {form.a.name}</h2><button className="ah-ghost" onClick={() => setForm(null)}>Close</button></div>
         <div className="ah-tabs">{[['focus', 'Set their focus'], ['kudos', 'Give kudos'], ['note', 'Add session notes']].map(([k, l]) => <button key={k} aria-current={form.kind === k ? 'page' : undefined} onClick={() => setForm({ ...form, kind: k, text: '' })}>{l}</button>)}</div>
         {form.kind === 'focus' && <><label className="f">Step to work on<select value={form.step} onChange={e => setForm({ ...form, step: e.target.value })}><option value="">Pick automatically each week</option>{d.sheet.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>{form.step && <label className="f">Your tip (optional)<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label>}<div><button className="ah-btn" disabled={busy} onClick={() => run('ah_set_focus', { p_profile: form.a.id, p_step: form.step || null, p_note: form.text }, () => setForm(null))}>Save focus</button></div></>}
         {form.kind === 'kudos' && <><label className="f">Kudos<textarea value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} /></label><div><button className="ah-btn" disabled={busy || form.text.trim().length < 3} onClick={() => run('ah_give_kudos', { p_profile: form.a.id, p_body: form.text }, () => setForm(null))}>Send kudos</button></div></>}

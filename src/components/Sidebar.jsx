@@ -195,6 +195,9 @@ const NAV_ONE = [
     { type: 'link', to: '/my-coaching/scorecard', label: 'My scorecard', ic: '🎯', perm: '__hub_mine', tag: 'cc' },
     { type: 'link', to: '/my-coaching/calls', label: 'My calls', ic: '🎧', perm: '__hub_mine', tag: 'cc' },
     { type: 'link', to: '/my-coaching/sessions', label: 'Coaching sessions', ic: '📅', perm: '__hub_mine', tag: 'cc' },
+    { type: 'link', to: '/my-coaching/practice', label: 'Practice calls', ic: '🎙️', perm: '__hub_practice', tag: 'cc' },
+    { type: 'link', to: '/my-coaching/redo', label: 'Redo calls', ic: '🔁', perm: '__hub_practice', tag: 'cc' },
+    { type: 'link', to: '/my-coaching/ask', label: 'Ask my coach', ic: '💬', perm: '__hub_mine', tag: 'cc' },
     { type: 'link', to: '/my-coaching/wins', label: 'My wins', ic: '🏅', perm: '__hub_mine', tag: 'cc' },
   ] },
   { group: 'Quality & coaching', items: [
@@ -441,6 +444,7 @@ export default function Sidebar({ open, onNavigate }) {
     : p === '__quality' ? user?.id === '2825c623-847e-4747-9234-ee5579f1afcb'
     : p === '__broccoli' ? broccoliOk === true
     : p === '__hub_mine' ? hub?.mine === true
+    : p === '__hub_practice' ? (hub?.mine === true && hub?.practice === true)
     : p === '__hub_staff' ? hub?.staff === true
     : p === '__turri' ? turriOk === true
     : p === '__finance' ? fin?.manager === true
