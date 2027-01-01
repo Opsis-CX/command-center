@@ -87,7 +87,7 @@ export default function NewYearCountdown() {
   useEffect(() => {
     if (!gold) return
     const root = document.documentElement
-    const apply = () => { if (root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark'); root.classList.add('cc-bg') }
+    const apply = () => { if (root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark'); if (!root.classList.contains('cc-bg')) root.classList.add('cc-bg') }   // only when missing: re-adding it re-triggers the observer below forever and freezes the tab (1/1)
     apply()
     const mo = new MutationObserver(apply); mo.observe(root, { attributes: true, attributeFilter: ['data-theme', 'class'] })
     let link = document.getElementById('cc-ny-font')
