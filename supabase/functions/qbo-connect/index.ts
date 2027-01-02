@@ -22,11 +22,34 @@ const admin = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS' }
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 const basic = () => 'Basic ' + btoa(`${env('QBO_CLIENT_ID')}:${env('QBO_CLIENT_SECRET')}`)
+// Intuit's current sign-in addresses come from its discovery document (kept for 12 hours). Only intuit.com addresses are accepted.
+let disco: { at: number, auth: string, token: string, revoke: string } | null = null
+async function endpoints() {
+  if (disco && Date.now() - disco.at < 12 * 3600_000) return disco
+  const r = await send('discovery', `https://developer.api.intuit.com/.well-known/${env('QBO_ENV') === 'sandbox' ? 'openid_sandbox_configuration' : 'openid_configuration'}`, { headers: { Accept: 'application/json' } }, true)
+  const j: any = await r.json().catch(() => null)
+  const ok = (u: unknown) => { try { const x = new URL(String(u)); return x.protocol === 'https:' && x.hostname.endsWith('.intuit.com') } catch { return false } }
+  if (!r.ok || ![j?.authorization_endpoint, j?.token_endpoint, j?.revocation_endpoint].every(ok)) throw new Error('discovery: ' + r.status)
+  return disco = { at: Date.now(), auth: j.authorization_endpoint, token: j.token_endpoint, revoke: j.revocation_endpoint }
+}
+// Every call to Intuit: failures are logged with Intuit's own request id (intuit_tid), never with keys or sign-in details.
+// Reads are tried up to 3 times when Intuit is busy or down; sign-in calls are sent once.
+async function send(what: string, url: string, init: RequestInit, retry = false): Promise<Response> {
+  for (let n = 1; ; n++) {
+    let r: Response | null = null, err = ''
+    try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) }) } catch (e) { err = (e as Error)?.name || 'network' }
+    if (r?.ok) return r
+    console.error('qbo-connect intuit', JSON.stringify({ what, status: r?.status || err, tid: r?.headers.get('intuit_tid') || null, attempt: n }))
+    if (retry && n < 3 && (!r || r.status === 429 || r.status >= 500)) { await new Promise(x => setTimeout(x, n * 1000)); continue }
+    if (!r) throw new Error(what + ': ' + err)
+    return r
+  }
+}
 const inSecs = (s: unknown) => new Date(Date.now() + Number(s) * 1000).toISOString()
 const back = (r: string) => new Response(null, { status: 302, headers: { Location: `${APP}?tab=settings&quickbooks=${r}` } })
 
 async function token(params: Record<string, string>) {
-  const r = await fetch('https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer', { method: 'POST', headers: { Authorization: basic(), Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params) })
+  const r = await send('token', (await endpoints()).token, { method: 'POST', headers: { Authorization: basic(), Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params) })
   const j: any = await r.json().catch(() => null)
   if (!r.ok || !j?.access_token || !j?.refresh_token) throw new Error('token: ' + (j?.error || r.status))
   return { access_token: j.access_token, refresh_token: j.refresh_token, access_expires_at: inSecs(j.expires_in || 3600), refresh_expires_at: j.x_refresh_token_expires_in ? inSecs(j.x_refresh_token_expires_in) : null }
@@ -49,7 +72,7 @@ async function live() {
   }
 }
 async function company(realm: string, access: string) {
-  const r = await fetch(`${API()}/v3/company/${realm}/companyinfo/${realm}`, { headers: { Authorization: 'Bearer ' + access, Accept: 'application/json' } })
+  const r = await send('company', `${API()}/v3/company/${realm}/companyinfo/${realm}`, { headers: { Authorization: 'Bearer ' + access, Accept: 'application/json' } }, true)
   const j: any = await r.json().catch(() => null)
   if (!r.ok || !j?.CompanyInfo) throw new Error('company: ' + r.status)
   return String(j.CompanyInfo.CompanyName || 'QuickBooks company')
@@ -97,7 +120,7 @@ Deno.serve(async (req) => {
       await admin.from('qbo_oauth_states').delete().lt('created_at', new Date(Date.now() - 3600_000).toISOString())
       const { error } = await admin.from('qbo_oauth_states').insert({ nonce, profile_id: user.id })
       if (error) throw new Error(error.message)
-      return json({ url: 'https://appcenter.intuit.com/connect/oauth2?' + new URLSearchParams({ client_id: env('QBO_CLIENT_ID'), response_type: 'code', scope: 'com.intuit.quickbooks.accounting', redirect_uri: REDIRECT, state: nonce }) })
+      return json({ url: (await endpoints()).auth + '?' + new URLSearchParams({ client_id: env('QBO_CLIENT_ID'), response_type: 'code', scope: 'com.intuit.quickbooks.accounting', redirect_uri: REDIRECT, state: nonce }) })
     }
     if (b.action === 'test') {
       try {
@@ -112,7 +135,7 @@ Deno.serve(async (req) => {
     }
     if (b.action === 'disconnect') {
       const { data: c } = await admin.from('qbo_connection').select('refresh_token').maybeSingle()
-      if (c) await fetch('https://developer.api.intuit.com/v2/oauth2/tokens/revoke', { method: 'POST', headers: { Authorization: basic(), Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.refresh_token }) }).catch(() => {})
+      if (c) await endpoints().then(e => send('revoke', e.revoke, { method: 'POST', headers: { Authorization: basic(), Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.refresh_token }) })).catch(() => {})
       const { error } = await admin.from('qbo_connection').delete().eq('id', true)
       if (error) throw new Error(error.message)
       return json({ ok: true })
