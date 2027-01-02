@@ -43,6 +43,7 @@ import CsrPhone from './CsrPhone'
 // Call trends, coaching clips, intraday staffing and the call flow builder (2026-11-15)
 import CxTrends from '../components/CxTrends'
 import WeeklyQuality, { QUALITY_PREVIEW } from '../../modules/WeeklyQuality'
+import StartingPasswords from '../../components/StartingPasswords'
 import { CoachingDesk, CoachingInbox } from '../components/Coaching'
 import WfmIntraday from '../components/WfmIntraday'
 import CallFlowBuilder from '../components/CallFlowBuilder'
@@ -519,6 +520,7 @@ export default function OpsisQAPortal({ clientId = null, logo, hasCsrs = false, 
               : kind === 'review2' ? <PortalOverview clientId={clientId} start={pick.start} end={pick.end} review preset={['offered', 'handled', 'service_level', 'asa', 'abandon_rate', 'aht', 'acw', 'hold', 'fcr', 'csat', 'qa', 'sentiment', 'escalations', 'callbacks', 'volume_trend', 'quality_trend', 'reasons', 'queues', 'agents', 'steps', 'sentiment_mix', 'dispositions', 'hourly']} blurb="Business review: this period against the one before it, ready to present." />
               : kind === 'supervisor' ? <SupervisorDashboard clientId={clientId} brands={pick.brands} locations={pick.locations} start={pick.start} end={pick.end} modern={!!mods} />
               : kind === 'wallboard' ? (mods ? <WallboardLive clientId={clientId} /> : <SupervisorWallboard clientId={clientId} brands={pick.brands} locations={pick.locations} tvLinks={!!mods} />)
+              : kind === 'startpw' ? <StartingPasswords clientId={clientId || me.client} />
               : kind === 'phonesetup' ? <PhoneSetup clientId={clientId} />
               : kind === 'privacy' ? <PrivacyRequests clientId={clientId} />
               : kind === 'trends' ? <CxTrends clientId={clientId} />

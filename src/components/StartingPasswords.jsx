@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-// Starting passwords for new client-portal accounts (Becky, 2027-01-01).
+// Starting passwords for a client portal's accounts (Becky, 2027-01-01).
+// Lives in the client portal (Team & access), never in Command Center: these are the client's people.
+// Shown to Opsis admins only; the client's own admins don't see it.
 // One password typed once, set for every ticked account. Everyone must pick their own at first sign-in.
 // Only lists client accounts that have never signed in, so nobody
 // already using the portal can be reset from here. Admin only: admin-set-password checks it on the server too.
@@ -9,7 +11,7 @@ const roleLabel = (p) => p.role === 'csr' ? 'CSR'
   : ({ admin: 'Account admin', rm: 'Regional manager', gm: 'General manager', coach: 'Coach', viewer: 'Viewer' }[p.portal_role] || 'Brand manager (older role)')
 const day = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-export default function StartingPasswords() {
+export default function StartingPasswords({ clientId }) {
   const [people, setPeople] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [open, setOpen] = useState(false)
@@ -22,11 +24,15 @@ export default function StartingPasswords() {
 
   useEffect(() => {
     let active = true
-    supabase.from('profiles')
+    if (!clientId) return undefined
+    const load = async () => {
+      const { data: u } = await supabase.auth.getUser()
+      const { data: p } = await supabase.from('profiles').select('role, is_admin, client_id').eq('id', u?.user?.id).maybeSingle()
+      if (!p || p.client_id || !(p.role === 'admin' || p.is_admin)) return
+      const { data, error } = await supabase.from('profiles')
       .select('id, full_name, email, role, portal_role, portal_brand, portal_location, created_at')
-      .in('role', ['csr', 'client']).eq('is_active', true).eq('must_change_password', true)
+      .eq('client_id', clientId).in('role', ['csr', 'client']).eq('is_active', true).eq('must_change_password', true)
       .is('last_seen_at', null).order('full_name')
-      .then(({ data, error }) => {
         if (!active) return
         if (error) setErr(error.message)
         const list = data || []
@@ -36,9 +42,10 @@ export default function StartingPasswords() {
         const d = newest ? newest.split('|')[0] : ''
         setPicked(Object.fromEntries(list.filter(p => day(p.created_at) === d).map(p => [p.id, true])))
         setLoaded(true)
-      })
+    }
+    load().catch(() => {})
     return () => { active = false }
-  }, [])
+  }, [clientId])
 
   const groups = useMemo(() => {
     const m = {}
@@ -80,7 +87,7 @@ export default function StartingPasswords() {
       </div>
       {open && (
         <div style={{ marginTop: 14 }}>
-          <p style={{ fontSize: 13, margin: '0 0 10px' }}>Type the password once. It's set for everyone ticked, and they must choose their own the first time they sign in. No email is sent. The newest accounts are already ticked. Tick an older one only if they need a new password.</p>
+          <p style={{ fontSize: 13, margin: '0 0 10px' }}>Type the password once. It's set for everyone with a checked box, and they must choose their own the first time they sign in. No email is sent. The newest accounts are already checked. Check an older one only if they need a new password.</p>
           <form onSubmit={e => { e.preventDefault(); apply() }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
             <input type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" aria-label="Starting password" placeholder="Starting password"
               style={{ flex: '1 1 220px', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)', background: 'var(--canvas)', color: 'var(--ink)', fontFamily: 'inherit' }} />

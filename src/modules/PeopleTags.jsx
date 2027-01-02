@@ -1,6 +1,5 @@
 import ProfileDetailsBulk from '../components/ProfileDetailsBulk'
 import Five9LoginForm from '../components/Five9LoginForm'
-import StartingPasswords from '../components/StartingPasswords'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -329,7 +328,6 @@ export default function PeopleTags() {
         <h1 className="page-title">People &amp; tags</h1>
         <p className="page-sub">Create tags, then tag people. Certifications assigned to a tag reach everyone who has it.</p>
       </div>
-      {canSetPassword && <StartingPasswords />}
       {!canEdit && (
         <div className="card" style={{ background: 'var(--accent-bg, rgba(0,119,182,.06))', border: '1px solid var(--line)', marginBottom: 16, padding: '10px 14px', fontSize: 13 }}>
           👁 You have view-only access to this page.
