@@ -4418,8 +4418,8 @@ export function mountOpsisQA(ROOT, cfg) {
   function teamMerge(people) { return (CFG.teamList ? CFG.teamList().then(function (x) { TM.locs = (x && x.locations) || {}; TM.csrs = (x && x.csrs) || []; var m = {}; ((x && x.people) || []).forEach(function (q) { m[q.id] = q; }); return people.map(function (u) { var q = m[u.id]; return q ? Object.assign({}, u, { role: q.role, brand: q.brand, location: q.location, brands: q.brands || null }) : u; }); }).catch(function () { return people; }) : Promise.resolve(people)); }
   function vTeam(tok) {
     if (!IS_ADMIN) { setMain(crumb([['Team & access']]) + noRights('Team & access')); return; }
-    setMain(crumb([['Team & access']]) + (CFG.staff && CFG.mountExt ? '<div id="pwmount"></div>' : '') + '<div id="tmwrap"><div class="oq-card">' + skel(40, 6) + '</div></div>');
-    if ($('pwmount')) EXT = CFG.mountExt('startpw', $('pwmount'), {});  // Opsis admins only: one starting password for accounts never signed in
+    setMain(crumb([['Team & access']]) + (CFG.mountExt ? '<div id="pwmount"></div>' : '') + '<div id="tmwrap"><div class="oq-card">' + skel(40, 6) + '</div></div>');
+    if ($('pwmount')) EXT = CFG.mountExt('startpw', $('pwmount'), {});  // account admins: one starting password for accounts never signed in
     Promise.all([api({ action: 'team' }).then(function (x) { return teamMerge(x.people || []); }), KNOWN.brands.length ? null : loadReport().then(noteKnown).catch(function () {})]).then(function (r) { if (tok !== T) return; TM.list = r[0] || []; drawTeam(); })
       .catch(function (e) { if (tok === T && $('tmwrap')) $('tmwrap').innerHTML = errBox(e); });
   }

@@ -3,10 +3,10 @@ import { supabase } from '../lib/supabase'
 
 // Starting passwords for a client portal's accounts (Becky, 2027-01-01).
 // Lives in the client portal (Team & access), never in Command Center: these are the client's people.
-// Shown to Opsis admins only; the client's own admins don't see it.
+// For Opsis admins and the client's own all-brands account admins (Marc, Rob…), for their own company only.
 // One password typed once, set for every ticked account. Everyone must pick their own at first sign-in.
 // Only lists client accounts that have never signed in, so nobody
-// already using the portal can be reset from here. Admin only: admin-set-password checks it on the server too.
+// already using the portal can be reset from here. admin-set-password checks all of this on the server too.
 const roleLabel = (p) => p.role === 'csr' ? 'CSR'
   : ({ admin: 'Account admin', rm: 'Regional manager', gm: 'General manager', coach: 'Coach', viewer: 'Viewer' }[p.portal_role] || 'Brand manager (older role)')
 const day = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -26,13 +26,8 @@ export default function StartingPasswords({ clientId }) {
     let active = true
     if (!clientId) return undefined
     const load = async () => {
-      const { data: u } = await supabase.auth.getUser()
-      const { data: p } = await supabase.from('profiles').select('role, is_admin, client_id').eq('id', u?.user?.id).maybeSingle()
-      if (!p || p.client_id || !(p.role === 'admin' || p.is_admin)) return
-      const { data, error } = await supabase.from('profiles')
-      .select('id, full_name, email, role, portal_role, portal_brand, portal_location, created_at')
-      .eq('client_id', clientId).in('role', ['csr', 'client']).eq('is_active', true).eq('must_change_password', true)
-      .is('last_seen_at', null).order('full_name')
+      // Returns nothing unless the viewer is an Opsis admin or this client's own all-brands account admin.
+      const { data, error } = await supabase.rpc('portal_starting_password_list', { p_client: clientId })
         if (!active) return
         if (error) setErr(error.message)
         const list = data || []
