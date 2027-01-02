@@ -3,9 +3,8 @@ import { supabase } from '../lib/supabase'
 
 // Starting passwords for new client-portal accounts (Becky, 2027-01-01).
 // One password typed once, set for every ticked account. Everyone must pick their own at first sign-in.
-// Only lists client accounts made in the last 30 days that have never signed in, so nobody
+// Only lists client accounts that have never signed in, so nobody
 // already using the portal can be reset from here. Admin only: admin-set-password checks it on the server too.
-const DAYS = 30
 const roleLabel = (p) => p.role === 'csr' ? 'CSR'
   : ({ admin: 'Account admin', rm: 'Regional manager', gm: 'General manager', coach: 'Coach', viewer: 'Viewer' }[p.portal_role] || 'Brand manager (older role)')
 const day = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -23,11 +22,10 @@ export default function StartingPasswords() {
 
   useEffect(() => {
     let active = true
-    const since = new Date(Date.now() - DAYS * 864e5).toISOString()
     supabase.from('profiles')
       .select('id, full_name, email, role, portal_role, portal_brand, portal_location, created_at')
       .in('role', ['csr', 'client']).eq('is_active', true).eq('must_change_password', true)
-      .is('last_seen_at', null).gte('created_at', since).order('full_name')
+      .is('last_seen_at', null).order('full_name')
       .then(({ data, error }) => {
         if (!active) return
         if (error) setErr(error.message)
@@ -75,14 +73,14 @@ export default function StartingPasswords() {
     <div className="card" style={{ padding: 16, marginBottom: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div>
-          <strong>Starting password for new portal accounts</strong>
-          <div className="page-sub" style={{ margin: 0 }}>{people.length} new {people.length === 1 ? 'account has' : 'accounts have'} never signed in.</div>
+          <strong>Starting password for portal accounts</strong>
+          <div className="page-sub" style={{ margin: 0 }}>{people.length} {people.length === 1 ? 'account has' : 'accounts have'} never signed in.</div>
         </div>
         <button className="btn" onClick={() => setOpen(o => !o)} aria-expanded={open}>{open ? 'Close' : 'Set password'}</button>
       </div>
       {open && (
         <div style={{ marginTop: 14 }}>
-          <p style={{ fontSize: 13, margin: '0 0 10px' }}>Type the password once. It's set for everyone ticked, and they must choose their own the first time they sign in. No email is sent.</p>
+          <p style={{ fontSize: 13, margin: '0 0 10px' }}>Type the password once. It's set for everyone ticked, and they must choose their own the first time they sign in. No email is sent. The newest accounts are already ticked. Tick an older one only if they need a new password.</p>
           <form onSubmit={e => { e.preventDefault(); apply() }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
             <input type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" aria-label="Starting password" placeholder="Starting password"
               style={{ flex: '1 1 220px', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)', background: 'var(--canvas)', color: 'var(--ink)', fontFamily: 'inherit' }} />
