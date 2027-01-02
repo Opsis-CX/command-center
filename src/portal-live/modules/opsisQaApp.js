@@ -4415,7 +4415,7 @@ export function mountOpsisQA(ROOT, cfg) {
   function roleOpts(cur) { return ROLES.concat(cur === 'manager' ? [['manager', RNAME.manager]] : []).map(function (r) { return '<option value="' + r[0] + '"' + (cur === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join(''); }
   function locSel(id, brand, cur, dis, trow) { var L = (TM.locs || {})[brand] || []; return '<select id="' + id + '" class="oq-field" style="padding:6px 10px;font-size:13px;width:auto"' + (trow != null ? ' data-trow="' + trow + '"' : '') + (dis ? ' disabled' : '') + '><option value="">Pick a location</option>' + L.concat(cur && L.indexOf(cur) < 0 ? [cur] : []).map(function (l) { return '<option' + (cur === l ? ' selected' : '') + ' value="' + esc(l) + '">' + esc(l) + '</option>'; }).join('') + '</select>'; }
   // merge the real role / location (qa_team_list) over the edge list, which only knows admin / manager / viewer
-  function teamMerge(people) { return (CFG.teamList ? CFG.teamList().then(function (x) { TM.locs = (x && x.locations) || {}; var m = {}; ((x && x.people) || []).forEach(function (q) { m[q.id] = q; }); return people.map(function (u) { var q = m[u.id]; return q ? Object.assign({}, u, { role: q.role, brand: q.brand, location: q.location, brands: q.brands || null }) : u; }); }).catch(function () { return people; }) : Promise.resolve(people)); }
+  function teamMerge(people) { return (CFG.teamList ? CFG.teamList().then(function (x) { TM.locs = (x && x.locations) || {}; TM.csrs = (x && x.csrs) || []; var m = {}; ((x && x.people) || []).forEach(function (q) { m[q.id] = q; }); return people.map(function (u) { var q = m[u.id]; return q ? Object.assign({}, u, { role: q.role, brand: q.brand, location: q.location, brands: q.brands || null }) : u; }); }).catch(function () { return people; }) : Promise.resolve(people)); }
   function vTeam(tok) {
     if (!IS_ADMIN) { setMain(crumb([['Team & access']]) + noRights('Team & access')); return; }
     setMain(crumb([['Team & access']]) + '<div id="tmwrap"><div class="oq-card">' + skel(40, 6) + '</div></div>');
@@ -4429,6 +4429,15 @@ export function mountOpsisQA(ROOT, cfg) {
     cur.forEach(function (b) { if (all.indexOf(b) < 0) all.push(b); });
     return '<div style="display:flex;flex-direction:column;gap:4px;max-height:170px;overflow:auto;padding-right:6px">' + all.map(function (b) { return '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;white-space:nowrap"><input type="checkbox" data-tcb="' + i + '" value="' + esc(b) + '"' + (cur.indexOf(b) >= 0 ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + esc(short(b)) + '</label>'; }).join('') +
       '</div><div class="mut" style="font-size:11.5px;margin-top:4px">' + (cur.length ? cur.length + ' brand' + (cur.length > 1 ? 's' : '') + ' · they switch at the top right' : 'None ticked = all brands') + '</div>';
+  }
+  // CSR logins (Becky 1/1/2027): listed by brand under the leaders, read-only.
+  function csrCard() {
+    var L = TM.csrs || []; if (!L.length) return '';
+    var g = {}; L.forEach(function (u) { var b = u.brand || 'No brand'; (g[b] = g[b] || []).push(u); });
+    return '<div class="oq-card"><h2 class="ttl">CSRs</h2><p class="sub">' + L.length + ' CSR logins. Each CSR sees only their own coaching and practice.</p>' + Object.keys(g).sort().map(function (b) {
+      return '<details style="border-top:1px solid var(--line2);padding:10px 0"><summary style="cursor:pointer;font-weight:600;font-size:14px">' + esc(b) + ' <span class="mut" style="font-weight:400">(' + g[b].length + ')</span></summary><div style="overflow-x:auto;margin-top:8px"><table class="tbl" style="font-size:13.5px"><thead><tr><th>CSR</th><th>Location</th><th>Last active</th></tr></thead><tbody>' +
+        g[b].map(function (u) { return '<tr><td><div style="font-weight:600">' + esc(u.name || '') + '</div><div class="mut" style="font-size:12px">' + esc(u.email || '') + '</div></td><td>' + esc(u.location || '—') + '</td><td class="mut" style="font-size:12.5px">' + (u.last ? ago(u.last) : 'Never signed in') + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+    }).join('') + '</div>';
   }
   function drawTeam() {
     var w = $('tmwrap'); if (!w || !TM.list) return;
@@ -4451,8 +4460,8 @@ export function mountOpsisQA(ROOT, cfg) {
           : (u.invited ? '<button class="sel" data-act="presend" data-i="' + i + '" style="padding:5px 10px;font-size:12px"' + dis + '>Resend invite</button> ' : '') + '<button class="sel" data-act="pdel" data-i="' + i + '" style="padding:5px 10px;font-size:12px">Remove</button>') + '</td></tr>';
     }).join('');
     w.innerHTML = '<div style="display:flex;flex-direction:column;gap:16px">' + mailBox + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">' + ROLES.map(function (r) { return '<div class="oq-card"><b style="font-size:15px">' + r[1] + '</b><div class="mut" style="font-size:12.5px;margin-top:4px;line-height:1.45">' + r[2] + '</div><div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">' + r[3].map(function (p) { return '<div style="font-size:12.5px;display:flex;gap:8px"><span style="color:' + G + '">✓</span>' + p + '</div>'; }).join('') + '</div></div>'; }).join('') + '</div>' +
-      '<div class="oq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><h2 class="ttl">People</h2><p class="sub">' + TM.list.filter(function (u) { return u.active; }).length + ' with access · logins only ever see ' + esc(CLIENT) + '’s own call quality — never anything else in Opsis.</p></div>' + (I ? '' : '<button class="sel btnd" data-act="invite">+ Invite</button>') + '</div>' + form +
-      '<p class="swipe mut" style="display:none;font-size:11.5px;margin:8px 0 0">Swipe sideways for more columns →</p><div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="font-size:13.5px"><thead><tr><th>Person</th><th>Role</th><th>Brand</th><th>Status</th><th>Last active</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="mut">No one yet.</td></tr>') + '</tbody></table></div></div></div>';
+      '<div class="oq-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><h2 class="ttl">Leaders</h2><p class="sub">' + TM.list.filter(function (u) { return u.active; }).length + ' with access · logins only ever see ' + esc(CLIENT) + '’s own call quality — never anything else in Opsis.</p></div>' + (I ? '' : '<button class="sel btnd" data-act="invite">+ Invite</button>') + '</div>' + form +
+      '<p class="swipe mut" style="display:none;font-size:11.5px;margin:8px 0 0">Swipe sideways for more columns →</p><div style="overflow-x:auto;margin-top:12px"><table class="tbl" style="font-size:13.5px"><thead><tr><th>Person</th><th>Role</th><th>Brand</th><th>Status</th><th>Last active</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="mut">No one yet.</td></tr>') + '</tbody></table></div></div>' + csrCard() + '</div>';
     if (I) { var n = $('ivn'); if (n && !I.name) n.focus(); }
   }
   function inviteBox(M) {
