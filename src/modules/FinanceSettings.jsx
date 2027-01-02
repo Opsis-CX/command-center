@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { panel } from './financeBits'
+import FinanceQuickBooks from './FinanceQuickBooks'
 
 // ============================================================
 // FINANCE SETTINGS (Admins and Owners)
@@ -28,6 +29,7 @@ const h2 = { fontSize: 16, fontWeight: 700, margin: '0 0 4px' }
 export default function FinanceSettings({ lookups, reload, flash }) {
   return (
     <div>
+      <FinanceQuickBooks flash={flash} />
       <Companies lookups={lookups} reload={reload} flash={flash} />
       <Categories lookups={lookups} reload={reload} flash={flash} />
       <Five9Client lookups={lookups} reload={reload} flash={flash} />

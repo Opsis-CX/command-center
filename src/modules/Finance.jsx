@@ -36,7 +36,7 @@ export default function Finance() {
 function FinanceInner() {
   const pcfg = usePageCfg('finance_page_settings', FINANCE_DEF)
   const tabs = FIN_TABS.filter(([k]) => pcfg.tabs[k] !== false && pbox(FIN_BOX[k]))
-  const [pick, setPick] = useState(null)
+  const [pick, setPick] = useState(() => new URLSearchParams(window.location.search).get('tab'))   // ?tab= opens that tab (QuickBooks sign-in returns here)
   const tab = tabs.some(([k]) => k === pick) ? pick : (tabs.find(([k]) => k === pcfg.default_tab) || tabs[0] || [null])[0]
   const setTab = setPick
   const [lookups, setLookups] = useState({ companies: [], categories: [], clients: [], people: {}, settings: {} })
